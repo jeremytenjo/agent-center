@@ -1,4 +1,5 @@
-import { Loader2Icon, SendIcon } from 'lucide-react'
+import { useRef } from 'react'
+import { Loader2Icon, PaperclipIcon, SendIcon, XIcon } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
 import {
@@ -24,6 +25,7 @@ export function EmailComposeDialog(props: {
   accountEmail?: string
   onSent: () => void
 }) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
   const { compose } = useEmailCompose({
     enabled: props.open,
     accountId: props.accountId,
@@ -138,12 +140,56 @@ export function EmailComposeDialog(props: {
               }
             }}
           />
+          <input
+            ref={fileInputRef}
+            type='file'
+            multiple
+            className='hidden'
+            onChange={(event) => {
+              compose.addAttachments(Array.from(event.target.files ?? []))
+              event.target.value = ''
+            }}
+          />
+          {compose.attachments.length > 0 ? (
+            <ul aria-label='Attached files' className='flex flex-wrap items-center gap-1.5'>
+              {compose.attachments.map((file, index) => (
+                <li
+                  key={`${file.name}-${file.size}-${index}`}
+                  className='inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-muted/60 py-1 pr-1.5 pl-2.5 text-xs text-foreground'
+                >
+                  <PaperclipIcon
+                    aria-hidden='true'
+                    className='size-3 shrink-0 text-muted-foreground'
+                  />
+                  <span className='max-w-44 truncate'>{file.name}</span>
+                  <button
+                    type='button'
+                    aria-label={`Remove ${file.name}`}
+                    onClick={() => compose.removeAttachment(index)}
+                    className='flex size-5 shrink-0 touch-manipulation items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground'
+                  >
+                    <XIcon className='size-3' />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           {compose.error && (
             <p role='alert' className='text-xs text-destructive'>
               {compose.error}
             </p>
           )}
-          <DialogFooter>
+          <DialogFooter className='flex-row items-center justify-between gap-2 sm:justify-between'>
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              disabled={compose.sending}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <PaperclipIcon data-icon='inline-start' />
+              Attach
+            </Button>
             <Button type='submit' disabled={!compose.canSend}>
               {compose.sending ? (
                 <Loader2Icon className='size-3.5 animate-spin' />

@@ -19,7 +19,7 @@ export function EmailListSkeleton(props: { rows?: number }) {
     <div
       role='status'
       aria-label='Loading conversations'
-      className={cn('flex flex-col', touch ? 'gap-2' : 'gap-0.5 px-2')}
+      className={cn('flex flex-col', touch ? 'gap-2 px-3 py-1.5' : 'gap-0.5 px-2')}
     >
       {rowWidths.slice(0, props.rows ?? rowWidths.length).map((width, index) => (
         <div

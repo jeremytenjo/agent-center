@@ -52,11 +52,19 @@ const attachmentPath = threadPath(
   '/messages/([A-Za-z0-9_-]{1,200})/attachments/(\\d{1,4})',
 )
 
+const EMAIL_ATTACHMENT_BODY_LIMIT = 36 * 1024 * 1024
+
 const parse = async <T>(props: {
   schema: z.ZodType<T>
   request: RouteProps['request']
+  maxBytes?: number
 }): Promise<T> => {
-  const parsed = props.schema.safeParse(await readBody({ request: props.request }))
+  const parsed = props.schema.safeParse(
+    await readBody({
+      request: props.request,
+      ...(props.maxBytes !== undefined ? { maxBytes: props.maxBytes } : {}),
+    }),
+  )
   if (!parsed.success)
     throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
@@ -310,7 +318,11 @@ export const emailRoutes: Route[] = [
     path: threadPath('/reply'),
     handle: async (props) => {
       const threadId = threadPath('/reply').exec(props.url.pathname)![1]!
-      const input = await parse({ schema: replyEmailSchema, request: props.request })
+      const input = await parse({
+        schema: replyEmailSchema,
+        request: props.request,
+        maxBytes: EMAIL_ATTACHMENT_BODY_LIMIT,
+      })
       const result = await replyEmailThread({
         root: emailRoot(props),
         accountId: input.accountId,
@@ -318,6 +330,7 @@ export const emailRoutes: Route[] = [
         body: input.body,
         ...(input.to ? { to: input.to } : {}),
         ...(input.subject ? { subject: input.subject } : {}),
+        ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       })
       changed(props)
       send(props, result)
@@ -485,13 +498,18 @@ export const emailRoutes: Route[] = [
     method: 'POST',
     path: '/api/email/send',
     handle: async (props) => {
-      const input = await parse({ schema: sendEmailSchema, request: props.request })
+      const input = await parse({
+        schema: sendEmailSchema,
+        request: props.request,
+        maxBytes: EMAIL_ATTACHMENT_BODY_LIMIT,
+      })
       const result = await sendEmailMessage({
         root: emailRoot(props),
         accountId: input.accountId,
         to: input.to,
         subject: input.subject,
         body: input.body,
+        ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       })
       changed(props)
       send(props, result)

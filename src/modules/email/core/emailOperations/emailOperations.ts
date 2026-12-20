@@ -5,6 +5,7 @@ import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCent
 import type {
   EmailFolder,
   EmailMessage,
+  EmailOutgoingAttachment,
   EmailThreadSummary,
 } from '../../../../schemas/email.schema'
 import {
@@ -12,6 +13,8 @@ import {
   GMAIL_KEYCHAIN_ACCOUNT,
   type EmailStoredAccount,
 } from '../../../personalConnections/core'
+import { buildRawEmail } from '../buildRawEmail/buildRawEmail'
+import { uploadGmailMime } from '../uploadGmailMime/uploadGmailMime'
 import { findEmailAccount } from '../emailAccounts/emailAccounts'
 import {
   findEmailAttachment,
@@ -243,26 +246,7 @@ export function buildEmailQuery(props: { folder: EmailFolder; query?: string }):
   return { query: parts.join(' ') }
 }
 
-/** Builds an RFC 2822 raw base64url email payload. */
-export function buildRawEmail(props: {
-  to: string
-  subject: string
-  body: string
-  inReplyTo?: string
-  references?: string
-}): { raw: string } {
-  const lines = [
-    `To: ${props.to}`,
-    `Subject: ${props.subject}`,
-    'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset="UTF-8"',
-    ...(props.inReplyTo ? [`In-Reply-To: ${props.inReplyTo}`] : []),
-    ...(props.references ? [`References: ${props.references}`] : []),
-    '',
-    props.body,
-  ]
-  return { raw: encodeBase64Url(lines.join('\r\n')) }
-}
+export { buildRawEmail }
 
 async function oauthRequest<T>(props: {
   account: EmailStoredAccount
@@ -699,6 +683,38 @@ export async function modifyEmailThreadLabels(props: {
   return { updated: true }
 }
 
+async function sendMimeViaGmail(props: {
+  account: EmailStoredAccount
+  raw: string
+  mime: string
+  threadId?: string
+  hasAttachments: boolean
+}): Promise<{ id?: string }> {
+  if (props.account.mode === 'oauth' && props.hasAttachments)
+    return uploadGmailMime({
+      account: props.account,
+      mime: props.mime,
+      ...(props.threadId ? { threadId: props.threadId } : {}),
+    })
+  const payload = props.threadId
+    ? { raw: props.raw, threadId: props.threadId }
+    : { raw: props.raw }
+  return gmailCall<{ id?: string }>({
+    account: props.account,
+    oauth: { method: 'POST', path: '/messages/send', body: payload },
+    gws: [
+      'gmail',
+      'users',
+      'messages',
+      'send',
+      '--params',
+      JSON.stringify({ userId: 'me' }),
+      '--json',
+      JSON.stringify(payload),
+    ],
+  })
+}
+
 /** Replies to an existing email thread, preserving threading headers. */
 export async function replyEmailThread(props: {
   root: string
@@ -707,6 +723,7 @@ export async function replyEmailThread(props: {
   body: string
   to?: string
   subject?: string
+  attachments?: EmailOutgoingAttachment[]
 }): Promise<{ sent: true; id?: string }> {
   const { account } = await findEmailAccount({
     root: props.root,
@@ -729,27 +746,20 @@ export async function replyEmailThread(props: {
   const references = [latest?.references, latest?.messageIdHeader]
     .filter(Boolean)
     .join(' ')
-  const { raw } = buildRawEmail({
+  const { raw, mime } = buildRawEmail({
     to,
     subject,
     body: props.body,
     ...(latest?.messageIdHeader ? { inReplyTo: latest.messageIdHeader } : {}),
     ...(references ? { references } : {}),
+    ...(props.attachments?.length ? { attachments: props.attachments } : {}),
   })
-  const payload = { raw, threadId: props.threadId }
-  const result = await gmailCall<{ id?: string }>({
+  const result = await sendMimeViaGmail({
     account,
-    oauth: { method: 'POST', path: '/messages/send', body: payload },
-    gws: [
-      'gmail',
-      'users',
-      'messages',
-      'send',
-      '--params',
-      JSON.stringify({ userId: 'me' }),
-      '--json',
-      JSON.stringify(payload),
-    ],
+    raw,
+    mime,
+    threadId: props.threadId,
+    hasAttachments: Boolean(props.attachments?.length),
   })
   return { sent: true, ...(result.id ? { id: result.id } : {}) }
 }
@@ -761,30 +771,23 @@ export async function sendEmailMessage(props: {
   to: string
   subject: string
   body: string
+  attachments?: EmailOutgoingAttachment[]
 }): Promise<{ sent: true; id?: string }> {
   const { account } = await findEmailAccount({
     root: props.root,
     accountId: props.accountId,
   })
-  const { raw } = buildRawEmail({
+  const { raw, mime } = buildRawEmail({
     to: props.to,
     subject: props.subject,
     body: props.body,
+    ...(props.attachments?.length ? { attachments: props.attachments } : {}),
   })
-  const payload = { raw }
-  const result = await gmailCall<{ id?: string }>({
+  const result = await sendMimeViaGmail({
     account,
-    oauth: { method: 'POST', path: '/messages/send', body: payload },
-    gws: [
-      'gmail',
-      'users',
-      'messages',
-      'send',
-      '--params',
-      JSON.stringify({ userId: 'me' }),
-      '--json',
-      JSON.stringify(payload),
-    ],
+    raw,
+    mime,
+    hasAttachments: Boolean(props.attachments?.length),
   })
   return { sent: true, ...(result.id ? { id: result.id } : {}) }
 }

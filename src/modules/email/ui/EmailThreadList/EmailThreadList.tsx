@@ -44,7 +44,7 @@ export function EmailThreadList(props: {
   }
 
   return (
-    <div className='flex h-full min-h-0 flex-col border-r border-border bg-background'>
+    <div className='flex h-full min-h-0 flex-col border-border bg-background @[720px]:border-r'>
       <div className='flex flex-col gap-2 border-b border-border p-3'>
         <div className='flex items-center gap-1.5'>
           <form

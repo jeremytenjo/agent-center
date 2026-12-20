@@ -22,6 +22,7 @@ import {
   trashThread,
   type EmailThreadResponse,
 } from '../utils/emailApi/emailApi'
+import { encodeEmailAttachments } from '../utils/emailAttachments/emailAttachments'
 
 const summaryOf = (props: {
   threadId: string
@@ -159,8 +160,16 @@ export function useEmailThread(props: {
     }
   }
 
-  const reply = async (body: string): Promise<void> => {
-    await replyToThread({ accountId: props.accountId, threadId: props.threadId, body })
+  const reply = async (body: string, files: File[] = []): Promise<void> => {
+    const encoded = files.length
+      ? (await encodeEmailAttachments({ files })).attachments
+      : undefined
+    await replyToThread({
+      accountId: props.accountId,
+      threadId: props.threadId,
+      body,
+      ...(encoded?.length ? { attachments: encoded } : {}),
+    })
     await resource.mutate()
     changed()
   }

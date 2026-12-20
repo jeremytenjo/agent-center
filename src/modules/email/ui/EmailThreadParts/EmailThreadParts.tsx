@@ -5,14 +5,17 @@ import {
   Loader2Icon,
   MailIcon,
   MailOpenIcon,
+  PaperclipIcon,
   SparklesIcon,
   StarIcon,
   Trash2Icon,
+  XIcon,
 } from 'lucide-react'
 
 import { cn } from '../../../../lib/utils'
 import { errorMessage, useEmailShell } from '../emailData/emailData'
 import type { EmailThread } from '../useEmailThread/useEmailThread'
+import { validateEmailAttachments } from '../utils/emailAttachments/emailAttachments'
 
 /** One action on an open thread. Every shell renders the same list its own way. */
 export type EmailThreadAction = {
@@ -94,19 +97,22 @@ export function EmailReplyComposer(props: {
   recipientName?: string
   disabled?: boolean
   focusTrigger?: number
-  onReply: (body: string) => Promise<void>
+  onReply: (body: string, files?: File[]) => Promise<void>
   className?: string
 }) {
   const { touch } = useEmailShell()
   const [body, setBody] = useState('')
+  const [attachments, setAttachments] = useState<File[]>([])
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
   const formRef = useRef<HTMLFormElement | null>(null)
   const id = useId()
 
   useEffect(() => {
     setBody('')
+    setAttachments([])
     setError(null)
   }, [props.threadId])
 
@@ -114,16 +120,35 @@ export function EmailReplyComposer(props: {
     if (props.focusTrigger) requestAnimationFrame(() => textareaRef.current?.focus())
   }, [props.focusTrigger])
 
-  const canSend = Boolean(body.trim()) && !sending && !props.disabled
+  const addFiles = (picked: File[]): void => {
+    if (picked.length === 0) return
+    const next = [...attachments, ...picked]
+    const check = validateEmailAttachments({ files: next })
+    if (!check.ok) {
+      setError(check.message)
+      return
+    }
+    setError(null)
+    setAttachments(next)
+  }
+
+  const removeAttachment = (index: number): void => {
+    setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index))
+    setError(null)
+  }
+
+  const canSend =
+    (Boolean(body.trim()) || attachments.length > 0) && !sending && !props.disabled
 
   const send = async (): Promise<void> => {
     const trimmed = body.trim()
-    if (!trimmed || sending) return
+    if ((!trimmed && attachments.length === 0) || sending) return
     setSending(true)
     setError(null)
     try {
-      await props.onReply(trimmed)
+      await props.onReply(trimmed, attachments)
       setBody('')
+      setAttachments([])
     } catch (reason) {
       setError(errorMessage(reason))
     } finally {
@@ -140,12 +165,62 @@ export function EmailReplyComposer(props: {
         void send()
       }}
     >
+      <input
+        ref={fileInputRef}
+        type='file'
+        multiple
+        className='hidden'
+        onChange={(event) => {
+          addFiles(Array.from(event.target.files ?? []))
+          event.target.value = ''
+        }}
+      />
       {error ? (
         <p role='alert' className='px-2 text-xs text-destructive'>
           {error}
         </p>
       ) : null}
-      <div className='flex items-end gap-2 rounded-[22px] border border-border bg-card py-1.5 pr-1.5 pl-4 transition-shadow focus-within:border-ring/40 focus-within:ring-2 focus-within:ring-ring/20'>
+      {attachments.length > 0 ? (
+        <ul
+          aria-label='Attached files'
+          className='flex flex-wrap items-center gap-1.5 px-1'
+        >
+          {attachments.map((file, index) => (
+            <li
+              key={`${file.name}-${file.size}-${index}`}
+              className='inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-muted/60 py-1 pr-1.5 pl-2.5 text-xs text-foreground'
+            >
+              <PaperclipIcon
+                aria-hidden='true'
+                className='size-3 shrink-0 text-muted-foreground'
+              />
+              <span className='max-w-44 truncate'>{file.name}</span>
+              <button
+                type='button'
+                aria-label={`Remove ${file.name}`}
+                onClick={() => removeAttachment(index)}
+                className='flex size-5 shrink-0 touch-manipulation items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground'
+              >
+                <XIcon className='size-3' />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className='flex items-end gap-1.5 rounded-[22px] border border-border bg-card py-1.5 pr-1.5 pl-1.5 transition-shadow focus-within:border-ring/40 focus-within:ring-2 focus-within:ring-ring/20'>
+        <button
+          type='button'
+          aria-label='Attach files'
+          title='Attach files (up to 10, 25 MB total)'
+          disabled={sending || props.disabled}
+          onClick={() => fileInputRef.current?.click()}
+          className={cn(
+            'flex shrink-0 touch-manipulation items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50',
+            touch ? 'size-10' : 'size-8',
+          )}
+        >
+          <PaperclipIcon className='size-4' />
+        </button>
         <label htmlFor={id} className='sr-only'>
           Reply message
         </label>

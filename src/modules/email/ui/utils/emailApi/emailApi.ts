@@ -7,6 +7,7 @@ import type {
   EmailCliKind,
   EmailFolder,
   EmailMessage,
+  EmailOutgoingAttachment,
   EmailThreadSummary,
 } from '../../../../../schemas/email.schema'
 import { apiDelete, apiPost, apiUrl } from '../../../../../utils/api'
@@ -235,6 +236,7 @@ export async function replyToThread(props: {
   body: string
   to?: string
   subject?: string
+  attachments?: EmailOutgoingAttachment[]
 }): Promise<void> {
   await apiPost({
     path: `/api/email/threads/${encodeURIComponent(props.threadId)}/reply`,
@@ -243,6 +245,7 @@ export async function replyToThread(props: {
       body: props.body,
       ...(props.to ? { to: props.to } : {}),
       ...(props.subject ? { subject: props.subject } : {}),
+      ...(props.attachments?.length ? { attachments: props.attachments } : {}),
     },
   })
 }
@@ -252,6 +255,7 @@ export async function sendEmail(props: {
   to: string
   subject: string
   body: string
+  attachments?: EmailOutgoingAttachment[]
 }): Promise<void> {
   await apiPost({
     path: '/api/email/send',
@@ -260,6 +264,7 @@ export async function sendEmail(props: {
       to: props.to,
       subject: props.subject,
       body: props.body,
+      ...(props.attachments?.length ? { attachments: props.attachments } : {}),
     },
   })
 }

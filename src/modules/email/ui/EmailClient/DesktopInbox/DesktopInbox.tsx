@@ -111,8 +111,8 @@ function ReadingPane(props: {
     inbox: props.inbox,
     onRemoved: props.onRemoved,
   })
-  const reply = async (body: string): Promise<void> => {
-    await thread.reply(body)
+  const reply = async (body: string, files?: File[]): Promise<void> => {
+    await thread.reply(body, files)
     props.onStatus('Reply sent')
   }
   useShortcuts(

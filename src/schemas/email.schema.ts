@@ -87,23 +87,42 @@ export const modifyEmailLabelsSchema = z
   })
   .strict()
 
+export const emailOutgoingAttachmentSchema = z
+  .object({
+    filename: z.string().trim().min(1).max(255),
+    mimeType: z.string().trim().min(1).max(200),
+    dataBase64: z.string().min(1).max(35_000_000),
+  })
+  .strict()
+export type EmailOutgoingAttachment = z.infer<typeof emailOutgoingAttachmentSchema>
+
 export const replyEmailSchema = z
   .object({
     accountId: z.string().min(1).max(120),
-    body: z.string().trim().min(1).max(100_000),
+    body: z.string().trim().max(100_000),
     to: z.string().trim().max(500).optional(),
     subject: z.string().trim().max(500).optional(),
+    attachments: z.array(emailOutgoingAttachmentSchema).max(10).optional(),
   })
   .strict()
+  .refine(
+    (value) => value.body.length > 0 || (value.attachments?.length ?? 0) > 0,
+    'Write a message or attach a file.',
+  )
 
 export const sendEmailSchema = z
   .object({
     accountId: z.string().min(1).max(120),
     to: z.string().trim().min(1).max(500),
     subject: z.string().trim().min(1).max(500),
-    body: z.string().trim().min(1).max(100_000),
+    body: z.string().trim().max(100_000),
+    attachments: z.array(emailOutgoingAttachmentSchema).max(10).optional(),
   })
   .strict()
+  .refine(
+    (value) => value.body.length > 0 || (value.attachments?.length ?? 0) > 0,
+    'Write a message or attach a file.',
+  )
 
 export const emailThreadActionSchema = z
   .object({

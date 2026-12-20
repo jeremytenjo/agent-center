@@ -12,6 +12,10 @@ import {
   type EmailThreadsResponse,
 } from '../utils/emailApi/emailApi'
 import {
+  encodeEmailAttachments,
+  validateEmailAttachments,
+} from '../utils/emailAttachments/emailAttachments'
+import {
   applyEmailRecipient,
   collectEmailRecipients,
   currentRecipientToken,
@@ -34,6 +38,7 @@ export type EmailComposeState = {
   to: string
   subject: string
   body: string
+  attachments: File[]
   sending: boolean
   canSend: boolean
   error: string | null
@@ -45,6 +50,8 @@ export type EmailComposeState = {
   setTo: (value: string) => void
   setSubject: (value: string) => void
   setBody: (value: string) => void
+  addAttachments: (files: File[]) => void
+  removeAttachment: (index: number) => void
   setToFocused: (focused: boolean) => void
   setActiveSuggestion: (index: number) => void
   pickSuggestion: (props: { email: string }) => void
@@ -66,6 +73,7 @@ export function useEmailCompose(props: {
   const [dismissedFor, setDismissedFor] = useState<string | null>(null)
   const [subject, setSubject] = useState('')
   const [body, setBody] = useState('')
+  const [attachments, setAttachments] = useState<File[]>([])
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const listboxId = useId()
@@ -158,28 +166,56 @@ export function useEmailCompose(props: {
     }
   }
 
+  const addAttachments = (picked: File[]): void => {
+    if (picked.length === 0) return
+    const next = [...attachments, ...picked]
+    const check = validateEmailAttachments({ files: next })
+    if (!check.ok) {
+      setError(check.message)
+      return
+    }
+    setError(null)
+    setAttachments(next)
+  }
+
+  const removeAttachment = (index: number): void => {
+    setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index))
+    setError(null)
+  }
+
   const canSend =
     Boolean(props.accountId) &&
     Boolean(to.trim()) &&
     Boolean(subject.trim()) &&
-    Boolean(body.trim()) &&
+    (Boolean(body.trim()) || attachments.length > 0) &&
     !sending
 
   const submit = async (): Promise<void> => {
-    if (!props.accountId || !to.trim() || !subject.trim() || !body.trim() || sending)
+    if (
+      !props.accountId ||
+      !to.trim() ||
+      !subject.trim() ||
+      (!body.trim() && attachments.length === 0) ||
+      sending
+    )
       return
     setSending(true)
     setError(null)
     try {
+      const encoded = attachments.length
+        ? (await encodeEmailAttachments({ files: attachments })).attachments
+        : undefined
       await sendEmail({
         accountId: props.accountId,
         to: normalizeRecipientList({ value: to }).value,
         subject: subject.trim(),
         body: body.trim(),
+        ...(encoded?.length ? { attachments: encoded } : {}),
       })
       setToValue('')
       setSubject('')
       setBody('')
+      setAttachments([])
       props.onSent()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason))
@@ -193,6 +229,7 @@ export function useEmailCompose(props: {
       to,
       subject,
       body,
+      attachments,
       sending,
       canSend,
       error,
@@ -204,6 +241,8 @@ export function useEmailCompose(props: {
       setTo,
       setSubject,
       setBody,
+      addAttachments,
+      removeAttachment,
       setToFocused,
       setActiveSuggestion,
       pickSuggestion,
