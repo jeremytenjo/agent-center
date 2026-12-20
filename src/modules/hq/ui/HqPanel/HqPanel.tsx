@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { ChevronLeftIcon } from 'lucide-react'
 
 import {
   AlertDialog,
@@ -22,6 +23,8 @@ import {
 import { Input } from '../../../../components/ui/input'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { useApiResource } from '../../../../hooks/useApiResource'
+import { usePhoneLayout } from '../../../../lib/host/usePhoneLayout'
+import { cn } from '../../../../lib/utils'
 import type { HqPageSummary } from '../../../../schemas/hq.schema'
 import { HqJournal } from '../HqJournal/HqJournal'
 import { HqPageView } from '../HqPageView/HqPageView'
@@ -79,6 +82,13 @@ export function HqPanel() {
   const [newTitle, setNewTitle] = useState('')
   const [deleting, setDeleting] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  // On a phone the page list and a page take turns filling the screen.
+  const phone = usePhoneLayout()
+  const [phonePageOpen, setPhonePageOpen] = useState(false)
+  const open = (next: HqView) => {
+    setView(next)
+    setPhonePageOpen(true)
+  }
 
   const pages = data?.pages ?? []
   const pickerPages = useMemo(() => flatten(pages), [pages])
@@ -154,11 +164,16 @@ export function HqPanel() {
 
   return (
     <div className='flex h-full min-h-0'>
-      <aside className='w-56 shrink-0 border-r'>
+      <aside
+        className={cn(
+          phone ? 'w-full' : 'w-56 shrink-0 border-r',
+          phone && phonePageOpen && 'hidden',
+        )}
+      >
         <HqSidebar
           pages={pages}
           view={view}
-          onSelect={setView}
+          onSelect={open}
           onCreate={(parentId) => {
             setNewTitle('')
             setCreating({ kind: 'page', ...(parentId ? { parentId } : {}) })
@@ -177,7 +192,23 @@ export function HqPanel() {
           }
         />
       </aside>
-      <main className='flex min-w-0 flex-1 flex-col'>
+      <main
+        className={cn(
+          'flex min-w-0 flex-1 flex-col',
+          phone && !phonePageOpen && 'hidden',
+        )}
+      >
+        {phone ? (
+          <Button
+            variant='ghost'
+            size='sm'
+            className='self-start'
+            onClick={() => setPhonePageOpen(false)}
+          >
+            <ChevronLeftIcon data-icon='inline-start' />
+            Pages
+          </Button>
+        ) : null}
         {message && (
           <p role='alert' className='border-b px-4 py-2 text-xs text-destructive'>
             {message}
@@ -191,10 +222,10 @@ export function HqPanel() {
               directory={data.directory}
               pages={pickerPages}
               charts={analytics.data?.analytics.charts ?? []}
-              onOpenPage={(id) => setView({ kind: 'page', id })}
+              onOpenPage={(id) => open({ kind: 'page', id })}
             />
           ) : (
-            <HqJournal onOpen={(id) => setView({ kind: 'page', id })} />
+            <HqJournal onOpen={(id) => open({ kind: 'page', id })} />
           )}
         </div>
       </main>

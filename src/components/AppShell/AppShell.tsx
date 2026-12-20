@@ -3,6 +3,10 @@ import { ArrowUpRightIcon, BotIcon, RefreshCwIcon, SettingsIcon } from 'lucide-r
 
 import { Button } from '../ui/button'
 import { desktopBridge } from '../../lib/host/host'
+import {
+  PhoneProjectShell,
+  type PhoneProjectSection,
+} from '../PhoneLayout/PhoneProjectShell'
 
 export function AppShell(props: {
   children: ReactNode
@@ -18,7 +22,15 @@ export function AppShell(props: {
   agentsOpen?: boolean
   onRefresh: () => void
   lastUpdated?: string | null
+  /** On a phone: the project section the route belongs to (`phoneProjectSection`). */
+  phone?: { section: PhoneProjectSection | null }
 }) {
+  if (props.phone)
+    return (
+      <PhoneProjectShell section={props.phone.section} rail={props.sidebar}>
+        {props.children}
+      </PhoneProjectShell>
+    )
   return (
     <div
       className={

@@ -1,0 +1,103 @@
+import { useEffect, type ReactNode } from 'react'
+import { FolderGit2Icon, MailIcon, SettingsIcon, SparklesIcon } from 'lucide-react'
+
+import { Tabs, TabsList, TabsTrigger } from '../ui/tabs'
+import { cn } from '../../lib/utils'
+
+export type PhoneMainTab = 'projects' | 'personal' | 'email' | 'settings'
+
+const MAIN_TABS: { tab: PhoneMainTab; label: string; href: string; icon: ReactNode }[] = [
+  { tab: 'projects', label: 'Projects', href: '#/projects', icon: <FolderGit2Icon /> },
+  {
+    tab: 'personal',
+    label: 'Assistant',
+    href: '#/personal-assistant',
+    icon: <SparklesIcon />,
+  },
+  { tab: 'email', label: 'Email', href: '#/email', icon: <MailIcon /> },
+  { tab: 'settings', label: 'Settings', href: '#/settings', icon: <SettingsIcon /> },
+]
+
+/**
+ * The phone layout of the app: one screen at a time, with the main pages in a
+ * bottom bar. The desktop shells switch to it on phones (`usePhoneLayout`);
+ * the pages inside are the same ones the desktop app shows.
+ */
+export function PhoneLayout(props: {
+  tab: PhoneMainTab
+  /** A conversation fills the screen; its own header leads back. */
+  hideNavigation?: boolean
+  children: ReactNode
+}) {
+  useEffect(() => {
+    document.documentElement.classList.add('phone-layout')
+    return () => document.documentElement.classList.remove('phone-layout')
+  }, [])
+  return (
+    <div className='flex h-dvh min-h-0 flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top,0px)] pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)] text-foreground'>
+      <div className='flex min-h-0 flex-1 flex-col'>{props.children}</div>
+      {props.hideNavigation ? null : (
+        <nav
+          aria-label='Main navigation'
+          className='shrink-0 border-t border-border bg-background px-2 pt-1 pb-[max(env(safe-area-inset-bottom,0px),0.25rem)]'
+        >
+          <ul className='flex gap-1'>
+            {MAIN_TABS.map((item) => {
+              const active = item.tab === props.tab
+              return (
+                <li key={item.tab} className='flex flex-1'>
+                  <a
+                    href={item.href}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'flex h-12 flex-1 touch-manipulation flex-col items-center justify-center gap-1 rounded-lg text-[11px] leading-none font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none [&_svg]:size-5',
+                      active
+                        ? 'text-foreground'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {item.icon}
+                    {item.label}
+                  </a>
+                </li>
+              )
+            })}
+          </ul>
+        </nav>
+      )}
+    </div>
+  )
+}
+
+/** Sections of one screen (a project's chat, features and HQ), as a segmented control. */
+export function PhoneSections<T extends string>(props: {
+  label: string
+  value: T
+  sections: readonly { value: T; label: string; icon?: ReactNode }[]
+  onValueChange: (value: T) => void
+}) {
+  return (
+    <div className='shrink-0 border-b border-border px-3 py-2'>
+      <Tabs
+        value={props.value}
+        onValueChange={(value) => {
+          const section = props.sections.find((candidate) => candidate.value === value)
+          if (section) props.onValueChange(section.value)
+        }}
+      >
+        <TabsList variant='pill' aria-label={props.label} className='w-full'>
+          {props.sections.map((section) => (
+            <TabsTrigger
+              key={section.value}
+              value={section.value}
+              className='h-10 min-w-0 basis-0 touch-manipulation px-2.5 text-[13px]'
+            >
+              {section.icon}
+              {section.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+    </div>
+  )
+}

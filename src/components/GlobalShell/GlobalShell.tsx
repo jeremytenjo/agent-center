@@ -11,6 +11,8 @@ import { createPortal } from 'react-dom'
 import { AgentRailRevealHandle } from '../AgentRailRevealHandle/AgentRailRevealHandle'
 import { AppPageHeader, type AppPage } from '../AppPageHeader/AppPageHeader'
 import { PersonalAssistantSidebar } from '../PersonalAssistantSidebar/PersonalAssistantSidebar'
+import { PhoneGlobalShell } from '../PhoneLayout/PhoneGlobalShell'
+import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
 import { Skeleton } from '../ui/skeleton'
 import {
   openAgentRail,
@@ -199,7 +201,9 @@ export function GlobalShell(props: {
   useEffect(() => {
     if (props.conversationId) openAgentRail()
   }, [props.conversationId])
+  const phone = usePhoneLayout()
 
+  if (phone) return <PhoneGlobalShell {...props} />
   return (
     <div className='flex h-screen min-h-0 overflow-hidden bg-background text-foreground'>
       {agentsRail.open ? (

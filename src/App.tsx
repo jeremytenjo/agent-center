@@ -27,6 +27,9 @@ import { NEW_FEATURE_EVENT } from './lib/newFeatureEvent'
 import { apiPost } from './utils/api'
 import { emailPageHash } from './pages/EmailPage/emailPageHash/emailPageHash'
 import { desktopBridge } from './lib/host/host'
+import { usePhoneLayout } from './lib/host/usePhoneLayout'
+import { phoneProjectSection } from './components/PhoneLayout/PhoneProjectShell'
+import { HqPanel } from './modules/hq/ui'
 
 const ProjectsPage = lazy(() =>
   import('./pages/ProjectsPage/ProjectsPage').then((module) => ({
@@ -86,6 +89,7 @@ const FeaturesListPage = lazy(() =>
 
 export function App() {
   const { route, navigate } = useHashRoute()
+  const phone = usePhoneLayout()
   const [previewTarget, setPreviewTarget] = useState<PreviewTarget | null>(null)
   const [previewRequest, setPreviewRequest] = useState(0)
   const [previewOpen, setPreviewOpen] = useState(false)
@@ -306,7 +310,8 @@ export function App() {
     route.name === 'workspace' ||
     route.name === 'feature' ||
     route.name === 'feature-history' ||
-    route.name === 'agent-settings'
+    route.name === 'agent-settings' ||
+    route.name === 'hq'
   if (
     (desktopBridge() && desktopWorkspaceRoute) ||
     (route.name === 'workspace' && route.studioScope)
@@ -371,10 +376,14 @@ export function App() {
       }
       hideHeaderActions={route.name === 'agent-settings'}
       sidebar={
-        agentsOpen ? (
-          <AgentSidebar onCreateFeature={() => setCreateFeatureOpen(true)} />
+        agentsOpen || phone ? (
+          <AgentSidebar
+            docked={phone}
+            onCreateFeature={() => setCreateFeatureOpen(true)}
+          />
         ) : null
       }
+      {...(phone ? { phone: { section: phoneProjectSection(route) } } : {})}
     >
       <NewFeatureDialog
         open={createFeatureOpen}
@@ -386,7 +395,9 @@ export function App() {
       </div>
       <div hidden={previewOpen || route.name === 'workspace' || route.name === 'home'}>
         {route.name === 'home' || route.name === 'workspace' ? null : route.name ===
-          'features' ? (
+          'hq' ? (
+          <HqPanel />
+        ) : route.name === 'features' ? (
           <FeaturesListPage
             refreshKey={refreshKey}
             onCreateFeature={() => setCreateFeatureOpen(true)}

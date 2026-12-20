@@ -343,3 +343,15 @@
   width: 8px;
   height: 8px;
 }
+
+/* Phone layout (PhoneLayout): touch basics. Inputs stay at 16px so iOS does not zoom into them. */
+html.phone-layout {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior-y: none;
+  touch-action: manipulation;
+}
+
+html.phone-layout :is(input, textarea, select, [contenteditable='true']) {
+  font-size: 16px;
+}

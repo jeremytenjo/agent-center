@@ -57,6 +57,7 @@ export type Route =
   | { name: 'home' }
   | { name: 'workspace'; studioScope?: 'active' }
   | { name: 'features' }
+  | { name: 'hq' }
   | {
       name: 'agent-settings'
       tab: 'general' | 'browser' | 'config' | 'shortcuts' | 'danger'
@@ -92,6 +93,7 @@ export function parseHash(hash: string): Route {
     }
   }
   if (segments[0] === 'projects') return { name: 'projects' }
+  if (segments[0] === 'hq') return { name: 'hq' }
   if (segments[0] === 'browser') return { name: 'browser' }
   if (segments[0] === 'email') {
     const accountId = segments[1] ? decodeURIComponent(segments[1]) : undefined
