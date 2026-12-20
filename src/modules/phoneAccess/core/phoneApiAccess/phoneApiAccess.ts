@@ -31,16 +31,27 @@ const allowedProjectPrefixes: RegExp[] = [
 ]
 
 /** Extra routes allowed on `/personal/api/*` (Personal Assistant Jobs & Email). */
-const personalAllowedPrefixes: RegExp[] = [
-  /^\/api\/jobs(\/|$)/,
-  /^\/api\/email(\/|$)/,
-]
+const personalAllowedPrefixes: RegExp[] = [/^\/api\/jobs(\/|$)/, /^\/api\/email(\/|$)/]
 
 export function isPhoneApiRequestAllowed(props: { method: string; pathname: string }): {
   allowed: boolean
 } {
   const method = props.method.toUpperCase()
   if (!allowedMethods.has(method)) return { allowed: false }
+  // Diagnostics use only named sections and actions on registered project servers.
+  if (
+    method === 'GET' &&
+    (props.pathname === '/api/debug/projects' ||
+      /^\/api\/debug\/(?:project\/[a-f0-9-]{36}\/)?(overview|project-servers|agent-processes|terminal-processes|background-jobs|network|database|logs|worktrees|app-updates)$/.test(
+        props.pathname,
+      ))
+  )
+    return { allowed: true }
+  if (
+    method === 'POST' &&
+    /^\/api\/debug\/(?:project\/[a-f0-9-]{36}\/)?action$/.test(props.pathname)
+  )
+    return { allowed: true }
   return {
     allowed: allowedProjectPrefixes.some((pattern) => pattern.test(props.pathname)),
   }

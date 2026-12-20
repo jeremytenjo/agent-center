@@ -5,6 +5,8 @@ import { join } from 'node:path'
 // A shell launched by Agent Center inherits desktop storage paths. Give the
 // test process its own profile and let explicit desktop fixtures set their roots.
 const directory = mkdtempSync(join(tmpdir(), 'agent-center-test-runtime-'))
+delete process.env.AGENT_CENTER_DEBUG_REGISTRY_DIRECTORY
+delete process.env.AGENT_CENTER_DEBUG_SERVER_ID
 delete process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT
 delete process.env.AGENT_CENTER_SETTINGS_ROOT
 delete process.env.AGENT_CENTER_PROJECT_SETTINGS_DIR

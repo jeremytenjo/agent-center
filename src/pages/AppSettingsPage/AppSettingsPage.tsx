@@ -339,7 +339,7 @@ function AppSettingsContent(props: {
             </TabsContent>
             <TabsContent value='debug' className='flex flex-col gap-6'>
               <DebugSettings
-                section={props.section ?? 'terminal-processes'}
+                section={props.section ?? 'overview'}
                 onSectionChange={props.onDebugSectionChange}
               />
             </TabsContent>

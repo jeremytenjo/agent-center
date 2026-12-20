@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { open, readFile } from 'node:fs/promises'
 import path from 'node:path'
 
 /**
@@ -35,6 +35,15 @@ export type UpdateLogger = (line: string) => void
 const logFile = (userData: string): string => path.join(userData, 'host', 'update.log')
 const runFile = (userData: string): string =>
   path.join(userData, 'host', 'update-run.json')
+const historyFile = (userData: string): string =>
+  path.join(userData, 'host', 'update-history.jsonl')
+export type HostUpdateHistoryEntry = {
+  startedAt: string
+  finishedAt: string
+  ok: boolean
+  commit?: string
+  message?: string
+}
 // Terminal colours and cursor moves from npm and vite.
 // oxlint-disable-next-line no-control-regex
 const ansi = /\u001b\[[0-9;?]*[ -/]*[@-~]/g
@@ -64,6 +73,7 @@ export function startUpdateLog(props: { userData: string; mirror?: UpdateLogger 
     props.mirror?.(clean)
   }
   let summary: HostUpdateSummary | undefined
+  let finished = false
   return {
     log,
     describe: (next) => {
@@ -75,6 +85,9 @@ export function startUpdateLog(props: { userData: string; mirror?: UpdateLogger 
       }
     },
     finish: (result) => {
+      if (finished) return
+      finished = true
+      const finishedAt = new Date().toISOString()
       log(
         result.ok ? `✓ ${result.message ?? 'Done.'}` : `✗ ${result.message ?? 'Failed.'}`,
       )
@@ -84,15 +97,67 @@ export function startUpdateLog(props: { userData: string; mirror?: UpdateLogger 
           JSON.stringify({
             startedAt,
             summary,
-            finishedAt: new Date().toISOString(),
+            finishedAt,
             ...result,
           }),
         )
+        const entry: HostUpdateHistoryEntry = {
+          startedAt,
+          finishedAt,
+          ok: result.ok,
+          ...(summary ? { commit: summary.to } : {}),
+          ...(result.message ? { message: result.message.slice(0, 1000) } : {}),
+        }
+        appendFileSync(historyFile(props.userData), `${JSON.stringify(entry)}\n`, {
+          mode: 0o600,
+        })
       } catch {
         /* As above. */
       }
     },
   }
+}
+
+/** Read only the recent tail of a potentially long-running host log. */
+async function readTail(props: { file: string; limit: number }): Promise<string> {
+  const handle = await open(props.file, 'r').catch(() => null)
+  if (!handle) return ''
+  try {
+    const { size } = await handle.stat()
+    const offset = Math.max(0, size - props.limit)
+    const buffer = Buffer.alloc(Math.min(size, props.limit))
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, offset)
+    const text = buffer.subarray(0, bytesRead).toString('utf8')
+    return offset ? text.slice(text.indexOf('\n') + 1) : text
+  } finally {
+    await handle.close()
+  }
+}
+
+export async function readUpdateHistory(props: {
+  userData: string
+}): Promise<{ entries: HostUpdateHistoryEntry[] }> {
+  const text = await readTail({
+    file: historyFile(props.userData),
+    limit: 256 * 1024,
+  }).catch(() => '')
+  const entries = text
+    .split('\n')
+    .filter(Boolean)
+    .slice(-50)
+    .flatMap((line) => {
+      try {
+        const entry = JSON.parse(line) as HostUpdateHistoryEntry
+        return typeof entry.startedAt === 'string' &&
+          typeof entry.finishedAt === 'string' &&
+          typeof entry.ok === 'boolean'
+          ? [entry]
+          : []
+      } catch {
+        return []
+      }
+    })
+  return { entries: entries.reverse() }
 }
 
 /** The latest update's log, or null when no update has run. */
@@ -104,7 +169,10 @@ export async function readUpdateLog(props: {
     .then((text) => JSON.parse(text) as Omit<HostUpdateLog, 'lines'>)
     .catch(() => null)
   if (!run?.startedAt) return null
-  const text = await readFile(logFile(props.userData), 'utf8').catch(() => '')
+  const text = await readTail({
+    file: logFile(props.userData),
+    limit: 1024 * 1024,
+  }).catch(() => '')
   const lines = text.split('\n').filter(Boolean)
   return { ...run, lines: lines.slice(-(props.maxLines ?? 400)) }
 }

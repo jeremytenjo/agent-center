@@ -177,7 +177,7 @@ export function ProjectRightSidebar() {
   const [paTab, setPaTab] = useState<'chat' | 'jobs'>('chat')
   const [paConversationId, setPaConversationId] = useState<string | undefined>(undefined)
   const [settingsTab, setSettingsTab] = useState<AppSettingsTab>('ai-providers')
-  const [debugSection, setDebugSection] = useState<DebugSection>('terminal-processes')
+  const [debugSection, setDebugSection] = useState<DebugSection>('overview')
   const [contentStudioSection, setContentStudioSection] =
     useState<ContentStudioSection>('social-accounts')
   const [agentTypeId, setAgentTypeId] = useState<string | null>(null)

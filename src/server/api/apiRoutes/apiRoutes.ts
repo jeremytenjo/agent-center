@@ -1,4 +1,5 @@
 import type { Route } from '../routeContext/routeContext'
+import { debugRoutes } from '../routes/debugRoutes/debugRoutes'
 import { systemRoutes } from '../routes/systemRoutes/systemRoutes'
 import { featureRoutes } from '../routes/featureRoutes/featureRoutes'
 import { providerAccountRoutes } from '../routes/providerAccountRoutes/providerAccountRoutes'
@@ -26,6 +27,7 @@ import { featurePlanRoutes } from '../routes/featurePlanRoutes/featurePlanRoutes
  */
 export const apiRoutes: Route[] = [
   ...systemRoutes,
+  ...debugRoutes,
   ...featureRoutes,
   ...providerAccountRoutes,
   ...agentModelRoutes,

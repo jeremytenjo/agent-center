@@ -7,6 +7,7 @@ import test from 'node:test'
 
 import {
   readUpdateLog,
+  readUpdateHistory,
   runLogged,
   startUpdateLog,
 } from '../desktop/hostUpdateLog/hostUpdateLog'
@@ -43,6 +44,13 @@ test('an update log keeps clean lines and its result, and a new run starts it ov
     assert.deepEqual((await readUpdateLog({ userData, maxLines: 1 }))?.lines, [
       'Checking out abc1234',
     ])
+    second.finish({ ok: true })
+    const { entries } = await readUpdateHistory({ userData })
+    assert.deepEqual(
+      entries.map((entry) => entry.ok),
+      [true, false],
+    )
+    assert.equal(entries[1]?.message, 'npm ci failed')
   } finally {
     await rm(userData, { recursive: true, force: true })
   }

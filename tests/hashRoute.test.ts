@@ -50,7 +50,7 @@ test('the projects screen opens the Agent Center settings', () => {
   assert.deepEqual(parseHash('#/settings'), { name: 'app-settings', tab: 'ai-providers' })
 })
 
-test('the debug settings tab keeps its terminal processes section', () => {
+test('the debug settings tab opens and preserves each diagnostic section', () => {
   assert.deepEqual(parseHash('#/browser'), { name: 'browser' })
   assert.deepEqual(parseHash('#/email'), { name: 'email' })
   assert.deepEqual(parseHash('#/email/work-gmail'), {
@@ -70,12 +70,22 @@ test('the debug settings tab keeps its terminal processes section', () => {
   assert.deepEqual(parseHash('#/settings/debug'), {
     name: 'app-settings',
     tab: 'debug',
-    section: 'terminal-processes',
+    section: 'overview',
   })
   assert.deepEqual(parseHash('#/settings/debug/terminal-processes'), {
     name: 'app-settings',
     tab: 'debug',
     section: 'terminal-processes',
+  })
+  assert.deepEqual(parseHash('#/settings/debug/logs'), {
+    name: 'app-settings',
+    tab: 'debug',
+    section: 'logs',
+  })
+  assert.deepEqual(parseHash('#/settings/debug/missing'), {
+    name: 'app-settings',
+    tab: 'debug',
+    section: 'overview',
   })
 })
 

@@ -1,9 +1,10 @@
 import type { ChildProcess } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
 import path from 'node:path'
 
+import { registerDebugServer } from '../../src/core/runtime/debugServerRegistry/debugServerRegistry'
 import { prepareProjectSettings } from '../projects/projectSettings'
 import { spawnProjectServer } from '../spawnProjectServer/spawnProjectServer'
 
@@ -43,6 +44,12 @@ export async function startProjectServer(props: {
   }).root
   const hostToken = randomBytes(32).toString('hex')
   const port = await freePort()
+  const debugId = randomUUID()
+  const debugDirectory = path.join(
+    props.userData,
+    'debug-servers',
+    process.env.AGENT_CENTER_BUILD === 'dev' ? 'dev' : 'everyday',
+  )
   const renderer = path.join('desktop', '.build', 'renderer')
   const prebuilt =
     process.env.AGENT_CENTER_SOURCE !== '1' &&
@@ -55,6 +62,8 @@ export async function startProjectServer(props: {
     renderer,
     hostToken,
     env: {
+      AGENT_CENTER_DEBUG_SERVER_ID: debugId,
+      AGENT_CENTER_DEBUG_REGISTRY_DIRECTORY: debugDirectory,
       AGENT_CENTER_SETTINGS_ROOT: settingsRoot,
       AGENT_CENTER_GLOBAL_SETTINGS_ROOT: props.globalSettingsRoot,
       AGENT_CENTER_PROJECT_SETTINGS_DIR: path.join(props.userData, 'project-settings'),
@@ -63,6 +72,30 @@ export async function startProjectServer(props: {
       ...props.env,
     },
   })
+  if (server.pid) {
+    try {
+      const { unregister } = registerDebugServer({
+        directory: debugDirectory,
+        server: {
+          id: debugId,
+          root: props.directory,
+          pid: server.pid,
+          port,
+          startedAt: new Date().toISOString(),
+          isHome: props.isHome,
+        },
+      })
+      server.once('exit', () => {
+        try {
+          unregister()
+        } catch {
+          /* The process is gone even if the inventory cannot be updated. */
+        }
+      })
+    } catch {
+      /* Diagnostics must not prevent a project server from starting. */
+    }
+  }
   const url = `http://127.0.0.1:${port}`
   const readiness = prebuilt ? '/.agent-center/renderer-ready' : '/api/health'
   const ready = (async (): Promise<boolean> => {
