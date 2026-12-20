@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readdir, readFile } from 'node:fs/promises'
@@ -217,7 +218,15 @@ export default defineConfig(async ({ mode, isPreview }) => {
       : await projectPlugins({ mode }).then(({ api, terminal }) =>
           isPreview ? [api, terminal] : [react(), tailwindcss(), api, terminal],
         )
+  // Each desktop project has its own Vite process. Sharing optimizer output
+  // lets one process replace React chunks still used by another process.
+  const projectCacheKey = createHash('sha256')
+    .update(resolve(process.env.AC_ROOT ?? integrationDirectory))
+    .digest('hex')
+    .slice(0, 16)
   return {
+    cacheDir: resolve(integrationDirectory, 'node_modules/.vite', projectCacheKey),
+    optimizeDeps: { include: ['swr', 'swr/infinite', 'swr/subscription'] },
     plugins,
     server: {
       ...(process.env.AGENT_CENTER_SOURCE === '1' &&
