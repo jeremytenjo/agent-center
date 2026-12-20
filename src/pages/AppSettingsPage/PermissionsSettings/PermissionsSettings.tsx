@@ -12,6 +12,7 @@ import {
 } from '../../../components/ui/empty'
 import { Skeleton } from '../../../components/ui/skeleton'
 import { Section } from '../../../components/ui/Ui'
+import { desktopBridge } from '../../../lib/host/host'
 
 type Permission = 'screen' | 'accessibility'
 
@@ -38,7 +39,7 @@ const granted = (props: { status: SystemPermissionStatus; id: Permission }): boo
  * servers it starts inherit it, so they can see and operate the screen.
  */
 export function PermissionsSettings() {
-  const desktop = window.agentCenterDesktop
+  const desktop = desktopBridge()
   const [status, setStatus] = useState<SystemPermissionStatus | null>(null)
   const [requesting, setRequesting] = useState<Permission | null>(null)
   const [requested, setRequested] = useState<Set<Permission>>(new Set())

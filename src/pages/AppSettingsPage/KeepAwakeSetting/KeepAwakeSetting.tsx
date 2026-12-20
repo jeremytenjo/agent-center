@@ -11,6 +11,7 @@ import {
   type KeepAwakeStatus,
   type KeepAwakeValidation,
 } from '../../../schemas/keepAwake.schema'
+import { desktopBridge } from '../../../lib/host/host'
 
 type Action = 'enabling' | 'disabling' | 'validating'
 
@@ -21,7 +22,7 @@ type Action = 'enabling' | 'disabling' | 'validating'
  * Validate runs the same check on demand.
  */
 export function KeepAwakeSetting() {
-  const bridge = window.agentCenterDesktop
+  const bridge = desktopBridge()
   const [status, setStatus] = useState<KeepAwakeStatus | null>(null)
   const [busy, setBusy] = useState<Action | null>(null)
   const [result, setResult] = useState<{

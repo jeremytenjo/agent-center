@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { projectStorageKey } from '../../lib/projectStorage/projectStorage'
+import { desktopBridge } from '../../lib/host/host'
 
 const storageKey = 'ac:hidden-panels'
 const changeEvent = 'ac:hidden-panels-change'
@@ -28,7 +29,7 @@ function browserKey(): string {
 
 export function readHiddenPanels(): string[] {
   if (typeof window === 'undefined') return empty
-  const bridge = window.agentCenterDesktop
+  const bridge = desktopBridge()
   if (bridge?.savedHiddenPanels) {
     if (desktopValue === undefined) {
       try {
@@ -56,7 +57,7 @@ export function readHiddenPanels(): string[] {
  */
 export function setHiddenPanels(hiddenPanels: string[]): void {
   if (typeof window === 'undefined') return
-  const bridge = window.agentCenterDesktop
+  const bridge = desktopBridge()
   if (bridge?.saveHiddenPanels) {
     desktopValue = hiddenPanels
     void bridge.saveHiddenPanels(hiddenPanels).catch(() => undefined)

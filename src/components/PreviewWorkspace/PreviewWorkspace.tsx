@@ -16,6 +16,7 @@ import { Button } from '../ui/button'
 import { ProcessLogsCard } from '../ProcessLogsCard/ProcessLogsCard'
 import { visibleOutputLines } from '../../lib/previewTerminalOutput/previewTerminalOutput'
 import { Input } from '../ui/input'
+import { desktopBridge } from '../../lib/host/host'
 
 export type PreviewTarget = {
   kind: 'feature' | 'conversation'
@@ -130,7 +131,7 @@ export function PreviewPanel(
         ) : null}
       </form>
       {status.state === 'running' ? (
-        window.agentCenterDesktop ? (
+        desktopBridge() ? (
           <NativePreview key={url + ':' + version} id={props.api.id} url={url} />
         ) : (
           <iframe
@@ -220,14 +221,14 @@ export function PreviewWorkspace(props: {
             api.current = event.api
             void (async () => {
               try {
-                const saved = await window.agentCenterDesktop?.loadLayout()
+                const saved = await desktopBridge()?.loadLayout()
                 if (saved)
                   event.api.fromJSON(saved as Parameters<DockviewApi['fromJSON']>[0])
               } catch {
                 /* Ignore an invalid saved layout. */
               }
               event.api.onDidLayoutChange(() => {
-                void window.agentCenterDesktop
+                void desktopBridge()
                   ?.saveLayout(event.api.toJSON())
                   .catch(() => undefined)
               })

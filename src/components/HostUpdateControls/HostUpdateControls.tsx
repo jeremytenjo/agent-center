@@ -22,6 +22,7 @@ import {
 } from '../ui/dropdown-menu'
 import type { HostView } from '../PreviewWorkspace/NativePreview'
 import { useHostView } from '../../hooks/useHostView/useHostView'
+import { desktopBridge } from '../../lib/host/host'
 
 type Pending = 'update' | 'rollback'
 export type HostUpdateSummary =
@@ -133,10 +134,10 @@ export function HostUpdateControls() {
     try {
       // An update is prepared in the background; a rollback restarts the host.
       if (action === 'update') {
-        await window.agentCenterDesktop?.updateHost?.()
+        await desktopBridge()?.updateHost?.()
         setPending(null)
         void mutate()
-      } else await window.agentCenterDesktop?.rollbackHost?.()
+      } else await desktopBridge()?.rollbackHost?.()
     } catch (caught) {
       setError(
         caught instanceof Error

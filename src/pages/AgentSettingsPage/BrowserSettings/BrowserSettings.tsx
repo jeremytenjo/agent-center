@@ -53,6 +53,7 @@ import {
   subscribeBrowserProfiles,
   type BrowserProfileItem,
 } from '../../../lib/browserProfiles/browserProfiles'
+import { desktopBridge } from '../../../lib/host/host'
 
 export function BrowserSettings() {
   const state = useSyncExternalStore(
@@ -72,7 +73,7 @@ export function BrowserSettings() {
     void loadBrowserProfiles()
   }, [])
 
-  if (!window.agentCenterDesktop?.loadBrowserProfiles) {
+  if (!desktopBridge()?.loadBrowserProfiles) {
     return (
       <Alert>
         <AlertDescription>

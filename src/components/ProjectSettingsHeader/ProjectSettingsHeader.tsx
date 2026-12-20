@@ -2,6 +2,7 @@ import useSWR from 'swr'
 import { FolderGit2Icon } from 'lucide-react'
 
 import { apiGet } from '../../utils/api'
+import { desktopBridge } from '../../lib/host/host'
 
 type WorkspacesResponse = {
   name: string
@@ -17,7 +18,7 @@ export function ProjectSettingsHeader(props: { onHome: () => void }) {
     apiGet<WorkspacesResponse>({ path }),
   )
   const { data: logo } = useSWR('desktop:project-logo', () =>
-    window.agentCenterDesktop?.projectLogo?.(),
+    desktopBridge()?.projectLogo?.(),
   )
   const favicon = logo?.favicon
   return (

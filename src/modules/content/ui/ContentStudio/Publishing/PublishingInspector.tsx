@@ -27,6 +27,7 @@ import {
   type PublicationPreview,
   type PublishingCatalog,
 } from './publishingApi'
+import { desktopBridge } from '../../../../../lib/host/host'
 
 export function PublishingInspector(props: {
   entry: StudioEntry
@@ -77,7 +78,7 @@ export function PublishingInspector(props: {
   }
   const key = JSON.stringify([props.entry.token, selection, at, zone])
   const preview = !props.disabled && prepared?.key === key ? prepared.preview : undefined
-  const native = Boolean(window.agentCenterDesktop?.confirmPublishing)
+  const native = Boolean(desktopBridge()?.confirmPublishing)
 
   async function run(props: { work: () => Promise<void> }) {
     setWorking(true)

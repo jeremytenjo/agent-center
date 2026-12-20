@@ -1,4 +1,5 @@
 import { projectStorageKey } from '../projectStorage/projectStorage'
+import { desktopBridge } from '../host/host'
 export const pendingWorkspaceBrowserUrlKey = 'agent-center-pending-browser-url'
 
 /**
@@ -15,7 +16,7 @@ export function openWorkspaceBrowser(props: { url: string }): { handled: boolean
   })
   window.dispatchEvent(event)
   if (event.defaultPrevented) return { handled: true }
-  if (!window.agentCenterDesktop || window.location.hash.startsWith('#/workspace'))
+  if (!desktopBridge() || window.location.hash.startsWith('#/workspace'))
     return { handled: false }
   try {
     window.sessionStorage.setItem(
@@ -35,7 +36,7 @@ export function openWorkspaceBrowser(props: { url: string }): { handled: boolean
  * (such as `mailto:`) so callers keep their default behavior.
  */
 export function openGlobalBrowser(props: { url: string }): { handled: boolean } {
-  if (!window.agentCenterDesktop) return { handled: false }
+  if (!desktopBridge()) return { handled: false }
   let parsed: URL
   try {
     parsed = new URL(props.url)

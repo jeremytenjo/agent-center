@@ -29,6 +29,7 @@ import { Skeleton } from '../ui/skeleton'
 import { cn } from '../../lib/utils'
 import { apiGet, apiPost } from '../../utils/api'
 import { formatNotificationBody } from './utils/formatNotificationBody/formatNotificationBody'
+import { desktopBridge } from '../../lib/host/host'
 
 export type NotificationScopeView =
   | { kind: 'global' }
@@ -127,7 +128,7 @@ const hostItems = (props: {
     : {}
 
 const desktopSource = (): NotificationSource | null => {
-  const bridge = typeof window === 'undefined' ? undefined : window.agentCenterDesktop
+  const bridge = desktopBridge()
   if (
     !bridge?.listNotifications ||
     !bridge.archiveNotifications ||

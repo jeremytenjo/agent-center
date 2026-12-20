@@ -24,6 +24,7 @@ import {
   CardTitle,
 } from '../../../components/ui/card'
 import { apiGet } from '../../../utils/api'
+import { desktopBridge } from '../../../lib/host/host'
 
 export function DangerZoneSettings() {
   const { data: workspaces } = useSWR<{
@@ -32,14 +33,14 @@ export function DangerZoneSettings() {
     apiGet<{ workspaces: { path: string; main: boolean }[] }>({ path }),
   )
   const { data: projects } = useSWR('desktop:projects', async () =>
-    window.agentCenterDesktop?.listProjects(),
+    desktopBridge()?.listProjects(),
   )
   const projectPath = workspaces?.workspaces.find((workspace) => workspace.main)?.path
   const project = projects?.projects.find((item) => item.path === projectPath)
   const [open, setOpen] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [error, setError] = useState('')
-  const desktop = Boolean(window.agentCenterDesktop)
+  const desktop = Boolean(desktopBridge())
 
   return (
     <Card className='border-destructive/40'>
@@ -104,7 +105,7 @@ export function DangerZoneSettings() {
                     event.preventDefault()
                     setRemoving(true)
                     setError('')
-                    void window.agentCenterDesktop
+                    void desktopBridge()
                       ?.removeProject()
                       .catch((failure: unknown) => {
                         setError(

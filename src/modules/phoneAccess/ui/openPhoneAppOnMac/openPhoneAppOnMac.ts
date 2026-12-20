@@ -1,4 +1,5 @@
 import { phonePairingSchema, type PhonePairing } from '../../core'
+import { desktopBridge } from '../../../../lib/host/host'
 
 /**
  * Opens the phone app in the Mac's browser with a one-time pairing link, so
@@ -8,7 +9,7 @@ import { phonePairingSchema, type PhonePairing } from '../../core'
 export async function openPhoneAppOnMac(
   props: { pairing?: PhonePairing | null } = {},
 ): Promise<{ pairing: PhonePairing }> {
-  const bridge = window.agentCenterDesktop
+  const bridge = desktopBridge()
   if (!bridge?.pairPhone)
     throw new Error('Phone access is only available in the desktop app.')
   const reusable =

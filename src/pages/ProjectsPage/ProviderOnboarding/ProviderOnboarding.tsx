@@ -18,6 +18,7 @@ import {
 import { readSetupProvider } from '../../../lib/projectSetup/projectSetup'
 import type { AgentModelSettingsView } from '../../../schemas/agentModel.schema'
 import { apiGet } from '../../../utils/api'
+import { desktopBridge } from '../../../lib/host/host'
 
 const laterKey = 'ac:provider-onboarding-later'
 
@@ -37,7 +38,7 @@ const readLater = (): boolean => {
  * Only the desktop app has Agent Center accounts.
  */
 export function ProviderOnboarding() {
-  const desktop = Boolean(window.agentCenterDesktop)
+  const desktop = Boolean(desktopBridge())
   // The Projects screen's server answers provider requests for the Agent Center accounts.
   const { data, mutate } = useSWR<AgentModelSettingsView>(
     desktop ? '/api/agent-models' : null,

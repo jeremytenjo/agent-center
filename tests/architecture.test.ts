@@ -68,6 +68,13 @@ test('only core/runtime reads or sets the feature binding', () => {
   )
 })
 
+test('only src/lib/host reads the desktop bridge, so components run on the web too', () => {
+  const offenders = sourceFiles({ prefixes: ['src'] })
+    .filter((file) => !file.startsWith('src/lib/host/'))
+    .filter((file) => /window\.agentCenterDesktop/.test(read(file)))
+  assert.deepEqual(offenders, [], 'Use desktopBridge() from src/lib/host/host.')
+})
+
 /** Repository-relative file a relative import specifier resolves to. */
 function resolveImport(props: { from: string; specifier: string }): string | null {
   const base = resolve(dirname(props.from), props.specifier)

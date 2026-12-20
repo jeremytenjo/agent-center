@@ -38,6 +38,7 @@ import { withAgentCenterParams } from '../../../lib/agentFeatureUrl'
 import { useProjectConfigFileChange } from '../../../hooks/useProjectConfigFileChange/useProjectConfigFileChange'
 import { ProjectLogoSettings } from '../ProjectLogoSettings/ProjectLogoSettings'
 import { apiGet, apiPost } from '../../../utils/api'
+import { desktopBridge } from '../../../lib/host/host'
 
 type EnvRow = { key: string; value: string }
 type AgentWorktreesChoice = 'unset' | 'on' | 'off'
@@ -238,7 +239,7 @@ export function ProjectConfigHeaderActions() {
         new CustomEvent('workspace-open-file', { detail: { path: configPath } }),
       )
     }
-    if (!window.agentCenterDesktop) {
+    if (!desktopBridge()) {
       window.location.hash = withAgentCenterParams('#/')
       requestAnimationFrame(open)
       return

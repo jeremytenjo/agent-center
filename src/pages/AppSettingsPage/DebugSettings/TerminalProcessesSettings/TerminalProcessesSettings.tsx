@@ -35,6 +35,7 @@ import type {
 import { terminalProcessesViewSchema } from '../../../../schemas/terminalProcess.schema'
 import { apiGet, apiPost } from '../../../../utils/api'
 import { formatTerminalProcessAge } from './utils/formatTerminalProcess'
+import { desktopBridge } from '../../../../lib/host/host'
 
 const processesKey = '/api/terminal/processes'
 
@@ -97,7 +98,7 @@ export function TerminalProcessesSettings() {
   // This window stays on Agent Center settings either way.
   const openProject = (root: string): void => {
     setProjectError(null)
-    void window.agentCenterDesktop
+    void desktopBridge()
       ?.openProject(root, { keepCaller: true })
       .catch((failure: unknown) => {
         setProjectError(failure instanceof Error ? failure.message : String(failure))
@@ -241,7 +242,7 @@ export function TerminalProcessesSettings() {
                       className='max-w-48 truncate text-muted-foreground'
                       title={data.project.root}
                     >
-                      {window.agentCenterDesktop ? (
+                      {desktopBridge() ? (
                         <button
                           type='button'
                           className='max-w-full truncate rounded-sm underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'

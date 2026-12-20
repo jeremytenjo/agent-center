@@ -1,5 +1,6 @@
 import { openAgentRail } from '../hooks/useAgentRailOpen/useAgentRailOpen'
 import type { NotificationItem } from '../components/NotificationPopover/NotificationPopover'
+import { desktopBridge } from './host/host'
 
 /**
  * Asks the agents rail to open a notification's agent. The desktop title bar
@@ -41,5 +42,5 @@ export function takePendingNotification(): NotificationItem | null {
 
 /** True when the desktop title bar is shown and owns the notifications bell. */
 export function titleBarOwnsNotifications(): boolean {
-  return typeof window !== 'undefined' && Boolean(window.agentCenterDesktop?.isMac)
+  return Boolean(desktopBridge()?.isMac)
 }

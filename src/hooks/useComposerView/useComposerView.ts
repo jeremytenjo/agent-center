@@ -4,6 +4,7 @@ import {
   agentSidebarWidthKey,
   clampAgentSidebarWidth,
 } from '../../pages/AgentCenterPage/utils/agentCenterFormat'
+import { desktopBridge } from '../../lib/host/host'
 
 const storageKey = 'ac:composer-view'
 const changeEvent = 'ac:composer-view-change'
@@ -18,7 +19,7 @@ function browserKey(): string {
 
 export function readComposerView(): boolean {
   if (typeof window === 'undefined') return false
-  const bridge = window.agentCenterDesktop
+  const bridge = desktopBridge()
   if (bridge?.savedComposerView) {
     if (desktopValue === undefined) {
       try {
@@ -42,7 +43,7 @@ export function readComposerView(): boolean {
  */
 export function setComposerView(enabled: boolean): void {
   if (typeof window === 'undefined') return
-  const bridge = window.agentCenterDesktop
+  const bridge = desktopBridge()
   if (bridge?.saveComposerView) {
     desktopValue = enabled
     void bridge.saveComposerView(enabled).catch(() => undefined)

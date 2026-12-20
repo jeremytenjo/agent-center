@@ -24,6 +24,7 @@ import {
   type PublishingCatalog,
   type PublishingJob,
 } from './publishingApi'
+import { desktopBridge } from '../../../../../lib/host/host'
 
 export const publishingJobStatuses: Record<PublishingJob['status'], string> = {
   ready: 'Ready',
@@ -86,7 +87,7 @@ export function PublishingJobDialog(props: {
     { refreshInterval: 4000 },
   )
   const job = jobDetail.data?.job ?? props.job
-  const native = Boolean(window.agentCenterDesktop?.confirmPublishing)
+  const native = Boolean(desktopBridge()?.confirmPublishing)
   const destination = props.catalog?.destinations.find(
     (item) => item.id === job?.destination,
   )

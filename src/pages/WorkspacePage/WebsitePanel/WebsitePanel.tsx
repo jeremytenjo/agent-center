@@ -65,6 +65,7 @@ import {
   WorkspaceIdentityContext,
   previewIdFor,
 } from '../workspaceDockContext'
+import { desktopBridge } from '../../../lib/host/host'
 
 export type WebsiteParams = {
   url: string
@@ -141,7 +142,7 @@ export function NewTabFavorites(props: { previewId: string }) {
                   title={`${entry.title} — ${entry.url}`}
                   onClick={() => {
                     setError('')
-                    void window.agentCenterDesktop
+                    void desktopBridge()
                       ?.navigatePreview(props.previewId, entry.url)
                       .catch((failure: unknown) =>
                         setError(
@@ -231,7 +232,7 @@ export function WebsiteTab(props: IDockviewPanelHeaderProps<WebsiteParams>) {
       }
       hideClose={props.params.project === true || pinned}
       onClose={() => {
-        window.agentCenterDesktop?.removePreview(
+        desktopBridge()?.removePreview(
           previewIdFor({ workspaceId, panelId: props.api.id }),
         )
         props.api.close()
@@ -402,7 +403,7 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     return () => subscription.dispose()
   }, [props.api])
   useEffect(() => {
-    const bridge = window.agentCenterDesktop
+    const bridge = desktopBridge()
     if (!bridge?.onPreviewState || props.params.project) return
     const previewId = previewIdFor({ workspaceId, panelId: props.api.id })
     return bridge.onPreviewState((next) => {
@@ -521,11 +522,8 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
         setAttempt((value) => value + 1)
         return
       }
-      if (window.agentCenterDesktop)
-        window.agentCenterDesktop.reloadPreview(
-          previewIdFor({ workspaceId, panelId: props.api.id }),
-        )
-      else if (frame.current) {
+      desktopBridge()?.reloadPreview(previewIdFor({ workspaceId, panelId: props.api.id }))
+      if (!desktopBridge() && frame.current) {
         // Reassigning the same URL reloads a cross-origin frame.
         const src = frame.current.src
         frame.current.src = src
@@ -768,7 +766,7 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   const previewId = previewIdFor({ workspaceId, panelId: props.api.id })
   return (
     <div className='flex size-full min-h-0 flex-col'>
-      {window.agentCenterDesktop ? (
+      {desktopBridge() ? (
         <WebsiteToolbar
           previewId={previewId}
           initialUrl={props.params.url}
@@ -776,10 +774,10 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
         />
       ) : null}
       <div className='flex min-h-0 flex-1'>
-        {window.agentCenterDesktop && props.params.url === 'about:blank' ? (
+        {desktopBridge() && props.params.url === 'about:blank' ? (
           <NewTabFavorites previewId={previewId} />
         ) : null}
-        {window.agentCenterDesktop ? (
+        {desktopBridge() ? (
           <div
             className={
               props.params.url === 'about:blank'

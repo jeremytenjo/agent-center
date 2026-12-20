@@ -14,6 +14,10 @@ export {
   isPhoneApiRequestAllowed,
 } from './phoneApiAccess/phoneApiAccess'
 export {
+  phoneCapabilities,
+  phoneCapabilityProbes,
+} from './phoneCapabilities/phoneCapabilities'
+export {
   isAllowedPushEndpoint,
   phonePushPayloadSchema,
   phonePushSubscriptionSchema,

@@ -12,6 +12,7 @@ import { useSetupConversationBootstrap } from '../../hooks/useSetupConversationB
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import { useWorkspaces } from '../../lib/workspaceServers'
 import { cn } from '../../lib/utils'
+import { desktopBridge } from '../../lib/host/host'
 
 const SetupConversation = createContext<string | null>(null)
 
@@ -37,7 +38,7 @@ export function ProjectShell(props: {
   useEffect(() => {
     // The window narrows to the rail's width, so the rail fills it. Leaving the
     // view restores the window's previous frame.
-    const bridge = window.agentCenterDesktop
+    const bridge = desktopBridge()
     void bridge
       ?.setComposerView?.(
         composerView.enabled

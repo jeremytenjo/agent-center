@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
+import { desktopBridge } from '../../lib/host/host'
 
 /**
  * In the Projects window, opens the Personal Assistant conversation that a
@@ -9,7 +10,7 @@ import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
  */
 export function usePendingPersonalAssistant(): void {
   useEffect(() => {
-    const bridge = window.agentCenterDesktop
+    const bridge = desktopBridge()
     const take = (): void => {
       void bridge
         ?.takePendingPersonalAssistant?.()

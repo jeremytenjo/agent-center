@@ -13,6 +13,7 @@ import {
   type PhonePairing,
 } from '../../core'
 import { openPhoneAppOnMac } from '../openPhoneAppOnMac/openPhoneAppOnMac'
+import { desktopBridge } from '../../../../lib/host/host'
 
 const messageOf = (reason: unknown): string =>
   reason instanceof Error
@@ -27,7 +28,7 @@ const dateLabel = (iso: string): string =>
  * with a QR code, and lists the paired phones so one can be removed.
  */
 export function PhoneAccessSettings() {
-  const bridge = window.agentCenterDesktop
+  const bridge = desktopBridge()
   const [status, setStatus] = useState<PhoneAccessStatus | null>(null)
   const [pairing, setPairing] = useState<PhonePairing | null>(null)
   const [copied, setCopied] = useState(false)

@@ -51,13 +51,14 @@ import { isSearchSuggestionQuery } from '../../lib/addressSuggestions'
 import { apiGet } from '../../utils/api'
 import { SiteFavicon } from './SiteFavicon/SiteFavicon'
 import { browserAddress } from './utils/websiteAddress'
+import { desktopBridge } from '../../lib/host/host'
 
 export function WebsiteToolbar(props: {
   previewId: string
   initialUrl: string
   mainFavoriteUrl?: string
 }) {
-  const bridge = window.agentCenterDesktop
+  const bridge = desktopBridge()
   const [state, setState] = useState<PreviewState>({
     id: props.previewId,
     url: props.initialUrl,
@@ -247,11 +248,8 @@ export function WebsiteToolbar(props: {
   }
 
   const runFind = (forward: boolean, findNext: boolean): void => {
-    if (!findText) {
-      bridge?.stopFindPreview?.(props.previewId)
-      return
-    }
-    bridge?.findPreview?.(props.previewId, findText, forward, findNext)
+    if (findText) bridge?.findPreview?.(props.previewId, findText, forward, findNext)
+    else bridge?.stopFindPreview?.(props.previewId)
   }
 
   const closeFind = (): void => {

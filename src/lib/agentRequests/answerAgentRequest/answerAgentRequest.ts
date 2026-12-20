@@ -1,4 +1,5 @@
 import { apiPost } from '../../../utils/api'
+import { desktopBridge } from '../../host/host'
 
 export type ApprovalDecision = 'accept' | 'acceptForSession' | 'decline'
 
@@ -15,7 +16,7 @@ type AgentRequestAnswer =
  * Outside the desktop app the answer is posted directly.
  */
 export async function answerAgentRequest(props: AgentRequestAnswer): Promise<void> {
-  const desktop = window.agentCenterDesktop?.controlInitiative
+  const desktop = desktopBridge()?.controlInitiative
   if (desktop) {
     const result = (await desktop(
       props.kind === 'approval'

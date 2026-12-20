@@ -11,6 +11,7 @@ import { EMAIL_NOTIFICATION_SOURCE } from '../../../src/modules/email/core'
 import {
   isPersonalPhoneApiRequestAllowed,
   isPhoneApiRequestAllowed,
+  phoneCapabilities,
   phonePushSubscriptionSchema,
   pushRoute,
 } from '../../../src/modules/phoneAccess/core'
@@ -384,6 +385,9 @@ export function createPhoneGateway(props: {
       }
       return sendJson(response, 200, { ok: true })
     }
+
+    if (url.pathname === '/gateway/capabilities' && method === 'GET')
+      return sendJson(response, 200, phoneCapabilities())
 
     if (url.pathname === '/gateway/projects' && method === 'GET')
       return sendJson(response, 200, {

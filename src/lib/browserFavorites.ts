@@ -1,5 +1,6 @@
 import { projectStorageKey } from './projectStorage/projectStorage'
 import { normalizeBrowserHistoryEntry, type BrowserHistoryEntry } from './browserHistory'
+import { desktopBridge } from './host/host'
 
 const cacheKey = (): string =>
   projectStorageKey({ key: 'agent-center.browser-favorites' })
@@ -47,7 +48,7 @@ export function getBrowserFavoritesSnapshot(): BrowserHistoryEntry[] {
 export function loadBrowserFavorites(): Promise<void> {
   initialize()
   if (loading) return loading
-  const bridge = window.agentCenterDesktop
+  const bridge = desktopBridge()
   if (!bridge?.loadBrowserFavorites) return Promise.resolve()
   loading = bridge
     .loadBrowserFavorites()
@@ -69,7 +70,7 @@ export async function setBrowserFavorite(props: {
   const entry = normalizeBrowserHistoryEntry(props.entry)
   if (!entry) return
   await loadBrowserFavorites()
-  const bridge = window.agentCenterDesktop
+  const bridge = desktopBridge()
   if (bridge?.setBrowserFavorite) {
     const result = await bridge.setBrowserFavorite(entry, props.favorite)
     publish({

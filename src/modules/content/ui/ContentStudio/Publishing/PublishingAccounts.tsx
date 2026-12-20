@@ -22,6 +22,7 @@ import { PortfolioSettings } from '../../SocialAccounts/PortfolioSettings'
 import { SocialAccountsSettings } from '../../SocialAccounts/SocialAccountsSettings'
 import { StudioError, StudioSelect, StudioText } from '../StudioControls'
 import { confirmPublishing, publishingApi, type PublishingCatalog } from './publishingApi'
+import { desktopBridge } from '../../../../../lib/host/host'
 
 /** Connect, check and disconnect the publishing accounts this project can use. */
 export function PublishingAccounts(props: { active: boolean; projectId?: string }) {
@@ -39,7 +40,7 @@ export function PublishingAccounts(props: { active: boolean; projectId?: string 
     props.active && projectId ? ['publishing-accounts', projectId] : null,
     () => publishingApi({ body: { operation: 'catalog', projectId } }),
   )
-  const native = Boolean(window.agentCenterDesktop?.confirmPublishing)
+  const native = Boolean(desktopBridge()?.confirmPublishing)
   const label = (id: string) =>
     catalog.data?.destinations.find((item) => item.id === id)?.label ?? id
   const accountDestination = catalog.data?.destinations.find(
@@ -68,7 +69,7 @@ export function PublishingAccounts(props: { active: boolean; projectId?: string 
   }
 
   async function connectOAuth() {
-    const connect = window.agentCenterDesktop?.connectPublishingOAuth
+    const connect = desktopBridge()?.connectPublishingOAuth
     if (!connect) return
     setWorking(true)
     setFailure(undefined)
@@ -253,7 +254,7 @@ export function PublishingAccounts(props: { active: boolean; projectId?: string 
               >
                 Connect account
               </Button>
-              {accountDestination?.oauth && window.agentCenterDesktop?.isMac && (
+              {accountDestination?.oauth && desktopBridge()?.isMac && (
                 <FieldGroup className='gap-2 border-t pt-3'>
                   <StudioText
                     label='OAuth public client ID'
@@ -280,7 +281,7 @@ export function PublishingAccounts(props: { active: boolean; projectId?: string 
                       working ||
                       !projectId ||
                       !clientId.trim() ||
-                      !window.agentCenterDesktop.connectPublishingOAuth
+                      !desktopBridge()?.connectPublishingOAuth
                     }
                     onClick={() => void connectOAuth()}
                   >

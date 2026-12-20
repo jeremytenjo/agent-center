@@ -1,3 +1,5 @@
+import { desktopBridge } from '../host/host'
+
 export const DEFAULT_BROWSER_PROFILE_ID = 'default'
 export const ISOLATED_BROWSER_PROFILE_ID = 'isolated'
 
@@ -66,7 +68,7 @@ function publish(props: {
 
 function ensureBridgeSubscription(): void {
   if (subscribedBridge || typeof window === 'undefined') return
-  const bridge = window.agentCenterDesktop
+  const bridge = desktopBridge()
   if (!bridge?.onBrowserProfilesChanged) return
   subscribedBridge = true
   bridge.onBrowserProfilesChanged((raw) => {
@@ -94,7 +96,7 @@ export function getBrowserProfilesSnapshot(): BrowserProfilesState {
 export function loadBrowserProfiles(): Promise<void> {
   ensureBridgeSubscription()
   if (loading) return loading
-  const bridge = window.agentCenterDesktop
+  const bridge = desktopBridge()
   if (!bridge?.loadBrowserProfiles) return Promise.resolve()
   loading = bridge
     .loadBrowserProfiles()
@@ -114,7 +116,7 @@ export function loadBrowserProfiles(): Promise<void> {
 }
 
 export async function selectBrowserProfile(props: { profileId: string }): Promise<void> {
-  const bridge = window.agentCenterDesktop
+  const bridge = desktopBridge()
   if (!bridge?.selectBrowserProfile) return
   const raw = await bridge.selectBrowserProfile(props.profileId)
   const normalized = normalizeSnapshot(raw)
@@ -130,7 +132,7 @@ export async function createBrowserProfile(props: {
   name: string
   select?: boolean
 }): Promise<void> {
-  const bridge = window.agentCenterDesktop
+  const bridge = desktopBridge()
   if (!bridge?.createBrowserProfile) return
   const result = await bridge.createBrowserProfile(props.name, props.select ?? true)
   const normalized = normalizeSnapshot(result?.snapshot)
@@ -143,7 +145,7 @@ export async function createBrowserProfile(props: {
 }
 
 export async function deleteBrowserProfile(props: { profileId: string }): Promise<void> {
-  const bridge = window.agentCenterDesktop
+  const bridge = desktopBridge()
   if (!bridge?.deleteBrowserProfile) return
   const raw = await bridge.deleteBrowserProfile(props.profileId)
   const normalized = normalizeSnapshot(raw)

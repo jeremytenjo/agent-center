@@ -8,6 +8,7 @@ import { Button } from '../ui/button'
 import { Field, FieldLabel } from '../ui/field'
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group'
 import { Textarea } from '../ui/textarea'
+import { desktopBridge } from '../../lib/host/host'
 
 /**
  * A question the Manager escalated to the person, shown in the Manager
@@ -31,9 +32,7 @@ export function ClarificationDecisionCard(props: {
   const headingId = `${clarification.id}-decision-heading`
   const questionId = `${clarification.id}-decision-question`
   const control =
-    typeof window === 'undefined'
-      ? undefined
-      : window.agentCenterDesktop?.controlInitiative
+    typeof window === 'undefined' ? undefined : desktopBridge()?.controlInitiative
   const alternatives = escalation?.alternatives ?? []
 
   const submit = async () => {

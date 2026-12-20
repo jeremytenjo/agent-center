@@ -22,6 +22,7 @@ import {
   useProviderSource,
 } from './ProviderSourceSettings/ProviderSourceSettings'
 import { ProjectSetupBanner } from '../../components/ProjectSetup/ProjectSetupBanner'
+import { desktopBridge } from '../../lib/host/host'
 
 export type AgentSettingsTab = 'general' | 'browser' | 'config' | 'shortcuts' | 'danger'
 
@@ -50,7 +51,7 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
         title={<h1>Project settings</h1>}
         actions={
           <>
-            {window.agentCenterDesktop ? null : (
+            {desktopBridge() ? null : (
               <Button variant='outline' size='sm' asChild>
                 <a href='#/'>
                   <ArrowLeftIcon data-icon='inline-start' />
@@ -94,7 +95,7 @@ export function AgentSettingsPage(props: { tab: AgentSettingsTab }) {
               </>
             )}
           </p>
-          {window.agentCenterDesktop ? null : <ProjectSetupBanner />}
+          {desktopBridge() ? null : <ProjectSetupBanner />}
           <TabsContent value='general' className='flex flex-col gap-6'>
             <ProviderSourceSettings />
             {/* Remount when the account source changes so the providers reload. */}

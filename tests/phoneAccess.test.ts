@@ -11,6 +11,7 @@ import { createPhoneGateway } from '../desktop/phoneGateway/createPhoneGateway/c
 import {
   isPersonalPhoneApiRequestAllowed,
   isPhoneApiRequestAllowed,
+  phoneCapabilities,
 } from '../src/modules/phoneAccess/core'
 import {
   createPhoneDevices,
@@ -363,6 +364,27 @@ test('the gateway refuses everything but the app shell until the phone pairs', a
       paired: false,
     })
     assert.equal(gateway.seen.length, 0)
+  } finally {
+    await gateway.close()
+  }
+})
+
+test('the gateway reports capabilities only to a paired phone', async () => {
+  const gateway = await startGateway()
+  try {
+    assert.equal((await fetch(`${gateway.base}/gateway/capabilities`)).status, 401)
+    const paired = await fetch(`${gateway.base}/gateway/pair`, {
+      method: 'POST',
+      headers: sameOrigin,
+      body: JSON.stringify({ code: gateway.issue(), name: 'iPhone' }),
+    })
+    const cookie = (paired.headers.get('set-cookie') ?? '').split(';')[0]!
+    const response = await fetch(`${gateway.base}/gateway/capabilities`, {
+      headers: { cookie },
+    })
+    assert.equal(response.status, 200)
+    assert.deepEqual(await response.json(), phoneCapabilities())
+    assert.equal(gateway.seen.length, 0, 'answered by the gateway, not a project server')
   } finally {
     await gateway.close()
   }

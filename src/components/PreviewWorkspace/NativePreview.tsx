@@ -19,6 +19,7 @@ import type {
   ProjectStartup,
   WorkspaceStartupSnapshot,
 } from '../../lib/projectStartup/projectStartup'
+import { desktopBridge } from '../../lib/host/host'
 
 type HostSnapshotView = { commit: string; path: string; createdAt: string }
 /** Agent Center Preview runs live from the checkout; Agent Center runs from a snapshot of main. */
@@ -425,7 +426,7 @@ export function NativePreview(props: {
     captureGeneration.current += 1
     overlayOpen.current = false
     setPoster('')
-    const bridge = window.agentCenterDesktop
+    const bridge = desktopBridge()
     if (!bridge) return
     // Layout changes anywhere in the app re-run `update`; only send the main
     // process what actually changed.

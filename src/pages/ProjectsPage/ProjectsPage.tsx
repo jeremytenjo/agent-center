@@ -15,6 +15,7 @@ import type { ProjectInitProgress as InitProgress } from '../../lib/projectIniti
 import { CreateProjectDialog } from './CreateProjectDialog/CreateProjectDialog'
 import { ProviderOnboarding } from './ProviderOnboarding/ProviderOnboarding'
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
+import { desktopBridge } from '../../lib/host/host'
 
 type Project = {
   name: string
@@ -32,14 +33,14 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
     mutate,
   } = useSWR<{ projects: Project[] }>(
     'desktop:projects',
-    async () => (await window.agentCenterDesktop?.listProjects()) ?? { projects: [] },
+    async () => (await desktopBridge()?.listProjects()) ?? { projects: [] },
   )
   const { data: current } = useSWR<{ root: string }>('/api/health', (path: string) =>
     apiGet<{ root: string }>({ path }),
   )
   const { data: logos, mutate: refreshLogos } = useSWR(
     data ? 'desktop:project-logos' : null,
-    () => window.agentCenterDesktop?.listProjects({ logos: true }),
+    () => desktopBridge()?.listProjects({ logos: true }),
   )
   const projects = (data?.projects ?? []).map((project) => ({
     ...project,
@@ -55,16 +56,14 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
   } | null>(null)
   useEffect(
     () =>
-      window.agentCenterDesktop?.onProjectInitProgress?.((progress) =>
-        setInitProgress(progress),
-      ),
+      desktopBridge()?.onProjectInitProgress?.((progress) => setInitProgress(progress)),
     [],
   )
   // The Project Wheel's Add project and Add existing project buttons open
   // this page and start the matching flow.
   const addExistingRef = useRef<() => void>(() => undefined)
   useEffect(() => {
-    const bridge = window.agentCenterDesktop
+    const bridge = desktopBridge()
     const take = (): void =>
       void bridge
         ?.takeNewProjectRequest?.()
@@ -101,7 +100,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
     setError(null)
     setInitProgress(null)
     try {
-      const desktop = window.agentCenterDesktop
+      const desktop = desktopBridge()
       const result = initGit
         ? await desktop?.initGitAndOpenProject?.()
         : await desktop?.chooseProject()
@@ -119,14 +118,15 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
     // In the desktop app every project has its own window; the main process
     // focuses it when it is already open. Without it, this page belongs to
     // the open project.
-    if (!window.agentCenterDesktop) {
+    const bridge = desktopBridge()
+    if (!bridge) {
       if (path === current?.root) props.onCurrentProject()
       return
     }
     setBusy(true)
     setError(null)
     try {
-      await window.agentCenterDesktop.openProject(path)
+      await bridge.openProject(path)
       setCreatedProject((current) => (current?.path === path ? null : current))
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))
@@ -138,7 +138,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
     setBusy(true)
     setError(null)
     try {
-      await window.agentCenterDesktop?.setProjectPinned(project.path, !project.pinned)
+      await desktopBridge()?.setProjectPinned(project.path, !project.pinned)
       await mutate()
       void refreshLogos()
     } catch (failure) {
@@ -155,10 +155,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
           <FolderOpenIcon data-icon='inline-start' />
           Add existing project
         </Button>
-        <Button
-          onClick={() => setCreateOpen(true)}
-          disabled={busy || !window.agentCenterDesktop}
-        >
+        <Button onClick={() => setCreateOpen(true)} disabled={busy || !desktopBridge()}>
           <PlusIcon data-icon='inline-start' />
           Create project
         </Button>

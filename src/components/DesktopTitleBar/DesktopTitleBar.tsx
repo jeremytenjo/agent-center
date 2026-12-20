@@ -47,6 +47,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from '../ui/dropdown-menu'
+import { desktopBridge } from '../../lib/host/host'
 
 function BreadcrumbMenu(props: {
   label: string
@@ -163,7 +164,7 @@ export function DesktopTitleBar() {
   useEffect(() => {
     // The host hands over notifications opened from the bell or from macOS,
     // including one whose project was still loading.
-    const bridge = window.agentCenterDesktop
+    const bridge = desktopBridge()
     void bridge
       ?.takePendingNotification?.()
       .then((notification) => {
@@ -187,9 +188,9 @@ export function DesktopTitleBar() {
         })
       if (action === 'open-app-settings')
         window.location.hash = withAgentCenterParams('#/settings/ai-providers')
-      if (action === 'reload') window.agentCenterDesktop?.reloadHost?.()
+      if (action === 'reload') desktopBridge()?.reloadHost?.()
     }
-    const offDesktop = window.agentCenterDesktop?.onTitleBarMenuAction?.(handleAction)
+    const offDesktop = desktopBridge()?.onTitleBarMenuAction?.(handleAction)
     const { unsubscribe: offBridge } = subscribeTitleBarMenuAction({
       onAction: handleAction,
     })
@@ -201,7 +202,7 @@ export function DesktopTitleBar() {
   const { data, error: loadError } = useWorkspaces()
   const { data: projects, error: projectsError } = useSWR(
     'desktop:projects',
-    async () => (await window.agentCenterDesktop?.listProjects()) ?? { projects: [] },
+    async () => (await desktopBridge()?.listProjects()) ?? { projects: [] },
   )
   const startup = getProjectStartup()
   const projectName = data?.name ?? startup?.projectName
@@ -209,7 +210,7 @@ export function DesktopTitleBar() {
     data?.workspaces.find((workspace) => workspace.main)?.path ?? startup?.projectPath
   const { data: logo } = useSWR(
     !outsideProject && data ? 'desktop:project-logo' : null,
-    () => window.agentCenterDesktop?.projectLogo?.(),
+    () => desktopBridge()?.projectLogo?.(),
   )
   const otherProjects = (projects?.projects ?? []).filter(
     (project) => project.path !== currentPath,
@@ -243,7 +244,7 @@ export function DesktopTitleBar() {
           disabled={!project.available}
           onSelect={() => {
             setProjectError('')
-            void window.agentCenterDesktop
+            void desktopBridge()
               ?.openProject(project.path)
               .catch((error: unknown) => {
                 setProjectError(error instanceof Error ? error.message : String(error))
@@ -362,8 +363,8 @@ export function DesktopTitleBar() {
   }
   if (route.name === 'app-settings') items.push({ label: 'Settings' })
 
-  const phoneQr = Boolean(currentPath && window.agentCenterDesktop?.phoneAccessStatus)
-  const phoneApp = Boolean(window.agentCenterDesktop?.pairPhone)
+  const phoneQr = Boolean(currentPath && desktopBridge()?.phoneAccessStatus)
+  const phoneApp = Boolean(desktopBridge()?.pairPhone)
   const titleBarMenuState: TitleBarMenuState = {
     pinned,
     phoneApp,
@@ -384,17 +385,18 @@ export function DesktopTitleBar() {
   useEffect(() => () => setTitleBarMenuState({ state: null }), [])
 
   useEffect(() => {
-    void window.agentCenterDesktop
+    void desktopBridge()
       ?.isAlwaysOnTop()
       .then(setPinned)
       .catch(() => undefined)
   }, [])
 
   const toggle = async (): Promise<void> => {
-    if (!window.agentCenterDesktop || pending) return
+    const bridge = desktopBridge()
+    if (!bridge || pending) return
     setPending(true)
     try {
-      setPinned(await window.agentCenterDesktop.toggleAlwaysOnTop())
+      setPinned(await bridge.toggleAlwaysOnTop())
     } finally {
       setPending(false)
     }
@@ -498,7 +500,7 @@ export function DesktopTitleBar() {
           scope={{ kind: 'global' }}
           source='desktop'
           onOpen={(notification) =>
-            void window.agentCenterDesktop?.openNotification?.(notification)
+            void desktopBridge()?.openNotification?.(notification)
           }
           placement='titlebar'
         />
@@ -538,7 +540,7 @@ export function DesktopTitleBar() {
           className='[app-region:no-drag]'
           aria-label='More actions'
           title='More actions'
-          onClick={() => window.agentCenterDesktop?.showTitleBarMenu?.(titleBarMenuState)}
+          onClick={() => desktopBridge()?.showTitleBarMenu?.(titleBarMenuState)}
         >
           <EllipsisIcon className='size-4' />
         </Button>

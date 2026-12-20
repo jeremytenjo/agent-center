@@ -12,13 +12,14 @@ import {
   type ProjectWheelSettings as Settings,
   type ProjectWheelStatus,
 } from '../../core'
+import { desktopBridge } from '../../../../lib/host/host'
 
 /**
  * Turns the Project Wheel on or off and records its global shortcut. Saving
  * registers the shortcut right away and reports when another app holds it.
  */
 export function ProjectWheelSettings() {
-  const bridge = window.agentCenterDesktop
+  const bridge = desktopBridge()
   const [status, setStatus] = useState<ProjectWheelStatus | null>(null)
   const [recording, setRecording] = useState(false)
   const [saving, setSaving] = useState(false)

@@ -24,6 +24,7 @@ import { loadDockableWorkspaceLayout, saveDockableWorkspaceLayout } from './layo
 import { cn } from '../../lib/utils'
 import { Skeleton } from '../ui/skeleton'
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
+import { desktopBridge } from '../../lib/host/host'
 
 type PanelOptions = Parameters<DockviewApi['addPanel']>[0]
 export type DockableWorkspacePanel = {
@@ -189,8 +190,8 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
         direction: event.shiftKey ? 'previous' : 'next',
       })
     }
-    const unsubscribe = window.agentCenterDesktop?.onPreviewCycleSectionTab?.(
-      (direction) => cycleFocusedTabs({ direction }),
+    const unsubscribe = desktopBridge()?.onPreviewCycleSectionTab?.((direction) =>
+      cycleFocusedTabs({ direction }),
     )
     window.addEventListener('keydown', onKeyDown, true)
     return () => {
@@ -263,7 +264,7 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
       })
       if (result.saved) {
         lastSavedRef.current = serialized
-        void window.agentCenterDesktop
+        void desktopBridge()
           ?.saveLayout(layout, 'sections')
           .catch(() => undefined)
       }
@@ -298,9 +299,10 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
           configRef.current.startupLayout === undefined
             ? local
             : ((configRef.current.startupLayout as typeof local) ?? local)
-        if (configRef.current.startupLayout === undefined && window.agentCenterDesktop) {
+        const bridge = desktopBridge()
+        if (configRef.current.startupLayout === undefined && bridge) {
           try {
-            const stored = await window.agentCenterDesktop.loadLayout('sections')
+            const stored = await bridge.loadLayout('sections')
             if (apiRef.current !== event.api) return
             if (stored) saved = stored as typeof local
           } catch {
@@ -400,7 +402,7 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
     if (props.activePanel) apiRef.current?.getPanel(props.activePanel)?.api.setActive()
   }, [props.activePanel, props.activePanelKey])
   useEffect(() => {
-    const bridge = window.agentCenterDesktop
+    const bridge = desktopBridge()
     if (!bridge) return
     const unsubscribeNewTab = bridge.onPreviewNewTabRequest?.(() => {
       if (apiRef.current?.activePanel?.id !== 'main') return

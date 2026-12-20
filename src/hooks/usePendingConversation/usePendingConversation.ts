@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 
 import { openConversation } from '../../lib/openConversation/openConversation'
+import { desktopBridge } from '../../lib/host/host'
 
 /**
  * Opens a conversation the desktop host started for this window, such as the
@@ -9,7 +10,7 @@ import { openConversation } from '../../lib/openConversation/openConversation'
  */
 export function usePendingConversation(): void {
   useEffect(() => {
-    const bridge = window.agentCenterDesktop
+    const bridge = desktopBridge()
     const take = (): void => {
       void bridge
         ?.takePendingConversation?.()

@@ -1,6 +1,7 @@
 import useSWR from 'swr'
 
 import type { HostView } from '../../components/PreviewWorkspace/NativePreview'
+import { desktopBridge } from '../../lib/host/host'
 
 /**
  * The desktop host's build and snapshot state. Polls closely while an update
@@ -8,8 +9,8 @@ import type { HostView } from '../../components/PreviewWorkspace/NativePreview'
  */
 export function useHostView() {
   return useSWR<HostView | undefined>(
-    window.agentCenterDesktop?.hostStatus ? 'desktop:host-status' : null,
-    () => window.agentCenterDesktop?.hostStatus?.(),
+    desktopBridge()?.hostStatus ? 'desktop:host-status' : null,
+    () => desktopBridge()?.hostStatus?.(),
     {
       refreshInterval: (latest) =>
         latest?.available && (latest.preparing || latest.update?.phase === 'preparing')

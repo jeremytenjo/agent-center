@@ -14,6 +14,7 @@ import {
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { phoneAccessStatusSchema, type PhoneAccessStatus } from '../../core'
 import { phoneHref } from '../phoneRoute/phoneRoute'
+import { desktopBridge } from '../../../../lib/host/host'
 
 const messageOf = (reason: unknown): string =>
   reason instanceof Error
@@ -54,7 +55,7 @@ export function PhoneProjectQrDialog(props: {
   projectPath?: string
   onOpenSettings: () => void
 }) {
-  const bridge = window.agentCenterDesktop
+  const bridge = desktopBridge()
   const [status, setStatus] = useState<PhoneAccessStatus | null>(null)
   const [projectUrl, setProjectUrl] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)

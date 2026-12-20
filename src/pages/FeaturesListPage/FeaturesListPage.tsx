@@ -37,6 +37,7 @@ import {
   TableHeader,
   TableRow,
 } from '../../components/ui/table'
+import { desktopBridge } from '../../lib/host/host'
 
 type FeaturesResponse = { features: FeatureSummaryView[] }
 
@@ -60,7 +61,7 @@ export function FeaturesListPage(props: {
     if (!props.embedded) return
     let second = 0
     const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => window.agentCenterDesktop?.projectHomeReady())
+      second = requestAnimationFrame(() => desktopBridge()?.projectHomeReady())
     })
     return () => {
       cancelAnimationFrame(first)

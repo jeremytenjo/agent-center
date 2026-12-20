@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { FolderOpenIcon } from 'lucide-react'
 
 import { Button } from '../../../components/ui/button'
+import { desktopBridge } from '../../../lib/host/host'
 
 export function OpenProjectFolderButton() {
   const [error, setError] = useState('')
-  if (!window.agentCenterDesktop) return null
+  const bridge = desktopBridge()
+  if (!bridge) return null
   return (
     <div className='flex shrink-0 flex-col items-end gap-1'>
       <Button
@@ -14,15 +16,15 @@ export function OpenProjectFolderButton() {
         size='sm'
         onClick={() => {
           setError('')
-          void window.agentCenterDesktop
-            ?.revealProject()
+          void bridge
+            .revealProject()
             .catch((failure: unknown) =>
               setError(failure instanceof Error ? failure.message : String(failure)),
             )
         }}
       >
         <FolderOpenIcon data-icon='inline-start' />
-        {window.agentCenterDesktop.isMac ? 'Open in Finder' : 'Open Folder'}
+        {bridge.isMac ? 'Open in Finder' : 'Open Folder'}
       </Button>
       {error ? (
         <p role='alert' className='text-xs text-destructive'>

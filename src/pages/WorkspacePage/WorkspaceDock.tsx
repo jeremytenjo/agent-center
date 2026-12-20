@@ -29,6 +29,7 @@ import {
 } from './workspaceDockContext'
 import { WebsitePanel, type WebsiteParams, WebsiteTab } from './WebsitePanel/WebsitePanel'
 import { FilePanel, FileTab } from './FilePanel/FilePanel'
+import { desktopBridge } from '../../lib/host/host'
 
 type DockviewLayout = Parameters<DockviewApi['fromJSON']>[0]
 type ClosedTab = {
@@ -274,7 +275,7 @@ export function WorkspaceDock(props: {
   // OAuth popups open as tabs next to the page that opened them, and close
   // with their page, like VS Code's integrated browser.
   useEffect(() => {
-    const bridge = window.agentCenterDesktop
+    const bridge = desktopBridge()
     const prefix = `workspace-${props.workspaceId ?? 'main'}-`
     const unsubscribePopup = bridge?.onPreviewPopupTab?.((request) => {
       if (!request.openerId.startsWith(prefix)) return
@@ -319,7 +320,7 @@ export function WorkspaceDock(props: {
   }, [])
 
   useEffect(() => {
-    return window.agentCenterDesktop?.onPreviewState((state) => {
+    return desktopBridge()?.onPreviewState((state) => {
       const prefix = `workspace-${props.workspaceId ?? 'main'}-`
       if (!state.id.startsWith(prefix)) return
       const panel = dock.current?.getPanel(state.id.slice(prefix.length))
@@ -473,7 +474,7 @@ export function WorkspaceDock(props: {
       /* Keep the current layout. */
     }
     void Promise.resolve(
-      window.agentCenterDesktop?.saveLayout(snapshot, {
+      desktopBridge()?.saveLayout(snapshot, {
         scope: 'workspace',
         workspaceId: props.workspaceId ?? 'main',
       }),
@@ -559,7 +560,7 @@ export function WorkspaceDock(props: {
         }
         try {
           const stored = readWorkspaceLayout({
-            value: await window.agentCenterDesktop?.loadLayout({
+            value: await desktopBridge()?.loadLayout({
               scope: 'workspace',
               workspaceId: props.workspaceId ?? 'main',
             }),

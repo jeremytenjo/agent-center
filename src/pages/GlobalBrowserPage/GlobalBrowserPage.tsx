@@ -35,6 +35,7 @@ import {
   closePanel,
   previewIdFor,
 } from '../WorkspacePage/workspaceDockContext'
+import { desktopBridge } from '../../lib/host/host'
 
 const GLOBAL_WORKSPACE_ID = 'global'
 const GLOBAL_PREVIEW_PREFIX = `workspace-${GLOBAL_WORKSPACE_ID}-`
@@ -98,7 +99,7 @@ export function GlobalBrowserPage(props?: { embedded?: boolean }) {
       /* Keep the current layout. */
     }
     void Promise.resolve(
-      window.agentCenterDesktop?.saveLayout(snapshot, {
+      desktopBridge()?.saveLayout(snapshot, {
         scope: 'workspace',
         workspaceId: GLOBAL_WORKSPACE_ID,
       }),
@@ -264,7 +265,7 @@ export function GlobalBrowserPage(props?: { embedded?: boolean }) {
   }, [])
 
   useEffect(() => {
-    const bridge = window.agentCenterDesktop
+    const bridge = desktopBridge()
     const unsubscribePopup = bridge?.onPreviewPopupTab?.((request) => {
       if (!request.openerId.startsWith(GLOBAL_PREVIEW_PREFIX)) return
       const opener = dock.current?.getPanel(
@@ -327,7 +328,7 @@ export function GlobalBrowserPage(props?: { embedded?: boolean }) {
   }, [embedded])
 
   useEffect(() => {
-    const unsubscribeDesktop = window.agentCenterDesktop?.onLayoutChanged?.((event) => {
+    const unsubscribeDesktop = desktopBridge()?.onLayoutChanged?.((event) => {
       if (event.scope !== 'workspace' || event.workspaceId !== GLOBAL_WORKSPACE_ID) return
       applyExternalLayout({ value: event.layout })
     })
@@ -347,7 +348,7 @@ export function GlobalBrowserPage(props?: { embedded?: boolean }) {
   }, [])
 
   useEffect(() => {
-    return window.agentCenterDesktop?.onPreviewState((state) => {
+    return desktopBridge()?.onPreviewState((state) => {
       if (!state.id.startsWith(GLOBAL_PREVIEW_PREFIX)) return
       const panel = dock.current?.getPanel(state.id.slice(GLOBAL_PREVIEW_PREFIX.length))
       if (!panel || panel.view.contentComponent !== 'website') return
@@ -501,7 +502,7 @@ export function GlobalBrowserPage(props?: { embedded?: boolean }) {
         }
         try {
           const stored = readWorkspaceLayout({
-            value: await window.agentCenterDesktop?.loadLayout({
+            value: await desktopBridge()?.loadLayout({
               scope: 'workspace',
               workspaceId: GLOBAL_WORKSPACE_ID,
             }),

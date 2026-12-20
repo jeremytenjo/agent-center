@@ -19,6 +19,7 @@ import {
   publishingApi,
   type PublishingCatalog,
 } from '../ContentStudio/Publishing/publishingApi'
+import { desktopBridge } from '../../../../lib/host/host'
 
 /** Matches PORTFOLIO_DESTINATION in core/publishing/portfolioSite. */
 const PORTFOLIO_DESTINATION = 'portfolio'
@@ -53,7 +54,7 @@ export function PortfolioSettings() {
 
   const linkFolder = () =>
     run(async () => {
-      const choose = window.agentCenterDesktop?.choosePublishingFolder
+      const choose = desktopBridge()?.choosePublishingFolder
       if (!choose) throw new Error('Open Agent Center desktop to choose a folder.')
       const path = await choose()
       if (!path) return

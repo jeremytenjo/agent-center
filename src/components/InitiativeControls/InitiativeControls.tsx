@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../ui/dialog'
+import { desktopBridge } from '../../lib/host/host'
 
 type ControlAction = 'authorize' | 'pause' | 'resume' | 'revoke' | 'cancel'
 
@@ -94,9 +95,7 @@ export function InitiativeControls(props: {
   const [error, setError] = useState<string | null>(null)
   const [scopeOpen, setScopeOpen] = useState(false)
   const control =
-    typeof window === 'undefined'
-      ? undefined
-      : window.agentCenterDesktop?.controlInitiative
+    typeof window === 'undefined' ? undefined : desktopBridge()?.controlInitiative
   const initiative = details.data?.initiative
   const scope = details.data?.scopeVersions.find(
     (version) => version.version === initiative?.currentScopeVersion,

@@ -63,6 +63,7 @@ import {
   useHiddenPanels,
 } from '../../hooks/useHiddenPanels/useHiddenPanels'
 import { applyHiddenPanels, panelTabOptions } from './utils/panelTabs/panelTabs'
+import { desktopBridge } from '../../lib/host/host'
 
 const ContentStudio = lazy(() =>
   import('../../modules/content/ui').then((module) => ({
@@ -175,7 +176,7 @@ export function WorkspacePage(props: {
     if (workspaces && !activeWorkspace && workspaceId !== 'main')
       setActiveWorkspaceId('main')
   }, [workspaces, activeWorkspace, workspaceId])
-  const saveStartup = window.agentCenterDesktop?.saveProjectStartup
+  const saveStartup = desktopBridge()?.saveProjectStartup
   const workspaceName = activeWorkspace?.name
   useEffect(() => {
     if (!saveStartup || !workspaceName) return
@@ -240,7 +241,7 @@ export function WorkspacePage(props: {
   }, [activeWorkspace, dev])
   const { data: logo } = useSWR(
     startup && workspaces ? 'desktop:project-logo' : null,
-    () => window.agentCenterDesktop?.projectLogo?.(),
+    () => desktopBridge()?.projectLogo?.(),
   )
   const projectFavicon = logo?.favicon
   const [fileSearchOpen, setFileSearchOpen] = useState(false)
@@ -269,7 +270,7 @@ export function WorkspacePage(props: {
       setFileSearchOpen(true)
     }
     window.addEventListener('keydown', onKeyDown, true)
-    const unsubscribe = window.agentCenterDesktop?.onOpenFileSearchRequest?.(() =>
+    const unsubscribe = desktopBridge()?.onOpenFileSearchRequest?.(() =>
       setFileSearchOpen(true),
     )
     return () => {
@@ -306,7 +307,7 @@ export function WorkspacePage(props: {
         // The inspected line is opened from the preview, so the click leaves
         // focus there or in another window. Take it back so the editor keeps
         // the caret the reveal just placed.
-        window.agentCenterDesktop?.focusWindow?.()
+        desktopBridge()?.focusWindow?.()
       },
     })
     return () => subscription.unsubscribe()
@@ -323,7 +324,7 @@ export function WorkspacePage(props: {
       open()
     }
     window.addEventListener('keydown', onKeyDown, true)
-    const unsubscribe = window.agentCenterDesktop?.onOpenNpmScriptsRequest?.(open)
+    const unsubscribe = desktopBridge()?.onOpenNpmScriptsRequest?.(open)
     return () => {
       window.removeEventListener('keydown', onKeyDown, true)
       unsubscribe?.()
@@ -502,7 +503,7 @@ export function WorkspacePage(props: {
       <DockableWorkspace
         storageKey={workspaceLayoutKey}
         layoutVersion={6}
-        startupLayout={window.agentCenterDesktop && !startup ? undefined : startupLayout}
+        startupLayout={desktopBridge() && !startup ? undefined : startupLayout}
         layoutPending={!workspaces}
         migrateLayout={(props) => {
           const files = props.api.getPanel('files')

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { ArrowUpRightIcon, BotIcon, RefreshCwIcon, SettingsIcon } from 'lucide-react'
 
 import { Button } from '../ui/button'
+import { desktopBridge } from '../../lib/host/host'
 
 export function AppShell(props: {
   children: ReactNode
@@ -21,7 +22,7 @@ export function AppShell(props: {
   return (
     <div
       className={
-        window.agentCenterDesktop
+        desktopBridge()
           ? 'flex h-full min-h-0 overflow-hidden bg-background'
           : 'flex min-h-screen bg-background'
       }
@@ -47,21 +48,21 @@ export function AppShell(props: {
             )}
             {props.hideHeaderActions ? null : (
               <div className='flex items-center gap-3 text-xs text-muted-foreground sm:gap-4'>
-                {window.agentCenterDesktop ? (
+                {desktopBridge() ? (
                   <Button variant='ghost' size='sm' onClick={props.onProjects}>
                     Projects
                   </Button>
                 ) : null}
-                {window.agentCenterDesktop ? (
+                {desktopBridge() ? (
                   <Button variant='outline' size='sm' onClick={props.onWorkspace}>
                     Workspace
                   </Button>
                 ) : null}
-                {window.agentCenterDesktop ? (
+                {desktopBridge() ? (
                   <Button
                     variant='outline'
                     size='sm'
-                    onClick={() => void window.agentCenterDesktop?.chooseProject()}
+                    onClick={() => void desktopBridge()?.chooseProject()}
                   >
                     Open project
                   </Button>
@@ -105,7 +106,7 @@ export function AppShell(props: {
                 >
                   <RefreshCwIcon aria-hidden='true' />
                 </Button>
-                {!window.agentCenterDesktop ? (
+                {!desktopBridge() ? (
                   <Button
                     asChild
                     variant='ghost'

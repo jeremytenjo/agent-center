@@ -13,6 +13,7 @@ import {
 import { Input } from '../../../../components/ui/input'
 import type { EmailCliKind } from '../../../../schemas/email.schema'
 import { connectEmailCli, type DetectedEmailCli } from '../utils/emailApi/emailApi'
+import { desktopBridge } from '../../../../lib/host/host'
 
 /** Dialog to connect an email account via a local Gmail CLI or Google OAuth. */
 export function ConnectEmailDialog(props: {
@@ -27,7 +28,7 @@ export function ConnectEmailDialog(props: {
   const [showOAuth, setShowOAuth] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const desktop = window.agentCenterDesktop
+  const desktop = desktopBridge()
 
   const connectCli = async (cli: EmailCliKind): Promise<void> => {
     setBusy(true)

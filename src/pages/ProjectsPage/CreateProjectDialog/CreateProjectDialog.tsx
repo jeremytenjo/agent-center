@@ -23,6 +23,7 @@ import type {
   ProjectCreationResult,
   ProjectDestination,
 } from '../../../lib/projectCreation/projectCreation'
+import { desktopBridge } from '../../../lib/host/host'
 
 type CreatedProject = Extract<ProjectCreationResult, { status: 'created' }>['project']
 type Failure = Extract<ProjectCreationResult, { status: 'failed' }>
@@ -32,7 +33,7 @@ export function CreateProjectDialog(props: {
   onOpenChange: (open: boolean) => void
   onCreated: (project: CreatedProject) => void
 }) {
-  const desktop = window.agentCenterDesktop
+  const desktop = desktopBridge()
   const [name, setName] = useState('')
   const [location, setLocation] = useState('')
   const [checked, setChecked] = useState<ProjectDestination | null>(null)

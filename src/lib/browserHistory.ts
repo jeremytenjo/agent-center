@@ -1,4 +1,5 @@
 import { projectStorageKey } from './projectStorage/projectStorage'
+import { desktopBridge } from './host/host'
 export type BrowserHistoryEntry = {
   url: string
   title: string
@@ -139,7 +140,7 @@ export function getBrowserHistorySnapshot(): BrowserHistoryEntry[] {
 export function loadBrowserHistory(): Promise<void> {
   initialize()
   if (loadPromise) return loadPromise
-  const bridge = window.agentCenterDesktop
+  const bridge = desktopBridge()
   if (!bridge?.loadBrowserHistory) return Promise.resolve()
   loadPromise = Promise.resolve(bridge.loadBrowserHistory())
     .then((payload) => {
@@ -171,7 +172,7 @@ export function recordBrowserHistory(input: {
   if (!entry) return
   entries = mergeEntries(entries, [entry])
   publish()
-  void Promise.resolve(window.agentCenterDesktop?.recordBrowserHistory?.(entry)).catch(
+  void Promise.resolve(desktopBridge()?.recordBrowserHistory?.(entry)).catch(
     () => undefined,
   )
 }

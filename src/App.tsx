@@ -26,6 +26,7 @@ import { resolveMainAppUrl } from './lib/mainAppUrl/mainAppUrl'
 import { NEW_FEATURE_EVENT } from './lib/newFeatureEvent'
 import { apiPost } from './utils/api'
 import { emailPageHash } from './pages/EmailPage/emailPageHash/emailPageHash'
+import { desktopBridge } from './lib/host/host'
 
 const ProjectsPage = lazy(() =>
   import('./pages/ProjectsPage/ProjectsPage').then((module) => ({
@@ -113,7 +114,7 @@ export function App() {
   // The project page owns the features list in the desktop app. Keep old
   // agent-center links working by sending them to that page.
   useEffect(() => {
-    if (window.agentCenterDesktop && route.name === 'features') navigate({ to: '#/' })
+    if (desktopBridge() && route.name === 'features') navigate({ to: '#/' })
   }, [navigate, route.name])
 
   useEffect(() => {
@@ -137,7 +138,7 @@ export function App() {
   }
   const focusWorkspaceTab = (panelId: WorkspaceTabPanelId): void => {
     setPreviewOpen(false)
-    if (panelId === 'content-studio' && !window.agentCenterDesktop) {
+    if (panelId === 'content-studio' && !desktopBridge()) {
       navigate({ to: '#/workspace?studio=active' })
       return
     }
@@ -168,7 +169,7 @@ export function App() {
     'toggle-agents': toggleAgents,
     'new-feature': () => setCreateFeatureOpen(true),
     'open-workspace': () => {
-      if (!window.agentCenterDesktop) return
+      if (!desktopBridge()) return
       setPreviewOpen(false)
       navigate({ to: '#/workspace' })
     },
@@ -307,7 +308,7 @@ export function App() {
     route.name === 'feature-history' ||
     route.name === 'agent-settings'
   if (
-    (window.agentCenterDesktop && desktopWorkspaceRoute) ||
+    (desktopBridge() && desktopWorkspaceRoute) ||
     (route.name === 'workspace' && route.studioScope)
   ) {
     return (
@@ -348,7 +349,7 @@ export function App() {
 
   // Desktop shows features in the workspace; wait for the redirect rather than
   // flashing the standalone page.
-  if (route.name === 'features' && window.agentCenterDesktop) return null
+  if (route.name === 'features' && desktopBridge()) return null
 
   return (
     <AppShell

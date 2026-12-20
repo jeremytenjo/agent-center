@@ -18,6 +18,7 @@ import {
   type PublicationPreview,
   type PublishingCatalog,
 } from './publishingApi'
+import { desktopBridge } from '../../../../../lib/host/host'
 
 type Account = PublishingCatalog['accounts'][number]
 type Prepared = {
@@ -67,7 +68,7 @@ export function PublishEverywhere(props: {
   const [feedback, setFeedback] = useState('')
   const [failure, setFailure] = useState<unknown>()
   const timeId = useId()
-  const native = Boolean(window.agentCenterDesktop?.confirmPublishing)
+  const native = Boolean(desktopBridge()?.confirmPublishing)
 
   const chosen = accounts.filter((account) => !excluded.includes(account.id))
   const destinationOf = (account: Account) =>

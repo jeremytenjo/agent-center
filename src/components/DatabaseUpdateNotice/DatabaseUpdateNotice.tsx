@@ -6,6 +6,7 @@ import { Alert, AlertAction, AlertDescription, AlertTitle } from '../ui/alert'
 import { Button } from '../ui/button'
 import { useHostView } from '../../hooks/useHostView/useHostView'
 import type { HostView } from '../PreviewWorkspace/NativePreview'
+import { desktopBridge } from '../../lib/host/host'
 
 type Notice =
   | { visible: false }
@@ -127,7 +128,7 @@ export function DatabaseUpdateNotice() {
                   setError('')
                   setStartingAgent(true)
                   try {
-                    await window.agentCenterDesktop?.startDatabaseAgent?.()
+                    await desktopBridge()?.startDatabaseAgent?.()
                   } catch (caught) {
                     setError(caught instanceof Error ? caught.message : String(caught))
                   } finally {
@@ -145,7 +146,7 @@ export function DatabaseUpdateNotice() {
                 onClick={async () => {
                   setError('')
                   try {
-                    await window.agentCenterDesktop?.updateHost?.()
+                    await desktopBridge()?.updateHost?.()
                   } catch (caught) {
                     setError(caught instanceof Error ? caught.message : String(caught))
                   }

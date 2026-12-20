@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from '../../../components/ui/select'
 import { apiGet, apiPost } from '../../../utils/api'
+import { desktopBridge } from '../../../lib/host/host'
 
 export type ProviderSourceView = {
   scope: 'global' | 'project'
@@ -60,7 +61,7 @@ const sourceValue = (props: { source: ProviderSourceView['source'] }): string =>
 export function ProviderSourceSettings() {
   const { data, error: loadError } = useProviderSource()
   const { data: projects } = useSWR('desktop:projects', async () =>
-    window.agentCenterDesktop?.listProjects(),
+    desktopBridge()?.listProjects(),
   )
   const { data: workspaces } = useSWR<{ workspaces: { path: string; main: boolean }[] }>(
     '/api/project/workspaces',

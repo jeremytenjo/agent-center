@@ -2,6 +2,7 @@ import { createContext } from 'react'
 import { type IDockviewPanel } from 'dockview-react'
 import type { BrowserHistoryEntry } from '../../lib/browserHistory'
 import { type FileParams } from './FilePanel/FilePanel'
+import { desktopBridge } from '../../lib/host/host'
 
 export const WorkspaceIdentityContext = createContext('main')
 export const MainPreviewFavoriteContext = createContext<BrowserHistoryEntry | null>(null)
@@ -20,7 +21,7 @@ export function closePanel(props: { panel: IDockviewPanel; workspaceId?: string 
   )
     return
   if (props.workspaceId && props.panel.view.contentComponent === 'website')
-    window.agentCenterDesktop?.removePreview(
+    desktopBridge()?.removePreview(
       previewIdFor({ workspaceId: props.workspaceId, panelId: props.panel.id }),
     )
   props.panel.api.close()

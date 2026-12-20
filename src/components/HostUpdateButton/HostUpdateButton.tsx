@@ -6,6 +6,7 @@ import { ArrowUpCircleIcon } from 'lucide-react'
 import { Button } from '../ui/button'
 import { useHostView } from '../../hooks/useHostView/useHostView'
 import { titleBarUpdate } from '../../lib/hostUpdate/titleBarUpdate/titleBarUpdate'
+import { desktopBridge } from '../../lib/host/host'
 
 /** Updates or promotes Agent Center to local main. Renders nothing without an update. */
 export function HostUpdateButton() {
@@ -22,7 +23,7 @@ export function HostUpdateButton() {
     setStarting(true)
     setError('')
     try {
-      await window.agentCenterDesktop?.updateHost?.(selection)
+      await desktopBridge()?.updateHost?.(selection)
       setReview(undefined)
     } catch (caught) {
       setError(
@@ -42,7 +43,7 @@ export function HostUpdateButton() {
   // The menu bar Promote item asks for the same review this button opens.
   const [promotionRequested, setPromotionRequested] = useState(false)
   useEffect(
-    () => window.agentCenterDesktop?.onOpenPromotion?.(() => setPromotionRequested(true)),
+    () => desktopBridge()?.onOpenPromotion?.(() => setPromotionRequested(true)),
     [],
   )
   useEffect(() => {

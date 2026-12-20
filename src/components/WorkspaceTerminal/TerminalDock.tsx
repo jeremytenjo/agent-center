@@ -41,6 +41,7 @@ import {
   startNpmScriptRun,
   stopNpmScriptRun,
 } from '../../lib/npmScriptRuns'
+import { desktopBridge } from '../../lib/host/host'
 
 const WorkspaceTerminal = lazy(() =>
   import('./WorkspaceTerminal').then((module) => ({ default: module.WorkspaceTerminal })),
@@ -329,7 +330,7 @@ export function TerminalDock() {
     } catch {
       /* Keep the active layout. */
     }
-    void window.agentCenterDesktop
+    void desktopBridge()
       ?.saveLayout(snapshot, { scope: 'terminal', workspaceId })
       .catch(() => undefined)
   }
@@ -346,7 +347,7 @@ export function TerminalDock() {
         /* Use the default layout. */
       }
       try {
-        const value = await window.agentCenterDesktop?.loadLayout({
+        const value = await desktopBridge()?.loadLayout({
           scope: 'terminal',
           workspaceId,
         })

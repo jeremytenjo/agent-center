@@ -7,12 +7,13 @@ import { Skeleton } from './components/ui/skeleton'
 import { setProjectStartup } from './lib/projectStartup/projectStartup'
 import { setProjectStorageScope } from './lib/projectStorage/projectStorage'
 import { restoreLastAgentChat } from './lib/agentFeatureUrl'
+import { desktopBridge } from './lib/host/host'
 
 function ProjectShellPainted() {
   useEffect(() => {
     let painted = 0
     const frame = requestAnimationFrame(() => {
-      painted = requestAnimationFrame(() => window.agentCenterDesktop?.projectHomeReady())
+      painted = requestAnimationFrame(() => desktopBridge()?.projectHomeReady())
     })
     return () => {
       cancelAnimationFrame(frame)
@@ -23,11 +24,13 @@ function ProjectShellPainted() {
 }
 
 async function start(): Promise<void> {
-  if (window.agentCenterDesktop) document.documentElement.classList.add('desktop-shell')
+  if (desktopBridge()) document.documentElement.classList.add('desktop-shell')
   const root = document.getElementById('root')
   if (!root) throw new Error('Root element not found.')
 
-  const bootstrap = window.agentCenterDesktop?.projectBootstrap?.().catch(() => null)
+  const bootstrap = desktopBridge()
+    ?.projectBootstrap?.()
+    .catch(() => null)
   const scope = Promise.resolve(bootstrap).then(async (startup) => {
     setProjectStartup({ startup: startup ?? null })
     if (startup) return startup.storageScope
@@ -40,13 +43,13 @@ async function start(): Promise<void> {
   })
   const app = import('./App')
   const [titleBar, databaseNotice, updateLog, storageScope] = await Promise.all([
-    window.agentCenterDesktop?.isMac
+    desktopBridge()?.isMac
       ? import('./components/DesktopTitleBar/DesktopTitleBar')
       : null,
-    window.agentCenterDesktop?.isMac
+    desktopBridge()?.isMac
       ? import('./components/DatabaseUpdateNotice/DatabaseUpdateNotice')
       : null,
-    window.agentCenterDesktop?.isMac
+    desktopBridge()?.isMac
       ? import('./components/HostUpdateLogSidebar/HostUpdateLogSidebar')
       : null,
     scope,

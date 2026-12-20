@@ -33,6 +33,7 @@ import { DebugSettings } from './DebugSettings/DebugSettings'
 import { ComputerUseSetting } from './ComputerUseSetting/ComputerUseSetting'
 import { KeepAwakeSetting } from './KeepAwakeSetting/KeepAwakeSetting'
 import { PermissionsSettings } from './PermissionsSettings/PermissionsSettings'
+import { desktopBridge } from '../../lib/host/host'
 
 const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [
   { id: 'ai-providers', label: 'AI Providers' },
@@ -316,7 +317,7 @@ function AppSettingsContent(props: {
               <PermissionsSettings />
             </TabsContent>
             <TabsContent value='project-wheel' className='flex flex-col gap-6'>
-              {window.agentCenterDesktop?.projectWheelSettings ? (
+              {desktopBridge()?.projectWheelSettings ? (
                 <ProjectWheelSettings />
               ) : (
                 <Empty>
@@ -331,7 +332,7 @@ function AppSettingsContent(props: {
               )}
             </TabsContent>
             <TabsContent value='phone-access' className='flex flex-col gap-6'>
-              {window.agentCenterDesktop?.phoneAccessStatus ? (
+              {desktopBridge()?.phoneAccessStatus ? (
                 <PhoneAccessSettings />
               ) : (
                 <Empty>
