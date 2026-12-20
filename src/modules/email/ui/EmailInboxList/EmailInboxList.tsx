@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import {
+  ArchiveIcon,
   InboxIcon,
   Loader2Icon,
   MailIcon,
@@ -9,6 +10,7 @@ import {
   StarIcon,
 } from 'lucide-react'
 
+import { SwipeActionRow } from '../../../../components/SwipeActionRow/SwipeActionRow'
 import { Button } from '../../../../components/ui/button'
 import { ErrorState } from '../../../../components/ui/Ui'
 import { cn } from '../../../../lib/utils'
@@ -135,7 +137,10 @@ export function EmailInboxList(props: {
       <ul
         role='list'
         aria-label='Conversations'
-        className={cn('flex flex-col', touch ? 'phone-swipe-list gap-2' : 'gap-0.5 px-2')}
+        className={cn(
+          'flex flex-col',
+          touch ? 'phone-swipe-list gap-2 px-3 py-1.5' : 'gap-0.5 px-2',
+        )}
       >
         {inbox.threads.map((thread) => {
           const row = (
@@ -151,7 +156,16 @@ export function EmailInboxList(props: {
           return props.wrapRow ? (
             <Fragment key={thread.id}>{props.wrapRow(thread, row)}</Fragment>
           ) : (
-            <li key={thread.id}>{row}</li>
+            <li key={thread.id}>
+              <SwipeActionRow
+                enabled={touch && Boolean(props.actions)}
+                label='Archive'
+                icon={<ArchiveIcon className='size-4' />}
+                onSwipe={() => props.actions?.onArchive(thread)}
+              >
+                {row}
+              </SwipeActionRow>
+            </li>
           )
         })}
       </ul>

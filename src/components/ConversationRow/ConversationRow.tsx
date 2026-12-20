@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react'
 import {
+  ArchiveIcon,
   CheckIcon,
   LoaderIcon,
   PencilIcon,
@@ -8,7 +9,9 @@ import {
   XIcon,
 } from 'lucide-react'
 
+import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
 import { cn } from '../../lib/utils'
+import { SwipeActionRow } from '../SwipeActionRow/SwipeActionRow'
 import { PinStateIcon } from '../ui/PinStateIcon'
 
 export type ConversationRowStatus = 'working' | 'failed' | 'finished' | 'idle'
@@ -48,6 +51,7 @@ export function ConversationRow(props: {
   onDiscardDraft?: () => void
   onDelete?: () => void
 }) {
+  const phone = usePhoneLayout()
   const hasActions = Boolean(
     (!props.settled && props.onTogglePin) ||
     props.onToggleSettled ||
@@ -58,12 +62,24 @@ export function ConversationRow(props: {
     props.unread && (props.status === 'idle' || props.status === 'finished')
   return (
     <li>
-      <div
-        className={cn(
-          'group relative flex items-stretch rounded-xl border border-border/70 bg-card/40 transition-colors hover:border-border hover:bg-muted/50',
-          props.settled && 'opacity-60',
-        )}
+      <SwipeActionRow
+        enabled={phone && Boolean(props.onToggleSettled) && !props.settling}
+        label={props.settled ? 'Un-settle' : 'Archive'}
+        icon={
+          props.settled ? (
+            <Undo2Icon className='size-4' />
+          ) : (
+            <ArchiveIcon className='size-4' />
+          )
+        }
+        onSwipe={() => props.onToggleSettled?.()}
       >
+        <div
+          className={cn(
+            'group relative flex items-stretch rounded-xl border border-border/70 bg-card/40 transition-colors hover:border-border hover:bg-muted/50',
+            props.settled && 'opacity-60',
+          )}
+        >
         <button
           type='button'
           onClick={props.onOpen}
@@ -193,6 +209,7 @@ export function ConversationRow(props: {
           ) : null}
         </div>
       </div>
+      </SwipeActionRow>
     </li>
   )
 }
