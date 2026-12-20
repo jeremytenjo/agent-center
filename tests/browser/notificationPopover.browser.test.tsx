@@ -101,7 +101,7 @@ async function renderPopover(
   props: {
     scope?: NotificationScopeView
     source?: 'project' | 'desktop'
-    placement?: 'rail' | 'titlebar'
+    placement?: 'rail' | 'titlebar' | 'phone'
   } = {},
 ) {
   const onOpen = vi.fn()
@@ -296,6 +296,50 @@ test('archiving one notification moves it to Archived, and restoring brings it b
     .element(screen.getByRole('button', { name: 'Open notifications, 2 unread' }))
     .toBeInTheDocument()
   expect(inbox.items().every((item) => !item.archivedAt)).toBe(true)
+})
+
+async function swipeLeft(target: Element) {
+  const at = (type: string, x: number) => {
+    const point = new Touch({ identifier: 1, target, clientX: x, clientY: 100 })
+    target.dispatchEvent(
+      new TouchEvent(type, {
+        bubbles: true,
+        cancelable: true,
+        touches: type === 'touchend' ? [] : [point],
+        changedTouches: [point],
+      }),
+    )
+  }
+  at('touchstart', 300)
+  at('touchmove', 280)
+  at('touchmove', 200)
+  // Release only once the row has re-rendered as armed.
+  await expect
+    .poll(
+      () =>
+        target.closest('li')?.querySelector<HTMLElement>('[data-swipe-progress]')?.dataset
+          .swipeProgress,
+    )
+    .toBe('1.00')
+  at('touchend', 200)
+}
+
+test('on a phone, swiping a notification left archives it', async () => {
+  await page.viewport(390, 844)
+  const inbox = createInbox([mergeReview(), agentActivity()])
+  const { requests } = stubProjectApi({ inbox })
+  const { screen, onOpen } = await renderPopover({ placement: 'phone' })
+  await screen.getByRole('button', { name: /Open notifications/ }).click()
+  const panel = screen.getByRole('dialog', { name: 'Notifications' })
+
+  const row = panel.getByText(mergeReview().title)
+  await expect.element(row).toBeVisible()
+  await swipeLeft(row.element())
+  await expect.element(panel.getByText(mergeReview().title)).not.toBeInTheDocument()
+  expect(
+    requests.find((request) => request.path === '/api/notifications/archive')?.body,
+  ).toEqual({ action: 'archive', ids: ['ntf-merge'], scope: { kind: 'global' } })
+  expect(onOpen).not.toHaveBeenCalled()
 })
 
 test('Archive all empties the inbox', async () => {

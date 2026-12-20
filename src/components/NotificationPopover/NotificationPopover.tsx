@@ -26,6 +26,7 @@ import {
 } from '../ui/alert-dialog'
 import { Button } from '../ui/button'
 import { Skeleton } from '../ui/skeleton'
+import { SwipeActionRow } from '../SwipeActionRow/SwipeActionRow'
 import { cn } from '../../lib/utils'
 import { apiGet, apiPost } from '../../utils/api'
 import { formatNotificationBody } from './utils/formatNotificationBody/formatNotificationBody'
@@ -562,115 +563,137 @@ export function NotificationPopover(props: {
               {notifications.map((notification) => (
                 <li
                   key={`${notification.projectPath ?? ''}:${notification.id}`}
-                  className='group flex shrink-0 items-stretch gap-1 border-b border-border/60 px-1 last:border-b-0'
+                  className='shrink-0 border-b border-border/60 last:border-b-0'
                 >
-                  <button
-                    type='button'
-                    className='flex min-w-0 flex-1 flex-col gap-0.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none'
-                    onClick={() => {
-                      if (!notification.readAt && !notification.archivedAt)
-                        void markRead([notification])
-                      if (notification.url) window.location.assign(notification.url)
-                      else props.onOpen(notification)
-                      setOpen(false)
-                    }}
-                  >
-                    <span className='flex min-w-0 items-center gap-1.5'>
-                      {notification.kind === 'email' ? (
-                        <MailIcon
-                          aria-hidden='true'
-                          className='size-3 shrink-0 text-info'
-                        />
-                      ) : notification.kind === 'conversation-activity' ? (
-                        <MessageSquareIcon
-                          aria-hidden='true'
-                          className='size-3 shrink-0 text-primary'
-                        />
+                  <SwipeActionRow
+                    enabled={phone && busy === null}
+                    label={notification.archivedAt ? 'Restore' : 'Archive'}
+                    icon={
+                      notification.archivedAt ? (
+                        <Undo2Icon className='size-4' />
                       ) : (
-                        <span
-                          className={cn(
-                            'size-1.5 shrink-0 rounded-full',
-                            notification.kind === 'merge-review'
-                              ? 'bg-review'
-                              : 'bg-info',
-                          )}
-                          aria-hidden='true'
-                        />
-                      )}
-                      <span
-                        className={cn(
-                          'truncate text-xs',
-                          notification.readAt ? 'text-muted-foreground' : 'font-medium',
-                        )}
-                      >
-                        {notification.title}
-                      </span>
-                      <ArrowUpRightIcon
-                        aria-hidden='true'
-                        className='ml-auto size-3 shrink-0 text-muted-foreground/60'
-                      />
-                    </span>
-                    {notification.body ? (
-                      <span className='whitespace-pre-wrap break-words text-[11px] text-muted-foreground'>
-                        {formatNotificationBody({ body: notification.body }).body}
-                      </span>
-                    ) : null}
-                    <span className='flex min-w-0 items-center gap-1.5 text-[10px] text-muted-foreground'>
-                      {notification.projectName ? (
-                        <>
-                          <span className='truncate text-muted-foreground/80'>
-                            {notification.projectName}
-                          </span>
-                          <span aria-hidden='true'>·</span>
-                        </>
-                      ) : null}
-                      <span className='shrink-0'>
-                        {notification.kind === 'merge-review'
-                          ? 'Merge review'
-                          : notification.kind === 'email'
-                            ? 'Email'
-                            : notification.kind === 'conversation-activity'
-                              ? 'Conversation'
-                              : notification.kind === 'attention'
-                                ? 'Needs input'
-                                : 'Agent activity'}
-                      </span>
-                      <span aria-hidden='true'>·</span>
-                      <span className='shrink-0'>
-                        {formatRelative({ iso: notification.createdAt })}
-                      </span>
-                    </span>
-                  </button>
-                  <button
-                    type='button'
-                    aria-label={
-                      notification.archivedAt
-                        ? `Restore ${notification.title}`
-                        : `Archive ${notification.title}`
+                        <ArchiveIcon className='size-4' />
+                      )
                     }
-                    title={
-                      notification.archivedAt
-                        ? 'Restore notification'
-                        : 'Archive notification'
-                    }
-                    className={cn(
-                      'my-1 self-center rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:opacity-50',
-                      phone && 'flex size-10 items-center justify-center',
-                    )}
-                    disabled={busy !== null}
-                    onClick={() =>
+                    onSwipe={() =>
                       void archive({
                         items: [notification],
                         archived: !notification.archivedAt,
                       })
                     }
                   >
-                    {notification.archivedAt ? (
-                      <Undo2Icon aria-hidden='true' className='size-3.5' />
-                    ) : (
-                      <ArchiveIcon aria-hidden='true' className='size-3.5' />
-                    )}
-                  </button>
+                    <div className='group flex items-stretch gap-1 bg-popover px-1'>
+                      <button
+                        type='button'
+                        className='flex min-w-0 flex-1 flex-col gap-0.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none'
+                        onClick={() => {
+                          if (!notification.readAt && !notification.archivedAt)
+                            void markRead([notification])
+                          if (notification.url) window.location.assign(notification.url)
+                          else props.onOpen(notification)
+                          setOpen(false)
+                        }}
+                      >
+                        <span className='flex min-w-0 items-center gap-1.5'>
+                          {notification.kind === 'email' ? (
+                            <MailIcon
+                              aria-hidden='true'
+                              className='size-3 shrink-0 text-info'
+                            />
+                          ) : notification.kind === 'conversation-activity' ? (
+                            <MessageSquareIcon
+                              aria-hidden='true'
+                              className='size-3 shrink-0 text-primary'
+                            />
+                          ) : (
+                            <span
+                              className={cn(
+                                'size-1.5 shrink-0 rounded-full',
+                                notification.kind === 'merge-review'
+                                  ? 'bg-review'
+                                  : 'bg-info',
+                              )}
+                              aria-hidden='true'
+                            />
+                          )}
+                          <span
+                            className={cn(
+                              'truncate text-xs',
+                              notification.readAt
+                                ? 'text-muted-foreground'
+                                : 'font-medium',
+                            )}
+                          >
+                            {notification.title}
+                          </span>
+                          <ArrowUpRightIcon
+                            aria-hidden='true'
+                            className='ml-auto size-3 shrink-0 text-muted-foreground/60'
+                          />
+                        </span>
+                        {notification.body ? (
+                          <span className='whitespace-pre-wrap break-words text-[11px] text-muted-foreground'>
+                            {formatNotificationBody({ body: notification.body }).body}
+                          </span>
+                        ) : null}
+                        <span className='flex min-w-0 items-center gap-1.5 text-[10px] text-muted-foreground'>
+                          {notification.projectName ? (
+                            <>
+                              <span className='truncate text-muted-foreground/80'>
+                                {notification.projectName}
+                              </span>
+                              <span aria-hidden='true'>·</span>
+                            </>
+                          ) : null}
+                          <span className='shrink-0'>
+                            {notification.kind === 'merge-review'
+                              ? 'Merge review'
+                              : notification.kind === 'email'
+                                ? 'Email'
+                                : notification.kind === 'conversation-activity'
+                                  ? 'Conversation'
+                                  : notification.kind === 'attention'
+                                    ? 'Needs input'
+                                    : 'Agent activity'}
+                          </span>
+                          <span aria-hidden='true'>·</span>
+                          <span className='shrink-0'>
+                            {formatRelative({ iso: notification.createdAt })}
+                          </span>
+                        </span>
+                      </button>
+                      <button
+                        type='button'
+                        aria-label={
+                          notification.archivedAt
+                            ? `Restore ${notification.title}`
+                            : `Archive ${notification.title}`
+                        }
+                        title={
+                          notification.archivedAt
+                            ? 'Restore notification'
+                            : 'Archive notification'
+                        }
+                        className={cn(
+                          'my-1 self-center rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:opacity-50',
+                          phone && 'flex size-10 items-center justify-center',
+                        )}
+                        disabled={busy !== null}
+                        onClick={() =>
+                          void archive({
+                            items: [notification],
+                            archived: !notification.archivedAt,
+                          })
+                        }
+                      >
+                        {notification.archivedAt ? (
+                          <Undo2Icon aria-hidden='true' className='size-3.5' />
+                        ) : (
+                          <ArchiveIcon aria-hidden='true' className='size-3.5' />
+                        )}
+                      </button>
+                    </div>
+                  </SwipeActionRow>
                 </li>
               ))}
             </ul>
