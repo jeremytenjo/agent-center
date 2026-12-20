@@ -293,7 +293,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
                       : `${project.name} folder unavailable`
                   }
                   className={cn(
-                    'h-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                    'group h-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                     project.available ? 'cursor-pointer hover:bg-muted/40' : 'opacity-60',
                   )}
                   onKeyDown={(event) => {
@@ -353,7 +353,14 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
                       <Button
                         variant='ghost'
                         size='icon'
-                        className='ml-auto shrink-0'
+                        className={cn(
+                          'ml-auto shrink-0 transition-opacity',
+                          // Unpinned cards show the pin on hover or focus; a pinned
+                          // card keeps its filled pin so its state stays visible.
+                          // Touch screens without hover always show it.
+                          !project.pinned &&
+                            '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100',
+                        )}
                         aria-label={`${project.pinned ? 'Unpin' : 'Pin'} ${project.name}`}
                         title={project.pinned ? 'Unpin project' : 'Pin project'}
                         aria-pressed={project.pinned === true}
