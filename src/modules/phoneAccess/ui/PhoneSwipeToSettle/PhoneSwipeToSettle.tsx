@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef } from 'react'
 import { Undo2 } from 'lucide-react'
 
-import { GlassButton } from '../../../../../vendor/liquid-glass'
+import { Button } from '../../../../components/ui/button'
 import { cn } from '../../../../lib/utils'
 
 const ACTIVATE_THRESHOLD = 0.8
@@ -182,16 +182,15 @@ export function PhoneSettleToast(props: {
               {props.verb ?? 'Settled'}{' '}
               <span className='font-medium'>{props.settled.title}</span>
             </span>
-            <GlassButton
-              size='sm'
-              icon={<Undo2 />}
-              iconPosition='start'
-              disabled={props.undoing}
+            <Button
+              variant='outline'
               className='min-h-9 shrink-0 touch-manipulation'
+              disabled={props.undoing}
               onClick={props.onUndo}
             >
+              <Undo2 />
               Undo
-            </GlassButton>
+            </Button>
           </div>
         </div>
       ) : null}

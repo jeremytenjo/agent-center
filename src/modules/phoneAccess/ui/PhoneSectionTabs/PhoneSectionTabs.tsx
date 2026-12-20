@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { GlassTabs } from '../../../../../vendor/liquid-glass'
+import { Tabs, TabsList, TabsTrigger } from '../../../../components/ui/tabs'
 
 export type PhoneSectionTabOption<T extends string> = {
   value: T
@@ -10,7 +10,7 @@ export type PhoneSectionTabOption<T extends string> = {
 }
 
 /**
- * Shared full-width Liquid Glass section tab bar used across PWA pages
+ * Shared full-width section tab bar used across PWA pages
  * (e.g. Project sections and Personal Assistant sections).
  */
 export function PhoneSectionTabs<T extends string>(props: {
@@ -21,14 +21,27 @@ export function PhoneSectionTabs<T extends string>(props: {
 }) {
   return (
     <div className='border-b border-border/60 bg-background px-3 py-2'>
-      <GlassTabs
-        aria-label={props.ariaLabel}
-        size='lg'
+      <Tabs
         value={props.value}
-        options={props.options}
-        className='w-full [&_[role=radio]]:h-10 [&_[role=radio]]:min-w-0 [&_[role=radio]]:flex-1 [&_[role=radio]]:basis-0 [&_[role=radio]]:px-2.5 [&_[role=radio]]:text-[13px] [&_[role=radio]]:touch-manipulation'
-        onValueChange={props.onValueChange}
-      />
+        onValueChange={(value) => {
+          const option = props.options.find((candidate) => candidate.value === value)
+          if (option) props.onValueChange(option.value)
+        }}
+      >
+        <TabsList variant='pill' aria-label={props.ariaLabel} className='w-full'>
+          {props.options.map((option) => (
+            <TabsTrigger
+              key={option.value}
+              value={option.value}
+              aria-label={option['aria-label']}
+              className='h-10 min-w-0 basis-0 touch-manipulation px-2.5 text-[13px]'
+            >
+              {option.icon}
+              {option.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
     </div>
   )
 }

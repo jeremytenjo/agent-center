@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 import { Loader2Icon, ShareIcon, XIcon } from 'lucide-react'
 
-import { GlassButton } from '../../../../../vendor/liquid-glass'
+import { Button } from '../../../../components/ui/button'
 import { ErrorState } from '../../../../components/ui/Ui'
 import {
   downloadFile,
@@ -69,12 +69,14 @@ export function PhoneAttachmentViewer(props: {
         >
           <header className='flex shrink-0 items-center gap-2 border-b bg-background pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] pr-[max(env(safe-area-inset-right,0px),0.75rem)] pb-3 pl-[max(env(safe-area-inset-left,0px),0.75rem)]'>
             <DialogPrimitive.Close asChild>
-              <GlassButton
-                size='md'
-                icon={<XIcon />}
+              <Button
+                variant='outline'
+                size='icon-lg'
+                className='-ml-1 size-11 touch-manipulation'
                 aria-label='Close preview'
-                className='-ml-1 size-11 touch-manipulation !px-0'
-              />
+              >
+                <XIcon />
+              </Button>
             </DialogPrimitive.Close>
             <div className='flex min-w-0 flex-1 flex-col justify-center'>
               <DialogPrimitive.Title className='truncate text-base leading-tight font-semibold tracking-tight'>
@@ -86,20 +88,20 @@ export function PhoneAttachmentViewer(props: {
                 </p>
               ) : null}
             </div>
-            <GlassButton
-              size='md'
-              icon={
-                sharing ? (
-                  <Loader2Icon className='motion-safe:animate-spin' />
-                ) : (
-                  <ShareIcon />
-                )
-              }
+            <Button
+              variant='outline'
+              size='icon-lg'
+              className='size-11 touch-manipulation'
               aria-label='Share or save file'
               disabled={!file || sharing}
-              className='size-11 touch-manipulation !px-0'
               onClick={() => void share()}
-            />
+            >
+              {sharing ? (
+                <Loader2Icon className='motion-safe:animate-spin' />
+              ) : (
+                <ShareIcon />
+              )}
+            </Button>
           </header>
 
           {shareError ? (

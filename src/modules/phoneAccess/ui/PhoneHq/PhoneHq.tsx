@@ -2,7 +2,8 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import { ChevronRight, FileText, Loader2Icon } from 'lucide-react'
 
-import { GlassBadge, GlassButton } from '../../../../../vendor/liquid-glass'
+import { Button } from '../../../../components/ui/button'
+import { Badge } from '../../../../components/ui/badge'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { ErrorState } from '../../../../components/ui/Ui'
 import type { HqEntrySummary, HqPage, HqPageSummary } from '../../../../schemas/hq.schema'
@@ -97,11 +98,11 @@ export function PhoneHq(props: {
             </p>
           ) : null}
           <div className='flex items-center justify-end gap-2'>
-            <GlassButton
-              size='sm'
+            <Button
+              variant='outline'
+              className='min-h-10 touch-manipulation'
               type='button'
               disabled={submitting}
-              className='min-h-10 touch-manipulation'
               onClick={() => {
                 props.onCloseCreate()
                 setTitle('')
@@ -109,22 +110,17 @@ export function PhoneHq(props: {
               }}
             >
               Cancel
-            </GlassButton>
-            <GlassButton
-              size='sm'
+            </Button>
+            <Button
+              className='min-h-10 touch-manipulation'
               type='submit'
-              material='tinted'
               disabled={submitting || !title.trim()}
-              icon={
-                submitting ? (
-                  <Loader2Icon className='motion-safe:animate-spin' />
-                ) : undefined
-              }
-              iconPosition='start'
-              className='min-h-10 touch-manipulation bg-primary text-primary-foreground'
             >
+              {submitting ? (
+                <Loader2Icon className='motion-safe:animate-spin' />
+              ) : undefined}
               {submitting ? 'Creating…' : 'Create'}
-            </GlassButton>
+            </Button>
           </div>
         </form>
       ) : null}
@@ -191,7 +187,7 @@ export function PhoneHq(props: {
                         {entry.title}
                       </span>
                       <span className='flex items-center gap-2 text-xs text-muted-foreground'>
-                        <GlassBadge>{entry.kind}</GlassBadge>
+                        <Badge variant='secondary'>{entry.kind}</Badge>
                         {entry.date}
                       </span>
                     </span>

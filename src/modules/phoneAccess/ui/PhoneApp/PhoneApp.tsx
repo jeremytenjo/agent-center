@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 import { Plus, Smartphone, X } from 'lucide-react'
 
-import { GlassButton } from '../../../../../vendor/liquid-glass'
+import { Button } from '../../../../components/ui/button'
 import {
   Empty,
   EmptyDescription,
@@ -12,7 +12,6 @@ import {
 } from '../../../../components/ui/empty'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { ErrorState } from '../../../../components/ui/Ui'
-import { cn } from '../../../../lib/utils'
 import { setApiBase } from '../../../../utils/api'
 import {
   projectApiBase,
@@ -295,18 +294,16 @@ function ProjectScreen(props: {
                   onSelect={setSelectedType}
                 />
               ) : null}
-              <GlassButton
-                size='md'
-                material={creating ? 'clear' : 'tinted'}
-                icon={creating ? <X /> : <Plus />}
+              <Button
+                variant={creating ? 'outline' : 'default'}
+                size='icon-lg'
+                className='size-11 touch-manipulation'
                 aria-label={createLabel}
                 aria-expanded={creating}
-                className={cn(
-                  'size-11 touch-manipulation !px-0',
-                  creating ? '' : 'bg-primary text-primary-foreground',
-                )}
                 onClick={() => setCreating((open) => !open)}
-              />
+              >
+                {creating ? <X /> : <Plus />}
+              </Button>
             </>
           ) : undefined
         }

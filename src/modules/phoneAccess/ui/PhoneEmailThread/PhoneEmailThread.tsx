@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { AlertCircle, EllipsisIcon, X } from 'lucide-react'
 
-import { GlassButton } from '../../../../../vendor/liquid-glass'
+import { Button } from '../../../../components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -94,24 +94,28 @@ function PhoneThread(props: { accountId: string; threadId: string }) {
               {actions
                 .filter((action) => HEADER_ACTIONS.has(action.id))
                 .map((action) => (
-                  <GlassButton
+                  <Button
+                    variant='outline'
+                    size='icon-lg'
+                    className='size-11 touch-manipulation'
                     key={action.id}
-                    size='md'
-                    icon={action.icon}
                     aria-label={action.label}
                     disabled={action.busy}
-                    className='size-11 touch-manipulation !px-0'
                     onClick={action.onSelect}
-                  />
+                  >
+                    {action.icon}
+                  </Button>
                 ))}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <GlassButton
-                    size='md'
-                    icon={<EllipsisIcon />}
+                  <Button
+                    variant='outline'
+                    size='icon-lg'
+                    className='size-11 touch-manipulation'
                     aria-label='More email actions'
-                    className='size-11 touch-manipulation !px-0'
-                  />
+                  >
+                    <EllipsisIcon />
+                  </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align='end' className='w-56'>
                   {menuActions.map((action) => (
@@ -158,16 +162,16 @@ function PhoneThread(props: { accountId: string; threadId: string }) {
         />
 
         {conversation ? (
-          <GlassButton
+          <Button
+            size='icon-lg'
+            className='absolute right-4 bottom-4 z-20 size-14 touch-manipulation shadow-xl'
             type='button'
-            size='lg'
-            material='tinted'
-            icon={conversation.icon}
             aria-label={conversation.label}
             disabled={conversation.busy}
             onClick={conversation.onSelect}
-            className='absolute right-4 bottom-4 z-20 size-14 touch-manipulation !px-0 bg-primary text-primary-foreground shadow-xl'
-          />
+          >
+            {conversation.icon}
+          </Button>
         ) : null}
       </div>
 

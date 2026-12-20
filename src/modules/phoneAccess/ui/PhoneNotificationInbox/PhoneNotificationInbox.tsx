@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react'
 
-import { GlassButton } from '../../../../../vendor/liquid-glass'
+import { Button } from '../../../../components/ui/button'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { cn } from '../../../../lib/utils'
 import {
@@ -113,15 +113,17 @@ export function PhoneNotificationBell() {
   return (
     <>
       <div className='relative inline-flex'>
-        <GlassButton
-          size='md'
-          icon={<Bell />}
+        <Button
+          variant='outline'
+          size='icon-lg'
+          className='size-11 touch-manipulation'
           aria-label={
             unread > 0 ? `Open notifications, ${unread} unread` : 'Open notifications'
           }
-          className='size-11 touch-manipulation !px-0'
           onClick={() => setOpen(true)}
-        />
+        >
+          <Bell />
+        </Button>
         {unread > 0 ? (
           <span
             aria-hidden='true'
@@ -141,13 +143,15 @@ export function PhoneNotificationBell() {
         >
           <header className='flex shrink-0 items-center justify-between gap-2 border-b px-3 pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] pb-3'>
             <h2 className='text-base font-semibold tracking-tight'>Notifications</h2>
-            <GlassButton
-              size='md'
-              icon={<X />}
+            <Button
+              variant='outline'
+              size='icon-lg'
+              className='size-11 touch-manipulation'
               aria-label='Close notifications'
-              className='size-11 touch-manipulation !px-0'
               onClick={() => setOpen(false)}
-            />
+            >
+              <X />
+            </Button>
           </header>
 
           <div className='flex items-center justify-between gap-2 border-b px-3 py-2'>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Loader2Icon, Smartphone } from 'lucide-react'
 
-import { GlassButton } from '../../../../../vendor/liquid-glass'
+import { Button } from '../../../../components/ui/button'
 import {
   Empty,
   EmptyContent,
@@ -81,14 +81,9 @@ export function PhonePairing(props: { code: string; onPaired: () => void }) {
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        <GlassButton
-          size='lg'
-          material='tinted'
-          className='bg-primary text-primary-foreground'
-          onClick={() => void pair()}
-        >
+        <Button size='lg' className='h-12 px-6' onClick={() => void pair()}>
           Try again
-        </GlassButton>
+        </Button>
       </EmptyContent>
     </Empty>
   )

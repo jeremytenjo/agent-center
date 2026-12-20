@@ -31,7 +31,7 @@ export function PhoneProjectTabs(props: { projectId: string; tab: ProjectTab }) 
     <div
       onPointerDown={(event) => {
         const target = event.target instanceof Element ? event.target : null
-        const label = target?.closest('[role=radio]')?.getAttribute('aria-label')
+        const label = target?.closest('[role=tab]')?.getAttribute('aria-label')
         if (label === 'Features')
           preloadPhoneEndpoint({ scope: props.projectId, path: '/api/features' })
         else if (label === 'HQ') {

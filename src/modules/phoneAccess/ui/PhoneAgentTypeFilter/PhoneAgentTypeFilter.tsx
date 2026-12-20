@@ -1,6 +1,6 @@
 import { ListFilter } from 'lucide-react'
 
-import { GlassButton } from '../../../../../vendor/liquid-glass'
+import { Button } from '../../../../components/ui/button'
 import type { AgentTypeFilterOption } from '../../../../lib/sidebarConversations'
 
 /**
@@ -15,14 +15,15 @@ export function PhoneAgentTypeFilter(props: {
   if (props.options.length < 2 && !props.active) return null
   return (
     <div className='relative size-11 shrink-0'>
-      <GlassButton
-        size='md'
-        icon={<ListFilter />}
+      <Button
+        variant='outline'
+        size='icon-lg'
+        className='pointer-events-none size-11'
         tabIndex={-1}
         aria-hidden='true'
-        pull={false}
-        className='pointer-events-none size-11 !px-0'
-      />
+      >
+        <ListFilter />
+      </Button>
       {props.active ? (
         <span
           aria-hidden='true'

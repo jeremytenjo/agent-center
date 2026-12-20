@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ChevronLeft } from 'lucide-react'
 
-import { GlassButton } from '../../../../../vendor/liquid-glass'
+import { Button } from '../../../../components/ui/button'
 
 /** The phone app's top bar: a back link, the title, optional live status, and an action. */
 export function PhoneHeader(props: {
@@ -20,15 +20,17 @@ export function PhoneHeader(props: {
       />
       <header className='sticky top-0 z-20 flex shrink-0 items-center gap-2 border-b bg-background pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] pr-[max(env(safe-area-inset-right,0px),0.75rem)] pb-3 pl-[max(env(safe-area-inset-left,0px),0.75rem)]'>
         {props.backHref ? (
-          <GlassButton
+          <Button
+            variant='outline'
+            size='icon-lg'
+            className='-ml-1 size-11 touch-manipulation'
             asChild
-            size='md'
-            icon={<ChevronLeft />}
             aria-label='Back'
-            className='-ml-1 size-11 touch-manipulation !px-0'
           >
-            <a href={props.backHref} />
-          </GlassButton>
+            <a href={props.backHref}>
+              <ChevronLeft />
+            </a>
+          </Button>
         ) : null}
         <div className='flex min-w-0 flex-1 flex-col justify-center'>
           <h1 className='truncate text-base leading-tight font-semibold tracking-tight'>

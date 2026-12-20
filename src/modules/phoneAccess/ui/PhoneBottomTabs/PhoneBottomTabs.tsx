@@ -1,7 +1,7 @@
 import { FolderGit2Icon, MailIcon, SettingsIcon, SparklesIcon } from 'lucide-react'
 import { preload } from 'swr'
 
-import { GlassTabs } from '../../../../../vendor/liquid-glass'
+import { cn } from '../../../../lib/utils'
 import { readPhoneProjects } from '../gatewayApi/gatewayApi'
 import { phoneHref, type PhoneMainTab } from '../phoneRoute/phoneRoute'
 import { preloadPhoneEndpoint } from '../utils/phoneSwr/phoneSwr'
@@ -51,8 +51,9 @@ const preloadTab = (tab: PhoneMainTab): void => {
 }
 
 /**
- * Floating Liquid Glass tab bar anchored to the bottom of the PWA's main pages
- * (Projects, Personal Assistant, Email, Settings).
+ * Floating tab bar anchored to the bottom of the PWA's main pages
+ * (Projects, Personal Assistant, Email, Settings). The tabs are links, so the
+ * active tab returns to its root page.
  */
 export function PhoneBottomTabs(props: { active: PhoneMainTab }) {
   return (
@@ -60,35 +61,30 @@ export function PhoneBottomTabs(props: { active: PhoneMainTab }) {
       aria-label='Main navigation'
       className='pointer-events-none fixed inset-x-0 bottom-0 z-20 flex justify-center pt-2 pr-[max(env(safe-area-inset-right,0px),0.75rem)] pb-[max(env(safe-area-inset-bottom,0px),0.75rem)] pl-[max(env(safe-area-inset-left,0px),0.75rem)]'
     >
-      <div
-        className='pointer-events-auto w-full max-w-sm'
-        onPointerDown={(event) => {
-          const target = event.target instanceof Element ? event.target : null
-          const option = target?.closest('[role=radio]')
-          const label = option?.getAttribute('aria-label')
-          if (label === 'Projects') preloadTab('projects')
-          else if (label === 'Personal Assistant') preloadTab('personal')
-          else if (label === 'Email') preloadTab('email')
-        }}
-        onClick={(event) => {
-          const target = event.target instanceof Element ? event.target : null
-          const activeOption = target?.closest('[role=radio][aria-checked="true"]')
-          if (!activeOption) return
-          const rootHref = routeForTab(props.active)
-          if (window.location.hash !== rootHref) window.location.hash = rootHref
-        }}
-      >
-        <GlassTabs
-          aria-label='Main pages'
-          options={MAIN_TABS}
-          value={props.active}
-          size='lg'
-          className='w-full shadow-lg backdrop-blur-xl [&_[role=radio]]:h-12 [&_[role=radio]]:flex-1 [&_[role=radio]]:flex-col [&_[role=radio]]:gap-1 [&_[role=radio]]:px-2 [&_[role=radio]]:text-[11px] [&_[role=radio]]:leading-none [&_[role=radio]]:touch-manipulation'
-          onValueChange={(value) => {
-            window.location.hash = routeForTab(value)
-          }}
-        />
-      </div>
+      <ul className='pointer-events-auto flex w-full max-w-sm gap-1 rounded-full border border-border/60 bg-card/90 p-1 shadow-lg backdrop-blur-xl'>
+        {MAIN_TABS.map((tab) => {
+          const active = tab.value === props.active
+          return (
+            <li key={tab.value} className='flex flex-1'>
+              <a
+                href={routeForTab(tab.value)}
+                aria-label={tab['aria-label']}
+                aria-current={active ? 'page' : undefined}
+                onPointerDown={() => preloadTab(tab.value)}
+                className={cn(
+                  'flex h-12 flex-1 touch-manipulation flex-col items-center justify-center gap-1 rounded-full px-2 text-[11px] leading-none font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none [&_svg]:size-4',
+                  active
+                    ? 'bg-secondary text-foreground'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                {tab.icon}
+                {tab.label}
+              </a>
+            </li>
+          )
+        })}
+      </ul>
     </nav>
   )
 }

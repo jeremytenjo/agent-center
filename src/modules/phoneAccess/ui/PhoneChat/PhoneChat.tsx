@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { AlertCircle, ArrowDown, MessageSquare, X } from 'lucide-react'
 
-import { GlassButton } from '../../../../../vendor/liquid-glass'
+import { Button } from '../../../../components/ui/button'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { ErrorState } from '../../../../components/ui/Ui'
 import { AgentQuestionCard } from '../../../../components/AgentInteractionCards/AgentInteractionCards'
@@ -257,10 +257,11 @@ export function PhoneChat(props: {
             }
           />
           {showJumpToBottom ? (
-            <GlassButton
+            <Button
+              variant='outline'
+              size='icon-lg'
+              className='absolute right-3 bottom-3 size-11 touch-manipulation shadow-lg'
               type='button'
-              size='md'
-              icon={<ArrowDown />}
               aria-label='Jump to latest message'
               onClick={() =>
                 scrollRef.current?.scrollTo({
@@ -268,8 +269,9 @@ export function PhoneChat(props: {
                   behavior: 'smooth',
                 })
               }
-              className='absolute right-3 bottom-3 size-11 touch-manipulation !px-0 shadow-lg'
-            />
+            >
+              <ArrowDown />
+            </Button>
           ) : null}
         </div>
       )}

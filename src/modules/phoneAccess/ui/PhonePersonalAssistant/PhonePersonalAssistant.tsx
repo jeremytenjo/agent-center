@@ -10,7 +10,6 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
 
-import { GlassButton } from '../../../../../vendor/liquid-glass'
 import { Badge } from '../../../../components/ui/badge'
 import { Button } from '../../../../components/ui/button'
 import { Skeleton } from '../../../../components/ui/skeleton'
@@ -253,21 +252,19 @@ export function PhonePersonalAssistant(props: { tab: PersonalTab }) {
         subtitle={props.tab === 'jobs' ? 'Scheduled & background jobs' : 'Conversations'}
         action={
           props.tab === 'conversations' ? (
-            <GlassButton
-              size='md'
-              material='tinted'
-              icon={
-                startingChat ? (
-                  <Loader2Icon className='motion-safe:animate-spin' />
-                ) : (
-                  <PlusIcon />
-                )
-              }
+            <Button
+              size='icon-lg'
+              className='size-11 touch-manipulation'
               aria-label='New Personal Assistant conversation'
-              className='size-11 touch-manipulation !px-0 bg-primary text-primary-foreground'
               onClick={() => void startChat()}
               disabled={startingChat}
-            />
+            >
+              {startingChat ? (
+                <Loader2Icon className='motion-safe:animate-spin' />
+              ) : (
+                <PlusIcon />
+              )}
+            </Button>
           ) : undefined
         }
       />

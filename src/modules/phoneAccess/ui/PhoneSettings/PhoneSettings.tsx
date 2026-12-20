@@ -1,6 +1,6 @@
 import { Smartphone } from 'lucide-react'
 
-import { GlassCard } from '../../../../../vendor/liquid-glass'
+import { Card } from '../../../../components/ui/card'
 import { Badge } from '../../../../components/ui/badge'
 import { PhoneHeader } from '../PhoneHeader/PhoneHeader'
 import { PhoneNotifications } from '../PhoneNotifications/PhoneNotifications'
@@ -12,7 +12,7 @@ export function PhoneSettings(props: { deviceName?: string }) {
       <PhoneHeader title='Settings' />
       <main className='flex flex-col gap-3 p-3 pb-[calc(env(safe-area-inset-bottom,0px)+6rem)]'>
         <PhoneNotifications variant='card' />
-        <GlassCard className='flex items-start gap-3 rounded-2xl p-4'>
+        <Card className='flex-row items-start gap-3 rounded-2xl p-4'>
           <span
             aria-hidden='true'
             className='flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground'
@@ -33,7 +33,7 @@ export function PhoneSettings(props: { deviceName?: string }) {
               Settings on your Mac.
             </p>
           </div>
-        </GlassCard>
+        </Card>
       </main>
     </div>
   )

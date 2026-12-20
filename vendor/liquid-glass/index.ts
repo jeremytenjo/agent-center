@@ -1,5 +1,0 @@
-export { GlassBadge } from './glass-badge'
-export { GlassButton } from './glass-button'
-export { GlassCard } from './glass-card'
-export { GlassLens } from './glass-lens'
-export { GlassTabs } from './glass-tabs'

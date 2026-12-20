@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Bell, BellOff, X } from 'lucide-react'
 
-import { GlassButton, GlassCard } from '../../../../../vendor/liquid-glass'
+import { Button } from '../../../../components/ui/button'
+import { Card } from '../../../../components/ui/card'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import {
   readPushState,
@@ -145,10 +146,7 @@ export function PhoneNotifications(props: { variant?: 'banner' | 'card' }) {
 
   if (state.name === 'loading') {
     return (
-      <GlassCard
-        aria-label='Notifications'
-        className='flex flex-col gap-2.5 rounded-2xl p-4'
-      >
+      <Card aria-label='Notifications' className='gap-2.5 rounded-2xl p-4'>
         <div className='flex items-start gap-3'>
           <Skeleton className='size-9 shrink-0 rounded-xl' />
           <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
@@ -159,7 +157,7 @@ export function PhoneNotifications(props: { variant?: 'banner' | 'card' }) {
         <div className='flex justify-end'>
           <Skeleton className='h-10 w-24 rounded-full' />
         </div>
-      </GlassCard>
+      </Card>
     )
   }
 
@@ -186,10 +184,7 @@ export function PhoneNotifications(props: { variant?: 'banner' | 'card' }) {
             : 'Get notified when an agent finishes or needs your input.'
 
   return (
-    <GlassCard
-      aria-label='Notifications'
-      className='flex flex-col gap-2.5 rounded-2xl p-4'
-    >
+    <Card aria-label='Notifications' className='gap-2.5 rounded-2xl p-4'>
       <div className='flex items-start gap-3'>
         <span
           aria-hidden='true'
@@ -223,24 +218,24 @@ export function PhoneNotifications(props: { variant?: 'banner' | 'card' }) {
       {state.name === 'on' || state.name === 'off' ? (
         <div className='flex items-center justify-end'>
           {state.name === 'on' ? (
-            <GlassButton
-              size='md'
-              disabled={busy}
+            <Button
+              variant='outline'
+              size='lg'
               className='touch-manipulation'
+              disabled={busy}
               onClick={() => void turnOff()}
             >
               {busy ? 'Turning off…' : 'Turn off'}
-            </GlassButton>
+            </Button>
           ) : (
-            <GlassButton
-              size='md'
-              material='tinted'
-              className='touch-manipulation bg-primary text-primary-foreground'
+            <Button
+              size='lg'
+              className='touch-manipulation'
               disabled={busy}
               onClick={() => void turnOn()}
             >
               {busy ? 'Turning on…' : 'Turn on'}
-            </GlassButton>
+            </Button>
           )}
         </div>
       ) : null}
@@ -252,6 +247,6 @@ export function PhoneNotifications(props: { variant?: 'banner' | 'card' }) {
           {error}
         </p>
       ) : null}
-    </GlassCard>
+    </Card>
   )
 }

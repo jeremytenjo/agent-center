@@ -8,7 +8,7 @@ import {
   X,
 } from 'lucide-react'
 
-import { GlassButton } from '../../../../../vendor/liquid-glass'
+import { Button } from '../../../../components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -94,22 +94,26 @@ function PhoneInbox() {
         action={
           <>
             {activeAccount ? (
-              <GlassButton
-                size='md'
-                icon={<SearchIcon />}
+              <Button
+                variant='outline'
+                size='icon-lg'
+                className='size-11 touch-manipulation'
                 aria-label='Search email'
-                className='size-11 touch-manipulation !px-0'
                 onClick={() => setSearchOpen(true)}
-              />
+              >
+                <SearchIcon />
+              </Button>
             ) : null}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <GlassButton
-                  size='md'
-                  icon={<EllipsisIcon />}
+                <Button
+                  variant='outline'
+                  size='icon-lg'
+                  className='size-11 touch-manipulation'
                   aria-label='Email menu'
-                  className='size-11 touch-manipulation !px-0'
-                />
+                >
+                  <EllipsisIcon />
+                </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align='end'
@@ -162,18 +166,18 @@ function PhoneInbox() {
               </DropdownMenuContent>
             </DropdownMenu>
             {activeAccount ? (
-              <GlassButton
+              <Button
+                size='icon-lg'
+                className='size-11 touch-manipulation'
                 asChild
-                size='md'
-                material='tinted'
-                icon={<PenSquareIcon />}
                 aria-label='Compose email'
-                className='size-11 touch-manipulation !px-0 bg-primary text-primary-foreground'
               >
                 <a
                   href={phoneHref({ name: 'emailCompose', accountId: activeAccount.id })}
-                />
-              </GlassButton>
+                >
+                  <PenSquareIcon />
+                </a>
+              </Button>
             ) : null}
           </>
         }

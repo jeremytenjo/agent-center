@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
 import { Check, Loader2Icon, Undo2 } from 'lucide-react'
 
-import { GlassButton } from '../../../../../vendor/liquid-glass'
+import { Button } from '../../../../components/ui/button'
 
 import {
   agentPlanFromItems,
@@ -156,36 +156,38 @@ export function PhoneConversation(props: {
         conversation ? (
           <>
             {conversation.archivedAt ? null : (
-              <GlassButton
-                size='md'
-                icon={<PinStateIcon pinned={Boolean(conversation.pinnedAt)} />}
+              <Button
+                variant='outline'
+                size='icon-lg'
+                className='size-11 touch-manipulation'
                 aria-label={
                   conversation.pinnedAt ? 'Unpin conversation' : 'Pin conversation'
                 }
                 aria-pressed={Boolean(conversation.pinnedAt)}
                 disabled={pinning}
-                className='size-11 touch-manipulation !px-0'
                 onClick={() => void togglePinned()}
-              />
+              >
+                <PinStateIcon pinned={Boolean(conversation.pinnedAt)} />
+              </Button>
             )}
-            <GlassButton
-              size='md'
-              icon={
-                settling ? (
-                  <Loader2Icon className='motion-safe:animate-spin' />
-                ) : conversation.archivedAt ? (
-                  <Undo2 />
-                ) : (
-                  <Check />
-                )
-              }
+            <Button
+              variant='outline'
+              size='icon-lg'
+              className='size-11 touch-manipulation'
               aria-label={
                 conversation.archivedAt ? 'Un-settle conversation' : 'Settle conversation'
               }
               disabled={settling}
-              className='size-11 touch-manipulation !px-0'
               onClick={() => void toggleSettled()}
-            />
+            >
+              {settling ? (
+                <Loader2Icon className='motion-safe:animate-spin' />
+              ) : conversation.archivedAt ? (
+                <Undo2 />
+              ) : (
+                <Check />
+              )}
+            </Button>
           </>
         ) : undefined
       }

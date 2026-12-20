@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 import { Loader2Icon } from 'lucide-react'
 
-import { GlassButton } from '../../../../../vendor/liquid-glass'
+import { Button } from '../../../../components/ui/button'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { ErrorState } from '../../../../components/ui/Ui'
 import { MarkdownEditor } from '../../../../components/MarkdownEditor/MarkdownEditor'
@@ -103,10 +103,10 @@ export function PhoneHqPage(props: { projectId: string; pageId: string }) {
         action={
           editing ? (
             <>
-              <GlassButton
-                size='sm'
-                disabled={saving}
+              <Button
+                variant='outline'
                 className='min-h-10 touch-manipulation'
+                disabled={saving}
                 onClick={() => {
                   setBody(current.body)
                   setError(null)
@@ -114,31 +114,26 @@ export function PhoneHqPage(props: { projectId: string; pageId: string }) {
                 }}
               >
                 Cancel
-              </GlassButton>
-              <GlassButton
-                size='sm'
-                material='tinted'
-                icon={
-                  saving ? (
-                    <Loader2Icon className='motion-safe:animate-spin' />
-                  ) : undefined
-                }
-                iconPosition='start'
-                className='min-h-10 touch-manipulation bg-primary text-primary-foreground'
+              </Button>
+              <Button
+                className='min-h-10 touch-manipulation'
                 disabled={saving || !dirty}
                 onClick={() => void save()}
               >
+                {saving ? (
+                  <Loader2Icon className='motion-safe:animate-spin' />
+                ) : undefined}
                 {saving ? 'Saving…' : 'Save'}
-              </GlassButton>
+              </Button>
             </>
           ) : (
-            <GlassButton
-              size='sm'
+            <Button
+              variant='outline'
               className='min-h-10 touch-manipulation'
               onClick={() => setEditing(true)}
             >
               Edit
-            </GlassButton>
+            </Button>
           )
         }
       />

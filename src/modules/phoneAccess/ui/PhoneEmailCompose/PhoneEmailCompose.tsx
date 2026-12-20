@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { Loader2Icon, MailIcon, SendIcon } from 'lucide-react'
 
-import { GlassButton } from '../../../../../vendor/liquid-glass'
+import { Button } from '../../../../components/ui/button'
 import { ErrorState } from '../../../../components/ui/Ui'
 import { cn } from '../../../../lib/utils'
 import {
@@ -56,22 +56,20 @@ function PhoneCompose(props: { accountId?: string }) {
         backHref={phoneHref({ name: 'email' })}
         action={
           activeAccount ? (
-            <GlassButton
+            <Button
+              size='icon-lg'
+              className='size-11 touch-manipulation'
               type='button'
-              size='md'
-              material='tinted'
-              icon={
-                compose.sending ? (
-                  <Loader2Icon className='motion-safe:animate-spin' />
-                ) : (
-                  <SendIcon />
-                )
-              }
               aria-label='Send'
               disabled={!compose.canSend}
-              className='size-11 touch-manipulation !px-0 bg-primary text-primary-foreground'
               onClick={() => void compose.submit()}
-            />
+            >
+              {compose.sending ? (
+                <Loader2Icon className='motion-safe:animate-spin' />
+              ) : (
+                <SendIcon />
+              )}
+            </Button>
           ) : undefined
         }
       />
