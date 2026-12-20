@@ -177,7 +177,10 @@ test('searches all mail from the header, shows instant inbox hits, then Gmail re
 
   await expect.element(screen.getByText('Deposit confirmed')).toBeVisible()
   await expect.element(screen.getByText('2+ results')).toBeVisible()
-  expect(api.searches.at(-1)).toMatchObject({ q: 'deposit', folder: 'all' })
+  // Typing is debounced; under load an early keystroke may search first.
+  await vi.waitFor(() =>
+    expect(api.searches.at(-1)).toMatchObject({ q: 'deposit', folder: 'all' }),
+  )
   await expect
     .element(screen.getByText('Deposit confirmed').element().querySelector('mark')!)
     .toHaveTextContent('Deposit')

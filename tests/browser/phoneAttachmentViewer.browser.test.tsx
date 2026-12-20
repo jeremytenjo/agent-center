@@ -102,7 +102,9 @@ test('PhoneAttachmentViewer renders a PDF page with pdf.js', async () => {
         mimeType: 'application/pdf',
         size: pdfBytes.byteLength,
       }}
-      load={async () => new File([pdfBytes], 'offer.pdf', { type: 'application/pdf' })}
+      load={async () =>
+        new File([pdfBytes as BlobPart], 'offer.pdf', { type: 'application/pdf' })
+      }
       onClose={() => undefined}
     />,
   )

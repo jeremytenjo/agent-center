@@ -241,6 +241,11 @@ test('Archive all empties the inbox', async () => {
   const { screen } = await renderPopover()
   await screen.getByRole('button', { name: /Open notifications/ }).click()
   await screen.getByRole('button', { name: 'Archive all' }).click()
+  // Archiving everything asks first.
+  await screen
+    .getByRole('alertdialog', { name: 'Archive all notifications?' })
+    .getByRole('button', { name: 'Archive all' })
+    .click()
   await expect.element(screen.getByText('No notifications in this view.')).toBeVisible()
   await expect
     .element(screen.getByRole('button', { name: 'Open notifications' }))
@@ -315,6 +320,7 @@ test('the desktop source reads every project, tags each row, and archives by pro
     isMac: true,
     listNotifications,
     archiveNotifications,
+    markNotificationsRead: vi.fn(async () => undefined),
     onNotificationsChanged: (callback: () => void) => {
       changed = callback
       return () => {

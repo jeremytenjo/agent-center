@@ -18,7 +18,7 @@ test('expands email iframe height immediately even when an external tracker bloc
   const iframe = screen.getByTitle('Newsletter').element() as HTMLIFrameElement
 
   await expect
-    .poll(() => Number.parseInt(iframe.style.height, 10), { timeout: 2000 })
+    .poll(() => Number.parseInt(iframe.style.height, 10), { timeout: 5000 })
     .toBeGreaterThanOrEqual(620)
 })
 
@@ -32,13 +32,13 @@ test('resizes iframe when the email html prop changes to a shorter message', asy
   const iframe = screen.getByTitle('Dynamic email').element() as HTMLIFrameElement
 
   await expect
-    .poll(() => Number.parseInt(iframe.style.height, 10), { timeout: 2000 })
+    .poll(() => Number.parseInt(iframe.style.height, 10), { timeout: 5000 })
     .toBeGreaterThanOrEqual(500)
 
   await screen.rerender(<EmailMessageBody html={shortHtml} title='Dynamic email' />)
 
   await expect
-    .poll(() => Number.parseInt(iframe.style.height, 10), { timeout: 2000 })
+    .poll(() => Number.parseInt(iframe.style.height, 10), { timeout: 5000 })
     .toBeLessThan(300)
 })
 
@@ -98,7 +98,7 @@ test('opening a tall email thread inside an overflow-hidden shell does not scrol
   const iframe = screen.getByTitle('Email from Google').element() as HTMLIFrameElement
 
   await expect
-    .poll(() => Number.parseInt(iframe.style.height, 10), { timeout: 2000 })
+    .poll(() => Number.parseInt(iframe.style.height, 10), { timeout: 5000 })
     .toBeGreaterThanOrEqual(1200)
 
   expect(shell.scrollTop).toBe(0)

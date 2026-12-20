@@ -30,13 +30,14 @@ test('the shared header switches between Projects and Settings without an app-le
     const pages = screen.getByRole('navigation', {
       name: 'Agent Center pages',
     })
-    await expect.element(pages.getByRole('link', { name: 'Settings' })).toBeVisible()
-    expect(pages.getByRole('link', { name: 'Content Studio' }).elements()).toHaveLength(0)
-    await pages.getByRole('link', { name: 'Settings' }).click()
+    // The page links render as pill tabs, so they expose the tab role.
+    await expect.element(pages.getByRole('tab', { name: 'Settings' })).toBeVisible()
+    expect(pages.getByRole('tab', { name: 'Content Studio' }).elements()).toHaveLength(0)
+    await pages.getByRole('tab', { name: 'Settings' }).click()
     await expect
       .element(screen.getByRole('heading', { name: 'Agent Center settings' }))
       .toBeVisible()
-    await pages.getByRole('link', { name: 'Projects', exact: true }).click()
+    await pages.getByRole('tab', { name: 'Projects', exact: true }).click()
     await expect.element(screen.getByRole('heading', { name: 'Projects' })).toBeVisible()
   } finally {
     await screen.unmount()

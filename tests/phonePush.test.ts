@@ -681,7 +681,10 @@ test('gateway serves the unified host notification inbox and syncs read and arch
   const devices = createPhoneDevices({ file: join(root, 'devices.json') })
   const pairing = createPhonePairing()
   const readCalls: ({ projectPath: string; id: string }[] | undefined)[] = []
-  const archiveCalls: { archived: boolean; items?: { projectPath: string; id: string }[] }[] = []
+  const archiveCalls: {
+    archived: boolean
+    items?: { projectPath: string; id: string }[]
+  }[] = []
   const gateway = createPhoneGateway({
     port: 0,
     staticDirectory: join(root, 'phone'),

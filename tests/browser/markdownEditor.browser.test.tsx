@@ -26,13 +26,16 @@ test('the editor displays images, videos, audio and attachments inline', async (
     .toBe('/media/photo.png')
   const video = screen.container.querySelector('video')
   const audio = screen.container.querySelector('audio')
-  const attachment = screen.container.querySelector('a[data-markdown-src="./guide.pdf"]')
+  const attachment = screen.container.querySelector(
+    '[data-markdown-src="./guide.pdf"][data-media-kind="pdf"]',
+  )
   expect(video?.getAttribute('src')).toBe('/media/demo.mp4')
   expect(video?.getAttribute('controls')).not.toBeNull()
   expect(video?.getAttribute('aria-label')).toBe('Product demo')
   expect(audio?.getAttribute('src')).toBe('/media/voice.mp3')
   expect(audio?.getAttribute('controls')).not.toBeNull()
   expect(audio?.getAttribute('aria-label')).toBe('Voice note')
-  expect(attachment?.getAttribute('href')).toBe('/media/guide.pdf')
-  expect(attachment?.textContent).toBe('Manual')
+  // A PDF shows as a card with its name and a link that opens the file.
+  expect(attachment?.querySelector('a')?.getAttribute('href')).toBe('/media/guide.pdf')
+  expect(attachment?.textContent).toContain('Manual')
 })

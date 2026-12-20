@@ -9,6 +9,9 @@ import {
   withoutPendingSettle,
 } from '../src/utils/optimisticSettle/optimisticSettle'
 
+/** A row the settle overlay may stamp with `archivedAt`. */
+type Settleable = { id: string; archivedAt?: string }
+
 test('applyOptimisticArchivedAt hides settled items immediately and restores them when cleared', () => {
   const items = [
     { id: 'c1', title: 'First' },
@@ -67,7 +70,7 @@ test('applyOptimisticConversationGroups and applyOptimisticFeatureAgents overlay
   }).pending
 
   const grouped = applyOptimisticConversationGroups({
-    data: { groups: [{ conversations: [{ id: 'c1' }, { id: 'c2' }] }] },
+    data: { groups: [{ conversations: [{ id: 'c1' }, { id: 'c2' }] as Settleable[] }] },
     pending,
   }).data
   assert.equal(
@@ -77,7 +80,9 @@ test('applyOptimisticConversationGroups and applyOptimisticFeatureAgents overlay
   assert.equal(grouped?.groups[0]?.conversations[1]?.archivedAt, undefined)
 
   const features = applyOptimisticFeatureAgents({
-    features: [{ id: 'feat-1', agents: [{ id: 'agent-1' }, { id: 'agent-2' }] }],
+    features: [
+      { id: 'feat-1', agents: [{ id: 'agent-1' }, { id: 'agent-2' }] as Settleable[] },
+    ],
     pending,
   }).features
   assert.equal(features?.[0]?.agents[0]?.archivedAt, '2026-12-19T16:30:00.000Z')
