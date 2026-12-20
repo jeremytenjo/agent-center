@@ -1,6 +1,4 @@
 import { useState } from 'react'
-import { NativeShareButton } from '../../../../components/NativeShareButton/NativeShareButton'
-import { globalPageHref } from '../../../../lib/host/gatewayScope'
 import { ArrowLeftIcon } from 'lucide-react'
 
 import { Badge } from '../../../../components/ui/badge'
@@ -140,20 +138,6 @@ export function EmailThreadView(props: {
               })(signal)
             }
           />
-          {typeof window !== 'undefined' ? (
-            <NativeShareButton
-              label='Share email link'
-              data={{
-                title: thread.summary?.subject || 'Email',
-                url: new URL(
-                  globalPageHref(
-                    `#/email/${encodeURIComponent(props.accountId)}?thread=${encodeURIComponent(props.threadId)}`,
-                  ),
-                  window.location.href,
-                ).href,
-              }}
-            />
-          ) : null}
           {emailThreadActions(thread).map((action) => (
             <Button
               key={action.id}

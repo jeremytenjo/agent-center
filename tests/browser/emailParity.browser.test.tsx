@@ -240,6 +240,9 @@ describe.each(shells)('$name email', (shell) => {
     })
     try {
       const screen = await shell.openThread()
+      await expect
+        .element(screen.getByRole('button', { name: 'Share email link' }))
+        .not.toBeInTheDocument()
       await screen.getByRole('button', { name: 'Attachments', exact: true }).click()
       const dialog = screen.getByRole('dialog', { name: 'Attachments' })
       await expect
