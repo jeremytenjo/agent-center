@@ -22,6 +22,7 @@ import {
   OptimisticConversationMessage,
 } from '../ConversationMessage/ConversationMessage'
 import { DiffLines } from '../DiffLines/DiffLines'
+import { StickyConversationMessage } from './StickyConversationMessage/StickyConversationMessage'
 import { cn } from '../../lib/utils'
 import type {
   ConversationApproval,
@@ -419,79 +420,104 @@ export function ConversationThread(props: {
     optimistic.length === 0 &&
     lastGroup !== undefined &&
     'activity' in lastGroup
-  return (
-    <div
-      ref={props.scrollRef}
-      onScroll={props.onScroll}
-      role='region'
-      aria-label={props.ariaLabel ?? 'Conversation messages'}
-      {...(props.announce
-        ? { 'aria-live': 'polite' as const, 'aria-relevant': 'additions text' as const }
-        : {})}
-      className={cn('flex min-h-0 flex-col gap-3', props.className)}
-    >
-      {props.before}
-      {showEmpty
-        ? props.empty
-        : props.groups.map((entry) =>
-            'changes' in entry ? (
-              <ConversationFileChanges
-                key={entry.changes[0].id}
-                items={entry.changes}
-                onOpen={props.actions.onOpenChanges}
-              />
-            ) : 'activity' in entry ? (
-              <ConversationActivityGroup
-                key={entry.activity[0].id}
-                items={entry.activity}
-                compact={props.compact}
-                working={
-                  entry === lastGroup &&
-                  (Boolean(props.activityWorking?.active) || workingAboveActivity)
-                }
-                startedAt={
-                  workingAboveActivity
-                    ? props.working?.startedAt
-                    : props.activityWorking?.startedAt
-                }
-                progress={workingAboveActivity ? workingProgress : undefined}
-              />
-            ) : entry.item.answers?.length ? (
-              <AnsweredQuestionLines key={entry.item.id} answers={entry.item.answers} />
-            ) : entry.item.type === 'agentUpdate' ? (
-              <ConversationUpdate
-                key={entry.item.id}
-                item={entry.item}
-                featureId={props.actions.featureId ?? ''}
-                agentId={props.actions.agentId ?? null}
-              />
-            ) : (
-              <ConversationMessage
-                key={entry.item.id}
-                item={entry.item}
-                featureId={props.actions.featureId ?? ''}
-                agentId={props.actions.agentId ?? null}
-                compact={props.compact}
-                attachments={props.actions.attachments?.(entry.item)}
-                onEditMessage={props.actions.onEditMessage}
-                onRetryMessage={props.actions.onRetryMessage}
-                onRegenerate={props.actions.onRegenerate}
-                onDeleteMessage={props.actions.onDeleteMessage}
-                onCta={props.actions.onCta}
-              />
-            ),
-          )}
-      {optimistic.map((message) =>
-        props.optimisticActions ? (
-          <OptimisticConversationMessage
-            key={message.id}
-            message={message}
-            compact={props.compact}
-            onRetry={props.optimisticActions.onRetry}
-            onDelete={props.optimisticActions.onDelete}
-          />
-        ) : null,
-      )}
+
+  const renderGroup = (entry: ConversationGroup): ReactNode =>
+    'changes' in entry ? (
+      <ConversationFileChanges
+        key={entry.changes[0].id}
+        items={entry.changes}
+        onOpen={props.actions.onOpenChanges}
+      />
+    ) : 'activity' in entry ? (
+      <ConversationActivityGroup
+        key={entry.activity[0].id}
+        items={entry.activity}
+        compact={props.compact}
+        working={
+          entry === lastGroup &&
+          (Boolean(props.activityWorking?.active) || workingAboveActivity)
+        }
+        startedAt={
+          workingAboveActivity
+            ? props.working?.startedAt
+            : props.activityWorking?.startedAt
+        }
+        progress={workingAboveActivity ? workingProgress : undefined}
+      />
+    ) : entry.item.answers?.length ? (
+      <AnsweredQuestionLines key={entry.item.id} answers={entry.item.answers} />
+    ) : entry.item.type === 'agentUpdate' ? (
+      <ConversationUpdate
+        key={entry.item.id}
+        item={entry.item}
+        featureId={props.actions.featureId ?? ''}
+        agentId={props.actions.agentId ?? null}
+      />
+    ) : (
+      <ConversationMessage
+        key={entry.item.id}
+        item={entry.item}
+        featureId={props.actions.featureId ?? ''}
+        agentId={props.actions.agentId ?? null}
+        compact={props.compact}
+        attachments={props.actions.attachments?.(entry.item)}
+        onEditMessage={props.actions.onEditMessage}
+        onRetryMessage={props.actions.onRetryMessage}
+        onRegenerate={props.actions.onRegenerate}
+        onDeleteMessage={props.actions.onDeleteMessage}
+        onCta={props.actions.onCta}
+      />
+    )
+
+  // Each turn gives its sticky prompt a containing block, so the next prompt
+  // pushes the previous one out of the viewport as its response ends.
+  const turns: { id: string; content: ReactNode[] }[] = []
+  props.groups.forEach((entry) => {
+    const id =
+      'item' in entry
+        ? entry.item.id
+        : 'activity' in entry
+          ? entry.activity[0].id
+          : entry.changes[0].id
+    const isPrompt =
+      'item' in entry && entry.item.type === 'userMessage' && !entry.item.provenance
+    const content = renderGroup(entry)
+    if (isPrompt) {
+      turns.push({
+        id,
+        content: [
+          <StickyConversationMessage key={id} compact={props.compact}>
+            {content}
+          </StickyConversationMessage>,
+        ],
+      })
+    } else {
+      const turn = turns.at(-1)
+      if (turn) turn.content.push(content)
+      else turns.push({ id, content: [content] })
+    }
+  })
+  const optimisticActions = props.optimisticActions
+  if (optimisticActions) {
+    optimistic.forEach((message) => {
+      turns.push({
+        id: message.id,
+        content: [
+          <StickyConversationMessage key={message.id} compact={props.compact}>
+            <OptimisticConversationMessage
+              message={message}
+              compact={props.compact}
+              onRetry={optimisticActions.onRetry}
+              onDelete={optimisticActions.onDelete}
+            />
+          </StickyConversationMessage>,
+        ],
+      })
+    })
+  }
+
+  const tail = (
+    <>
       {props.plan ? (
         <AgentPlanCard
           title={props.plan.title}
@@ -511,6 +537,28 @@ export function ConversationThread(props: {
       ) : props.working?.active && !workingAboveActivity ? (
         <LiveAgentWork startedAt={props.working.startedAt} progress={workingProgress} />
       ) : null}
+    </>
+  )
+  return (
+    <div
+      ref={props.scrollRef}
+      onScroll={props.onScroll}
+      role='region'
+      aria-label={props.ariaLabel ?? 'Conversation messages'}
+      {...(props.announce
+        ? { 'aria-live': 'polite' as const, 'aria-relevant': 'additions text' as const }
+        : {})}
+      className={cn('flex min-h-0 flex-col gap-3', props.className)}
+    >
+      {props.before}
+      {showEmpty ? props.empty : null}
+      {turns.map((turn, index) => (
+        <div key={turn.id} className='flex min-w-0 shrink-0 flex-col gap-[inherit]'>
+          {turn.content}
+          {index === turns.length - 1 ? tail : null}
+        </div>
+      ))}
+      {turns.length === 0 ? tail : null}
     </div>
   )
 }
