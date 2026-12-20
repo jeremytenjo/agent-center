@@ -3,10 +3,45 @@ import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 import { PhoneGlobalShell } from '../../src/components/PhoneLayout/PhoneGlobalShell'
 import { AppSettingsPage } from '../../src/pages/AppSettingsPage/AppSettingsPage'
+import { resetHostCapabilities } from '../../src/lib/host/hostCapabilities'
+import { phoneCapabilities } from '../../src/modules/phoneAccess/core'
+
+const originalUrl = window.location.href
 
 afterEach(async () => {
   vi.unstubAllGlobals()
+  window.history.replaceState(null, '', originalUrl)
+  resetHostCapabilities()
   await page.viewport(1280, 800)
+})
+
+test('paired phone settings opens the accessible phone settings and diagnostics', async () => {
+  await page.viewport(390, 844)
+  resetHostCapabilities()
+  window.history.replaceState(null, '', '/personal/#/settings/ai-providers')
+  const requests: string[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string) => {
+      const path = new URL(input, window.location.origin).pathname
+      requests.push(path)
+      if (path === '/gateway/capabilities') return Response.json(phoneCapabilities())
+      return Response.json({ notifications: [], unreadCount: 0, paired: true })
+    }),
+  )
+  const screen = await render(
+    <PhoneGlobalShell page='settings'>
+      <AppSettingsPage tab='ai-providers' />
+    </PhoneGlobalShell>,
+  )
+  await expect
+    .element(screen.getByRole('tab', { name: 'Phone Access' }))
+    .toHaveAttribute('aria-selected', 'true')
+  await expect.element(screen.getByRole('tab', { name: 'Debug' })).toBeVisible()
+  await expect
+    .element(screen.getByRole('tab', { name: 'AI Providers' }))
+    .not.toBeInTheDocument()
+  expect(requests.some((path) => path.includes('/api/provider-source'))).toBe(false)
 })
 
 describe.each([

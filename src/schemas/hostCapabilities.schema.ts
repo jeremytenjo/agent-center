@@ -10,6 +10,7 @@ export const hostCapabilityIds = [
   'conversations.reply',
   'conversations.start',
   'conversations.rename',
+  'conversations.model',
   'conversations.delete',
   'features.read',
   'features.detail',

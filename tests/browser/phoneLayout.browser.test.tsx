@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
@@ -7,10 +7,33 @@ import {
   phoneProjectSection,
 } from '../../src/components/PhoneLayout/PhoneProjectShell'
 import { isPhoneLayout } from '../../src/lib/host/usePhoneLayout'
+import { resetHostCapabilities } from '../../src/lib/host/hostCapabilities'
+import { phoneCapabilities } from '../../src/modules/phoneAccess/core'
+
+const originalUrl = window.location.href
+
+function pairedProject() {
+  resetHostCapabilities()
+  window.history.replaceState(null, '', '/p/0123456789abcdef/')
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string) => {
+      const path = new URL(input, window.location.origin).pathname
+      if (path === '/gateway/capabilities') return Response.json(phoneCapabilities())
+      if (path === '/gateway/projects')
+        return Response.json({
+          projects: [{ id: '0123456789abcdef', name: 'Project', available: true }],
+        })
+      return Response.json({ notifications: [], unreadCount: 0 })
+    }),
+  )
+}
 
 afterEach(async () => {
   delete (window as { agentCenterDesktop?: unknown }).agentCenterDesktop
-  window.location.hash = ''
+  window.history.replaceState(null, '', originalUrl)
+  vi.unstubAllGlobals()
+  resetHostCapabilities()
   await page.viewport(1280, 800)
 })
 
@@ -25,6 +48,7 @@ test('the phone layout is for browsers on phone-sized screens, never the desktop
 })
 
 test('a project on a phone shows one section, and an open chat fills the screen', async () => {
+  pairedProject()
   await page.viewport(390, 844)
   window.location.hash = '#/'
   const screen = await render(
@@ -38,6 +62,7 @@ test('a project on a phone shows one section, and an open chat fills the screen'
     .element(screen.getByRole('tab', { name: 'Chat' }))
     .toHaveAttribute('aria-selected', 'true')
   // Features are rows in the chat list, as on desktop (D-06), not a section.
+  await expect.element(screen.getByRole('tab', { name: 'HQ' })).toBeVisible()
   expect(
     screen
       .getByRole('tab')
@@ -64,6 +89,7 @@ test('a project on a phone shows one section, and an open chat fills the screen'
 })
 
 test('other sections show their page, and switching sections changes the route', async () => {
+  pairedProject()
   await page.viewport(390, 844)
   window.location.hash = '#/hq'
   const screen = await render(
@@ -75,6 +101,19 @@ test('other sections show their page, and switching sections changes the route',
   expect(screen.getByText('Agents rail').query()).toBeNull()
   await screen.getByRole('tab', { name: 'Chat' }).click()
   await expect.poll(() => window.location.hash).toBe('#/')
+})
+
+test('a paired phone cannot open a desktop-only project panel through a deep link', async () => {
+  pairedProject()
+  await page.viewport(390, 844)
+  const screen = await render(
+    <PhoneProjectShell section='files' rail={<p>Agents rail</p>}>
+      <p>Private files</p>
+    </PhoneProjectShell>,
+  )
+  await expect.element(screen.getByText('Available on your Mac')).toBeVisible()
+  await expect.element(screen.getByText('Private files')).not.toBeInTheDocument()
+  await expect.element(screen.getByRole('tab', { name: 'Files' })).not.toBeInTheDocument()
 })
 
 test('the features route opens the chat; a feature detail is a page of its own', () => {

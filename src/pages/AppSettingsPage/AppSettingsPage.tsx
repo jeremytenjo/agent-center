@@ -39,6 +39,7 @@ import { KeepAwakeSetting } from './KeepAwakeSetting/KeepAwakeSetting'
 import { PermissionsSettings } from './PermissionsSettings/PermissionsSettings'
 import { desktopBridge } from '../../lib/host/host'
 import { gatewayScope } from '../../lib/host/gatewayScope'
+import { useHostCapability } from '../../lib/host/hostCapabilities'
 import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
 
 const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [
@@ -113,19 +114,35 @@ function AppSettingsContent(props: {
   onContentStudioSectionChange?: (section: ContentStudioSection) => void
   onSelectType?: (typeId: string | null) => void
 }) {
-  const { data, error } = useProviderSource()
   const headerActions = useGlobalHeaderActionsTarget()
   const phone = usePhoneLayout()
   const isPhoneGateway = Boolean(gatewayScope())
+  const canManageProviders = useHostCapability('providerAccounts')
+  const canManageEmail = useHostCapability('email.manage')
+  const settingsTabs = isPhoneGateway
+    ? APP_SETTINGS_TABS.filter(
+        ({ id }) =>
+          id === 'phone-access' ||
+          id === 'debug' ||
+          (id === 'ai-providers' && canManageProviders) ||
+          (id === 'email' && canManageEmail),
+      )
+    : APP_SETTINGS_TABS
+  const tab = settingsTabs.some((item) => item.id === props.tab)
+    ? props.tab
+    : 'phone-access'
+  const { data, error } = useProviderSource({
+    enabled: !isPhoneGateway || canManageProviders,
+  })
   const Content = phone ? 'div' : 'main'
-  const phoneAccess = props.tab === 'phone-access'
+  const phoneAccess = tab === 'phone-access'
   return (
     <div className='@container flex min-h-0 flex-1 flex-col overflow-y-auto bg-background text-foreground'>
       <Content>
         <Tabs
-          value={props.tab}
+          value={tab}
           onValueChange={(value) => {
-            if (!APP_SETTINGS_TABS.some((tab) => tab.id === value)) return
+            if (!settingsTabs.some((tab) => tab.id === value)) return
             if (props.onTabChange) {
               props.onTabChange(value as AppSettingsTab)
               return
@@ -134,10 +151,7 @@ function AppSettingsContent(props: {
           }}
           className='gap-0'
         >
-          <PageHeaderTabs
-            label='Agent Center settings sections'
-            tabs={APP_SETTINGS_TABS}
-          />
+          <PageHeaderTabs label='Agent Center settings sections' tabs={settingsTabs} />
           <div className='mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 @[580px]:p-6'>
             {isPhoneGateway && !phoneAccess ? <PhoneHostUpdate /> : null}
             <TabsContent value='ai-providers' className='flex flex-col gap-8'>

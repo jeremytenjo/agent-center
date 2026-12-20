@@ -33,6 +33,7 @@ export const phoneCapabilityProbes: Record<HostCapability, Probe[]> = {
     { method: 'POST', pathname: '/api/agent-conversations' },
   ],
   'conversations.rename': [{ method: 'POST', pathname: `${conversation}/title` }],
+  'conversations.model': [{ method: 'POST', pathname: `${conversation}/model` }],
   'conversations.delete': [{ method: 'DELETE', pathname: conversation }],
   'features.read': [
     { method: 'GET', pathname: '/api/features' },

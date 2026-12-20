@@ -18,12 +18,32 @@ import {
 } from '../src/schemas/hostCapabilities.schema'
 import { apiRoutes } from '../src/server/api/apiRoutes/apiRoutes'
 
-test('phone capabilities follow the gateway allowlist', () => {
+test('phone capabilities follow the gateway allowlist and keep desktop-only areas off', () => {
   assert.deepEqual(phoneCapabilities(), {
-    project: hostCapabilityIds.filter(
-      (id) => !id.startsWith('email.') && !id.startsWith('jobs.'),
-    ),
-    personal: [...hostCapabilityIds],
+    project: [
+      'conversations.read',
+      'conversations.reply',
+      'conversations.start',
+      'conversations.rename',
+      'features.read',
+      'featureAgents.reply',
+      'hq.read',
+      'hq.write',
+    ],
+    personal: [
+      'conversations.read',
+      'conversations.reply',
+      'conversations.start',
+      'conversations.rename',
+      'features.read',
+      'featureAgents.reply',
+      'hq.read',
+      'hq.write',
+      'email.read',
+      'email.write',
+      'jobs.read',
+      'jobs.run',
+    ],
   })
 })
 

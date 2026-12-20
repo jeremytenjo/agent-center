@@ -9,6 +9,7 @@ import {
 import type { Ref } from 'react'
 import useSWR from 'swr'
 import { ArrowLeftIcon } from 'lucide-react'
+import { useHostCapability } from '../../lib/host/hostCapabilities'
 
 import type {
   ConversationApproval,
@@ -129,6 +130,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     (path: string) => apiGet<AgentModelSettingsView>({ path }),
   )
   const conversation = inspection.data?.conversation
+  const canChangeModel = useHostCapability('conversations.model')
   const isProjectSetup =
     conversation?.title === 'Project setup' &&
     (conversation.typeId === 'setup-assistant' || conversation.typeId === 'task')
@@ -724,7 +726,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
                   settings: modelSettings.data,
                   modelId,
                   effort,
-                  disabled: busy,
+                  disabled: busy || !canChangeModel,
                   triggerRef: modelTriggerRef,
                   onChange: (nextModelId) =>
                     void changeSettings({ modelId: nextModelId }),

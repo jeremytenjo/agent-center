@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import { createServer, type IncomingHttpHeaders, type Server } from 'node:http'
+import {
+  createServer,
+  request as httpRequest,
+  type IncomingHttpHeaders,
+  type Server,
+} from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -60,6 +65,14 @@ test('the phone may call conversation and feature-agent routes and nothing else'
   assert.ok(!allowed('POST', '/api/desktop/shutdown'))
   assert.ok(!allowed('GET', '/api/agent-conversations/../project/files'))
   assert.ok(!allowed('GET', '/api/agent-conversations/abc/attachments/../../x'))
+  assert.ok(allowed('POST', '/api/agent-conversations/abc-123/title'))
+  assert.ok(allowed('GET', '/api/notifications'))
+  for (const action of ['sync', 'read', 'archive'])
+    assert.ok(allowed('POST', `/api/notifications/${action}`))
+  assert.ok(!allowed('DELETE', '/api/notifications'))
+  assert.ok(!allowed('POST', '/api/agent-models/provider-key'))
+  assert.ok(!allowed('POST', '/api/source-control/commit'))
+  assert.ok(!allowed('GET', '/api/workspace/terminal'))
 })
 
 test('the phone may read and save HQ pages, but not analytics, keys or deletes', () => {
@@ -315,6 +328,7 @@ async function startGateway(): Promise<{
     devices: createPhoneDevices({ file: join(root, 'devices.json') }),
     pairing,
     projects: () => [{ name: 'Repo', path: directory, available: true }],
+    personalRoot: () => root,
     serverFor: async () => ({ url: projectUrl }),
     pushPublicKey: () => 'public-key',
     projectLogo: async () =>
@@ -518,6 +532,20 @@ test('a paired phone reaches allowed project routes only, without its cookie', a
     assert.equal(send.status, 200)
     assert.equal(gateway.seen.at(-1)?.method, 'POST')
 
+    const personalEmail = await fetch(`${gateway.base}/personal/api/email/accounts`, {
+      headers: { cookie },
+    })
+    assert.equal(personalEmail.status, 200)
+    const personalJobs = await fetch(
+      `${gateway.base}/personal/api/jobs/daily-standup/run`,
+      {
+        method: 'POST',
+        headers: { ...sameOrigin, cookie },
+        body: '{}',
+      },
+    )
+    assert.equal(personalJobs.status, 200)
+
     const count = gateway.seen.length
     const files = await fetch(
       `${gateway.base}/p/${gateway.projectId}/api/project/files`,
@@ -526,6 +554,38 @@ test('a paired phone reaches allowed project routes only, without its cookie', a
       },
     )
     assert.equal(files.status, 403)
+    for (const [method, path] of [
+      ['DELETE', `/p/${gateway.projectId}/api/agent-conversations/c-1`],
+      ['POST', `/p/${gateway.projectId}/api/features/checkout-flow/approve`],
+      ['POST', '/personal/api/email/accounts'],
+      ['POST', '/personal/api/jobs/scheduled-runs'],
+      ['GET', `/p/${gateway.projectId}/api/email/accounts`],
+    ]) {
+      const refused = await fetch(`${gateway.base}${path}`, {
+        method,
+        headers: { ...sameOrigin, cookie },
+      })
+      assert.equal(refused.status, 403, `${method} ${path}`)
+    }
+    const terminal = await new Promise<number | undefined>((resolve, reject) => {
+      const request = httpRequest(
+        `${gateway.base}/p/${gateway.projectId}/api/workspace/terminal`,
+        {
+          headers: { ...sameOrigin, cookie, Connection: 'Upgrade', Upgrade: 'websocket' },
+        },
+        (response) => {
+          response.resume()
+          resolve(response.statusCode)
+        },
+      )
+      request.on('upgrade', (_response, socket) => {
+        socket.destroy()
+        reject(new Error('Terminal connection must stay on the Mac.'))
+      })
+      request.on('error', reject)
+      request.end()
+    })
+    assert.equal(terminal, 403)
     const crossSite = await fetch(
       `${gateway.base}/p/${gateway.projectId}/api/agent-conversations/c-1/stop`,
       { method: 'POST', headers: { cookie, 'Sec-Fetch-Site': 'same-site' } },

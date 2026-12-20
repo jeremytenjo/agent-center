@@ -16,9 +16,12 @@ import {
 
 import { readAgentChatParam, readAgentConversationParam } from '../../lib/agentFeatureUrl'
 import { gatewayScope } from '../../lib/host/gatewayScope'
+import { useHostCapabilities } from '../../lib/host/hostCapabilities'
 import { listHostProjects } from '../../lib/host/hostProjects'
 import { apiGet } from '../../utils/api'
 import type { ProjectPanelId, Route } from '../../hooks/useHashRoute'
+import type { HostCapability } from '../../schemas/hostCapabilities.schema'
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '../ui/empty'
 import { Skeleton } from '../ui/skeleton'
 import { PhoneHeader, PhoneLayout, PhoneSections } from './PhoneLayout'
 
@@ -29,52 +32,79 @@ const SECTIONS: {
   label: string
   href: string
   icon: ReactNode
+  capability?: HostCapability
+  desktopOnly?: boolean
 }[] = [
   { value: 'chat', label: 'Chat', href: '#/', icon: <MessageSquareIcon /> },
-  { value: 'hq', label: 'HQ', href: '#/hq', icon: <BookOpenIcon /> },
-  { value: 'browser', label: 'Browser', href: '#/panel/browser', icon: <GlobeIcon /> },
+  {
+    value: 'hq',
+    label: 'HQ',
+    href: '#/hq',
+    icon: <BookOpenIcon />,
+    capability: 'hq.read',
+  },
+  {
+    value: 'browser',
+    label: 'Browser',
+    href: '#/panel/browser',
+    icon: <GlobeIcon />,
+    desktopOnly: true,
+  },
   {
     value: 'source-control',
     label: 'Source Control',
     href: '#/panel/source-control',
     icon: <GitBranchIcon />,
+    capability: 'sourceControl.read',
   },
-  { value: 'files', label: 'Files', href: '#/panel/files', icon: <FolderIcon /> },
+  {
+    value: 'files',
+    label: 'Files',
+    href: '#/panel/files',
+    icon: <FolderIcon />,
+    capability: 'files.read',
+  },
   {
     value: 'terminal',
     label: 'Terminal',
     href: '#/panel/terminal',
     icon: <TerminalIcon />,
+    desktopOnly: true,
   },
   {
     value: 'npm-scripts',
     label: 'Scripts',
     href: '#/panel/npm-scripts',
     icon: <ListChecksIcon />,
+    desktopOnly: true,
   },
   {
     value: 'analytics',
     label: 'Analytics',
     href: '#/panel/analytics',
     icon: <BarChart3Icon />,
+    capability: 'hq.analytics',
   },
   {
     value: 'handoffs',
     label: 'Handoffs',
     href: '#/panel/handoffs',
     icon: <HandshakeIcon />,
+    desktopOnly: true,
   },
   {
     value: 'content-studio',
     label: 'Content',
     href: '#/panel/content-studio',
     icon: <PenLineIcon />,
+    desktopOnly: true,
   },
   {
     value: 'settings',
     label: 'Settings',
     href: '#/agent-center/settings/general',
     icon: <SettingsIcon />,
+    capability: 'projectConfig.read',
   },
 ]
 
@@ -141,6 +171,19 @@ export function PhoneProjectShell(props: {
   const chatOpen = useRailChatOpen()
   const fullScreenChat = props.section === 'chat' && chatOpen
   const name = useProjectName()
+  const capabilities = useHostCapabilities()
+  const paired = gatewayScope()?.kind === 'project'
+  const sections = paired
+    ? SECTIONS.filter(
+        (section) =>
+          !section.desktopOnly &&
+          (!section.capability || capabilities?.project.includes(section.capability)),
+      )
+    : SECTIONS
+  const unavailable =
+    paired &&
+    props.section !== null &&
+    !sections.some((section) => section.value === props.section)
   return (
     <PhoneLayout tab='projects' hideNavigation={fullScreenChat}>
       {fullScreenChat ? null : <PhoneHeader title={name ?? 'Project'} />}
@@ -148,10 +191,10 @@ export function PhoneProjectShell(props: {
         <PhoneSections
           label='Project sections'
           value={props.section ?? ''}
-          sections={SECTIONS}
+          sections={sections}
           onValueChange={(value) => {
             window.location.hash =
-              SECTIONS.find((section) => section.value === value)?.href ?? '#/'
+              sections.find((section) => section.value === value)?.href ?? '#/'
           }}
         />
       )}
@@ -171,7 +214,22 @@ export function PhoneProjectShell(props: {
               </div>
             }
           >
-            {props.children}
+            {unavailable ? (
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>
+                    {capabilities ? 'Available on your Mac' : 'Loading project access'}
+                  </EmptyTitle>
+                  {capabilities ? (
+                    <EmptyDescription>
+                      Open this section in Agent Center on your Mac.
+                    </EmptyDescription>
+                  ) : null}
+                </EmptyHeader>
+              </Empty>
+            ) : (
+              props.children
+            )}
           </Suspense>
         </main>
       )}

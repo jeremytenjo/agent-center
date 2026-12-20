@@ -92,8 +92,8 @@ export function AgentCenterPage(props: {
   onInitialMessageSent?: () => void
 }) {
   const { runs, error, mutateRuns } = useFeatureRuns()
-  // Git status stays on the Mac behind the phone gateway.
   const sourceControl = useHostCapability('sourceControl.read')
+  const canManageAgents = useHostCapability('featureAgents.manage')
   const [selected, setSelected] = useState<ListedRun | null>(() =>
     props.selectedFeature
       ? {
@@ -995,7 +995,7 @@ export function AgentCenterPage(props: {
             settings: agentModelSettings,
             modelId: conversation.model,
             effort: selectedAgent?.reasoningEffort ?? 'medium',
-            disabled: sending || changingModel,
+            disabled: sending || changingModel || !canManageAgents,
             triggerRef: modelTriggerRef,
             onChange: (modelId: string) => void changeModel(modelId),
             onEffortChange: (effort: string) => void changeEffort(effort),
@@ -1003,7 +1003,7 @@ export function AgentCenterPage(props: {
         : null,
     sourceControl: isFeatureConversation
       ? {
-          visible: true,
+          visible: sourceControl,
           busy: sourceControlBusy,
           changedFiles: sourceControlStatus?.changedFiles,
           onOpen: () => sourceControlPanel.open(),

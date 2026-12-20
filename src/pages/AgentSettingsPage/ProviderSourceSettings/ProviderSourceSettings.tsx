@@ -40,17 +40,19 @@ export type ProviderSourceView = {
 
 export const providerSourceKey = '/api/provider-source'
 
-export function useProviderSource() {
-  const result = useSWR<ProviderSourceView>(providerSourceKey, (path: string) =>
-    apiGet<ProviderSourceView>({ path }),
+export function useProviderSource(props: { enabled?: boolean } = {}) {
+  const result = useSWR<ProviderSourceView>(
+    props.enabled === false ? null : providerSourceKey,
+    (path: string) => apiGet<ProviderSourceView>({ path }),
   )
   const { mutate: refresh } = result
   // Adding or removing a provider changes how many the accounts have connected.
   useEffect(() => {
+    if (props.enabled === false) return
     const onChanged = (): void => void refresh()
     window.addEventListener('agent-models-changed', onChanged)
     return () => window.removeEventListener('agent-models-changed', onChanged)
-  }, [refresh])
+  }, [props.enabled, refresh])
   return result
 }
 
