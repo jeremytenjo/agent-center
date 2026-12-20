@@ -13,6 +13,7 @@ import {
   prepareDisclaimedLauncher,
 } from './appBundle/disclaimedLauncher/disclaimedLauncher'
 import { desktopBuildOptions } from './desktopBuildOptions/desktopBuildOptions'
+import { startBuildWatch } from './viteBuildWatch/viteBuildWatch'
 import {
   buildDesktopRenderer,
   ensureDesktopRenderer,
@@ -121,46 +122,33 @@ let restartQueue = Promise.resolve()
 
 const preview = await watchPreviewSources({ root: checkout })
 env.AGENT_CENTER_PREVIEW_SOURCES = preview.destination
-// The Project Wheel page is loaded from a file, so Preview rebuilds it on change.
-const projectWheelBuild = fromSource
-  ? spawn(
-      process.execPath,
-      [
-        path.join(checkout, 'node_modules/vite/bin/vite.js'),
-        'build',
-        '--mode',
-        'project-wheel',
-        '--watch',
-        '--logLevel',
-        'warn',
-        '--outDir',
-        path.join(checkout, 'desktop', '.build', 'project-wheel'),
-      ],
-      { cwd: preview.destination, stdio: 'inherit', env: process.env },
-    )
-  : undefined
-// The phone gateway serves the phone app from files too.
-const phoneAppBuild = fromSource
-  ? spawn(
-      process.execPath,
-      [
-        path.join(checkout, 'node_modules/vite/bin/vite.js'),
-        'build',
-        '--mode',
-        'phone',
-        '--watch',
-        '--logLevel',
-        'warn',
-        '--outDir',
-        path.join(checkout, 'desktop', '.build', 'phone'),
-      ],
-      { cwd: preview.destination, stdio: 'inherit', env: process.env },
-    )
-  : undefined
-process.on('exit', () => {
-  projectWheelBuild?.kill()
-  phoneAppBuild?.kill()
-})
+/**
+ * The Project Wheel page and the phone app (served by the phone gateway) are
+ * loaded from files, so Preview rebuilds them on change. Each watcher restarts
+ * when the Vite config changes, because Vite reads it only once.
+ */
+const viteBuildWatch = (mode: string) =>
+  startBuildWatch({
+    command: process.execPath,
+    args: [
+      path.join(checkout, 'node_modules/vite/bin/vite.js'),
+      'build',
+      '--mode',
+      mode,
+      '--watch',
+      '--logLevel',
+      'warn',
+      '--outDir',
+      path.join(checkout, 'desktop', '.build', mode),
+    ],
+    cwd: preview.destination,
+    restartOn: path.join(preview.destination, 'vite.config.ts'),
+    onRestart: () => console.log(`Vite config changed; restarting the ${mode} build.`),
+  })
+const buildWatches = fromSource
+  ? [viteBuildWatch('project-wheel'), viteBuildWatch('phone')]
+  : []
+process.on('exit', () => buildWatches.forEach((build) => build.stop()))
 const watcher = await context({
   ...desktopBuildOptions().options,
   absWorkingDir: preview.destination,
@@ -213,17 +201,34 @@ function startChild(): void {
         })
         .catch((error: unknown) => {
           console.error('Could not rebuild the Agent Center renderer.', error)
-          stopping = true
           process.exitCode = 1
-          void watcher.dispose().then(() => preview.close())
+          void shutdown()
         })
       return
     }
-    stopping = true
     process.exitCode = code ?? 1
-    void watcher.dispose().then(() => preview.close())
+    void shutdown()
   })
 }
-process.on('SIGINT', () => child?.kill('SIGTERM'))
-process.on('SIGTERM', () => child?.kill('SIGTERM'))
+
+/**
+ * Stops everything Preview started and exits. The build watchers are child
+ * processes that would otherwise keep this process, and themselves, running
+ * after Preview quits.
+ */
+async function shutdown(): Promise<void> {
+  if (stopping) return
+  stopping = true
+  buildWatches.forEach((build) => build.stop())
+  await watcher.dispose().catch(() => undefined)
+  await preview.close().catch(() => undefined)
+  process.exit()
+}
+/** A signal stops Electron, whose exit shuts down; without one running, it shuts down now. */
+const stopOnSignal = (): void => {
+  if (child && child.exitCode === null && child.signalCode === null) child.kill('SIGTERM')
+  else void shutdown()
+}
+process.on('SIGINT', stopOnSignal)
+process.on('SIGTERM', stopOnSignal)
 await watcher.watch()

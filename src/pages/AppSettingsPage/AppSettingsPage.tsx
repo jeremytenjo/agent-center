@@ -135,7 +135,7 @@ function AppSettingsContent(props: {
             label='Agent Center settings sections'
             tabs={APP_SETTINGS_TABS}
           />
-          <div className='mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-5 @[580px]:px-6 @[580px]:py-6'>
+          <div className='mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 @[580px]:p-6'>
             <p className='max-w-xl text-pretty text-sm text-muted-foreground'>
               {debug
                 ? 'Inspect running project servers and processes on this machine.'

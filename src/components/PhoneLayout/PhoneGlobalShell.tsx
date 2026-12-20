@@ -83,7 +83,7 @@ export function PhoneGlobalShell(props: {
           <div hidden>{props.children}</div>
         </div>
       ) : (
-        <main className='flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-3 py-4'>
+        <main className='flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain'>
           {props.children}
         </main>
       )}
