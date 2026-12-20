@@ -145,6 +145,18 @@ export function createPhoneGateway(props: {
       items?: { projectPath: string; id: string }[]
     }) => Promise<void>
   }
+  /** Optional host update status and apply trigger for the phone Settings page. */
+  hostUpdate?: {
+    status: () => Promise<{
+      available: boolean
+      preparing: boolean
+      phase: 'idle' | 'preparing' | 'waiting' | 'failed'
+      reason?: string
+      message?: string
+      currentCommit?: string
+    }>
+    apply: () => Promise<void>
+  }
   /** Optional clock override for tests. */
   now?: () => number
   reportError: (error: unknown) => void
@@ -389,6 +401,29 @@ export function createPhoneGateway(props: {
 
     if (url.pathname === '/gateway/capabilities' && method === 'GET')
       return sendJson(response, 200, phoneCapabilities())
+
+    if (url.pathname === '/gateway/host-update' && device) {
+      if (method === 'GET') {
+        const status = props.hostUpdate
+          ? await props.hostUpdate.status()
+          : { available: false, preparing: false, phase: 'idle' as const }
+        return sendJson(response, 200, status)
+      }
+      if (method === 'POST') {
+        if (!props.hostUpdate)
+          return sendError(response, 404, 'Host updates are not available.')
+        try {
+          await props.hostUpdate.apply()
+          return sendJson(response, 200, { ok: true })
+        } catch (reason) {
+          return sendError(
+            response,
+            409,
+            reason instanceof Error ? reason.message : String(reason),
+          )
+        }
+      }
+    }
 
     if (url.pathname === '/gateway/projects' && method === 'GET')
       return sendJson(response, 200, {

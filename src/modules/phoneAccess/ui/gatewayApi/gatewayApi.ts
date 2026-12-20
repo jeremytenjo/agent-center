@@ -141,6 +141,27 @@ export const archivePhoneNotifications = (props: {
     },
   })
 
+const hostUpdateStatusSchema = z.object({
+  available: z.boolean(),
+  preparing: z.boolean(),
+  phase: z.enum(['idle', 'preparing', 'waiting', 'failed']),
+  reason: z.string().optional(),
+  message: z.string().optional(),
+  currentCommit: z.string().optional(),
+})
+
+export type PhoneHostUpdateStatus = z.infer<typeof hostUpdateStatusSchema>
+
+export const readHostUpdateStatus = () =>
+  gatewayRequest({ path: '/gateway/host-update', schema: hostUpdateStatusSchema })
+
+export const applyHostUpdate = () =>
+  gatewayRequest({
+    path: '/gateway/host-update',
+    schema: z.object({ ok: z.boolean() }),
+    body: {},
+  })
+
 /** Reports whether the phone PWA is open in the foreground so pushes stay quiet while open. */
 export function reportPhonePresence(props: { active: boolean }): void {
   void fetch('/gateway/presence', {

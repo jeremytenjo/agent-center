@@ -192,6 +192,39 @@ export function createHostUpdater(props: {
   }
 }
 
+export type PhoneHostUpdateStatus = {
+  available: boolean
+  preparing: boolean
+  phase: HostUpdatePhase['phase']
+  reason?: string
+  message?: string
+  currentCommit?: string
+}
+
+/** Lightweight update state for paired phones: only whether a promoted snapshot is ready. */
+export async function readPhoneHostUpdateStatus(props: {
+  build: AgentCenterBuild
+  home: string
+  userData: string
+  phase: HostUpdatePhase
+}): Promise<PhoneHostUpdateStatus> {
+  const { current } = await readHostState({ userData: props.userData })
+  const preparing =
+    props.phase.phase === 'preparing' ||
+    (await updateInProgress({ userData: props.userData }))
+  const available =
+    props.build === 'everyday' &&
+    readyPromotion({ home: props.home, current, preparing })
+  return {
+    available,
+    preparing,
+    phase: preparing ? 'preparing' : props.phase.phase,
+    ...(props.phase.phase === 'waiting' ? { reason: props.phase.reason } : {}),
+    ...(props.phase.phase === 'failed' ? { message: props.phase.message } : {}),
+    ...(current?.commit ? { currentCommit: current.commit.slice(0, 7) } : {}),
+  }
+}
+
 /** What the title bar needs to offer host updates on the Agent Center project. */
 export async function readHostView(props: {
   build: AgentCenterBuild

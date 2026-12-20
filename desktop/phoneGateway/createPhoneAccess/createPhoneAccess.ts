@@ -17,6 +17,7 @@ import {
   type PhonePushKeys,
 } from '../../../src/modules/phoneAccess/server'
 import type { AppHeadlessServers } from '../../headlessServers/createAppHeadlessServers/createAppHeadlessServers'
+import type { PhoneHostUpdateStatus } from '../../hostUpdater/hostUpdater'
 import { ipcRouteFor } from '../../ipcRoutes/ipcRoute'
 import { isPersonAtMac } from '../../notifications/isPersonAtMac/isPersonAtMac'
 import type {
@@ -84,6 +85,10 @@ export function createPhoneAccess(props: {
     }) => Promise<void>
     announceLive?: (item: HostNotification) => void
   }
+  hostUpdate?: {
+    status: () => Promise<PhoneHostUpdateStatus>
+    apply: () => Promise<void>
+  }
   reportError: (error: unknown) => void
 }) {
   const files = () => phoneAccessFiles({ root: props.settingsRoot() })
@@ -117,6 +122,7 @@ export function createPhoneAccess(props: {
     pushPublicKey: () => keys().publicKey,
     projectLogo: async (directory) => (await readProjectLogo({ directory })).favicon,
     ...(props.notifications ? { notifications: props.notifications } : {}),
+    ...(props.hostUpdate ? { hostUpdate: props.hostUpdate } : {}),
     reportError: props.reportError,
   })
 

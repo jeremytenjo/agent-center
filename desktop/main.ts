@@ -21,6 +21,7 @@ import {
 import { createDatabaseUpdateAgentLauncher } from './databaseUpdateAgent/databaseUpdateAgent'
 import { handoffControlRoute } from './handoffControl/handoffControl'
 import { createHostLifecycle, type QuitState } from './hostLifecycle/hostLifecycle'
+import { readPhoneHostUpdateStatus } from './hostUpdater/hostUpdater'
 import { registerIpcRoutes } from './ipcRoutes/registerIpcRoutes'
 import { startKeepAwake } from './keepAwake/startKeepAwake'
 import { createLauncherSocket } from './launcherSocket/launcherSocket'
@@ -254,6 +255,16 @@ const backgroundServices = createBackgroundServices({
   notifications: {
     ...notifications.hub,
     announceLive: notifications.announceLive,
+  },
+  hostUpdate: {
+    status: () =>
+      readPhoneHostUpdateStatus({
+        build,
+        home,
+        userData,
+        phase: lifecycle.updater.phase(),
+      }),
+    apply: () => lifecycle.updater.update(),
   },
   reportError,
 })

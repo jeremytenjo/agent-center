@@ -4,6 +4,7 @@ import { Smartphone } from 'lucide-react'
 import { Badge } from '../../../../components/ui/badge'
 import { Card } from '../../../../components/ui/card'
 import { readPhoneSession } from '../gatewayApi/gatewayApi'
+import { PhoneHostUpdate } from './PhoneHostUpdate'
 import { PhonePushNotifications } from './PhonePushNotifications'
 
 /**
@@ -15,6 +16,7 @@ export function PhoneDeviceSettings() {
   const session = useSWR('/gateway/session', readPhoneSession)
   return (
     <div className='flex flex-col gap-3 p-4'>
+      <PhoneHostUpdate />
       <PhonePushNotifications />
       <Card className='flex-row items-start gap-3 rounded-2xl p-4'>
         <span

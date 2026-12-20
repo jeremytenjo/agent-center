@@ -1,5 +1,6 @@
 import type { AgentCenterBuild } from '../buildIdentity/buildIdentity'
 import { createAppHeadlessServers } from '../headlessServers/createAppHeadlessServers/createAppHeadlessServers'
+import type { PhoneHostUpdateStatus } from '../hostUpdater/hostUpdater'
 import { createAppJobScheduler } from '../jobScheduler/createAppJobScheduler/createAppJobScheduler'
 import type {
   HostNotification,
@@ -36,6 +37,10 @@ export function createBackgroundServices(props: {
     }) => Promise<void>
     announceLive?: (item: HostNotification) => void
   }
+  hostUpdate?: {
+    status: () => Promise<PhoneHostUpdateStatus>
+    apply: () => Promise<void>
+  }
   reportError: (error: unknown) => void
 }) {
   const headless = createAppHeadlessServers({
@@ -51,6 +56,7 @@ export function createBackgroundServices(props: {
     windowServerUrl: (directory) => props.windowServer(directory)?.serverUrl,
     headless,
     ...(props.notifications ? { notifications: props.notifications } : {}),
+    ...(props.hostUpdate ? { hostUpdate: props.hostUpdate } : {}),
     reportError: props.reportError,
   })
   const jobScheduler = createAppJobScheduler({
