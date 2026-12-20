@@ -49,6 +49,14 @@ import {
 import { ErrorState, formatStatusLabel } from '../../../components/ui/Ui'
 import { AgentComposer } from '../../../components/AgentComposer/AgentComposer'
 import { AgentConversationPane } from '../../../components/AgentConversationPane/AgentConversationPane'
+import { AgentSidebarResizeHandle } from '../../../components/AgentSidebarResizeHandle/AgentSidebarResizeHandle'
+import { ConversationSearchInput } from '../../../components/ConversationSearchInput/ConversationSearchInput'
+import { DeleteConversationDialog } from '../../../components/DeleteConversationDialog/DeleteConversationDialog'
+import { SettleConversationButton } from '../../../components/SettleConversationButton/SettleConversationButton'
+import {
+  postConversationInboxAction,
+  type ConversationInboxAction,
+} from '../../../lib/conversationInboxAction/conversationInboxAction'
 import { NewAgentHeader, NewAgentPane } from './NewAgentPane/NewAgentPane'
 import { SETUP_ASSISTANT_AGENT_TYPE_ID } from '../../../schemas/agentType.schema'
 import {
@@ -785,14 +793,11 @@ export function AgentSidebar(props: {
   }
   const conversationInbox = async (
     conversationId: string,
-    action: 'read' | 'unread' | 'pin' | 'unpin' | 'archive' | 'unarchive',
+    action: ConversationInboxAction,
   ): Promise<{ ok: boolean }> => {
     setActionError(null)
     try {
-      await apiPost({
-        path: `/api/agent-conversations/${encodeURIComponent(conversationId)}/inbox`,
-        body: { action },
-      })
+      await postConversationInboxAction({ conversationId, action })
       await load()
       return { ok: true }
     } catch (failure) {
@@ -1451,38 +1456,14 @@ export function AgentSidebar(props: {
                       })
                     }}
                   />
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='icon-sm'
-                    className='shrink-0'
-                    aria-label={
-                      selectedConversation?.archivedAt
-                        ? 'Un-settle conversation'
-                        : 'Settle conversation'
-                    }
-                    title={
-                      selectedConversation?.archivedAt
-                        ? 'Un-settle conversation'
-                        : 'Settle conversation'
-                    }
-                    disabled={Boolean(
-                      selectedConversationId &&
-                      settling.has(`conversation:${selectedConversationId}`),
-                    )}
-                    aria-busy={Boolean(
+                  <SettleConversationButton
+                    settled={Boolean(selectedConversation?.archivedAt)}
+                    settling={Boolean(
                       selectedConversationId &&
                       settling.has(`conversation:${selectedConversationId}`),
                     )}
                     onClick={() => void settleSelectedConversation()}
-                  >
-                    {selectedConversationId &&
-                    settling.has(`conversation:${selectedConversationId}`) ? (
-                      <LoaderIcon className='motion-safe:animate-spin' />
-                    ) : (
-                      <CheckIcon />
-                    )}
-                  </Button>
+                  />
                 </>
               ) : railIsEmpty || showNewAgent ? null : (
                 <>
@@ -1737,20 +1718,7 @@ export function AgentSidebar(props: {
         </div>
       ) : (
         <div className='flex min-h-0 flex-1 flex-col gap-3'>
-          <div className='relative'>
-            <SearchIcon
-              aria-hidden='true'
-              className='pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground'
-            />
-            <Input
-              type='search'
-              aria-label='Search conversations'
-              placeholder='Search conversations…'
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className='h-8 bg-muted/40 pl-8 text-xs'
-            />
-          </div>
+          <ConversationSearchInput value={search} onChange={setSearch} />
           {actionError ? (
             <p role='alert' className='text-xs text-destructive'>
               {actionError}
@@ -1856,24 +1824,11 @@ export function AgentSidebar(props: {
         </div>
       )}
       {!props.docked ? (
-        <div
-          role='separator'
-          aria-orientation='vertical'
-          aria-label='Resize the agent sidebar'
-          aria-valuemin={300}
-          aria-valuemax={
-            typeof window === 'undefined' ? 640 : Math.min(640, window.innerWidth - 360)
-          }
-          aria-valuenow={sidebarWidth}
-          tabIndex={0}
+        <AgentSidebarResizeHandle
+          side={props.side}
+          width={sidebarWidth}
           onPointerDown={startSidebarResize}
           onKeyDown={resizeSidebarWithKeyboard}
-          title='Drag to resize, or drag all the way in to hide the agent sidebar'
-          className={
-            props.side === 'right'
-              ? 'absolute inset-y-0 left-0 z-20 w-1.5 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-primary/30 focus-visible:bg-primary/40 focus-visible:outline-none'
-              : 'absolute inset-y-0 right-0 z-20 w-1.5 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-primary/30 focus-visible:bg-primary/40 focus-visible:outline-none'
-          }
         />
       ) : null}
       <Dialog
@@ -1966,45 +1921,14 @@ export function AgentSidebar(props: {
           </form>
         </DialogContent>
       </Dialog>
-      <Dialog
+      <DeleteConversationDialog
         open={Boolean(pendingDeleteConversation)}
-        onOpenChange={(open) => {
-          if (!open && !deletingConversation) setPendingDeleteConversation(null)
-        }}
-      >
-        <DialogContent className='sm:max-w-md'>
-          <DialogHeader>
-            <DialogTitle>Delete conversation?</DialogTitle>
-            <DialogDescription>
-              Delete “{pendingDeleteConversation?.title ?? 'Untitled conversation'}” and
-              its messages? This cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-          {deleteError ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {deleteError}
-            </p>
-          ) : null}
-          <DialogFooter>
-            <Button
-              type='button'
-              variant='outline'
-              disabled={deletingConversation}
-              onClick={() => setPendingDeleteConversation(null)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type='button'
-              variant='destructive'
-              disabled={deletingConversation}
-              onClick={() => void deleteConversation()}
-            >
-              {deletingConversation ? 'Deleting…' : 'Delete conversation'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        title={pendingDeleteConversation?.title}
+        deleting={deletingConversation}
+        error={deleteError}
+        onCancel={() => setPendingDeleteConversation(null)}
+        onConfirm={() => void deleteConversation()}
+      />
       {settleToast ? (
         <SettleToast title={settleToast.target.title} onUndo={() => void undoSettle()} />
       ) : null}

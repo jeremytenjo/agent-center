@@ -7,7 +7,7 @@
   "src/modules/content/core/publishing/publishingQueue/publishingQueue.ts": 905,
   "src/modules/content/ui/ContentStudio/WritingStudio.tsx": 1152,
   "src/pages/AgentCenterPage/AgentCenterPage.tsx": 1542,
-  "src/pages/AgentCenterPage/AgentSidebar/AgentSidebar.tsx": 2014,
+  "src/pages/AgentCenterPage/AgentSidebar/AgentSidebar.tsx": 1938,
   "src/pages/AgentModelsPage/AgentModelsPage.tsx": 1694,
   "src/pages/FeatureDetailPage/FeatureDetailPage.tsx": 948,
   "src/pages/FeatureDetailPage/tabs/DecisionsTab.tsx": 1002,

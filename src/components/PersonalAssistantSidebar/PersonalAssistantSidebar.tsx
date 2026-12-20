@@ -1,33 +1,26 @@
 import { useEffect, useMemo, useState } from 'react'
-import {
-  ArrowLeftIcon,
-  CheckIcon,
-  LoaderIcon,
-  PlusIcon,
-  SearchIcon,
-  Trash2Icon,
-  Undo2Icon,
-} from 'lucide-react'
+import { ArrowLeftIcon, PlusIcon } from 'lucide-react'
 import useSWR from 'swr'
 
 import { AgentConversationPane } from '../AgentConversationPane/AgentConversationPane'
+import { AgentSidebarResizeHandle } from '../AgentSidebarResizeHandle/AgentSidebarResizeHandle'
 import { ConversationRow } from '../ConversationRow/ConversationRow'
+import { ConversationSearchInput } from '../ConversationSearchInput/ConversationSearchInput'
+import { PinnedConversationSections } from '../ConversationSection/ConversationSection'
+import { DeleteConversationDialog } from '../DeleteConversationDialog/DeleteConversationDialog'
+import { SettleConversationButton } from '../SettleConversationButton/SettleConversationButton'
 import {
-  PinnedConversationSections,
-  SettledConversations,
-} from '../ConversationSection/ConversationSection'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '../ui/alert-dialog'
+  AgentTypeFilterMenu,
+  SettledConversationList,
+  type ConversationStatusFilter,
+} from '../../pages/AgentCenterPage/AgentSidebar/AgentTypeFilter/AgentTypeFilter'
+import { ConversationActionsMenu } from '../../pages/AgentCenterPage/AgentSidebar/ConversationActionsMenu/ConversationActionsMenu'
 import { Button } from '../ui/button'
-import { Input } from '../ui/input'
+import { cn } from '../../lib/utils'
+import {
+  postConversationInboxAction,
+  type ConversationInboxAction,
+} from '../../lib/conversationInboxAction/conversationInboxAction'
 import {
   API_EVENTS_RECONNECTED,
   subscribeApiEvents,
@@ -107,7 +100,7 @@ export function PersonalAssistantSidebar(props: {
     props.conversationId ?? null,
   )
   const [search, setSearch] = useState('')
-  const [showSettled, setShowSettled] = useState(false)
+  const [status, setStatus] = useState<ConversationStatusFilter>('active')
   const [creating, setCreating] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<ListedAgentConversation | null>(null)
   const canDelete = useHostCapability('conversations.delete')
@@ -132,20 +125,21 @@ export function PersonalAssistantSidebar(props: {
   const settledConversations = allConversations.filter(
     (conversation) => Boolean(conversation.archivedAt) && matchesSearch(conversation),
   )
+  const hasSettled = allConversations.some((conversation) =>
+    Boolean(conversation.archivedAt),
+  )
+  const shownStatus: ConversationStatusFilter = hasSettled ? status : 'active'
   const selectedConversation =
     allConversations.find((item) => item.id === selectedId) ?? null
 
   const inboxAction = async (
     conversationId: string,
-    action: 'read' | 'unread' | 'pin' | 'unpin' | 'archive' | 'unarchive',
+    action: ConversationInboxAction,
   ): Promise<void> => {
     setActionError(null)
     const send = async (): Promise<{ ok: boolean }> => {
       try {
-        await apiPost({
-          path: `/api/agent-conversations/${encodeURIComponent(conversationId)}/inbox?scope=global`,
-          body: { action },
-        })
+        await postConversationInboxAction({ conversationId, action, scope: 'global' })
         await mutate()
         return { ok: true }
       } catch (failure) {
@@ -279,48 +273,22 @@ export function PersonalAssistantSidebar(props: {
             <div className='flex shrink-0 items-center gap-1'>
               {selectedConversation && (
                 <>
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='icon-sm'
-                    aria-label={
-                      selectedConversation.archivedAt
-                        ? 'Un-settle conversation'
-                        : 'Settle conversation'
-                    }
-                    title={
-                      selectedConversation.archivedAt
-                        ? 'Un-settle conversation'
-                        : 'Settle conversation'
-                    }
-                    disabled={settling.has(selectedConversation.id)}
+                  <ConversationActionsMenu
+                    canRename={false}
+                    canDelete={canDelete}
+                    onRename={() => undefined}
+                    onDelete={() => setPendingDelete(selectedConversation)}
+                  />
+                  <SettleConversationButton
+                    settled={Boolean(selectedConversation.archivedAt)}
+                    settling={settling.has(selectedConversation.id)}
                     onClick={() =>
                       void inboxAction(
                         selectedConversation.id,
                         selectedConversation.archivedAt ? 'unarchive' : 'archive',
                       )
                     }
-                  >
-                    {settling.has(selectedConversation.id) ? (
-                      <LoaderIcon className='motion-safe:animate-spin' />
-                    ) : selectedConversation.archivedAt ? (
-                      <Undo2Icon />
-                    ) : (
-                      <CheckIcon />
-                    )}
-                  </Button>
-                  {canDelete ? (
-                    <Button
-                      type='button'
-                      variant='outline'
-                      size='icon-sm'
-                      aria-label='Delete conversation'
-                      title='Delete conversation'
-                      onClick={() => setPendingDelete(selectedConversation)}
-                    >
-                      <Trash2Icon />
-                    </Button>
-                  ) : null}
+                  />
                 </>
               )}
             </div>
@@ -339,32 +307,33 @@ export function PersonalAssistantSidebar(props: {
         <>
           <div className='flex shrink-0 items-center justify-between gap-2'>
             <h2 className='text-base font-medium tracking-tight'>Agents</h2>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              onClick={() => void startNewChat()}
-              disabled={creating}
-            >
-              <PlusIcon aria-hidden='true' />
-              New Agent
-            </Button>
+            <div className='flex shrink-0 items-center gap-1'>
+              <AgentTypeFilterMenu
+                options={[]}
+                active={null}
+                onSelect={() => undefined}
+                status={shownStatus}
+                onStatusChange={setStatus}
+                hasSettled={hasSettled}
+              />
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                className={cn(
+                  'shrink-0 gap-1 px-2 text-xs',
+                  embedded ? 'h-9 px-3' : 'h-7',
+                )}
+                onClick={() => void startNewChat()}
+                disabled={creating}
+              >
+                <PlusIcon aria-hidden='true' className='size-3' />
+                New Agent
+              </Button>
+            </div>
           </div>
 
-          <div className='relative shrink-0'>
-            <SearchIcon
-              aria-hidden='true'
-              className='pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground'
-            />
-            <Input
-              type='search'
-              aria-label='Search conversations'
-              placeholder='Search conversations…'
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              className='h-8 bg-muted/40 pl-8 text-xs'
-            />
-          </div>
+          <ConversationSearchInput value={search} onChange={setSearch} />
 
           {actionError ? (
             <p role='alert' className='text-xs text-destructive'>
@@ -373,7 +342,17 @@ export function PersonalAssistantSidebar(props: {
           ) : null}
 
           <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5'>
-            {activeConversations.length === 0 ? (
+            {shownStatus === 'settled' ? (
+              <SettledConversationList
+                filter={{
+                  active: null,
+                  settled: settledConversations,
+                  selectStatus: setStatus,
+                }}
+                search={search.trim()}
+                renderRow={renderRow}
+              />
+            ) : activeConversations.length === 0 ? (
               search ? (
                 <div className='flex flex-1 flex-col items-center justify-center gap-2 py-8 text-center'>
                   <p className='text-sm text-muted-foreground'>
@@ -411,62 +390,24 @@ export function PersonalAssistantSidebar(props: {
               />
             )}
           </div>
-
-          {settledConversations.length > 0 ? (
-            <SettledConversations
-              count={settledConversations.length}
-              open={showSettled}
-              onToggle={() => setShowSettled((open) => !open)}
-              listLabel='Settled conversations'
-              className='border-t border-border/60 pt-2'
-            >
-              {settledConversations.map(renderRow)}
-            </SettledConversations>
-          ) : null}
         </>
       )}
 
       {embedded ? null : (
-        <div
-          role='separator'
-          aria-orientation='vertical'
-          aria-label='Resize the agent sidebar'
-          aria-valuemin={300}
-          aria-valuemax={
-            typeof window === 'undefined' ? 640 : Math.min(640, window.innerWidth - 360)
-          }
-          aria-valuenow={sidebarWidth}
-          tabIndex={0}
+        <AgentSidebarResizeHandle
+          side='left'
+          width={sidebarWidth}
           onPointerDown={startSidebarResize}
           onKeyDown={resizeSidebarWithKeyboard}
-          title='Drag to resize, or drag all the way in to hide the agent sidebar'
-          className='absolute inset-y-0 right-0 z-20 w-1.5 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-primary/30 focus-visible:bg-primary/40 focus-visible:outline-none'
         />
       )}
 
-      <AlertDialog
+      <DeleteConversationDialog
         open={pendingDelete !== null}
-        onOpenChange={(open) => {
-          if (!open) setPendingDelete(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              Delete {pendingDelete?.title ?? 'this conversation'}?
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              This permanently removes the conversation history from this machine.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void confirmDelete()}>
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={pendingDelete?.title}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => void confirmDelete()}
+      />
     </Container>
   )
 }
