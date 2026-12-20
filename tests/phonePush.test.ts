@@ -22,6 +22,7 @@ import {
   createPhoneDevices,
   createPhonePairing,
   phoneProjectId,
+  phonePushMessage,
   readPhonePushKeys,
 } from '../src/modules/phoneAccess/server'
 import { conversationAttention } from '../src/server/agents/runtimeRecovery/utils/conversationAttention/conversationAttention'
@@ -35,6 +36,38 @@ const subscription = {
     auth: 'tBHItJI5svbpez7KI4CCXg',
   },
 }
+
+test('declarative push preserves legacy fields and includes the exact mail URL and unread badge', () => {
+  const payload = {
+    title: 'Mail',
+    body: 'New message',
+    tag: 'mail:thread',
+    url: '/personal/#/email/work?thread=t-1',
+    unreadCount: 7,
+  }
+  const message = phonePushMessage({ payload, subject: 'https://host.example:8443' })
+  assert.equal(message.url, payload.url)
+  assert.equal(message.web_push, 8030)
+  assert.equal(
+    message.notification.navigate,
+    'https://host.example:8443/personal/#/email/work?thread=t-1',
+  )
+  assert.equal(message.notification.app_badge, '7')
+  assert.equal(
+    phonePushMessage({
+      payload: { ...payload, unreadCount: 0 },
+      subject: 'https://host.example',
+    }).notification.app_badge,
+    '0',
+  )
+  assert.equal(
+    phonePushMessage({
+      payload: { ...payload, url: '//other.example/' },
+      subject: 'https://host.example',
+    }).notification.navigate,
+    'https://host.example/',
+  )
+})
 
 test('pushes go only to known push services over https', () => {
   const allowed = (endpoint: string) => isAllowedPushEndpoint({ endpoint }).allowed

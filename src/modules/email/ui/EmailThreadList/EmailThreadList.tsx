@@ -3,6 +3,7 @@ import { Loader2Icon, PenSquareIcon, SearchIcon, XIcon } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
 import { Input } from '../../../../components/ui/input'
+import { handleSearchNavigation } from '../../../../utils/searchNavigation/searchNavigation'
 import type { EmailFolder, EmailThreadSummary } from '../../../../schemas/email.schema'
 import { EmailFolderPicker, EmailInboxList } from '../EmailInboxList/EmailInboxList'
 import {
@@ -44,7 +45,10 @@ export function EmailThreadList(props: {
   }
 
   return (
-    <div className='flex h-full min-h-0 flex-col border-border bg-background @[720px]:border-r'>
+    <div
+      onKeyDown={handleSearchNavigation}
+      className='flex h-full min-h-0 flex-col border-border bg-background @[720px]:border-r'
+    >
       <div className='flex flex-col gap-2 border-b border-border p-3'>
         <div className='flex items-center gap-1.5'>
           <form
@@ -68,6 +72,7 @@ export function EmailThreadList(props: {
             )}
             <Input
               ref={inputRef}
+              data-search-input
               type='search'
               maxLength={200}
               value={search.query}
@@ -124,6 +129,10 @@ export function EmailThreadList(props: {
               contactPhotoEmails={props.contactPhotoEmails}
               selectedThreadId={props.selectedThreadId}
               onOpen={props.onOpen}
+              onQueryChosen={() => {
+                if (document.activeElement?.matches(':focus-visible'))
+                  inputRef.current?.focus()
+              }}
             />
           </div>
         ) : (

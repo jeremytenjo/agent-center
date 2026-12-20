@@ -57,7 +57,7 @@ function HoverActions(props: { thread: EmailThreadSummary; actions: EmailRowActi
       action(thread)
     }
   return (
-    <div className='pointer-events-none absolute top-2 right-2 flex items-center gap-0.5 rounded-full border border-border bg-background/95 p-0.5 opacity-0 shadow-sm transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100'>
+    <div className='pointer-events-none absolute right-2 bottom-1 flex items-center gap-0.5 rounded-full border border-border bg-background/95 p-0.5 opacity-0 shadow-sm transition-opacity group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100'>
       <button
         type='button'
         aria-label={thread.starred ? 'Unstar thread' : 'Star thread'}
@@ -127,6 +127,8 @@ export function EmailThreadRow(props: {
   const hasPhoto = Boolean(senderEmail && props.contactPhotoEmails?.has(senderEmail))
   const date = formatEmailDate({ date: thread.date }).label
   const touch = shell.touch
+  const hoverActionSpacing =
+    props.actions && !touch && 'group-focus-within:pr-28 group-hover:pr-28'
   const href = shell.threadHref?.({ accountId: props.accountId, threadId: thread.id })
 
   const content = (
@@ -134,10 +136,7 @@ export function EmailThreadRow(props: {
       {thread.unread ? (
         <span
           aria-label='Unread'
-          className={cn(
-            'pointer-events-none absolute top-1/2 size-2 -translate-y-1/2 rounded-full bg-info',
-            touch ? 'left-1.5' : 'left-1',
-          )}
+          className='pointer-events-none absolute top-1/2 left-1.5 size-2 -translate-y-1/2 rounded-full bg-info'
         />
       ) : null}
       <EmailContactAvatar
@@ -169,12 +168,7 @@ export function EmailThreadRow(props: {
               {thread.messageCount}
             </span>
           ) : null}
-          <span
-            className={cn(
-              'shrink-0 text-xs tabular-nums text-muted-foreground',
-              props.actions && 'group-hover:opacity-0',
-            )}
-          >
+          <span className='shrink-0 text-xs tabular-nums text-muted-foreground'>
             {date}
           </span>
         </span>
@@ -183,6 +177,7 @@ export function EmailThreadRow(props: {
             'truncate',
             touch ? 'text-sm' : 'text-xs',
             thread.unread ? 'font-medium text-foreground' : 'text-foreground/85',
+            hoverActionSpacing,
           )}
         >
           <Highlight text={thread.subject || '(No subject)'} terms={terms} />
@@ -192,6 +187,7 @@ export function EmailThreadRow(props: {
             className={cn(
               'text-xs text-muted-foreground',
               terms?.length ? 'line-clamp-2' : 'truncate',
+              hoverActionSpacing,
             )}
           >
             <Highlight text={thread.snippet} terms={terms} />
@@ -214,9 +210,10 @@ export function EmailThreadRow(props: {
   )
 
   const className = touch
-    ? 'relative flex min-h-20 w-full touch-manipulation items-center gap-3 rounded-xl border bg-card px-3.5 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:bg-muted'
+    ? 'relative flex min-h-20 w-full touch-manipulation items-center gap-3 rounded-xl border bg-card py-3 pr-3.5 pl-5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:bg-muted'
     : cn(
-        'relative flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left transition-colors outline-none hover:bg-accent/50 focus-visible:bg-accent/60',
+        'relative flex w-full cursor-pointer items-center gap-2.5 rounded-xl py-2.5 pr-2.5 pl-5 text-left transition-colors outline-none hover:bg-accent/50 focus-visible:bg-accent/60',
+        props.actions && 'min-h-18',
         props.selected && 'bg-accent',
       )
 
@@ -224,6 +221,7 @@ export function EmailThreadRow(props: {
     <div className='group relative'>
       {href ? (
         <a
+          data-search-result
           href={href}
           onClick={() => props.onOpen?.(thread)}
           onPointerDown={() =>
@@ -236,6 +234,7 @@ export function EmailThreadRow(props: {
         </a>
       ) : (
         <button
+          data-search-result
           type='button'
           onClick={() => props.onOpen?.(thread)}
           aria-current={props.selected ? 'true' : undefined}

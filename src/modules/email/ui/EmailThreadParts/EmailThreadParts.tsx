@@ -16,6 +16,9 @@ import { cn } from '../../../../lib/utils'
 import { errorMessage, useEmailShell } from '../emailData/emailData'
 import type { EmailThread } from '../useEmailThread/useEmailThread'
 import { validateEmailAttachments } from '../utils/emailAttachments/emailAttachments'
+import { projectStorageKey } from '../../../../lib/projectStorage/projectStorage'
+import { useDraftAttachments } from '../../../../hooks/useDraftAttachments/useDraftAttachments'
+import { useEmailDraftText } from '../utils/useEmailDraftText/useEmailDraftText'
 
 /** One action on an open thread. Every shell renders the same list its own way. */
 export type EmailThreadAction = {
@@ -93,6 +96,7 @@ export function emailThreadActions(thread: EmailThread): EmailThreadAction[] {
  * button or Cmd/Ctrl+Enter.
  */
 export function EmailReplyComposer(props: {
+  accountId: string
   threadId: string
   recipientName?: string
   disabled?: boolean
@@ -101,8 +105,16 @@ export function EmailReplyComposer(props: {
   className?: string
 }) {
   const { touch } = useEmailShell()
-  const [body, setBody] = useState('')
-  const [attachments, setAttachments] = useState<File[]>([])
+  const draftKey = projectStorageKey({
+    key: `email-reply:${props.accountId}:${props.threadId}`,
+  })
+  const [body, setBody] = useEmailDraftText({ key: `${draftKey}:body` })
+  const {
+    attachments,
+    setAttachments,
+    ready: attachmentsReady,
+    error: attachmentError,
+  } = useDraftAttachments({ draftKey })
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
@@ -111,17 +123,11 @@ export function EmailReplyComposer(props: {
   const id = useId()
 
   useEffect(() => {
-    setBody('')
-    setAttachments([])
-    setError(null)
-  }, [props.threadId])
-
-  useEffect(() => {
     if (props.focusTrigger) requestAnimationFrame(() => textareaRef.current?.focus())
   }, [props.focusTrigger])
 
   const addFiles = (picked: File[]): void => {
-    if (picked.length === 0) return
+    if (picked.length === 0 || !attachmentsReady) return
     const next = [...attachments, ...picked]
     const check = validateEmailAttachments({ files: next })
     if (!check.ok) {
@@ -138,11 +144,14 @@ export function EmailReplyComposer(props: {
   }
 
   const canSend =
-    (Boolean(body.trim()) || attachments.length > 0) && !sending && !props.disabled
+    (Boolean(body.trim()) || attachments.length > 0) &&
+    !sending &&
+    !props.disabled &&
+    attachmentsReady
 
   const send = async (): Promise<void> => {
     const trimmed = body.trim()
-    if ((!trimmed && attachments.length === 0) || sending) return
+    if ((!trimmed && attachments.length === 0) || sending || !attachmentsReady) return
     setSending(true)
     setError(null)
     try {
@@ -175,9 +184,9 @@ export function EmailReplyComposer(props: {
           event.target.value = ''
         }}
       />
-      {error ? (
+      {error || attachmentError ? (
         <p role='alert' className='px-2 text-xs text-destructive'>
-          {error}
+          {error ?? attachmentError}
         </p>
       ) : null}
       {attachments.length > 0 ? (

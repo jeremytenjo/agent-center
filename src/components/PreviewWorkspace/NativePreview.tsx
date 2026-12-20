@@ -145,6 +145,7 @@ declare global {
       ) => Promise<SystemPermissionStatus>
       /** Bring the app window and its UI web contents forward. */
       focusWindow?: () => void
+      shareFile?: (file: { filename: string; bytes: ArrayBuffer }) => Promise<void>
       showTitleBarMenu?: (props: {
         pinned?: boolean
         composerView?: boolean

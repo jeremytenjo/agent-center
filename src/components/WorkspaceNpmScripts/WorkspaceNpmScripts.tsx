@@ -254,6 +254,10 @@ export function WorkspaceNpmScripts(
                       if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
                       event.preventDefault()
                       const target = index + (event.key === 'ArrowDown' ? 1 : -1)
+                      if (target < 0) {
+                        filter.current?.focus()
+                        return
+                      }
                       rowButtons.current[
                         Math.max(0, Math.min(visibleScripts.length - 1, target))
                       ]?.focus()

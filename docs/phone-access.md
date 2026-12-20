@@ -29,6 +29,15 @@ Everything else stays on the Mac: files, terminals, Git, project configuration, 
 
 On the phone, open **Settings** and choose **Turn on** under notifications. On iPhone this works only in the app added to the Home Screen (iOS 16.4 or later). The Mac sends each notification as a Web Push through the phone's push service (Apple's or Google's). The payload is encrypted for the phone, so the push service only relays it, and push delivery doesn't depend on the tailnet. Phones stay quiet while you're at the Mac: an Agent Center window has focus and the Mac has had input in the last two minutes. Settings shows which paired phones have notifications on. Removing a phone stops its notifications.
 
+The Home Screen app icon shows the unread notification count on platforms that support app badging. The app refreshes the count when opened and after notification inbox actions, and each visible push includes the latest available count. On iOS 18.4 and later declarative Web Push can show the notification, badge and destination directly. Older workers can still read the same push payload. While the app is closed a change to unread state on another device is reflected by the next visible push or when the app reopens.
+
+## Mobile app conveniences
+
+- The installed app caches its build files for offline launches. Previously paired devices can open saved conversations and other cached pages when the Mac is unavailable, with a connection notice. Reconnecting refreshes the active data. Agent drafts and email drafts, including attachments, are kept on the device until sent.
+- Agent messages, conversation links and email attachments can be shared through the system share sheet when the browser supports it. The chat composer offers a camera capture button on phones.
+- Phone Settings offers **Keep screen awake in chat** on supporting browsers. The screen lock is released when the chat closes or the app is backgrounded.
+- Android launchers that support manifest shortcuts offer Email, New Agent and Projects. On browsers supporting share targets, share text, links or files to Agent Center to review them and create a Personal Assistant conversation with a prefilled draft. The shared content stays on the phone until the person sends it.
+
 ## How it works
 
 - **Gateway** (`desktop/phoneGateway/createPhoneGateway`). One HTTP server in the desktop main process on `127.0.0.1:47821`. Agent Center runs `tailscale serve --bg --https=8443` in front of it, which provides the TLS certificate. Turning phone access off removes that serve entry. Port 443 is left alone.

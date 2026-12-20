@@ -5,6 +5,7 @@ const LEGACY_CACHE_STORAGE_KEY = 'ac_phone_swr_cache_v1'
 const MAX_PERSISTED_ENTRIES = 80
 const MAX_PERSISTED_BYTES = 1_500_000
 const PERSIST_DEBOUNCE_MS = 1_000
+let cacheGeneration = 0
 
 type PersistedEntry = [string, unknown]
 
@@ -51,7 +52,7 @@ function writePersistedCache(
     const entries: PersistedEntry[] = []
     for (const [key, state] of map.entries()) {
       if (!isPersistableKey(key)) continue
-      if (state?.data === undefined || state.error !== undefined) continue
+      if (state?.data === undefined) continue
       entries.push([key, state.data])
     }
     const trimmed = entries.slice(-MAX_PERSISTED_ENTRIES)
@@ -69,6 +70,7 @@ function writePersistedCache(
 
 /** Clears every persisted response, for example when a phone is no longer paired. */
 export function clearPersistedSwrCache(): void {
+  cacheGeneration += 1
   if (!canUseStorage()) return
   try {
     Object.keys(window.localStorage)
@@ -88,6 +90,7 @@ export function clearPersistedSwrCache(): void {
  * phone gateway every project shares one origin and the same API paths.
  */
 function createPersistedSwrCache(props: { scope: string }): Cache<unknown> {
+  const generation = cacheGeneration
   const storageKey = `${CACHE_STORAGE_PREFIX}${props.scope}`
   const map = readPersistedCache(storageKey)
   let timer: number | null = null
@@ -97,14 +100,14 @@ function createPersistedSwrCache(props: { scope: string }): Cache<unknown> {
       window.clearTimeout(timer)
       timer = null
     }
-    writePersistedCache(storageKey, map)
+    if (generation === cacheGeneration) writePersistedCache(storageKey, map)
   }
 
   const scheduleFlush = (): void => {
     if (typeof window === 'undefined' || timer !== null) return
     timer = window.setTimeout(() => {
       timer = null
-      writePersistedCache(storageKey, map)
+      if (generation === cacheGeneration) writePersistedCache(storageKey, map)
     }, PERSIST_DEBOUNCE_MS)
   }
 

@@ -205,9 +205,16 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
           aria-describedby='project-search-help'
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return
-            if (event.key === 'ArrowDown' && availableProjects[0]) {
+            if (
+              (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
+              availableProjects.length
+            ) {
               event.preventDefault()
-              resultRefs.current.get(availableProjects[0].key)?.focus()
+              const next =
+                event.key === 'ArrowDown'
+                  ? availableProjects[0]
+                  : availableProjects.at(-1)
+              if (next) resultRefs.current.get(next.key)?.focus()
             } else if (event.key === 'Enter' && availableProjects[0] && !busy) {
               event.preventDefault()
               void open(availableProjects[0])
@@ -327,6 +334,16 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
                     project.available ? 'cursor-pointer hover:bg-muted/40' : 'opacity-60',
                   )}
                   onKeyDown={(event) => {
+                    if (
+                      event.target !== event.currentTarget ||
+                      event.nativeEvent.isComposing
+                    )
+                      return
+                    if (event.key === 'Escape') {
+                      event.preventDefault()
+                      searchRef.current?.focus()
+                      return
+                    }
                     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                       event.preventDefault()
                       const index = availableProjects.findIndex(

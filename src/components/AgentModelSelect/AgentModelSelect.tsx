@@ -137,6 +137,7 @@ export function AgentModelSelect(props: AgentModelSelectProps) {
     window.requestAnimationFrame(() => searchRef.current?.focus())
   }
   const handleSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
+    if (event.nativeEvent.isComposing) return
     if (event.key === 'ArrowDown') {
       event.preventDefault()
       event.stopPropagation()

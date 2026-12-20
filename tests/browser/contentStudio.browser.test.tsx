@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
+import { userEvent } from 'vitest/browser'
 import { SWRConfig } from 'swr'
 import { App } from '../../src/App'
 import { ContentOpportunities } from '../../src/modules/content/ui/ContentStudio/ContentOpportunities'
@@ -636,9 +637,21 @@ test('the posts homepage toggles between a table and a board with publishing-own
   expect(screen.getByRole('tab', { name: 'Drafts' }).elements()).toHaveLength(0)
   expect(screen.getByRole('tab', { name: 'Publishing' }).elements()).toHaveLength(0)
 
+  const search = screen.getByRole('searchbox', { name: 'Search' })
+  await search.click()
+  await userEvent.keyboard('{ArrowDown}')
+  await expect.element(screen.getByRole('button', { name: 'Drafted post' })).toHaveFocus()
+  await userEvent.keyboard('{ArrowDown}')
+  await expect.element(screen.getByRole('button', { name: 'Live post' })).toHaveFocus()
+  await userEvent.keyboard('{Escape}')
+  await expect.element(search).toHaveFocus()
+
   await screen.getByRole('tab', { name: 'Board' }).click()
   await expect.element(screen.getByRole('region', { name: 'Scheduled' })).toBeVisible()
   expect(localStorage.getItem('agent-center:content-studio:posts-layout')).toBe('board')
+  await search.click()
+  await userEvent.keyboard('{ArrowDown}')
+  await expect.element(screen.getByRole('button', { name: 'Drafted post' })).toHaveFocus()
 
   // A published post can only be archived by hand.
   await screen.getByRole('button', { name: 'Move Live post' }).click()

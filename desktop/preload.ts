@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   requestSystemPermission: (permission: string) =>
     ipcRenderer.invoke('permissions:request', permission),
   focusWindow: () => ipcRenderer.send('window:focus'),
+  shareFile: (file: { filename: string; bytes: ArrayBuffer }) =>
+    ipcRenderer.invoke('window:share-file', file),
   showTitleBarMenu: (props: unknown) => ipcRenderer.send('window:title-menu', props),
   reloadHost: () => ipcRenderer.send('window:reload-host'),
   onTitleBarMenuAction: (callback: (action: string) => void) => {

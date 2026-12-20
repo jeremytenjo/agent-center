@@ -4,6 +4,9 @@ import useSWR from 'swr'
 import { useApiResource } from '../../../../hooks/useApiResource'
 import { emailContactSearchSchema } from '../../../../schemas/email.schema'
 import { apiGet } from '../../../../utils/api'
+import { projectStorageKey } from '../../../../lib/projectStorage/projectStorage'
+import { useDraftAttachments } from '../../../../hooks/useDraftAttachments/useDraftAttachments'
+import { useEmailDraftText } from '../utils/useEmailDraftText/useEmailDraftText'
 import {
   EMAIL_EVENTS,
   emailContactsPath,
@@ -67,13 +70,19 @@ export function useEmailCompose(props: {
   accountEmail?: string
   onSent: () => void
 }): { compose: EmailComposeState } {
-  const [to, setToValue] = useState('')
+  const draftKey = projectStorageKey({ key: `email-compose:${props.accountId}` })
+  const [to, setToValue] = useEmailDraftText({ key: `${draftKey}:to` })
   const [toFocused, setToFocused] = useState(false)
   const [activeSuggestion, setActiveSuggestion] = useState(0)
   const [dismissedFor, setDismissedFor] = useState<string | null>(null)
-  const [subject, setSubject] = useState('')
-  const [body, setBody] = useState('')
-  const [attachments, setAttachments] = useState<File[]>([])
+  const [subject, setSubject] = useEmailDraftText({ key: `${draftKey}:subject` })
+  const [body, setBody] = useEmailDraftText({ key: `${draftKey}:body` })
+  const {
+    attachments,
+    setAttachments,
+    ready: attachmentsReady,
+    error: attachmentError,
+  } = useDraftAttachments({ draftKey })
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const listboxId = useId()
@@ -167,7 +176,7 @@ export function useEmailCompose(props: {
   }
 
   const addAttachments = (picked: File[]): void => {
-    if (picked.length === 0) return
+    if (picked.length === 0 || !attachmentsReady) return
     const next = [...attachments, ...picked]
     const check = validateEmailAttachments({ files: next })
     if (!check.ok) {
@@ -188,7 +197,8 @@ export function useEmailCompose(props: {
     Boolean(to.trim()) &&
     Boolean(subject.trim()) &&
     (Boolean(body.trim()) || attachments.length > 0) &&
-    !sending
+    !sending &&
+    attachmentsReady
 
   const submit = async (): Promise<void> => {
     if (
@@ -196,7 +206,8 @@ export function useEmailCompose(props: {
       !to.trim() ||
       !subject.trim() ||
       (!body.trim() && attachments.length === 0) ||
-      sending
+      sending ||
+      !attachmentsReady
     )
       return
     setSending(true)
@@ -232,7 +243,7 @@ export function useEmailCompose(props: {
       attachments,
       sending,
       canSend,
-      error,
+      error: error ?? attachmentError,
       listboxId,
       suggestions,
       showSuggestions,

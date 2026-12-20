@@ -42,7 +42,7 @@ const overlayOpen = (): boolean =>
 function useShortcuts(handler: (event: KeyboardEvent) => void): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
       if (isEditableTarget(event.target) || overlayOpen()) return
       handler(event)
     }
@@ -155,6 +155,7 @@ export function DesktopInbox(props: {
   account: EmailAccount
   contactPhotoEmails: ReadonlySet<string>
   initialThreadId?: string
+  onThreadChange?: (threadId: string | null) => void
   onCompose: () => void
   /** The account switcher, on the left of the bar above the panes. */
   accountBar: ReactNode
@@ -180,7 +181,8 @@ export function DesktopInbox(props: {
   })
 
   useEffect(() => {
-    if (props.initialThreadId) setSelectedId(props.initialThreadId)
+    if (props.initialThreadId || props.onThreadChange)
+      setSelectedId(props.initialThreadId ?? null)
   }, [props.initialThreadId])
 
   const threads = inbox.threads
@@ -191,10 +193,17 @@ export function DesktopInbox(props: {
     [threads, selectedId, opened],
   )
 
-  const open = useCallback((thread: EmailThreadSummary) => {
-    setOpened(thread)
-    setSelectedId(thread.id)
-  }, [])
+  const selectThread = (threadId: string | null): void => {
+    setSelectedId(threadId)
+    props.onThreadChange?.(threadId)
+  }
+  const open = useCallback(
+    (thread: EmailThreadSummary) => {
+      setOpened(thread)
+      selectThread(thread.id)
+    },
+    [props.onThreadChange],
+  )
 
   const nextAfter = (id: string): string | null => {
     const index = threads.findIndex((item) => item.id === id)
@@ -203,7 +212,7 @@ export function DesktopInbox(props: {
   }
 
   const removeAndAdvance = (thread: EmailThreadSummary, action: 'archive' | 'trash') => {
-    if (selectedId === thread.id) setSelectedId(nextAfter(thread.id))
+    if (selectedId === thread.id) selectThread(nextAfter(thread.id))
     void (action === 'archive' ? inbox.archive(thread) : inbox.trash(thread))
   }
 
@@ -256,7 +265,7 @@ export function DesktopInbox(props: {
             folder={folder}
             onFolderChange={(next) => {
               setFolder(next)
-              setSelectedId(null)
+              selectThread(null)
             }}
             search={search}
             searchOpen={searchOpen}
@@ -288,8 +297,8 @@ export function DesktopInbox(props: {
               summary={summary}
               inbox={inbox}
               contactPhotoEmails={props.contactPhotoEmails}
-              onRemoved={() => setSelectedId(nextAfter(selectedId))}
-              onBack={() => setSelectedId(null)}
+              onRemoved={() => selectThread(nextAfter(selectedId))}
+              onBack={() => selectThread(null)}
               onStatus={props.onStatus}
             />
           ) : (

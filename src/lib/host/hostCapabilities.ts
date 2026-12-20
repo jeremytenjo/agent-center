@@ -10,6 +10,18 @@ import { gatewayScope } from './gatewayScope'
 import { desktopBridge } from './host'
 
 const noCapabilities: HostCapabilities = { project: [], personal: [] }
+const phoneCapabilitiesKey = 'agent-center:phone-capabilities'
+
+function cachedPhoneCapabilities(): HostCapabilities {
+  if (!gatewayScope()) return noCapabilities
+  try {
+    return hostCapabilitiesSchema.parse(
+      JSON.parse(localStorage.getItem(phoneCapabilitiesKey) ?? 'null'),
+    )
+  } catch {
+    return noCapabilities
+  }
+}
 
 let pending: Promise<HostCapabilities> | undefined
 /** The answer once it arrived, so components mounted later start with it. */
@@ -34,12 +46,23 @@ export function readHostCapabilities(): Promise<HostCapabilities> {
       const json = (response.headers.get('content-type') ?? '').includes(
         'application/json',
       )
-      if (!json) return allHostCapabilities
+      if (!json) return gatewayScope() ? cachedPhoneCapabilities() : allHostCapabilities
       if (!response.ok) return noCapabilities
       // The gateway answers with capabilities; any other JSON is a server
       // without a gateway in front (a dev server, a test double).
       const parsed = hostCapabilitiesSchema.safeParse(await response.json())
-      return parsed.success ? parsed.data : allHostCapabilities
+      if (parsed.success && gatewayScope()) {
+        try {
+          localStorage.setItem(phoneCapabilitiesKey, JSON.stringify(parsed.data))
+        } catch {
+          /* storage unavailable */
+        }
+      }
+      return parsed.success
+        ? parsed.data
+        : gatewayScope()
+          ? noCapabilities
+          : allHostCapabilities
     })
     .then((capabilities) => {
       resolved = capabilities
@@ -47,7 +70,7 @@ export function readHostCapabilities(): Promise<HostCapabilities> {
     })
     .catch(() => {
       pending = undefined
-      return noCapabilities
+      return cachedPhoneCapabilities()
     })
   return pending
 }
@@ -56,6 +79,15 @@ export function readHostCapabilities(): Promise<HostCapabilities> {
 export function resetHostCapabilities(): void {
   pending = undefined
   resolved = undefined
+}
+
+export function clearPhoneCapabilities(): void {
+  resetHostCapabilities()
+  try {
+    localStorage.removeItem(phoneCapabilitiesKey)
+  } catch {
+    /* storage unavailable */
+  }
 }
 
 export function hasHostCapability(props: {
@@ -73,11 +105,19 @@ export function useHostCapabilities(): HostCapabilities | undefined {
   )
   useEffect(() => {
     let active = true
-    void readHostCapabilities().then((value) => {
-      if (active) setCapabilities(value)
-    })
+    const sync = () =>
+      void readHostCapabilities().then((value) => {
+        if (active) setCapabilities(value)
+      })
+    sync()
+    if (gatewayScope()) {
+      window.addEventListener('online', sync)
+      window.addEventListener('agent-center:phone-connection', sync)
+    }
     return () => {
       active = false
+      window.removeEventListener('online', sync)
+      window.removeEventListener('agent-center:phone-connection', sync)
     }
   }, [])
   return capabilities

@@ -71,6 +71,7 @@ const subscribeToEmailEvents = (onChange: () => void): (() => void) => {
 type EmailClientProps = {
   initialAccountId?: string
   initialThreadId?: string
+  onThreadChange?: (props: { accountId: string; threadId: string | null }) => void
   onAccountChange?: (accountId: string | null) => void
   /** Shows a thread's agent conversation; without it the action is not offered. */
   onOpenConversation?: (props: {
@@ -237,6 +238,12 @@ function DesktopEmailClient(props: EmailClientProps) {
           account={activeAccount}
           contactPhotoEmails={contactPhotoEmails}
           {...(props.initialThreadId ? { initialThreadId: props.initialThreadId } : {})}
+          onThreadChange={
+            props.onThreadChange
+              ? (threadId) =>
+                  props.onThreadChange?.({ accountId: activeAccount.id, threadId })
+              : undefined
+          }
           onCompose={() => setComposeOpen(true)}
           status={statusMessage}
           onStatus={flashStatus}
@@ -301,6 +308,7 @@ function DesktopEmailClient(props: EmailClientProps) {
 
       {activeAccount && (
         <EmailComposeDialog
+          key={activeAccount.id}
           open={composeOpen}
           onOpenChange={setComposeOpen}
           accountId={activeAccount.id}

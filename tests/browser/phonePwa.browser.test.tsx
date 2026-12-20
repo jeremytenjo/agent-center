@@ -1,0 +1,148 @@
+import { afterEach, expect, test, vi } from 'vitest'
+import { render } from 'vitest-browser-react'
+import { page } from 'vitest/browser'
+import { SWRConfig } from 'swr'
+import { NativeShareButton } from '../../src/components/NativeShareButton/NativeShareButton'
+import { PersonalAssistantSidebar } from '../../src/components/PersonalAssistantSidebar/PersonalAssistantSidebar'
+import { agentDraftKey, readAgentDraft } from '../../src/lib/agentDrafts'
+import { useDraftAttachments } from '../../src/hooks/useDraftAttachments/useDraftAttachments'
+import { usePhoneShareImport, usePhoneWakeLock } from '../../src/modules/phoneAccess/ui'
+
+const originalUrl = window.location.href
+afterEach(async () => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  window.history.replaceState(null, '', originalUrl)
+  localStorage.removeItem('agent-center:phone-keep-awake')
+  await page.viewport(1280, 800)
+})
+
+test('native share sends the selected data to the operating system', async () => {
+  await page.viewport(390, 844)
+  const share = vi.fn(async () => undefined)
+  Object.defineProperty(navigator, 'share', { configurable: true, value: share })
+  Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true })
+  try {
+    const screen = await render(
+      <NativeShareButton label='Share response' data={{ text: 'An agent response' }} />,
+    )
+    await screen.getByRole('button', { name: 'Share response' }).click()
+    expect(share).toHaveBeenCalledWith({ text: 'An agent response' })
+  } finally {
+    Reflect.deleteProperty(navigator, 'share')
+    Reflect.deleteProperty(navigator, 'canShare')
+  }
+})
+
+function SharedPreview() {
+  const imported = usePhoneShareImport({ enabled: true })
+  return (
+    <div>
+      {imported.content?.text}
+      {imported.content?.files.map((file) => (
+        <span key={file.name}>{file.name}</span>
+      ))}
+      <button onClick={() => void imported.dismiss()}>Dismiss</button>
+    </div>
+  )
+}
+
+test('shared text and files are recovered from the on-device share target and can be dismissed', async () => {
+  const id = crypto.randomUUID()
+  const cache = await caches.open('agent-center-phone-shares-v1')
+  const content = new FormData()
+  content.set('text', 'Research this link')
+  content.set('url', 'https://example.com/')
+  content.append('files', new File(['sample'], 'notes.txt', { type: 'text/plain' }))
+  await cache.put(`/shared/${id}`, new Response(content))
+  const location = new URL(originalUrl)
+  location.searchParams.set('share', id)
+  window.history.replaceState(null, '', location.href)
+  const screen = await render(<SharedPreview />)
+  await expect.element(screen.getByText(/Research this link/)).toBeVisible()
+  await expect.element(screen.getByText('notes.txt')).toBeVisible()
+  await screen.getByRole('button', { name: 'Dismiss' }).click()
+  await expect
+    .poll(() => new URL(window.location.href).searchParams.has('share'))
+    .toBe(false)
+  expect(await cache.match(`/shared/${id}`)).toBeUndefined()
+})
+
+function DraftFiles(props: { conversationId: string }) {
+  const draft = useDraftAttachments({
+    draftKey: agentDraftKey('conversation', props.conversationId),
+  })
+  return (
+    <>
+      {draft.attachments.map((file) => (
+        <span key={file.name}>{file.name}</span>
+      ))}
+    </>
+  )
+}
+
+test('using shared content creates an assistant draft without sending it', async () => {
+  await page.viewport(390, 844)
+  const id = crypto.randomUUID()
+  const conversationId = `shared-${id}`
+  const cache = await caches.open('agent-center-phone-shares-v1')
+  const data = new FormData()
+  data.set('text', 'Review this document')
+  data.append('files', new File(['notes'], 'review.txt', { type: 'text/plain' }))
+  await cache.put(`/shared/${id}`, new Response(data))
+  const target = new URL(originalUrl)
+  target.pathname = '/personal/'
+  target.searchParams.set('share', id)
+  target.hash = '#/personal-assistant'
+  window.history.replaceState(null, '', target.href)
+  const posted: string[] = []
+  const openConversation = vi.fn()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const path = new URL(String(input), window.location.origin).pathname
+      if (init?.method === 'POST') {
+        posted.push(path)
+        if (path === '/api/agent-conversations')
+          return Response.json({ conversation: { id: conversationId } })
+      }
+      if (path === '/api/agents/sidebar')
+        return Response.json({ agentConversations: { groups: [] } })
+      if (path === '/api/agent-models') return Response.json({ models: [] })
+      return Response.json({})
+    }),
+  )
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+      <PersonalAssistantSidebar embedded onSelectConversation={openConversation} />
+    </SWRConfig>,
+  )
+  await expect.element(screen.getByText('review.txt')).toBeVisible()
+  await screen.getByRole('button', { name: 'New agent with shared content' }).click()
+  await expect.poll(() => openConversation.mock.calls[0]?.[0]).toBe(conversationId)
+  expect(readAgentDraft('conversation', conversationId)).toBe('Review this document')
+  expect(posted).toEqual(['/api/agent-conversations'])
+  expect(await cache.match(`/shared/${id}`)).toBeUndefined()
+  await screen.rerender(<DraftFiles conversationId={conversationId} />)
+  await expect.element(screen.getByText('review.txt')).toBeVisible()
+})
+
+function ChatLock(props: { open: boolean }) {
+  usePhoneWakeLock({ chatOpen: props.open })
+  return <p>Chat</p>
+}
+
+test('the wake lock is requested in chat and released when the chat closes', async () => {
+  localStorage.setItem('agent-center:phone-keep-awake', '1')
+  const release = vi.fn(async () => undefined)
+  const request = vi.fn(async () => ({ released: false, release }))
+  Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request } })
+  try {
+    const screen = await render(<ChatLock open />)
+    await expect.poll(() => request.mock.calls.length).toBeGreaterThan(0)
+    await screen.rerender(<ChatLock open={false} />)
+    await expect.poll(() => release.mock.calls.length).toBeGreaterThan(0)
+  } finally {
+    Reflect.deleteProperty(navigator, 'wakeLock')
+  }
+})

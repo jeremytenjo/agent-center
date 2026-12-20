@@ -32,6 +32,7 @@ import {
 } from '../../../../../components/PanelTab/PanelTab'
 import { Tabs } from '../../../../../components/ui/tabs'
 import { EmptyState } from '../../../../../components/ui/Ui'
+import { handleSearchNavigation } from '../../../../../utils/searchNavigation/searchNavigation'
 import { contentApi, type StudioList } from '../studioApi'
 import { StudioError, StudioSelect, StudioText } from '../StudioControls'
 import { StudioDraftRecovery } from '../StudioDraftRecovery/StudioDraftRecovery'
@@ -153,7 +154,7 @@ export function PostsHome(props: {
   )
   const rows = list.data?.entries ?? []
   return (
-    <div className='h-full overflow-auto'>
+    <div className='h-full overflow-auto' onKeyDown={handleSearchNavigation}>
       <div className='mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 @xl:p-6'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <h2 className='text-2xl font-semibold tracking-tight'>Content Studio</h2>
@@ -194,6 +195,7 @@ export function PostsHome(props: {
             </Tabs>
             <div className='w-full @lg:w-64'>
               <StudioText
+                search
                 label='Search'
                 placeholder='Search posts'
                 value={filters.search}

@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { z } from 'zod'
 
 import type { EmailAccount, EmailThreadSummary } from '../../../../schemas/email.schema'
+import { withLocalStoreLock } from '../../../../core/agents/notifications/notifications'
+import { writeEmailSyncStatus } from '../emailSyncStatus/emailSyncStatus'
 import { listEmailAccounts } from '../emailAccounts/emailAccounts'
 import { listEmailThreads } from '../emailOperations/emailOperations'
 
@@ -197,6 +199,7 @@ export async function syncEmailNotifications(props: { root: string }): Promise<{
 
   const syncedByAccount = new Map<string, EmailThreadSummary[]>()
   const errors: { accountLabel: string; message: string }[] = []
+  const accountErrors = new Map<string, string>()
 
   await Promise.all(
     accounts.map(async (account) => {
@@ -210,6 +213,10 @@ export async function syncEmailNotifications(props: { root: string }): Promise<{
         })
         syncedByAccount.set(account.id, threads)
       } catch (error: unknown) {
+        accountErrors.set(
+          account.id,
+          error instanceof Error ? error.message : String(error),
+        )
         errors.push({
           accountLabel: account.email || account.label,
           message: error instanceof Error ? error.message : String(error),
@@ -218,16 +225,38 @@ export async function syncEmailNotifications(props: { root: string }): Promise<{
     }),
   )
 
-  const merged = mergeEmailThreadNotifications({
-    existing: store.notifications,
-    accounts,
-    syncedByAccount,
-  })
-  await writeStore({
+  return withLocalStoreLock({
     root: props.root,
-    store: { schemaVersion: STORE_SCHEMA_VERSION, notifications: merged.notifications },
+    name: 'email-notifications',
+    run: async () => {
+      const current = await readStore({ root: props.root })
+      const merged = mergeEmailThreadNotifications({
+        existing: current.notifications,
+        accounts,
+        syncedByAccount,
+      })
+      await writeStore({
+        root: props.root,
+        store: {
+          schemaVersion: STORE_SCHEMA_VERSION,
+          notifications: merged.notifications,
+        },
+      })
+      await writeEmailSyncStatus({
+        root: props.root,
+        status: {
+          checkedAt: new Date().toISOString(),
+          accounts: accounts.map((account) => ({
+            id: account.id,
+            ...(accountErrors.has(account.id)
+              ? { error: accountErrors.get(account.id)?.slice(0, 1000) }
+              : {}),
+          })),
+        },
+      }).catch(() => undefined)
+      return { notifications: merged.notifications, errors }
+    },
   })
-  return { notifications: merged.notifications, errors }
 }
 
 export async function listEmailNotifications(props: {
@@ -246,30 +275,36 @@ export async function setEmailNotificationsArchived(props: {
   ids?: string[]
   archived: boolean
 }): Promise<{ updated: number }> {
-  const store = await readStore({ root: props.root })
-  const idSet = props.ids ? new Set(props.ids) : null
-  const now = new Date().toISOString()
-  let updated = 0
-  const next = store.notifications.map((item) => {
-    if (idSet && !idSet.has(item.id)) return item
-    if (props.archived && !item.archivedAt) {
-      updated += 1
-      return { ...item, archivedAt: now }
-    }
-    if (!props.archived && item.archivedAt) {
-      updated += 1
-      const { archivedAt: _removed, ...rest } = item
-      return rest
-    }
-    return item
+  return withLocalStoreLock({
+    root: props.root,
+    name: 'email-notifications',
+    run: async () => {
+      const store = await readStore({ root: props.root })
+      const idSet = props.ids ? new Set(props.ids) : null
+      const now = new Date().toISOString()
+      let updated = 0
+      const next = store.notifications.map((item) => {
+        if (idSet && !idSet.has(item.id)) return item
+        if (props.archived && !item.archivedAt) {
+          updated += 1
+          return { ...item, archivedAt: now }
+        }
+        if (!props.archived && item.archivedAt) {
+          updated += 1
+          const { archivedAt: _removed, ...rest } = item
+          return rest
+        }
+        return item
+      })
+      if (updated > 0) {
+        await writeStore({
+          root: props.root,
+          store: { schemaVersion: STORE_SCHEMA_VERSION, notifications: next },
+        })
+      }
+      return { updated }
+    },
   })
-  if (updated > 0) {
-    await writeStore({
-      root: props.root,
-      store: { schemaVersion: STORE_SCHEMA_VERSION, notifications: next },
-    })
-  }
-  return { updated }
 }
 
 /** Marks inbox entries read without touching the Gmail thread or archiving them. */
@@ -277,21 +312,27 @@ export async function setEmailNotificationsRead(props: {
   root: string
   ids?: string[]
 }): Promise<{ updated: number }> {
-  const store = await readStore({ root: props.root })
-  const idSet = props.ids ? new Set(props.ids) : null
-  const now = new Date().toISOString()
-  let updated = 0
-  const next = store.notifications.map((item) => {
-    if (idSet && !idSet.has(item.id)) return item
-    if (item.readAt) return item
-    updated += 1
-    return { ...item, readAt: now }
+  return withLocalStoreLock({
+    root: props.root,
+    name: 'email-notifications',
+    run: async () => {
+      const store = await readStore({ root: props.root })
+      const idSet = props.ids ? new Set(props.ids) : null
+      const now = new Date().toISOString()
+      let updated = 0
+      const next = store.notifications.map((item) => {
+        if (idSet && !idSet.has(item.id)) return item
+        if (item.readAt) return item
+        updated += 1
+        return { ...item, readAt: now }
+      })
+      if (updated > 0) {
+        await writeStore({
+          root: props.root,
+          store: { schemaVersion: STORE_SCHEMA_VERSION, notifications: next },
+        })
+      }
+      return { updated }
+    },
   })
-  if (updated > 0) {
-    await writeStore({
-      root: props.root,
-      store: { schemaVersion: STORE_SCHEMA_VERSION, notifications: next },
-    })
-  }
-  return { updated }
 }

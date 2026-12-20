@@ -79,6 +79,7 @@ export function StudioText(props: {
   placeholder?: string
   disabled?: boolean
   hideLabel?: boolean
+  search?: boolean
 }) {
   const id = useId()
   return (
@@ -97,6 +98,8 @@ export function StudioText(props: {
       ) : (
         <Input
           id={id}
+          type={props.search ? 'search' : undefined}
+          data-search-input={props.search || undefined}
           value={props.value}
           onChange={(event) => props.onChange(event.target.value)}
           placeholder={props.placeholder}

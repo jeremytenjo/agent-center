@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 
 import { PhoneGlobalShell } from '../../src/components/PhoneLayout/PhoneGlobalShell'
 import { EmailClient } from '../../src/modules/email/ui'
+import { formatEmailDate } from '../../src/modules/email/ui/utils/emailApi/emailApi'
 import { EmailPage } from '../../src/pages/EmailPage/EmailPage'
 
 /**
@@ -40,7 +41,7 @@ const summary = {
 
 type Call = { method: string; path: string; search: URLSearchParams; body: unknown }
 
-function stubApi() {
+function stubApi(props: { unread?: boolean; attachments?: boolean } = {}) {
   const calls: Call[] = []
   vi.stubGlobal(
     'fetch',
@@ -66,7 +67,10 @@ function stubApi() {
           ],
           detectedClis: [],
         })
-      if (path === '/api/email/threads') return Response.json({ threads: [summary] })
+      if (path === '/api/email/threads')
+        return Response.json({
+          threads: [{ ...summary, unread: props.unread ?? summary.unread }],
+        })
       if (path === '/api/email/threads/thread-1')
         return Response.json({
           messages: [
@@ -80,10 +84,40 @@ function stubApi() {
               snippet: summary.snippet,
               body: 'Please sign the attached lease by April 1.',
               labelIds: ['INBOX'],
-              attachments: [],
+              attachments: props.attachments
+                ? [
+                    {
+                      filename: 'lease.pdf',
+                      mimeType: 'application/octet-stream',
+                      size: 12,
+                    },
+                  ]
+                : [],
             },
+            ...(props.attachments
+              ? [
+                  {
+                    id: 'message-2',
+                    threadId: 'thread-1',
+                    from: summary.to,
+                    to: summary.from,
+                    subject: summary.subject,
+                    date: summary.date,
+                    snippet: 'Receipt',
+                    body: 'Receipt',
+                    labelIds: ['SENT'],
+                    attachments: [
+                      { filename: 'receipt.txt', mimeType: 'text/plain', size: 14 },
+                    ],
+                  },
+                ]
+              : []),
           ],
         })
+      if (path === '/api/email/threads/thread-1/messages/message-1/attachments/0')
+        return new Response('lease bytes')
+      if (path === '/api/email/threads/thread-1/messages/message-2/attachments/0')
+        return new Response('receipt bytes')
       if (path === '/api/email/threads/thread-1/conversation')
         return Response.json({ conversation: { id: 'email-conversation' } })
       if (path === '/api/email/contacts')
@@ -185,6 +219,123 @@ const shells: Shell[] = [
 ]
 
 describe.each(shells)('$name email', (shell) => {
+  test('hides the attachments button for a conversation without files', async () => {
+    stubApi()
+    const screen = await shell.openThread()
+    await expect
+      .element(screen.getByText('Please sign the attached lease by April 1.'))
+      .toBeVisible()
+    await expect
+      .element(screen.getByRole('button', { name: 'Attachments', exact: true }))
+      .not.toBeInTheDocument()
+  })
+
+  test('lists attachments across the thread and shares the exact selected file', async () => {
+    const api = stubApi({ attachments: true })
+    const share = vi.fn(async (_data: ShareData) => undefined)
+    Object.defineProperty(navigator, 'share', { configurable: true, value: share })
+    Object.defineProperty(navigator, 'canShare', {
+      configurable: true,
+      value: () => true,
+    })
+    try {
+      const screen = await shell.openThread()
+      await screen.getByRole('button', { name: 'Attachments', exact: true }).click()
+      const dialog = screen.getByRole('dialog', { name: 'Attachments' })
+      await expect
+        .element(dialog.getByText('2 attachments in this conversation'))
+        .toBeVisible()
+      await expect.element(dialog.getByText('lease.pdf')).toBeVisible()
+      await expect.element(dialog.getByText('receipt.txt')).toBeVisible()
+      const receiptShare = dialog.getByRole('button', { name: 'Share receipt.txt' })
+      await expect.element(receiptShare).toBeEnabled()
+      await receiptShare.click()
+      const receipt = share.mock.calls[0]?.[0].files?.[0]
+      expect(receipt?.name).toBe('receipt.txt')
+      expect(await receipt?.text()).toBe('receipt bytes')
+      const leaseShare = dialog.getByRole('button', { name: 'Share lease.pdf' })
+      await expect.element(leaseShare).toBeEnabled()
+      await leaseShare.click()
+      const lease = share.mock.calls[1]?.[0].files?.[0]
+      expect(lease?.type).toBe('application/pdf')
+      expect(await lease?.text()).toBe('lease bytes')
+      expect(
+        api.calls.some((call) => call.path.endsWith('/message-2/attachments/0')),
+      ).toBe(true)
+      await userEvent.keyboard('{Escape}')
+      await expect.element(dialog).not.toBeInTheDocument()
+      await expect
+        .element(screen.getByRole('region', { name: 'Email thread' }))
+        .toBeVisible()
+    } finally {
+      Reflect.deleteProperty(navigator, 'share')
+      Reflect.deleteProperty(navigator, 'canShare')
+    }
+  })
+
+  test('keeps an unsent reply after leaving and reopening the thread', async () => {
+    stubApi()
+    const first = await shell.openThread()
+    const body = first.getByRole('textbox', { name: 'Reply message' })
+    await body.fill('Draft while offline')
+    await first.unmount()
+    const reopened = await shell.openThread()
+    await expect
+      .element(reopened.getByRole('textbox', { name: 'Reply message' }))
+      .toHaveValue('Draft while offline')
+  })
+
+  test('opens a search result with the keyboard and returns focus to the search field', async () => {
+    stubApi()
+    const screen = await shell.renderInbox()
+    const input = shell.searchbox(screen)
+    await userEvent.type(input, 'lease')
+    const ask = screen.getByRole('button', { name: /Ask the agent/ })
+    const result = screen
+      .getByRole('list', { name: 'Search results' })
+      .getByRole('button', { name: /Lease renewal 2027/ })
+    await expect.element(result).toBeVisible()
+    await userEvent.keyboard('{ArrowDown}')
+    await expect.element(ask).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}')
+    await expect.element(result).toHaveFocus()
+    await userEvent.keyboard('{ArrowUp}')
+    await expect.element(ask).toHaveFocus()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(input).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+    await expect
+      .element(screen.getByRole('region', { name: 'Email thread' }))
+      .toBeVisible()
+  })
+
+  test('keeps unread indicators spaced apart and dates visible on hover', async () => {
+    stubApi({ unread: true })
+    const screen = await shell.renderInbox()
+    const row = screen.getByRole('list', { name: 'Conversations' }).getByRole('listitem')
+    const dot = row.getByLabelText('Unread')
+    const avatar = row.getByText('LA', { exact: true })
+    const date = row.getByText(formatEmailDate({ date: summary.date }).label, {
+      exact: true,
+    })
+
+    await expect.element(dot).toBeVisible()
+    expect(
+      avatar.element().getBoundingClientRect().left -
+        dot.element().getBoundingClientRect().right,
+    ).toBeGreaterThanOrEqual(4)
+    await userEvent.hover(row.getByText(summary.subject))
+    await expect.poll(() => getComputedStyle(date.element()).opacity).toBe('1')
+    if (shell.name === 'desktop') {
+      const action = row.getByRole('button', { name: 'Archive thread' })
+      const toolbar = action.element().parentElement!
+      await expect.poll(() => getComputedStyle(toolbar).opacity).toBe('1')
+      expect(toolbar.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        date.element().getBoundingClientRect().bottom,
+      )
+    }
+  })
+
   test('offers every folder and lists it from Gmail', async () => {
     const api = stubApi()
     const screen = await shell.renderInbox()
@@ -310,4 +461,30 @@ describe.each(shells)('$name email', (shell) => {
       )
       .toBeVisible()
   })
+})
+
+test('a phone mail notification URL opens its named thread directly', async () => {
+  stubApi()
+  await page.viewport(390, 844)
+  window.location.hash = '#/email/work?thread=thread-1'
+  const screen = await render(
+    tree(
+      'notification',
+      <PhoneGlobalShell page='email'>
+        <EmailPage
+          accountId='work'
+          threadId='thread-1'
+          onNavigate={(to) => {
+            window.location.hash = to
+          }}
+        />
+      </PhoneGlobalShell>,
+    ),
+  )
+  await expect.element(screen.getByRole('region', { name: 'Email thread' })).toBeVisible()
+  await expect
+    .element(screen.getByText('Please sign the attached lease by April 1.'))
+    .toBeVisible()
+  await screen.getByRole('button', { name: 'Back to inbox' }).click()
+  await expect.poll(() => window.location.hash).toBe('#/email/work')
 })

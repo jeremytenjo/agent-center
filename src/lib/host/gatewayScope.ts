@@ -10,7 +10,9 @@ export type GatewayScope = { kind: 'project'; projectId: string } | { kind: 'per
 const projectPath = /^\/p\/([a-f0-9]{16})(\/|$)/
 
 export function gatewayScope(
-  pathname: string = typeof window === 'undefined' ? '/' : window.location.pathname,
+  pathname: string = typeof window === 'undefined'
+    ? '/'
+    : (window.location?.pathname ?? '/'),
 ): GatewayScope | null {
   const project = projectPath.exec(pathname)
   if (project) return { kind: 'project', projectId: project[1] }

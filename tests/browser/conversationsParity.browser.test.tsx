@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { SWRConfig } from 'swr'
 import type { ReactNode } from 'react'
 
@@ -140,6 +140,22 @@ const shells = [
 ]
 
 describe.each(shells)('$name conversations', (shell) => {
+  test('search and conversation results support arrow navigation and Enter', async () => {
+    stubApi()
+    const screen = await shell.render()
+    const search = screen.getByRole('searchbox', { name: 'Search conversations' })
+    await expect.element(screen.getByText('Weekly release notes')).toBeVisible()
+    await userEvent.type(search, 'checkout')
+    const result = screen.getByRole('button', { name: /Fix the checkout bug/ })
+    await expect.element(result).toBeVisible()
+    await userEvent.keyboard('{ArrowDown}')
+    await expect.element(result).toHaveFocus()
+    await userEvent.keyboard('{ArrowUp}')
+    await expect.element(search).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    await expect.element(screen.getByText('The checkout total is fixed.')).toBeVisible()
+  })
+
   test('pinned conversations sit in their own section above the rest', async () => {
     stubApi()
     const screen = await shell.render()

@@ -35,3 +35,5 @@ export {
   type PushProjectState,
 } from './phonePushEvents/phonePushEvents'
 export { legacyPhonePageUrl, phonePageUrl, type PhoneTarget } from './phoneUrls/phoneUrls'
+
+export { PHONE_GATEWAY_PORT, phoneGatewayPort } from './phoneGatewayPort/phoneGatewayPort'

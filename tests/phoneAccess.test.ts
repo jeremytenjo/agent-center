@@ -203,6 +203,10 @@ test('links from the old phone app open the same place in the app', () => {
     '/personal/#/personal-assistant?conversation=conv-1',
   )
   assert.equal(legacyPhonePageUrl('#/email'), '/personal/#/email')
+  assert.equal(
+    legacyPhonePageUrl('#/email/work?thread=t-1'),
+    '/personal/#/email/work?thread=t-1',
+  )
   assert.equal(legacyPhonePageUrl('#/email/compose/work'), '/personal/#/email')
   assert.equal(
     legacyPhonePageUrl('#/email/gmail-work/thread_123'),

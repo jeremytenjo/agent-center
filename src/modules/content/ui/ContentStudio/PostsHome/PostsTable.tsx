@@ -47,6 +47,7 @@ export function PostsTable(props: {
                   <div className='flex items-center gap-2'>
                     {id ? (
                       <Button
+                        data-search-result
                         size='sm'
                         variant='link'
                         className='h-auto p-0 text-left whitespace-normal text-foreground'
@@ -70,6 +71,7 @@ export function PostsTable(props: {
                     ))}
                   {!id && props.onOpenFile && (
                     <Button
+                      data-search-result
                       size='sm'
                       variant='link'
                       onClick={() => props.onOpenFile?.(row.path + '/index.md')}

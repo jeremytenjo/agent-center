@@ -28,7 +28,6 @@ import {
   GitBranchIcon,
   MoreHorizontalIcon,
   PlusIcon,
-  SearchIcon,
   WrenchIcon,
 } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
@@ -51,6 +50,7 @@ import { AgentComposer } from '../../../components/AgentComposer/AgentComposer'
 import { AgentConversationPane } from '../../../components/AgentConversationPane/AgentConversationPane'
 import { AgentSidebarResizeHandle } from '../../../components/AgentSidebarResizeHandle/AgentSidebarResizeHandle'
 import { ConversationSearchInput } from '../../../components/ConversationSearchInput/ConversationSearchInput'
+import { handleSearchNavigation } from '../../../utils/searchNavigation/searchNavigation'
 import { DeleteConversationDialog } from '../../../components/DeleteConversationDialog/DeleteConversationDialog'
 import { SettleConversationButton } from '../../../components/SettleConversationButton/SettleConversationButton'
 import {
@@ -1241,6 +1241,7 @@ export function AgentSidebar(props: {
         )}
       >
         <button
+          data-search-result
           type='button'
           className='flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none'
           onClick={() => openFeature(feature)}
@@ -1587,7 +1588,7 @@ export function AgentSidebar(props: {
           initialMessage={pendingFeatureMessage}
           onInitialMessageSent={() => setPendingFeatureMessage(null)}
         />
-      ) : error ? (
+      ) : error && !agentsData ? (
         <ErrorState message={error} onRetry={() => void load()} />
       ) : !features ? (
         <FeatureListSkeleton />
@@ -1596,22 +1597,17 @@ export function AgentSidebar(props: {
           <AgentConversationErrors data={agentConversations} />
         </NewAgentPane>
       ) : currentFeature ? (
-        <div className='flex min-h-0 flex-1 flex-col gap-3'>
+        <div
+          className='flex min-h-0 flex-1 flex-col gap-3'
+          onKeyDown={handleSearchNavigation}
+        >
           {visibleAgents.length > 0 ? (
-            <div className='relative'>
-              <SearchIcon
-                aria-hidden='true'
-                className='pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground'
-              />
-              <Input
-                type='search'
-                aria-label='Search agents in this feature'
-                placeholder='Search agents or messages…'
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                className='h-8 bg-muted/40 pl-8 text-xs'
-              />
-            </div>
+            <ConversationSearchInput
+              ariaLabel='Search agents in this feature'
+              placeholder='Search agents or messages…'
+              value={search}
+              onChange={setSearch}
+            />
           ) : null}
           {actionError || featureDraftError ? (
             <p role='alert' className='text-xs text-destructive'>
@@ -1717,7 +1713,10 @@ export function AgentSidebar(props: {
           ) : null}
         </div>
       ) : (
-        <div className='flex min-h-0 flex-1 flex-col gap-3'>
+        <div
+          className='flex min-h-0 flex-1 flex-col gap-3'
+          onKeyDown={handleSearchNavigation}
+        >
           <ConversationSearchInput value={search} onChange={setSearch} />
           {actionError ? (
             <p role='alert' className='text-xs text-destructive'>

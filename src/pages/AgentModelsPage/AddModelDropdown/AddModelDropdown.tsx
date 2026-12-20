@@ -3,6 +3,7 @@ import { ArrowLeftIcon, Loader2Icon, PlusIcon, SearchIcon } from 'lucide-react'
 import { Popover as PopoverPrimitive } from 'radix-ui'
 import { Input } from '../../../components/ui/input'
 import { ProviderLogo } from '../../../components/ProviderLogo/ProviderLogo'
+import { handleSearchNavigation } from '../../../utils/searchNavigation/searchNavigation'
 import type { AgentModelSummary } from '../../../schemas/agentModel.schema'
 import { type DiscoveredModel, type ModelGroup } from '../agentModelsForm'
 
@@ -42,7 +43,10 @@ export function AddModelDropdown(props: {
   }))
   const total = grouped.reduce((sum, entry) => sum + entry.available.length, 0)
   return (
-    <div className='flex max-h-[min(26rem,var(--radix-popover-content-available-height))] w-80 flex-col overflow-hidden'>
+    <div
+      onKeyDown={handleSearchNavigation}
+      className='flex max-h-[min(26rem,var(--radix-popover-content-available-height))] w-80 flex-col overflow-hidden'
+    >
       <div className='flex items-center gap-1 px-2 py-2'>
         {props.onBack ? (
           <button
@@ -65,6 +69,8 @@ export function AddModelDropdown(props: {
             className='pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground'
           />
           <Input
+            data-search-input
+            type='search'
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder='Search models'
@@ -102,10 +108,11 @@ export function AddModelDropdown(props: {
                   return (
                     <PopoverPrimitive.Close asChild key={model.id}>
                       <button
+                        data-search-result
                         type='button'
                         onClick={() => props.onAdd(group.label, model)}
                         disabled={Boolean(props.importingKey)}
-                        className='flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted disabled:opacity-50'
+                        className='flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50'
                       >
                         <span className='flex min-w-0 flex-1 flex-col'>
                           <span className='truncate text-xs font-medium'>

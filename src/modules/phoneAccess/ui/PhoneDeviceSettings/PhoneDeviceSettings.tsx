@@ -1,8 +1,12 @@
 import useSWR from 'swr'
+import { useState } from 'react'
 import { Smartphone } from 'lucide-react'
 
 import { Badge } from '../../../../components/ui/badge'
 import { Card } from '../../../../components/ui/card'
+import { Switch } from '../../../../components/ui/switch'
+import { readPhoneWakeLock, savePhoneWakeLock } from '../phoneWakeLock/phoneWakeLock'
+import { usePhoneConnected } from '../phonePwaState/phonePwaState'
 import { readPhoneSession } from '../gatewayApi/gatewayApi'
 import { PhoneHostUpdate } from './PhoneHostUpdate'
 import { PhonePushNotifications } from './PhonePushNotifications'
@@ -14,10 +18,30 @@ import { PhonePushNotifications } from './PhonePushNotifications'
  */
 export function PhoneDeviceSettings() {
   const session = useSWR('/gateway/session', readPhoneSession)
+  const connected = usePhoneConnected()
+  const [keepAwake, setKeepAwake] = useState(readPhoneWakeLock)
   return (
     <div className='flex flex-col gap-3'>
       <PhoneHostUpdate />
       <PhonePushNotifications />
+      {'wakeLock' in navigator ? (
+        <Card className='flex-row items-center justify-between gap-3 rounded-2xl p-4'>
+          <div className='flex flex-col gap-1'>
+            <h2 className='text-sm font-semibold'>Keep screen awake in chat</h2>
+            <p className='text-xs text-muted-foreground'>
+              Keep the display on while following an agent.
+            </p>
+          </div>
+          <Switch
+            aria-label='Keep screen awake in chat'
+            checked={keepAwake}
+            onCheckedChange={(enabled) => {
+              setKeepAwake(enabled)
+              savePhoneWakeLock({ enabled })
+            }}
+          />
+        </Card>
+      ) : null}
       <Card className='flex-row items-start gap-3 rounded-2xl p-4'>
         <span
           aria-hidden='true'
@@ -30,8 +54,8 @@ export function PhoneDeviceSettings() {
             <h2 className='truncate text-sm font-semibold'>
               {session.data?.device?.name ?? 'Paired device'}
             </h2>
-            <Badge variant='success' className='shrink-0'>
-              Connected
+            <Badge variant={connected ? 'success' : 'secondary'} className='shrink-0'>
+              {connected ? 'Connected' : 'Offline'}
             </Badge>
           </div>
           <p className='text-xs text-pretty text-muted-foreground'>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { useEmailResource } from '../emailData/emailData'
 import type { EmailAccountsResponse } from '../utils/emailApi/emailApi'
@@ -58,8 +58,11 @@ export function useEmailAccounts(props: {
     () => props.accountId ?? readRememberedAccount(props.memory),
   )
   const [listing, setListing] = useState(false)
+  const previousRouteAccount = useRef(props.accountId)
+  const routeChanged = previousRouteAccount.current !== props.accountId
 
   useEffect(() => {
+    previousRouteAccount.current = props.accountId
     if (props.accountId === undefined) return
     setSelectedId(props.accountId || null)
     if (props.accountId) setListing(false)
@@ -68,8 +71,13 @@ export function useEmailAccounts(props: {
   const remembered = readRememberedAccount(props.memory)
   const fallback =
     accounts.find((account) => account.id === remembered) ?? accounts[0] ?? null
+  const requestedAccount =
+    routeChanged && props.accountId !== undefined ? props.accountId : selectedId
+  const explicitRoute =
+    props.accountId !== undefined && requestedAccount === props.accountId
   const activeAccount =
-    accounts.find((account) => account.id === selectedId) ?? (listing ? null : fallback)
+    accounts.find((account) => account.id === requestedAccount) ??
+    (explicitRoute || listing ? null : fallback)
 
   useEffect(() => {
     if (activeAccount && activeAccount.id !== remembered)

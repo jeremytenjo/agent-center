@@ -1,7 +1,27 @@
-// The phone app's service worker. It caches the app shell so the app opens
-// from the Home Screen, and never caches gateway or project API responses.
-const CACHE = 'agent-center-phone-v1'
-const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png']
+// The app shell contains only public build files. API data is kept by the
+// scoped application cache, never by the service worker.
+const CACHE = 'agent-center-phone-__BUILD_ID__'
+const SHARE_CACHE = 'agent-center-phone-shares-v1'
+const PRECACHED_ASSETS = /* PRECACHE */ []
+const SHELL = [
+  '/',
+  '/manifest.webmanifest',
+  '/icon-192.png',
+  '/icon-512.png',
+  ...PRECACHED_ASSETS,
+]
+const origin = self.location.origin
+const safeTarget = (value) => {
+  try {
+    const target = new URL(value || '/', origin)
+    return target.origin === origin ? target : new URL('/', origin)
+  } catch {
+    return new URL('/', origin)
+  }
+}
+const isPage = (path) =>
+  path === '/' || /^\/personal\/?$/.test(path) || /^\/p\/[a-f0-9]{16}\/?$/.test(path)
+const isAsset = (path) => /^\/assets\/[\w.-]+$/.test(path) || SHELL.includes(path)
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)))
@@ -13,70 +33,148 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))),
+        Promise.all(
+          keys
+            .filter(
+              (key) =>
+                key.startsWith('agent-center-phone-') &&
+                key !== CACHE &&
+                key !== SHARE_CACHE,
+            )
+            .map((key) => caches.delete(key)),
+        ),
       )
       .then(() => self.clients.claim()),
   )
 })
 
+async function receiveShare(request) {
+  const destination = new URL('/personal/#/personal-assistant', origin)
+  try {
+    const data = await request.formData()
+    const files = data
+      .getAll('files')
+      .filter((file) => file instanceof File && file.size > 0)
+    const text = ['title', 'text', 'url']
+      .map((key) => String(data.get(key) || ''))
+      .join('\n')
+    if (
+      text.length > 12000 ||
+      files.length > 5 ||
+      files.reduce((bytes, file) => bytes + file.size, 0) > 4 * 1024 * 1024
+    )
+      throw new Error('too-large')
+    const id = crypto.randomUUID()
+    const cache = await caches.open(SHARE_CACHE)
+    await cache.put(`/shared/${id}`, new Response(data))
+    destination.searchParams.set('share', id)
+  } catch (error) {
+    destination.searchParams.set(
+      'shareError',
+      error.message === 'too-large' ? 'too-large' : 'unavailable',
+    )
+  }
+  return Response.redirect(destination.href, 303)
+}
+
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url)
-  if (event.request.method !== 'GET' || url.origin !== self.location.origin) return
-  if (url.pathname.startsWith('/gateway/') || url.pathname.startsWith('/p/')) return
-  // Network first, so a new build shows up at once; the cache covers a dropped connection.
+  if (url.origin !== origin) return
+  if (event.request.method === 'POST' && url.pathname === '/share-target') {
+    event.respondWith(receiveShare(event.request))
+    return
+  }
+  if (event.request.method !== 'GET') return
+  const navigation = event.request.mode === 'navigate' && isPage(url.pathname)
+  if (!navigation && !isAsset(url.pathname)) return
   event.respondWith(
-    fetch(event.request)
-      .then((response) => {
+    (async () => {
+      const cache = await caches.open(CACHE)
+      if (!navigation && url.pathname.startsWith('/assets/')) {
+        const cached = await cache.match(event.request)
+        if (cached) return cached
+      }
+      try {
+        const response = await fetch(event.request)
         if (response.ok) {
-          const copy = response.clone()
-          void caches.open(CACHE).then((cache) => cache.put(event.request, copy))
+          const type = response.headers.get('content-type') || ''
+          if (
+            (navigation && type.includes('text/html')) ||
+            (!navigation && !type.includes('text/html'))
+          )
+            await cache
+              .put(navigation ? '/' : event.request, response.clone())
+              .catch(() => undefined)
         }
         return response
-      })
-      .catch(() =>
-        caches
-          .match(event.request)
-          .then((cached) => cached ?? caches.match('/'))
-          .then((cached) => cached ?? Response.error()),
-      ),
+      } catch {
+        return (await cache.match(navigation ? '/' : event.request)) || Response.error()
+      }
+    })(),
   )
 })
 
-// A push from Agent Center on the Mac. Every push shows a notification, which
-// iOS requires; the payload names the conversation to open.
+// Both old and declarative push payloads work. Every push displays a
+// notification, including on iOS where silent background pushes are unavailable.
 self.addEventListener('push', (event) => {
   let data = {}
   try {
     data = event.data ? event.data.json() : {}
-  } catch {
-    data = {}
-  }
-  const url = typeof data.url === 'string' && data.url.startsWith('/') ? data.url : '/'
+  } catch {}
+  const notification = data.notification || data
+  const target = safeTarget(notification.navigate || data.url)
+  const badge = data.unreadCount ?? notification.app_badge
   event.waitUntil(
-    self.registration.showNotification(data.title || 'Agent Center', {
-      body: data.body || '',
-      tag: data.tag || undefined,
-      icon: '/icon-192.png',
-      badge: '/icon-192.png',
-      data: { url },
-    }),
+    Promise.all([
+      self.registration.showNotification(notification.title || 'Agent Center', {
+        body: notification.body || '',
+        tag: notification.tag || undefined,
+        icon: '/icon-192.png',
+        badge: '/icon-192.png',
+        data: { url: target.href },
+      }),
+      Promise.resolve()
+        .then(() => {
+          if (
+            badge === undefined ||
+            !Number.isSafeInteger(Number(badge)) ||
+            Number(badge) < 0
+          )
+            return
+          if (Number(badge) === 0 && navigator.clearAppBadge)
+            return navigator.clearAppBadge()
+          return navigator.setAppBadge?.(Number(badge))
+        })
+        .catch(() => undefined),
+    ]),
   )
 })
 
-// Opening a notification shows its conversation, in the open app when there is one.
+// Navigate before focusing: iOS may ignore a navigation after focusing an
+// existing window. A null navigation result also needs a new window.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const target = new URL(event.notification.data?.url || '/', self.location.origin).href
+  const target = safeTarget(
+    event.notification.data?.url || event.notification.navigate,
+  ).href
   event.waitUntil(
-    self.clients
-      .matchAll({ type: 'window', includeUncontrolled: true })
-      .then((windows) => {
-        const open = windows.find((client) => client.url.startsWith(self.location.origin))
-        if (!open) return self.clients.openWindow(target)
-        return open
-          .focus()
-          .then((client) => (client ?? open).navigate(target))
-          .catch(() => self.clients.openWindow(target))
-      }),
+    (async () => {
+      const windows = await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true,
+      })
+      const open = windows.find((client) => new URL(client.url).origin === origin)
+      if (open) {
+        try {
+          const moved = await open.navigate(target)
+          if (moved) {
+            moved.postMessage({ type: 'phone-open-url', url: target })
+            await moved.focus()
+            return
+          }
+        } catch {}
+      }
+      await self.clients.openWindow(target)
+    })(),
   )
 })

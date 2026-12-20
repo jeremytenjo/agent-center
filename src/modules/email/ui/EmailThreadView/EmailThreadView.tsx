@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { NativeShareButton } from '../../../../components/NativeShareButton/NativeShareButton'
+import { globalPageHref } from '../../../../lib/host/gatewayScope'
 import { ArrowLeftIcon } from 'lucide-react'
 
 import { Badge } from '../../../../components/ui/badge'
@@ -6,6 +8,7 @@ import { Button } from '../../../../components/ui/button'
 import { cn } from '../../../../lib/utils'
 import type { EmailMessage } from '../../../../schemas/email.schema'
 import { EmailAttachmentDialog } from '../EmailAttachmentDialog/EmailAttachmentDialog'
+import { EmailThreadAttachmentsDialog } from '../EmailThreadAttachmentsDialog/EmailThreadAttachmentsDialog'
 import { EmailContactAvatar } from '../EmailContactAvatar/EmailContactAvatar'
 import {
   EmailMessageStream,
@@ -86,7 +89,7 @@ export function EmailThreadView(props: {
       aria-label='Email thread'
       className='flex h-full min-h-0 flex-col bg-background'
     >
-      <div className='flex shrink-0 items-center justify-between gap-3 border-b border-border px-4 py-2.5'>
+      <div className='flex shrink-0 items-center justify-between gap-2 border-b border-border px-2 py-2.5 sm:gap-3 sm:px-4'>
         <div className='flex min-w-0 items-center gap-2.5'>
           {props.onBack ? (
             <Button
@@ -126,7 +129,31 @@ export function EmailThreadView(props: {
           </div>
         </div>
 
-        <div className='flex shrink-0 items-center gap-1'>
+        <div className='flex shrink-0 items-center gap-0.5 sm:gap-1'>
+          <EmailThreadAttachmentsDialog
+            messages={thread.messages}
+            load={(attachment, signal) =>
+              loadOpenedAttachment({
+                accountId: props.accountId,
+                threadId: props.threadId,
+                attachment,
+              })(signal)
+            }
+          />
+          {typeof window !== 'undefined' ? (
+            <NativeShareButton
+              label='Share email link'
+              data={{
+                title: thread.summary?.subject || 'Email',
+                url: new URL(
+                  globalPageHref(
+                    `#/email/${encodeURIComponent(props.accountId)}?thread=${encodeURIComponent(props.threadId)}`,
+                  ),
+                  window.location.href,
+                ).href,
+              }}
+            />
+          ) : null}
           {emailThreadActions(thread).map((action) => (
             <Button
               key={action.id}
@@ -163,6 +190,8 @@ export function EmailThreadView(props: {
 
       <div className='shrink-0 border-t border-border bg-background px-4 py-3 @[540px]:px-6'>
         <EmailReplyComposer
+          key={`${props.accountId}:${props.threadId}`}
+          accountId={props.accountId}
           threadId={props.threadId}
           recipientName={partner.name}
           focusTrigger={props.replyFocusTrigger}

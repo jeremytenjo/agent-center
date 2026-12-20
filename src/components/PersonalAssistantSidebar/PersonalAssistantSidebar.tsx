@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeftIcon, PlusIcon } from 'lucide-react'
 import useSWR from 'swr'
 
@@ -6,6 +6,12 @@ import { AgentConversationPane } from '../AgentConversationPane/AgentConversatio
 import { AgentSidebarResizeHandle } from '../AgentSidebarResizeHandle/AgentSidebarResizeHandle'
 import { ConversationRow } from '../ConversationRow/ConversationRow'
 import { ConversationSearchInput } from '../ConversationSearchInput/ConversationSearchInput'
+import { handleSearchNavigation } from '../../utils/searchNavigation/searchNavigation'
+import { usePhoneShareImport } from '../../modules/phoneAccess/ui'
+import { gatewayScope } from '../../lib/host/gatewayScope'
+import { agentDraftKey, readAgentDraft, writeAgentDraft } from '../../lib/agentDrafts'
+import { saveDraftAttachments } from '../../hooks/useDraftAttachments/useDraftAttachments'
+import { NativeShareButton } from '../NativeShareButton/NativeShareButton'
 import { PinnedConversationSections } from '../ConversationSection/ConversationSection'
 import { DeleteConversationDialog } from '../DeleteConversationDialog/DeleteConversationDialog'
 import { SettleConversationButton } from '../SettleConversationButton/SettleConversationButton'
@@ -54,6 +60,9 @@ export function PersonalAssistantSidebar(props: {
   emptyBody?: string
   embedded?: boolean
 }) {
+  const phonePersonal = Boolean(props.embedded && gatewayScope()?.kind === 'personal')
+  const shared = usePhoneShareImport({ enabled: phonePersonal })
+  const shareConversation = useRef<string | null>(null)
   const { sidebarWidth, startSidebarResize, resizeSidebarWithKeyboard } =
     useAgentSidebarWidth({ side: 'left' })
 
@@ -165,22 +174,58 @@ export function PersonalAssistantSidebar(props: {
   }
 
   const startNewChat = async (): Promise<void> => {
+    if (creating || shared.loading) return
     setCreating(true)
     setActionError(null)
     try {
-      const { conversation } = await apiPost<{ conversation: { id: string } }>({
-        path: '/api/agent-conversations?scope=global',
-        body: { typeId: PERSONAL_ASSISTANT_TYPE_ID },
-      })
+      const conversationId =
+        shareConversation.current ??
+        (
+          await apiPost<{ conversation: { id: string } }>({
+            path: '/api/agent-conversations?scope=global',
+            body: { typeId: PERSONAL_ASSISTANT_TYPE_ID },
+          })
+        ).conversation.id
+      if (shared.content) {
+        shareConversation.current = conversationId
+        writeAgentDraft('conversation', conversationId, shared.content.text)
+        if (readAgentDraft('conversation', conversationId) !== shared.content.text)
+          throw new Error('The shared text could not be saved to the draft.')
+        await saveDraftAttachments({
+          key: agentDraftKey('conversation', conversationId),
+          files: shared.content.files,
+        })
+        await shared.dismiss()
+        shareConversation.current = null
+      }
       await mutate()
-      setSelectedId(conversation.id)
-      props.onSelectConversation?.(conversation.id)
+      setSelectedId(conversationId)
+      props.onSelectConversation?.(conversationId)
     } catch (failure) {
       setActionError(failure instanceof Error ? failure.message : String(failure))
     } finally {
       setCreating(false)
     }
   }
+
+  useEffect(() => {
+    if (!phonePersonal || creating || shared.loading) return
+    const openShortcut = () => {
+      const [path, query] = window.location.hash.split('?')
+      const params = new URLSearchParams(query)
+      if (path !== '#/personal-assistant' || params.get('new') !== '1') return
+      params.delete('new')
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${window.location.search}${path}${params.size ? `?${params}` : ''}`,
+      )
+      void startNewChat()
+    }
+    openShortcut()
+    window.addEventListener('hashchange', openShortcut)
+    return () => window.removeEventListener('hashchange', openShortcut)
+  }, [phonePersonal, creating, shared.loading])
 
   const confirmDelete = async (): Promise<void> => {
     if (!pendingDelete) return
@@ -241,6 +286,7 @@ export function PersonalAssistantSidebar(props: {
 
   return (
     <Container
+      onKeyDown={handleSearchNavigation}
       aria-label={embedded ? undefined : 'Agents'}
       style={embedded ? undefined : { width: `${sidebarWidth}px` }}
       className={
@@ -271,6 +317,12 @@ export function PersonalAssistantSidebar(props: {
               </span>
             </div>
             <div className='flex shrink-0 items-center gap-1'>
+              {typeof window !== 'undefined' ? (
+                <NativeShareButton
+                  label='Share conversation link'
+                  data={{ url: window.location.href }}
+                />
+              ) : null}
               {selectedConversation && (
                 <>
                   <ConversationActionsMenu
@@ -334,6 +386,58 @@ export function PersonalAssistantSidebar(props: {
           </div>
 
           <ConversationSearchInput value={search} onChange={setSearch} />
+
+          {shared.content || shared.error || shared.loading ? (
+            <div className='flex flex-col gap-2 rounded-xl border bg-card p-3'>
+              <h3 className='text-sm font-medium'>Shared content</h3>
+              {shared.loading ? (
+                <p className='text-xs text-muted-foreground'>Loading shared content…</p>
+              ) : null}
+              {shared.error ? (
+                <p role='alert' className='text-xs text-destructive'>
+                  {shared.error}
+                </p>
+              ) : null}
+              {shared.content ? (
+                <>
+                  <p className='line-clamp-4 whitespace-pre-wrap text-xs text-muted-foreground'>
+                    {shared.content.text}
+                  </p>
+                  {shared.content.files.map((file, index) => (
+                    <p key={`${file.name}-${index}`} className='truncate text-xs'>
+                      {file.name}
+                    </p>
+                  ))}
+                </>
+              ) : null}
+              <div className='flex gap-2'>
+                {shared.content ? (
+                  <Button
+                    size='sm'
+                    disabled={creating}
+                    onClick={() => void startNewChat()}
+                  >
+                    New agent with shared content
+                  </Button>
+                ) : null}
+                <Button
+                  size='sm'
+                  variant='ghost'
+                  disabled={creating}
+                  onClick={() => {
+                    shareConversation.current = null
+                    void shared
+                      .dismiss()
+                      .catch(() =>
+                        setActionError('Unable to discard the shared content.'),
+                      )
+                  }}
+                >
+                  Dismiss
+                </Button>
+              </div>
+            </div>
+          ) : null}
 
           {actionError ? (
             <p role='alert' className='text-xs text-destructive'>

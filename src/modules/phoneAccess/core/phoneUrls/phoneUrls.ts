@@ -47,7 +47,9 @@ const idPattern = /^[A-Za-z0-9_-]{1,200}$/
  * working. Anything else opens the Projects page.
  */
 export function legacyPhonePageUrl(hash: string): string {
-  const segments = hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean)
+  const [pathname, queryString] = hash.replace(/^#\/?/, '').split('?')
+  const segments = pathname.split('/').filter(Boolean)
+  const params = new URLSearchParams(queryString)
   const valid = (value: string | undefined): value is string =>
     Boolean(value && idPattern.test(value))
   const [first, second, third, fourth] = segments
@@ -57,13 +59,18 @@ export function legacyPhonePageUrl(hash: string): string {
       kind: 'personal',
       ...(second === 'c' && valid(third) ? { conversationId: third } : {}),
     })
-  if (first === 'email')
+  if (first === 'email') {
+    const threadId = valid(third) ? third : (params.get('thread') ?? undefined)
     return phonePageUrl({
       kind: 'email',
       ...(valid(second) && second !== 'compose' ? { accountId: second } : {}),
-      ...(valid(second) && second !== 'compose' && valid(third)
-        ? { threadId: third }
-        : {}),
+      ...(valid(second) && second !== 'compose' && valid(threadId) ? { threadId } : {}),
+    })
+  }
+  if (first === 'personal-assistant')
+    return phonePageUrl({
+      kind: 'personal',
+      conversationId: params.get('conversation') ?? undefined,
     })
   if (first === 'p' && second && projectIdPattern.test(second)) {
     if (third === 'c' && valid(fourth))

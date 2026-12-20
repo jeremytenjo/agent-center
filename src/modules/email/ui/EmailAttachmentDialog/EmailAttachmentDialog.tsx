@@ -1,4 +1,5 @@
 import { DownloadIcon } from 'lucide-react'
+import { NativeShareButton } from '../../../../components/NativeShareButton/NativeShareButton'
 
 import {
   downloadFile,
@@ -21,8 +22,7 @@ import { formatAttachmentSize } from '../utils/emailApi/emailApi'
 const downloadHint = 'Download it to open it in another app.'
 
 /**
- * Previews an email attachment the way the phone app does, with a download
- * button instead of the phone's share sheet.
+ * Previews an email attachment, with download and native sharing when supported.
  */
 export function EmailAttachmentDialog(props: {
   attachment: PreviewedFile | null
@@ -55,6 +55,9 @@ export function EmailAttachmentDialog(props: {
                 : 'Email attachment'}
             </DialogDescription>
           </div>
+          {file ? (
+            <NativeShareButton label='Share attachment' data={{ files: [file] }} />
+          ) : null}
           <Button
             type='button'
             variant='outline'

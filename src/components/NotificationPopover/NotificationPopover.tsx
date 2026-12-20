@@ -266,12 +266,17 @@ export function NotificationPopover(props: {
   scope: NotificationScopeView
   onOpen: (notification: NotificationItem) => void
   className?: string
-  /** `titlebar` renders a compact bell and aligns the panel to its end edge. */
-  placement?: 'rail' | 'titlebar'
+  /** The phone header constrains the inbox to the area above the navigation bar. */
+  placement?: 'rail' | 'titlebar' | 'phone'
   /** `desktop` reads every project's inbox from the desktop host. */
   source?: 'project' | 'desktop'
 }) {
   const anchorToTrigger = props.placement === 'titlebar'
+  const phone = props.placement === 'phone'
+  const [phoneBoundary, setPhoneBoundary] = useState<Element | null>(null)
+  const locatePhoneBoundary = useCallback((element: HTMLSpanElement | null) => {
+    setPhoneBoundary(element?.closest('[data-phone-content]') ?? null)
+  }, [])
   const [open, setOpen] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
@@ -370,14 +375,21 @@ export function NotificationPopover(props: {
   const unread = data?.unreadCount ?? 0
 
   return (
-    <span className={cn('inline-flex', props.className)}>
+    <span
+      ref={phone ? locatePhoneBoundary : undefined}
+      className={cn('inline-flex', props.className)}
+    >
       <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
         <PopoverPrimitive.Trigger asChild>
           <Button
             type='button'
             variant={anchorToTrigger ? 'titlebar' : 'ghost'}
             size={anchorToTrigger ? 'icon-xs' : 'icon-sm'}
-            className={cn('relative', anchorToTrigger && '[app-region:no-drag]')}
+            className={cn(
+              'relative',
+              anchorToTrigger && '[app-region:no-drag]',
+              phone && 'size-10',
+            )}
             aria-label={
               unread > 0 ? `Open notifications, ${unread} unread` : 'Open notifications'
             }
@@ -413,18 +425,22 @@ export function NotificationPopover(props: {
               if (confirmArchiveAll) event.preventDefault()
             }}
             align={anchorToTrigger ? 'end' : 'center'}
+            side='bottom'
             sideOffset={6}
             collisionPadding={8}
+            collisionBoundary={phoneBoundary ?? undefined}
             aria-label='Notifications'
             className={cn(
               'z-50 flex flex-col',
               anchorToTrigger
                 ? 'w-[min(360px,calc(100vw-2rem))]'
-                : 'w-[min(360px,var(--radix-popover-trigger-width),calc(100vw-2rem))]',
+                : phone
+                  ? 'w-[min(var(--radix-popover-trigger-width),calc(100vw-2rem))] max-w-[var(--radix-popover-content-available-width)] max-h-[var(--radix-popover-content-available-height)] overflow-hidden'
+                  : 'w-[min(360px,var(--radix-popover-trigger-width),calc(100vw-2rem))]',
               'rounded-xl border border-border bg-popover p-0 text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none',
             )}
           >
-            <div className='flex flex-wrap items-center justify-between gap-2 border-b border-border px-2 py-1.5'>
+            <div className='flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-2 py-1.5'>
               <div
                 role='group'
                 aria-label='Notification view'
@@ -485,7 +501,10 @@ export function NotificationPopover(props: {
             <ul
               aria-label={`${props.source === 'desktop' ? 'All projects' : scopeLabel({ scope })} notifications`}
               aria-live='polite'
-              className='flex max-h-80 list-none flex-col overflow-y-auto p-0'
+              className={cn(
+                'flex min-h-0 list-none flex-col overflow-y-auto overscroll-contain p-0',
+                phone ? 'flex-1' : 'max-h-80',
+              )}
             >
               {actionError ? (
                 <p
@@ -543,7 +562,7 @@ export function NotificationPopover(props: {
               {notifications.map((notification) => (
                 <li
                   key={`${notification.projectPath ?? ''}:${notification.id}`}
-                  className='group flex items-stretch gap-1 border-b border-border/60 px-1 last:border-b-0'
+                  className='group flex shrink-0 items-stretch gap-1 border-b border-border/60 px-1 last:border-b-0'
                 >
                   <button
                     type='button'
@@ -634,7 +653,10 @@ export function NotificationPopover(props: {
                         ? 'Restore notification'
                         : 'Archive notification'
                     }
-                    className='my-1 self-center rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:opacity-50'
+                    className={cn(
+                      'my-1 self-center rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:opacity-50',
+                      phone && 'flex size-10 items-center justify-center',
+                    )}
                     disabled={busy !== null}
                     onClick={() =>
                       void archive({

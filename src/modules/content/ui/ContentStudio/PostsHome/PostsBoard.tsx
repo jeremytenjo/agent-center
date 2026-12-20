@@ -109,6 +109,7 @@ export function PostsBoard(props: {
                 >
                   <div className='flex items-start gap-1'>
                     <Button
+                      data-search-result
                       variant='link'
                       size='sm'
                       className='h-auto min-w-0 flex-1 justify-start p-0 text-left whitespace-normal text-foreground'

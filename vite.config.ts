@@ -1,6 +1,7 @@
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readdir, readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -140,14 +141,32 @@ function phonePwa(): Plugin {
           ].join('\n'),
         )
     },
-    async generateBundle() {
+    async generateBundle(_options, bundle) {
       const files = await readdir(phonePublicDirectory)
-      for (const fileName of files)
+      const precache = Object.keys(bundle)
+        .filter((fileName) => /^assets\/.*\.(?:js|css|woff2?|wasm)$/.test(fileName))
+        .sort()
+        .map((fileName) => `/${fileName}`)
+      const buildId = createHash('sha256')
+        .update(precache.join('\n'))
+        .digest('hex')
+        .slice(0, 16)
+      for (const fileName of files) {
+        const file = resolve(phonePublicDirectory, fileName)
+        this.addWatchFile(file)
+        const source = await readFile(file)
         this.emitFile({
           type: 'asset',
           fileName,
-          source: await readFile(resolve(phonePublicDirectory, fileName)),
+          source:
+            fileName === 'sw.js'
+              ? source
+                  .toString()
+                  .replace('__BUILD_ID__', buildId)
+                  .replace('/* PRECACHE */ []', JSON.stringify(precache))
+              : source,
         })
+      }
     },
   }
 }

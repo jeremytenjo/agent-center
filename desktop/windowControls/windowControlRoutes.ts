@@ -10,6 +10,7 @@ import {
   writeProjectWindowPreferences,
 } from '../windowPreferences/windowPreferences'
 import { setComposerViewWindow, type ComposerViewRequest } from './composerViewWindow'
+import { shareFile } from './shareFile/shareFile'
 
 export type ControlledWindow = {
   window: BrowserWindow
@@ -39,6 +40,26 @@ export function windowControlRoutes(props: {
     return project ? readProjectWindowPreferences({ directory, project }) : undefined
   }
   return [
+    route({
+      channel: 'window:share-file',
+      mode: 'invoke',
+      sender: 'window',
+      args: [
+        z.object({
+          filename: z.string().min(1).max(255),
+          bytes: z
+            .instanceof(ArrayBuffer)
+            .refine((bytes) => bytes.byteLength <= 100 * 1024 * 1024),
+        }),
+      ],
+      handle: ({ target, args: [file] }) =>
+        shareFile({
+          directory,
+          window: target.window,
+          filename: file.filename,
+          bytes: file.bytes,
+        }),
+    }),
     /**
      * Code Inspector opens the source line while the click still belongs to the
      * preview or another window. Focus the app window and its web contents so

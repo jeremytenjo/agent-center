@@ -4,6 +4,10 @@ import { shell } from 'electron'
 import { z } from 'zod'
 
 import { PERSONAL_NOTIFICATION_SOURCE } from '../../../src/core/agents/notifications/notifications'
+import {
+  PHONE_GATEWAY_PORT,
+  phoneGatewayPort,
+} from '../../../src/modules/phoneAccess/core'
 import type {
   PhoneAccessSettings,
   PhoneAccessStatus,
@@ -35,16 +39,7 @@ import {
 } from '../phoneAccessSettingsFile/phoneAccessSettingsFile'
 import { readTailscale, serveGateway, stopServingGateway } from '../tailscale/tailscale'
 
-/** The gateway's loopback port; `tailscale serve` forwards HTTPS to it. */
-export const PHONE_GATEWAY_PORT = 47821
-
-/** Tests pick a free port, so they never collide with the installed app's gateway. */
-function gatewayPort(): number {
-  const port = Number(process.env.AGENT_CENTER_TEST_PHONE_GATEWAY_PORT)
-  return process.env.AGENT_CENTER_TEST === '1' && Number.isInteger(port) && port > 0
-    ? port
-    : PHONE_GATEWAY_PORT
-}
+export { PHONE_GATEWAY_PORT } from '../../../src/modules/phoneAccess/core'
 
 /** Phones stay quiet while an Agent Center window has focus and the Mac is in use. */
 const personAway = (): boolean => !isPersonAtMac().atMac
@@ -105,7 +100,7 @@ export function createPhoneAccess(props: {
   const keys = (): PhonePushKeys =>
     (pushKeys ??= readPhonePushKeys({ file: files().pushKeys }).keys)
 
-  const port = gatewayPort()
+  const port = phoneGatewayPort({ env: process.env }).port ?? PHONE_GATEWAY_PORT
   const gateway = createPhoneGateway({
     port,
     staticDirectory: path.join(props.buildDirectory, 'phone'),
@@ -133,15 +128,18 @@ export function createPhoneAccess(props: {
     ...sources,
     targets: () => devices.pushTargets().targets,
     // Push services need an https contact; the tailnet address is Agent Center's own.
-    send: async (target, payload) =>
-      address
-        ? sendPhonePush({
-            subscription: target.subscription,
-            payload,
-            keys: keys(),
-            subject: address,
-          })
-        : { gone: false },
+    send: async (target, payload) => {
+      if (!address) return { gone: false }
+      const inbox = await props.notifications
+        ?.list({ includeArchived: false, refresh: false })
+        .catch(() => undefined)
+      return sendPhonePush({
+        subscription: target.subscription,
+        payload: { ...payload, ...(inbox ? { unreadCount: inbox.unreadCount } : {}) },
+        keys: keys(),
+        subject: address,
+      })
+    },
     forget: (id) => void devices.setPush({ id, subscription: null }),
     shouldNotify: personAway,
     shouldNotifyTarget: (id) => !gateway.isDeviceActive({ id }).active,

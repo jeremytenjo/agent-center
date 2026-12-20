@@ -15,6 +15,7 @@ import {
   ChatImage as SharedChatImage,
 } from '../ChatAttachment/ChatAttachment'
 import { QueuedAttachments } from '../QueuedAttachments/QueuedAttachments'
+import { NativeShareButton } from '../NativeShareButton/NativeShareButton'
 import { Button } from '../ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip'
 import type { AgentConversationCta } from '../../schemas/agentType.schema'
@@ -456,7 +457,7 @@ export function ConversationMessage(props: {
         {displayText || attachmentNames.length ? (
           <div
             className={cn(
-              'mt-1 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100',
+              'mt-1 flex items-center gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100',
               isUser ? 'justify-end' : 'justify-start',
             )}
           >
@@ -483,6 +484,12 @@ export function ConversationMessage(props: {
                 {copied ? 'Copied' : 'Copy message'}
               </TooltipContent>
             </Tooltip>
+            {displayText && typeof window !== 'undefined' ? (
+              <NativeShareButton
+                label='Share message'
+                data={{ text: displayText, url: window.location.href }}
+              />
+            ) : null}
             {props.onDeleteMessage ? (
               <Tooltip>
                 <TooltipTrigger asChild>

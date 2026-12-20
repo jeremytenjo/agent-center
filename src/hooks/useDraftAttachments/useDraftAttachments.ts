@@ -48,7 +48,10 @@ async function readFiles(props: { key: string }): Promise<{ files: File[] }> {
   }
 }
 
-function writeFiles(props: { key: string; files: File[] }): Promise<void> {
+export function saveDraftAttachments(props: {
+  key: string
+  files: File[]
+}): Promise<void> {
   const prior = pendingWrites.get(props.key) ?? Promise.resolve()
   const operation = prior
     .catch(() => undefined)
@@ -144,7 +147,7 @@ export function useDraftAttachments(props: { draftKey: string | null }): {
       const next = { ...current.current, files }
       current.current = next
       setState(next)
-      void writeFiles({ key: props.draftKey, files }).catch(() => {
+      void saveDraftAttachments({ key: props.draftKey, files }).catch(() => {
         if (current.current.key !== props.draftKey) return
         const failed = {
           ...current.current,

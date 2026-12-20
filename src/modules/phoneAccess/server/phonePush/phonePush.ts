@@ -13,6 +13,29 @@ const keysSchema = z.object({
 
 export type PhonePushKeys = z.infer<typeof keysSchema>
 
+/** Keep the original fields for already installed workers; newer Apple web
+ * apps can render the notification and badge directly from this payload. */
+export function phonePushMessage(props: { payload: PhonePushPayload; subject: string }) {
+  const { payload } = props
+  const origin = new URL(props.subject).origin
+  const requested = new URL(payload.url, origin)
+  const navigate = requested.origin === origin ? requested.href : `${origin}/`
+  return {
+    ...payload,
+    web_push: 8030,
+    notification: {
+      title: payload.title,
+      body: payload.body,
+      tag: payload.tag,
+      navigate,
+      icon: `${origin}/icon-192.png`,
+      ...(payload.unreadCount === undefined
+        ? {}
+        : { app_badge: String(payload.unreadCount) }),
+    },
+  }
+}
+
 /**
  * The VAPID key pair that signs Agent Center's pushes, created on first use.
  * Phones subscribe with the public key, so replacing the pair would silence
@@ -52,7 +75,9 @@ export async function sendPhonePush(props: {
         endpoint: props.subscription.endpoint,
         keys: props.subscription.keys,
       },
-      JSON.stringify(props.payload),
+      JSON.stringify(
+        phonePushMessage({ payload: props.payload, subject: props.subject }),
+      ),
       {
         vapidDetails: {
           subject: props.subject,

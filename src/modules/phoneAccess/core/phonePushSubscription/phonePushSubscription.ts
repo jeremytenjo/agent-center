@@ -59,6 +59,8 @@ export const phonePushPayloadSchema = z.object({
   url: z.string().max(300),
   /** Replaces an earlier notification for the same conversation. */
   tag: z.string().max(120),
+  /** Absolute unread count from the shared notification inbox. */
+  unreadCount: z.number().int().nonnegative().optional(),
 })
 
 export type PhonePushPayload = z.infer<typeof phonePushPayloadSchema>

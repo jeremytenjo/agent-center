@@ -1,4 +1,5 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
+import { useSWRConfig } from 'swr'
 import { FolderGit2Icon, MailIcon, SettingsIcon, SparklesIcon } from 'lucide-react'
 
 import { NotificationPopover } from '../NotificationPopover/NotificationPopover'
@@ -7,6 +8,7 @@ import { globalPageHref } from '../../lib/host/gatewayScope'
 import { useVisualViewport } from '../../lib/host/useVisualViewport'
 import { requestOpenNotification } from '../../lib/openNotificationEvent'
 import { cn } from '../../lib/utils'
+import { usePhoneConnected, usePhoneWakeLock } from '../../modules/phoneAccess/ui'
 
 export type PhoneMainTab = 'projects' | 'personal' | 'email' | 'settings'
 
@@ -39,6 +41,14 @@ export function PhoneLayout(props: {
   }, [])
   // Keeps the composer above the on-screen keyboard, which iOS lays over the page.
   const viewport = useVisualViewport()
+  const connected = usePhoneConnected()
+  const wasConnected = useRef(connected)
+  const { mutate } = useSWRConfig()
+  useEffect(() => {
+    if (!wasConnected.current && connected) void mutate(() => true)
+    wasConnected.current = connected
+  }, [connected, mutate])
+  usePhoneWakeLock({ chatOpen: Boolean(props.hideNavigation) })
   const showNav = !props.hideNavigation && !viewport.keyboardOpen
   return (
     <div
@@ -50,7 +60,17 @@ export function PhoneLayout(props: {
           'pb-[env(safe-area-inset-bottom,0px)]',
       )}
     >
-      <div className='flex min-h-0 flex-1 flex-col'>{props.children}</div>
+      {!connected ? (
+        <div
+          role='status'
+          className='shrink-0 border-b border-border bg-warning/10 px-4 py-2 text-xs text-warning'
+        >
+          Mac unavailable. Showing saved data when available.
+        </div>
+      ) : null}
+      <div data-phone-content className='flex min-h-0 flex-1 flex-col'>
+        {props.children}
+      </div>
       {!showNav ? null : (
         <nav
           aria-label='Main navigation'
@@ -87,12 +107,13 @@ export function PhoneLayout(props: {
 /** Top header bar shared by mobile pages: page title on the left, notifications bell on the right. */
 export function PhoneHeader(props: { title: string }) {
   return (
-    <header className='flex shrink-0 items-center justify-between gap-3 px-4 pt-3 pb-1'>
+    <header className='relative flex shrink-0 items-center justify-between gap-3 px-4 pt-3 pb-1'>
       <h1 className='min-w-0 truncate text-xl font-semibold tracking-tight text-balance'>
         {props.title}
       </h1>
       <NotificationPopover
         scope={{ kind: 'global' }}
+        placement='phone'
         onOpen={requestOpenNotification}
       />
     </header>

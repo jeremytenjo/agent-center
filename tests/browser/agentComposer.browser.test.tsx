@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
-import { userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 
 import { AgentComposer } from '../../src/components/AgentComposer/AgentComposer'
 import type { ComposerCommand } from '../../src/components/ComposerInput/ComposerInput'
@@ -73,6 +73,25 @@ test('Enter sends the message and Shift+Enter starts a new line', async () => {
   await userEvent.keyboard('{Enter}')
   expect(handlers.onSend).toHaveBeenCalledWith('First line\nsecond line')
   await expect.element(input).toHaveValue('')
+})
+
+test('phone composer captures a photo into its normal attachments', async () => {
+  await page.viewport(390, 844)
+  try {
+    const { screen, handlers } = await renderComposer()
+    await expect.element(screen.getByRole('button', { name: 'Take photo' })).toBeVisible()
+    const input = screen.getByLabelText('Capture photo').element() as HTMLInputElement
+    expect(input.getAttribute('capture')).toBe('environment')
+    const files = new DataTransfer()
+    files.items.add(new File(['photo'], 'photo.jpg', { type: 'image/jpeg' }))
+    input.files = files.files
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await expect
+      .poll(() => vi.mocked(handlers.onAddAttachments).mock.calls[0]?.[0][0].name)
+      .toBe('photo.jpg')
+  } finally {
+    await page.viewport(1280, 800)
+  }
 })
 
 test('Enter picks the open suggestion instead of sending', async () => {

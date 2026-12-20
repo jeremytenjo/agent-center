@@ -21,6 +21,14 @@ export function EmailPage(props: {
         compact={props.compact}
         initialAccountId={props.accountId}
         initialThreadId={props.threadId}
+        onThreadChange={
+          phone && props.onNavigate
+            ? ({ accountId, threadId }) =>
+                props.onNavigate?.(
+                  emailPageHash({ accountId, ...(threadId ? { threadId } : {}) }),
+                )
+            : undefined
+        }
         onAccountChange={
           props.onNavigate
             ? (accountId) =>

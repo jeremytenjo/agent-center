@@ -17,6 +17,7 @@ export function AskEmailAgentButton(props: {
   const { touch } = useEmailShell()
   return (
     <button
+      data-search-result
       type='button'
       onClick={props.onAsk}
       className={cn(
@@ -72,6 +73,7 @@ export function EmailAgentAnswer(props: {
           Agent
         </h2>
         <button
+          data-search-result
           type='button'
           onClick={props.onLeave}
           className='touch-manipulation text-xs font-medium text-primary hover:underline'
@@ -116,6 +118,7 @@ export function EmailAgentAnswer(props: {
               <div className='flex flex-wrap gap-1.5'>
                 {agent.result.queries.map((item) => (
                   <button
+                    data-search-result
                     key={item}
                     type='button'
                     aria-label={`Search for ${item}`}
@@ -152,6 +155,7 @@ export function EmailAgentAnswer(props: {
             </ul>
           ) : (
             <button
+              data-search-result
               type='button'
               onClick={props.onRetry}
               className='h-10 touch-manipulation self-center rounded-full border bg-card px-4 text-xs font-medium'

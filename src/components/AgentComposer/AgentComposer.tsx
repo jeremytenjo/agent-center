@@ -3,6 +3,7 @@ import type { ClipboardEvent, MutableRefObject, ReactNode } from 'react'
 import { ContextMenu as ContextMenuPrimitive } from 'radix-ui'
 import {
   ArrowUpIcon,
+  CameraIcon,
   CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
@@ -28,6 +29,7 @@ import type { AgentModelSettingsView } from '../../schemas/agentModel.schema'
 import { cn } from '../../lib/utils'
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { useHostCapability } from '../../lib/host/hostCapabilities'
+import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
 import { changedFilesLabel } from '../../lib/sourceControl/sourceControl'
 
 export type ComposerQueuedMessage = { id: string; text: string; files: File[] }
@@ -256,6 +258,8 @@ function QueuedMessages(props: {
 
 export function AgentComposer(props: AgentComposerProps) {
   const localFileInput = useRef<HTMLInputElement>(null)
+  const cameraInput = useRef<HTMLInputElement>(null)
+  const phone = usePhoneLayout()
   const fileInput = props.fileInputRef ?? localFileInput
   const canManageProviders = useHostCapability('providerAccounts')
   const isFull = props.variant === 'full'
@@ -379,6 +383,22 @@ export function AgentComposer(props: AgentComposerProps) {
             }}
           />
         ) : null}
+        {phone && !props.attachmentsDisabled ? (
+          <input
+            ref={cameraInput}
+            type='file'
+            accept='image/*'
+            capture='environment'
+            className='sr-only'
+            tabIndex={-1}
+            aria-label='Capture photo'
+            disabled={props.composerDisabled}
+            onChange={(event) => {
+              addFiles(Array.from(event.target.files ?? []))
+              event.target.value = ''
+            }}
+          />
+        ) : null}
         {isFull ? (
           <Field>
             <FieldLabel htmlFor='agent-message'>Message agent</FieldLabel>
@@ -406,6 +426,19 @@ export function AgentComposer(props: AgentComposerProps) {
               onClick={() => fileInput.current?.click()}
             >
               <PlusIcon />
+            </Button>
+          ) : null}
+          {phone && !props.attachmentsDisabled ? (
+            <Button
+              type='button'
+              size='icon'
+              variant='ghost'
+              className='rounded-full'
+              aria-label='Take photo'
+              disabled={props.composerDisabled}
+              onClick={() => cameraInput.current?.click()}
+            >
+              <CameraIcon />
             </Button>
           ) : null}
           {props.sourceControl?.visible ? (

@@ -139,9 +139,12 @@ function InputOptions(props: {
                 setActive(0)
               }}
               onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return
                 if (event.key === 'ArrowDown') {
                   event.preventDefault()
-                  setActive((index) => Math.min(matches.length - 1, index + 1))
+                  setActive((index) =>
+                    Math.max(0, Math.min(matches.length - 1, index + 1)),
+                  )
                 } else if (event.key === 'ArrowUp') {
                   event.preventDefault()
                   setActive((index) => Math.max(0, index - 1))

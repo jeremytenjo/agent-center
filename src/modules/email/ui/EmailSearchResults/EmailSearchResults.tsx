@@ -106,9 +106,10 @@ export function EmailSearchResults(props: {
   }
   const listGap = touch ? 'gap-2' : 'gap-0.5'
   const card = 'flex flex-col overflow-hidden rounded-xl border bg-card'
-  const cardRow = touch
-    ? 'min-h-14 touch-manipulation active:bg-muted'
-    : 'min-h-11 hover:bg-muted'
+  const cardRow = cn(
+    'focus-visible:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+    touch ? 'min-h-14 touch-manipulation active:bg-muted' : 'min-h-11 hover:bg-muted',
+  )
 
   return (
     <div className='flex flex-col gap-5'>
@@ -133,7 +134,10 @@ export function EmailSearchResults(props: {
           onRetry={() => {
             if (search.agent) void search.askAgent(search.agent.request)
           }}
-          onLeave={search.leaveAgent}
+          onLeave={() => {
+            props.onQueryChosen?.()
+            search.leaveAgent()
+          }}
           onRunQuery={(value) => {
             search.leaveAgent()
             choose(value)
@@ -150,6 +154,7 @@ export function EmailSearchResults(props: {
               return (
                 <li key={person.email} className='border-b last:border-b-0'>
                   <button
+                    data-search-result
                     type='button'
                     onClick={() => choose(`from:${person.email}`)}
                     className={cn(
@@ -205,6 +210,7 @@ export function EmailSearchResults(props: {
               {search.recent.map((item) => (
                 <li key={item} className='flex items-center border-b last:border-b-0'>
                   <button
+                    data-search-result
                     type='button'
                     onClick={() => choose(item)}
                     className={cn(
@@ -280,16 +286,24 @@ export function EmailSearchResults(props: {
                 </p>
                 {search.scope === 'inbox' ? (
                   <button
+                    data-search-result
                     type='button'
-                    onClick={() => search.setScope('all')}
+                    onClick={() => {
+                      props.onQueryChosen?.()
+                      search.setScope('all')
+                    }}
                     className='h-9 touch-manipulation rounded-full border bg-card px-4 text-xs font-medium'
                   >
                     Search all mail
                   </button>
                 ) : search.filters.length > 0 ? (
                   <button
+                    data-search-result
                     type='button'
-                    onClick={search.clearFilters}
+                    onClick={() => {
+                      props.onQueryChosen?.()
+                      search.clearFilters()
+                    }}
                     className='h-9 touch-manipulation rounded-full border bg-card px-4 text-xs font-medium'
                   >
                     Clear filters
@@ -328,6 +342,7 @@ export function EmailSearchResults(props: {
           )}
           {search.firstPageLoaded && search.hasMore ? (
             <button
+              data-search-result
               type='button'
               disabled={search.loadingMore}
               onClick={search.loadMore}

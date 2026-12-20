@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
+import { page } from 'vitest/browser'
 
 import {
   NotificationPopover,
   type NotificationItem,
   type NotificationScopeView,
 } from '../../src/components/NotificationPopover/NotificationPopover'
+import { PhoneHeader, PhoneLayout } from '../../src/components/PhoneLayout/PhoneLayout'
 
 const hoursAgo = (hours: number): string =>
   new Date(Date.now() - hours * 3_600_000).toISOString()
@@ -123,10 +125,71 @@ beforeEach(() => {
   delete window.agentCenterDesktop
 })
 
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllGlobals()
   delete window.agentCenterDesktop
+  await page.viewport(1280, 800)
 })
+
+test.each([
+  [390, 844],
+  [320, 480],
+])(
+  'phone inbox stays below its header and above navigation at %sx%s',
+  async (width, height) => {
+    await page.viewport(width, height)
+    stubProjectApi({
+      inbox: createInbox(
+        Array.from({ length: 30 }, (_, index) => ({
+          ...agentActivity(),
+          id: `phone-${index}`,
+          title: `Notification ${index + 1}`,
+        })),
+      ),
+    })
+    const screen = await render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
+        <PhoneLayout tab='email'>
+          <PhoneHeader title='Email' />
+          <main className='min-h-0 flex-1 overflow-y-auto'>Email content</main>
+        </PhoneLayout>
+      </SWRConfig>,
+    )
+    const bell = screen.getByRole('button', { name: 'Open notifications, 30 unread' })
+    await bell.click()
+    const panel = screen.getByRole('dialog', { name: 'Notifications' })
+    const navigation = screen.getByRole('navigation', { name: 'Main navigation' })
+    const list = panel.getByRole('list', { name: 'All agents notifications' })
+    await expect.element(list.getByRole('listitem')).toHaveLength(30)
+    await expect
+      .poll(() => {
+        const bounds = panel.element().getBoundingClientRect()
+        const header = bell.element().closest('header')!.getBoundingClientRect()
+        const nav = navigation.element().getBoundingClientRect()
+        return (
+          bounds.top >= header.bottom &&
+          bounds.bottom <= nav.top &&
+          bounds.left >= 0 &&
+          bounds.right <= width
+        )
+      })
+      .toBe(true)
+    const scrollable = list.element()
+    expect(scrollable.scrollHeight).toBeGreaterThan(scrollable.clientHeight)
+    scrollable.scrollTop = scrollable.scrollHeight
+    const last = list.getByRole('button', { name: /^Notification 30 / })
+    await expect
+      .poll(
+        () =>
+          last.element().getBoundingClientRect().bottom <=
+          list.element().getBoundingClientRect().bottom + 1,
+      )
+      .toBe(true)
+    await expect.element(panel.getByRole('button', { name: 'Archive all' })).toBeVisible()
+    await bell.click()
+    await expect.element(panel).not.toBeInTheDocument()
+  },
+)
 
 test('the bell shows the unread count and the panel lists each notification', async () => {
   stubProjectApi({ inbox: createInbox([mergeReview(), agentActivity()]) })

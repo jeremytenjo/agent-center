@@ -15,9 +15,16 @@ import {
   type GatewayScope,
 } from '../../../../lib/host/gatewayScope'
 import { hostKind } from '../../../../lib/host/host'
+import { clearPhoneCapabilities } from '../../../../lib/host/hostCapabilities'
 import { setApiBase } from '../../../../utils/api'
 import { legacyPhonePageUrl, phonePageUrl } from '../../core'
-import { reportPhonePresence } from '../gatewayApi/gatewayApi'
+import { readPhoneNotifications, reportPhonePresence } from '../gatewayApi/gatewayApi'
+import {
+  rememberPhonePairing,
+  setPhoneBadge,
+  setPhoneConnected,
+  wasPhonePaired,
+} from '../phonePwaState/phonePwaState'
 import { PhonePairing } from '../PhonePairing/PhonePairing'
 
 export type PhoneGatewayStart =
@@ -37,6 +44,7 @@ async function readSession(): Promise<Session | null> {
     const response = await fetch('/gateway/session', {
       credentials: 'same-origin',
       headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(4000),
     })
     if (!response.ok) return null
     if (!(response.headers.get('content-type') ?? '').includes('application/json'))
@@ -51,21 +59,55 @@ async function readSession(): Promise<Session | null> {
 
 /** Reports whether the app is open in the foreground, so pushes stay quiet meanwhile. */
 function trackPresence(): void {
-  const sync = (): void =>
-    reportPhonePresence({ active: document.visibilityState === 'visible' })
+  let syncing = false
+  const sync = (): void => {
+    const active = document.visibilityState === 'visible'
+    reportPhonePresence({ active })
+    if (!active || syncing) return
+    syncing = true
+    void readSession()
+      .then((session) => {
+        setPhoneConnected({ value: Boolean(session?.paired) })
+        if (session && !session.paired) {
+          rememberPhonePairing({ paired: false })
+          clearPersistedSwrCache()
+          clearPhoneCapabilities()
+          void setPhoneBadge({ unreadCount: 0 })
+          window.location.replace('/')
+        } else if (session?.paired && 'setAppBadge' in navigator) {
+          void readPhoneNotifications().catch(() => undefined)
+        }
+      })
+      .finally(() => {
+        syncing = false
+      })
+  }
   sync()
   window.setInterval(() => {
-    if (document.visibilityState === 'visible') reportPhonePresence({ active: true })
+    if (document.visibilityState === 'visible') sync()
   }, 15_000)
   document.addEventListener('visibilitychange', sync)
+  window.addEventListener('online', sync)
+  window.addEventListener('offline', () => setPhoneConnected({ value: false }))
   window.addEventListener('focus', sync)
   window.addEventListener('pageshow', sync)
   window.addEventListener('pagehide', () => reportPhonePresence({ active: false }))
 }
 
 function installStandaloneApp(): void {
-  if ('serviceWorker' in navigator)
+  if ('serviceWorker' in navigator) {
     void navigator.serviceWorker.register('/sw.js').catch(() => undefined)
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      if (event.data?.type !== 'phone-open-url' || typeof event.data.url !== 'string')
+        return
+      const target = new URL(event.data.url, window.location.origin)
+      if (
+        target.origin === window.location.origin &&
+        target.href !== window.location.href
+      )
+        window.location.assign(target.href)
+    })
+  }
 }
 
 const pairCode = (hash: string): string | null =>
@@ -82,10 +124,16 @@ export async function startPhoneGateway(): Promise<PhoneGatewayStart> {
   if (hostKind() !== 'web') return { kind: 'none' }
   const scope = gatewayScope()
   if (!scope && window.location.pathname !== '/') return { kind: 'none' }
-  const session = await readSession()
-  if (!session) return { kind: 'none' }
-  if (!session.paired) {
+  const session = !navigator.onLine && wasPhonePaired() ? null : await readSession()
+  if (!session && !wasPhonePaired()) return { kind: 'none' }
+  setPhoneConnected({ value: Boolean(session?.paired) })
+  if (session && !session.paired) {
+    rememberPhonePairing({ paired: false })
+    void setPhoneBadge({ unreadCount: 0 })
+    if ('caches' in window)
+      void caches.delete('agent-center-phone-shares-v1').catch(() => undefined)
     clearPersistedSwrCache()
+    clearPhoneCapabilities()
     const code = pairCode(window.location.hash)
     return {
       kind: 'screen',
@@ -110,6 +158,7 @@ export async function startPhoneGateway(): Promise<PhoneGatewayStart> {
       ),
     }
   }
+  if (session?.paired) rememberPhonePairing({ paired: true })
   if (!scope) {
     window.location.replace(legacyPhonePageUrl(window.location.hash))
     return { kind: 'redirect' }

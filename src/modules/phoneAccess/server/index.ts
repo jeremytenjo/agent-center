@@ -7,6 +7,7 @@ export {
 export { phoneProjectId } from './phoneProjectId/phoneProjectId'
 export {
   readPhonePushKeys,
+  phonePushMessage,
   sendPhonePush,
   type PhonePushKeys,
 } from './phonePush/phonePush'

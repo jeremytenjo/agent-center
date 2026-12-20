@@ -62,3 +62,8 @@ export {
   resolveEmailAgentModel,
   updateEmailSettings,
 } from './emailSettings/emailSettings'
+
+export {
+  readEmailSyncStatus,
+  type EmailSyncStatus,
+} from './emailSyncStatus/emailSyncStatus'
