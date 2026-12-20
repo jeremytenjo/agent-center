@@ -5,7 +5,7 @@ status: draft
 id: a32871da-cc55-443f-8653-f5cf410df0bb
 schemaVersion: 1
 createdAt: 2026-12-19T02:16:37.289Z
-updatedAt: 2026-12-19T02:18:00.000Z
+updatedAt: 2026-12-19T23:58:00.000Z
 description: Keeping the Agents sidebar and top navigation mounted across Projects, Personal Assistant, Email, and Settings.
 tags:
   - agent-center
@@ -17,7 +17,7 @@ media:
     alt: A synthetic Personal Assistant conversation stays open as Agent Center switches from Projects to Email and Settings, then the Agents rail collapses and reopens.
 ---
 
-Unified the top nav and left Agents sidebar across all of Agent Center's global pages: Projects, Personal Assistant, Email, and Settings.
+Switching tabs shouldn't kick you out of an active agent conversation. I unified the top nav and left Agents sidebar across all of Agent Center's global pages: Projects, Personal Assistant, Email, and Settings.
 
 Before this, Projects and Settings had no sidebar at all, while Personal Assistant and Email each mounted their own copy. Switching pages tore down the rail and dropped whatever thread you had open.
 

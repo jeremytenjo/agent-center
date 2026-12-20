@@ -5,15 +5,16 @@ status: draft
 id: 662b3a85-30eb-4e87-b270-28d2174970d3
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-19T23:53:00.000Z
-description: Added full-screen email search to the phone PWA, including a locked-down "Ask the agent" mode that turns plain-language requests into Gmail queries.
+updatedAt: 2026-12-19T23:56:24.284Z
+description: Added full-screen email search to the phone PWA, including a
+  locked-down "Ask the agent" mode that turns plain-language requests into Gmail
+  queries.
 tags:
   - agent-center
   - email
   - pwa
   - ai
 ---
-
 I added full-screen email search to Agent Center's phone PWA, plus a plain-language **Ask the agent** mode for when you can't remember the exact subject line or sender.
 
 Tap the search button next to the email menu and you get instant matches from the loaded inbox, Gmail query support across all mail or just the inbox, people suggestions, filter chips, highlighted terms, recent searches, and paging. Open a thread, hit back, and your search state is still right where you left it.
