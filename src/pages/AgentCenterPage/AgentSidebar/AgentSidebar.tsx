@@ -47,11 +47,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../../components/ui/dropdown-menu'
+import {
+  PinnedConversationSections,
+  SettledConversations,
+} from '../../../components/ConversationSection/ConversationSection'
 import { ErrorState, formatStatusLabel } from '../../../components/ui/Ui'
 import { AgentComposer } from '../../../components/AgentComposer/AgentComposer'
 import { AgentConversationPane } from '../../../components/AgentConversationPane/AgentConversationPane'
 import { NewAgentHeader, NewAgentPane } from './NewAgentPane/NewAgentPane'
 import { SETUP_ASSISTANT_AGENT_TYPE_ID } from '../../../schemas/agentType.schema'
+import {
+  AgentTypeFilterEmpty,
+  AgentTypeFilterMenu,
+  SettledConversationList,
+  useAgentTypeFilter,
+} from './AgentTypeFilter/AgentTypeFilter'
 import { useProjectSetup } from '../../../hooks/useProjectSetup/useProjectSetup'
 import { useSetupProvider } from '../../../hooks/useSetupProvider/useSetupProvider'
 import { startProjectSetupChat } from '../../../lib/projectSetup/projectSetup'
@@ -550,7 +560,7 @@ export function AgentSidebar(props: {
     props.workspace?.featureId,
     Boolean(props.workspace),
   ])
-  const conversationEntries = useMemo<
+  const allConversationEntries = useMemo<
     Array<SidebarConversationEntry<ListedFeature, ListedAgentConversation>>
   >(
     () =>
@@ -577,13 +587,24 @@ export function AgentSidebar(props: {
     [agentConversationGroups, filteredFeatures],
   )
   // Settled conversations follow the same search filter as the active list.
-  const settledConversations = useMemo(
+  const allSettledConversations = useMemo(
     () =>
       agentConversationGroups
         .flatMap((group) => group.conversations)
         .filter((conversation) => Boolean(conversation.archivedAt)),
     [agentConversationGroups],
   )
+  const listedConversations = useMemo(
+    () => (agentConversations?.groups ?? []).flatMap((group) => group.conversations),
+    [agentConversations],
+  )
+  const typeFilter = useAgentTypeFilter({
+    features,
+    conversations: listedConversations,
+    entries: allConversationEntries,
+    settled: allSettledConversations,
+  })
+  const conversationEntries = typeFilter.entries
   const isUnstartedFeatureConversation = (agent: ListedAgent): boolean =>
     agent.id === 'agent-1' &&
     (agent.messageCount ?? 0) === 0 &&
@@ -1215,7 +1236,6 @@ export function AgentSidebar(props: {
       <div
         className={cn(
           'group flex items-stretch rounded-xl border border-border/70 bg-card/40 transition-colors hover:border-border hover:bg-muted/50',
-          feature.pinnedAt && 'bg-muted/20',
         )}
       >
         <button
@@ -1231,13 +1251,6 @@ export function AgentSidebar(props: {
               >
                 {feature.title}
               </span>
-              {feature.pinnedAt ? (
-                <PinStateIcon
-                  pinned
-                  label='Pinned'
-                  className='size-3 shrink-0 text-muted-foreground'
-                />
-              ) : null}
             </span>
             <span className='flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground'>
               <span
@@ -1288,6 +1301,13 @@ export function AgentSidebar(props: {
       </div>
     </li>
   )
+
+  const renderConversationEntry = (
+    entry: SidebarConversationEntry<ListedFeature, ListedAgentConversation>,
+  ) =>
+    entry.kind === 'feature'
+      ? renderFeatureRow(entry.feature)
+      : renderConversationRow(entry.conversation)
 
   const activeFeatureId = (currentFeature ?? selectedFeature)?.id ?? null
   // With nothing to list, the rail shows the new-agent composer instead.
@@ -1500,16 +1520,26 @@ export function AgentSidebar(props: {
                   </Button>
                 </>
               ) : railIsEmpty || showNewAgent ? null : (
-                <Button
-                  type='button'
-                  size='sm'
-                  variant='outline'
-                  className='h-7 shrink-0 gap-1 px-2 text-xs'
-                  onClick={openNewAgent}
-                >
-                  <PlusIcon aria-hidden='true' className='size-3' />
-                  New Agent
-                </Button>
+                <>
+                  <AgentTypeFilterMenu
+                    options={typeFilter.options}
+                    active={typeFilter.active}
+                    onSelect={typeFilter.select}
+                    status={typeFilter.status}
+                    onStatusChange={typeFilter.selectStatus}
+                    hasSettled={typeFilter.hasSettled}
+                  />
+                  <Button
+                    type='button'
+                    size='sm'
+                    variant='outline'
+                    className='h-7 shrink-0 gap-1 px-2 text-xs'
+                    onClick={openNewAgent}
+                  >
+                    <PlusIcon aria-hidden='true' className='size-3' />
+                    New Agent
+                  </Button>
+                </>
               )}
             </>
           ) : null}
@@ -1659,36 +1689,23 @@ export function AgentSidebar(props: {
             </div>
           ) : filteredAgents.length > 0 ? (
             <>
-              <ul
-                aria-label='Agents'
-                className='flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto'
-              >
-                {activeAgents.map((agent) => renderAgentRow(agent))}
-              </ul>
+              <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto'>
+                <PinnedConversationSections
+                  items={activeAgents}
+                  isPinned={(agent) => Boolean(agent.pinnedAt)}
+                  label='Agents'
+                  renderItem={renderAgentRow}
+                />
+              </div>
               {completedAgents.length > 0 ? (
-                <div className='mt-1 flex shrink-0 flex-col gap-1'>
-                  <button
-                    type='button'
-                    onClick={() => setShowCompleted((open) => !open)}
-                    aria-expanded={showCompleted}
-                    className='flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-muted/50'
-                  >
-                    <span className='font-medium'>Settled</span>
-                    <span className='ml-auto tabular-nums'>{completedAgents.length}</span>
-                    <ChevronRightIcon
-                      aria-hidden='true'
-                      className={cn(
-                        'size-3.5 shrink-0 transition-transform',
-                        showCompleted && 'rotate-90',
-                      )}
-                    />
-                  </button>
-                  {showCompleted ? (
-                    <ul className='flex max-h-48 flex-col gap-1.5 overflow-y-auto'>
-                      {completedAgents.map((agent) => renderAgentRow(agent))}
-                    </ul>
-                  ) : null}
-                </div>
+                <SettledConversations
+                  count={completedAgents.length}
+                  open={showCompleted}
+                  onToggle={() => setShowCompleted((open) => !open)}
+                  className='mt-1'
+                >
+                  {completedAgents.map((agent) => renderAgentRow(agent))}
+                </SettledConversations>
               ) : null}
             </>
           ) : null}
@@ -1805,7 +1822,7 @@ export function AgentSidebar(props: {
               )}
             </div>
           ) : null}
-          {search && conversationEntries.length > 0 ? (
+          {search && typeFilter.listedCount > 0 ? (
             <button
               type='button'
               className='self-end px-0.5 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground'
@@ -1814,10 +1831,24 @@ export function AgentSidebar(props: {
               Clear
             </button>
           ) : null}
-          <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5'>
+          {/* Runs to the rail's bottom edge, with room after the last row. */}
+          <div className='-mb-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5 pb-4'>
             <AgentConversationErrors data={agentConversations} />
-            {conversationEntries.length === 0 ? (
-              search ? (
+            {typeFilter.status === 'settled' ? (
+              <SettledConversationList
+                filter={typeFilter}
+                search={search}
+                renderRow={renderConversationRow}
+              />
+            ) : conversationEntries.length === 0 ? (
+              typeFilter.active && allConversationEntries.length > 0 ? (
+                <AgentTypeFilterEmpty
+                  active={typeFilter.active}
+                  status='active'
+                  search={search}
+                  onShowAll={() => typeFilter.select(null)}
+                />
+              ) : search ? (
                 <div className='flex flex-1 flex-col items-center justify-center gap-2 py-8 text-center'>
                   <p className='text-sm text-muted-foreground'>
                     No conversations match “{search}”.
@@ -1841,47 +1872,14 @@ export function AgentSidebar(props: {
                 </div>
               )
             ) : (
-              <ul aria-label='Conversations' className='flex flex-col gap-1.5'>
-                {conversationEntries.map((entry) =>
-                  entry.kind === 'feature'
-                    ? renderFeatureRow(entry.feature)
-                    : renderConversationRow(entry.conversation),
-                )}
-              </ul>
+              <PinnedConversationSections
+                items={conversationEntries}
+                isPinned={(entry) => entry.pinned}
+                label='Conversations'
+                renderItem={renderConversationEntry}
+              />
             )}
           </div>
-          {settledConversations.length > 0 ? (
-            <div className='flex shrink-0 flex-col gap-1 border-t border-border/60 pt-2'>
-              <button
-                type='button'
-                onClick={() => setShowCompleted((open) => !open)}
-                aria-expanded={showCompleted}
-                className='flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs text-muted-foreground transition-colors hover:bg-muted/50'
-              >
-                <span className='font-medium'>Settled</span>
-                <span className='ml-auto tabular-nums'>
-                  {settledConversations.length}
-                </span>
-                <ChevronRightIcon
-                  aria-hidden='true'
-                  className={cn(
-                    'size-3.5 shrink-0 transition-transform',
-                    showCompleted && 'rotate-90',
-                  )}
-                />
-              </button>
-              {showCompleted ? (
-                <ul
-                  aria-label='Settled conversations'
-                  className='flex max-h-48 flex-col gap-1.5 overflow-y-auto'
-                >
-                  {settledConversations.map((conversation) =>
-                    renderConversationRow(conversation),
-                  )}
-                </ul>
-              ) : null}
-            </div>
-          ) : null}
         </div>
       )}
       {!props.docked ? (

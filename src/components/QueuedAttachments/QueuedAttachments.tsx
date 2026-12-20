@@ -9,6 +9,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '../ui/dialog'
+import { ZoomableImage } from '../ZoomableImage/ZoomableImage'
 
 /** Text files show up to this many characters in the preview. */
 const TEXT_PREVIEW_LIMIT = 200_000
@@ -115,10 +116,10 @@ function AttachmentView(props: { file: File }) {
         ) : null}
       </div>
       {url && kind === 'image' ? (
-        <img
+        <ZoomableImage
           src={url}
           alt={props.file.name}
-          className='max-h-[70vh] w-full rounded-md object-contain'
+          className='h-[70vh] rounded-md bg-muted/20'
         />
       ) : url && kind === 'video' ? (
         <video src={url} controls className='max-h-[70vh] w-full rounded-md' />
@@ -168,7 +169,7 @@ export function QueuedAttachments(props: { files: File[] }) {
               : `${props.files.length} attachments`}
           </DialogTitle>
           <DialogDescription className='sr-only'>
-            Attachments of the queued message
+            Attachments of the message
           </DialogDescription>
         </DialogHeader>
         <div className='flex min-w-0 flex-col gap-6'>

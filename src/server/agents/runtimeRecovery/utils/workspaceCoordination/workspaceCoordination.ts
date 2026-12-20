@@ -390,6 +390,15 @@ export function createWorkspaceCoordinator(props: {
 
       const remaining: QueuedWorkspaceTurn[] = []
       const startedWorkspaces = new Set<string>()
+      // Turns leave a workspace's queue in the order they were sent. The checks
+      // below are awaited one entry at a time while other turns finish, so a
+      // later entry can find the checkout free after an earlier one was told to
+      // wait; once an entry waits, everything behind it for that workspace waits.
+      const waitingWorkspaces = new Set<string>()
+      const keep = (entry: QueuedWorkspaceTurn): void => {
+        remaining.push(entry)
+        waitingWorkspaces.add(entry.workspaceKey)
+      }
       let changed = false
 
       const processNext = async (index: number): Promise<void> => {
@@ -411,9 +420,10 @@ export function createWorkspaceCoordinator(props: {
         })
         if (
           startedWorkspaces.has(workspaceKey) ||
+          waitingWorkspaces.has(workspaceKey) ||
           props.isConversationBusy(entry.conversationId)
         ) {
-          remaining.push({ ...entry, workspaceKey })
+          keep({ ...entry, workspaceKey })
           await processNext(index + 1)
           return
         }
@@ -422,15 +432,15 @@ export function createWorkspaceCoordinator(props: {
           if (check.busy) {
             if (check.reason && check.reason !== entry.reason) {
               changed = true
-              remaining.push({ ...entry, workspaceKey, reason: check.reason })
+              keep({ ...entry, workspaceKey, reason: check.reason })
             } else {
-              remaining.push({ ...entry, workspaceKey })
+              keep({ ...entry, workspaceKey })
             }
             return false
           }
           await props.withLock(`conversation/${entry.conversationId}`, async () => {
             if (props.isConversationBusy(entry.conversationId)) {
-              remaining.push({ ...entry, workspaceKey })
+              keep({ ...entry, workspaceKey })
               return
             }
             await props.startTurn({
@@ -451,7 +461,15 @@ export function createWorkspaceCoordinator(props: {
 
       await processNext(0)
       if (changed) {
-        await writeWorkspaceQueue({ root: props.root, entries: remaining })
+        // Keep turns queued while this pass ran; they were not in its snapshot.
+        const seen = new Set(entries.map((entry) => entry.id))
+        const arrived = (await readWorkspaceQueue({ root: props.root })).entries.filter(
+          (entry) => !seen.has(entry.id),
+        )
+        await writeWorkspaceQueue({
+          root: props.root,
+          entries: [...remaining, ...arrived],
+        })
         props.onQueueDrained?.()
       }
     } finally {

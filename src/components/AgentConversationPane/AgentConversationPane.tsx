@@ -17,6 +17,7 @@ import type {
 } from '../../hooks/useConversation'
 import { SourceControlPanel } from '../SourceControl/SourceControlPanel'
 import type { ComposerCommand } from '../ComposerInput/ComposerInput'
+import { generalCommands } from './utils/generalCommands/generalCommands'
 import {
   ConversationThread,
   agentPlanFromItems,
@@ -34,6 +35,7 @@ import {
 } from '../../hooks/useOptimisticMessages/useOptimisticMessages'
 import { EmptyState, ErrorState } from '../ui/Ui'
 import { Button } from '../ui/button'
+import { ConversationWaitingNotice } from './ConversationWaitingNotice/ConversationWaitingNotice'
 import { ScrollToBottomButton } from '../ScrollToBottomButton/ScrollToBottomButton'
 import { useStickToBottom } from '../../hooks/useStickToBottom/useStickToBottom'
 import { ConversationLoadingSkeleton } from './ConversationLoadingSkeleton/ConversationLoadingSkeleton'
@@ -90,22 +92,14 @@ type ConversationInspection = {
   activities?: ConversationItem[]
   runtimeError: string | null
   ownershipUncertain?: boolean
+  /** Why the server is holding this conversation's sent messages, if it is. */
+  waitingReason?: string | null
+  queuedCount?: number
   question?: ConversationQuestion | null
   approval?: ConversationApproval | null
   model: string
   runtime: string | null
 }
-
-const generalCommands: ComposerCommand[] = [
-  'model',
-  'source-control',
-  'clear',
-  'attach',
-  'settings',
-  'review',
-  'plan',
-  'summarize',
-]
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : 'The conversation request failed.'
@@ -194,7 +188,9 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         text: message.text,
         attachments: (message.attachments ?? []).map((file) => file.name),
       })),
+    storeKey: `${props.scope ?? 'project'}:${props.conversationId}`,
   })
+  const inFlight = optimistic.messages.find((message) => !message.failed)
   const plan = useMemo(
     () => agentPlanFromItems({ items: inspection.data?.activities ?? [] }).plan,
     [inspection.data?.activities],
@@ -616,10 +612,22 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           optimisticActions={{
             onRetry: retryOptimistic,
             onDelete: (id) => optimistic.remove(id),
+            // Resending now would drop the message (busy) or run it twice (the
+            // server already holds it for the shared checkout).
+            resendBlockedReason: inspection.data?.waitingReason
+              ? 'Already waiting to send'
+              : busy || sending
+                ? 'Wait for the current reply to finish'
+                : null,
           }}
           working={{
-            active: busy || pendingSince !== null,
-            startedAt: workingSince ?? pendingSince,
+            // A message the server is holding for the shared checkout shows the
+            // waiting notice instead of a working state.
+            active:
+              busy ||
+              (!inspection.data?.waitingReason &&
+                (pendingSince !== null || Boolean(inFlight))),
+            startedAt: workingSince ?? pendingSince ?? inFlight?.createdAt ?? null,
             progress,
           }}
           plan={plan}
@@ -668,6 +676,12 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
       ) : null}
       {conversation?.typeId === MANAGER_AGENT_TYPE_ID && conversation.typeBuiltIn ? (
         <InitiativeAuthorizationCard managerConversationId={conversation.id} />
+      ) : null}
+      {!busy && inspection.data?.waitingReason ? (
+        <ConversationWaitingNotice
+          reason={inspection.data.waitingReason}
+          count={inspection.data.queuedCount ?? 1}
+        />
       ) : null}
       <div className='shrink-0' hidden={setupCta.waiting}>
         <AgentComposer

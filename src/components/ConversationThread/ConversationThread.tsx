@@ -377,6 +377,8 @@ export function ConversationThread(props: {
   optimisticActions?: {
     onRetry: (message: OptimisticChatMessage) => void
     onDelete: (id: string) => void
+    /** Why Resend cannot run right now; omitted when it can. */
+    resendBlockedReason?: string | null
   }
   activityWorking?: { active: boolean; startedAt?: string | null }
   working?: { active: boolean; startedAt?: string | null; progress?: string }
@@ -509,6 +511,7 @@ export function ConversationThread(props: {
               compact={props.compact}
               onRetry={optimisticActions.onRetry}
               onDelete={optimisticActions.onDelete}
+              resendBlockedReason={optimisticActions.resendBlockedReason}
             />
           </StickyConversationMessage>,
         ],

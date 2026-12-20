@@ -14,6 +14,7 @@ import {
   ChatAttachment as SharedChatAttachment,
   ChatImage as SharedChatImage,
 } from '../ChatAttachment/ChatAttachment'
+import { QueuedAttachments } from '../QueuedAttachments/QueuedAttachments'
 import { Button } from '../ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip'
 import type { AgentConversationCta } from '../../schemas/agentType.schema'
@@ -581,6 +582,8 @@ export function OptimisticConversationMessage(props: {
   compact: boolean
   onRetry: (message: OptimisticChatMessage) => void
   onDelete: (id: string) => void
+  /** Why Resend cannot run right now; omitted when it can. */
+  resendBlockedReason?: string | null
 }) {
   const [copied, setCopied] = useState(false)
   const { message } = props
@@ -608,7 +611,11 @@ export function OptimisticConversationMessage(props: {
           <p className='whitespace-pre-wrap break-words [overflow-wrap:anywhere]'>
             {message.text}
           </p>
-          {message.attachments?.length ? (
+          {message.files?.length ? (
+            <div className='mt-1.5'>
+              <QueuedAttachments files={message.files} />
+            </div>
+          ) : message.attachments?.length ? (
             <p className='mt-1 text-[11px] opacity-70'>
               {message.attachments.join(', ')}
             </p>
@@ -648,6 +655,25 @@ export function OptimisticConversationMessage(props: {
             </TooltipTrigger>
             <TooltipContent side='bottom'>
               {copied ? 'Copied' : 'Copy message'}
+            </TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              {/* A disabled button gets no pointer events, so the wrapper keeps the tooltip. */}
+              <span className='inline-flex'>
+                <button
+                  type='button'
+                  aria-label='Resend message'
+                  disabled={Boolean(props.resendBlockedReason)}
+                  className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-50'
+                  onClick={() => props.onRetry(message)}
+                >
+                  <RefreshCwIcon className='size-3' />
+                </button>
+              </span>
+            </TooltipTrigger>
+            <TooltipContent side='bottom'>
+              {props.resendBlockedReason ?? 'Resend message'}
             </TooltipContent>
           </Tooltip>
           <Tooltip>

@@ -4,7 +4,9 @@ import test from 'node:test'
 import {
   agentConversationTimestamp,
   featureConversationTimestamp,
+  agentTypeFilterOptions,
   sortSidebarConversations,
+  splitPinnedConversations,
   type SidebarConversationEntry,
 } from '../src/lib/sidebarConversations'
 
@@ -168,5 +170,39 @@ test('equal timestamps keep a stable key order and the input is not mutated', ()
   assert.deepEqual(
     entries.map((entry) => entry.key),
     ['agent:b', 'feature:a', 'agent:a'],
+  )
+})
+
+test('agent type filter options list each type once, sorted by label', () => {
+  assert.deepEqual(
+    agentTypeFilterOptions([
+      { typeId: 'task', typeName: 'Task' },
+      { typeId: 'feature-agent', typeName: 'Feature Agent' },
+      { typeId: 'task', typeName: 'Task' },
+      { typeId: 'content-agent', typeName: 'Content Agent' },
+    ]),
+    [
+      { id: 'content-agent', label: 'Content Agent' },
+      { id: 'feature-agent', label: 'Feature Agent' },
+      { id: 'task', label: 'Task' },
+    ],
+  )
+})
+
+test('pinned rows split out of the list in their existing order', () => {
+  const entries = [
+    { key: 'a', pinned: true },
+    { key: 'b', pinned: false },
+    { key: 'c', pinned: true },
+    { key: 'd', pinned: false },
+  ]
+  const { pinned, rest } = splitPinnedConversations(entries, (entry) => entry.pinned)
+  assert.deepEqual(
+    pinned.map((entry) => entry.key),
+    ['a', 'c'],
+  )
+  assert.deepEqual(
+    rest.map((entry) => entry.key),
+    ['b', 'd'],
   )
 })

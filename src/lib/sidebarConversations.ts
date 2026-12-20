@@ -71,3 +71,35 @@ export function sortSidebarConversations<TFeature, TAgent>(
     return left.key.localeCompare(right.key)
   })
 }
+
+export type AgentTypeFilterOption = { id: string; label: string }
+
+/**
+ * The agent types present in a list, for the rail's type filter. Feature rows
+ * count as the Feature Agent type; the rest come from each conversation's
+ * snapshotted type. Options are sorted by label so the menu stays stable.
+ */
+export function agentTypeFilterOptions(
+  items: Array<{ typeId: string; typeName: string }>,
+): AgentTypeFilterOption[] {
+  const options = new Map<string, AgentTypeFilterOption>()
+  for (const item of items) {
+    if (!options.has(item.typeId)) {
+      options.set(item.typeId, { id: item.typeId, label: item.typeName })
+    }
+  }
+  return [...options.values()].sort((left, right) =>
+    left.label.localeCompare(right.label),
+  )
+}
+
+/** Splits an ordered list into its pinned and unpinned rows, keeping the order. */
+export function splitPinnedConversations<T>(
+  items: T[],
+  isPinned: (item: T) => boolean,
+): { pinned: T[]; rest: T[] } {
+  return {
+    pinned: items.filter((item) => isPinned(item)),
+    rest: items.filter((item) => !isPinned(item)),
+  }
+}
