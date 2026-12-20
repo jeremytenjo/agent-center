@@ -1,4 +1,5 @@
 import useSWR from 'swr'
+import { useHostCapability } from '../../lib/host/hostCapabilities'
 
 import { useProviderScope } from '../../components/ProviderScope/ProviderScope'
 import { apiGet } from '../../utils/api'
@@ -17,8 +18,9 @@ export function useProviderOwner(): {
   target: string
 } {
   const { scope } = useProviderScope()
+  const accounts = useHostCapability('providerAccounts')
   const { data } = useSWR<{ usesGlobal: boolean }>(
-    scope === 'project' ? '/api/provider-source' : null,
+    scope === 'project' && accounts ? '/api/provider-source' : null,
     (path: string) => apiGet<{ usesGlobal: boolean }>({ path }),
   )
   const shared = scope === 'global' || data?.usesGlobal === true

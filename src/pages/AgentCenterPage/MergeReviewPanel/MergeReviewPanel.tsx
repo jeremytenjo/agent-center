@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useHostCapability } from '../../../lib/host/hostCapabilities'
 import useSWR from 'swr'
 import { GitBranchIcon } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
@@ -42,8 +43,9 @@ export function MergeReviewPanel(props: {
 }) {
   const { reviewer } = useReviewerIdentity()
   const path = `/api/features/${encodeURIComponent(props.featureId)}/merge-reviews`
+  const approvals = useHostCapability('featureApprovals')
   const { data, mutate } = useSWR<{ reviews: MergeReviewView[] }>(
-    path,
+    approvals ? path : null,
     (requestPath: string) =>
       apiGet<{ reviews: MergeReviewView[] }>({ path: requestPath }),
     {

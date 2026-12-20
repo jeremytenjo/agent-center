@@ -1,4 +1,6 @@
 import { useAgentSidebarWidth } from '../useAgentSidebarWidth/useAgentSidebarWidth'
+import { useHostCapability } from '../../../lib/host/hostCapabilities'
+import { ProviderSettingsLink } from './ProviderSettingsLink/ProviderSettingsLink'
 import { AgentCenterPage } from '../AgentCenterPage'
 import {
   API_EVENTS_RECONNECTED,
@@ -26,7 +28,6 @@ import {
   MoreHorizontalIcon,
   PlusIcon,
   SearchIcon,
-  SettingsIcon,
   WrenchIcon,
 } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
@@ -90,7 +91,6 @@ import {
   writeAgentDraft,
 } from '../../../lib/agentDrafts'
 import { requestComposerFocus } from '../../../lib/composerFocus/composerFocus'
-import { agentCenterSettingsLink } from '../../../lib/agentFeatureUrl'
 import {
   readAgentChatParam,
   readAgentConversationParam,
@@ -158,7 +158,8 @@ export function AgentSidebar(props: {
     onProject: () => void
   }
 }) {
-  const settingsLink = agentCenterSettingsLink()
+  const canDeleteConversations = useHostCapability('conversations.delete')
+  const canManageFeatureAgents = useHostCapability('featureAgents.manage')
   const { connectedModel } = useConnectedModelLabel()
   const {
     data: agentsData,
@@ -689,12 +690,13 @@ export function AgentSidebar(props: {
     setSelectedConversationId(null)
     writeAgentCenterParams({ featureId: feature.id, agentId: agent.id })
     writeAgentConversationParam({ conversationId: null })
-    void apiPost({
-      path: `/api/features/${encodeURIComponent(feature.id)}/chat-agents/${encodeURIComponent(agent.id)}/active`,
-      body: {},
-    }).catch((failure) =>
-      setActionError(failure instanceof Error ? failure.message : String(failure)),
-    )
+    if (canManageFeatureAgents)
+      void apiPost({
+        path: `/api/features/${encodeURIComponent(feature.id)}/chat-agents/${encodeURIComponent(agent.id)}/active`,
+        body: {},
+      }).catch((failure) =>
+        setActionError(failure instanceof Error ? failure.message : String(failure)),
+      )
     void apiPost({
       path: `/api/features/${encodeURIComponent(feature.id)}/chat-agents/${encodeURIComponent(agent.id)}/inbox`,
       body: { action: 'read' },
@@ -1157,7 +1159,7 @@ export function AgentSidebar(props: {
           setDraftsVersion((version) => version + 1)
         }}
         onDelete={
-          agent.archivedAt
+          agent.archivedAt && canDeleteConversations
             ? () => {
                 setDeleteError(null)
                 setPendingDelete(agent)
@@ -1217,7 +1219,7 @@ export function AgentSidebar(props: {
           setDraftsVersion((version) => version + 1)
         }}
         onDelete={
-          conversation.archivedAt
+          conversation.archivedAt && canDeleteConversations
             ? () => {
                 setDeleteError(null)
                 setPendingDeleteConversation({
@@ -1424,17 +1426,7 @@ export function AgentSidebar(props: {
         ) : (
           <div className='flex min-w-0 items-center gap-1'>
             <h2 className='font-medium'>Agents</h2>
-            <Button asChild variant='ghost' size='icon-sm'>
-              <a
-                href={settingsLink.href}
-                target={settingsLink.target}
-                rel={settingsLink.target ? 'noreferrer' : undefined}
-                aria-label='AI provider settings'
-                title='AI provider settings'
-              >
-                <SettingsIcon />
-              </a>
-            </Button>
+            <ProviderSettingsLink />
           </div>
         )}
         <div className='flex shrink-0 items-center gap-1'>

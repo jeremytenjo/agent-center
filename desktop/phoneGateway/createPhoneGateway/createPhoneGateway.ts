@@ -12,6 +12,7 @@ import {
   isPersonalPhoneApiRequestAllowed,
   isPhoneApiRequestAllowed,
   phoneCapabilities,
+  phonePageUrl,
   phonePushSubscriptionSchema,
   pushRoute,
 } from '../../../src/modules/phoneAccess/core'
@@ -27,6 +28,9 @@ import type {
 import { servePhoneStatic } from '../servePhoneStatic/servePhoneStatic'
 
 export const PHONE_COOKIE = 'ac_phone'
+
+/** A project's or the Personal Assistant's API behind the gateway. */
+const scopedApiPath = /^\/(p\/[^/]+|personal)\/api(\/|$)/
 
 /** How long a foreground presence heartbeat keeps pushes quiet for that phone. */
 export const PHONE_PRESENCE_TTL_MS = 25_000
@@ -170,7 +174,7 @@ export function createPhoneGateway(props: {
         ? pushRoute({
             email: { accountId: item.emailAccountId, threadId: item.emailThreadId },
           })
-        : { url: '/#/email', tag: `email:${item.id}` }
+        : { url: phonePageUrl({ kind: 'email' }), tag: `email:${item.id}` }
       : isPersonal
         ? pushRoute({
             personal: true,
@@ -304,14 +308,11 @@ export function createPhoneGateway(props: {
       return sendJson(response, 200, { paired: true })
     }
 
-    if (
-      url.pathname.startsWith('/gateway/') ||
-      url.pathname.startsWith('/p/') ||
-      url.pathname.startsWith('/personal/')
-    ) {
-      if (!device)
-        return sendError(response, 401, 'Pair this phone with Agent Center first.')
-    }
+    // The app's pages (`/`, `/p/<id>/`, `/personal/`) hold no data and are
+    // served before pairing; the gateway endpoints and every API need a paired phone.
+    const isApi = url.pathname.startsWith('/gateway/') || scopedApiPath.test(url.pathname)
+    if (isApi && !device)
+      return sendError(response, 401, 'Pair this phone with Agent Center first.')
 
     if (url.pathname === '/gateway/push' && device) {
       if (method === 'GET')
@@ -449,12 +450,7 @@ export function createPhoneGateway(props: {
       })
     }
 
-    if (
-      url.pathname.startsWith('/gateway/') ||
-      url.pathname.startsWith('/p/') ||
-      url.pathname.startsWith('/personal/')
-    )
-      return sendError(response, 404, 'Not found.')
+    if (isApi) return sendError(response, 404, 'Not found.')
     if (method !== 'GET' && method !== 'HEAD')
       return sendError(response, 405, 'Not allowed.')
     servePhoneStatic({

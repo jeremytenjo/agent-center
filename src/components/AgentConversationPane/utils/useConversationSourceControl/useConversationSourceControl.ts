@@ -2,6 +2,7 @@ import { useState } from 'react'
 import useSWR from 'swr'
 
 import { useSourceControlPanel } from '../../../../hooks/useSourceControlPanel/useSourceControlPanel'
+import { useHostCapability } from '../../../../lib/host/hostCapabilities'
 import { apiGet, apiPost } from '../../../../utils/api'
 
 /**
@@ -12,8 +13,10 @@ export function useConversationSourceControl(props: {
   /** Reports a failed commit and push, and clears it (null) after one succeeds. */
   onError: (message: string | null) => void
 }) {
+  // Git stays on the Mac: behind the phone gateway the conversation has no Source control.
+  const available = useHostCapability('sourceControl.read')
   const status = useSWR<{ changedFiles?: number }>(
-    '/api/source-control/status',
+    available ? '/api/source-control/status' : null,
     (path: string) => apiGet<{ changedFiles?: number }>({ path }),
     { shouldRetryOnError: false },
   )
@@ -44,5 +47,5 @@ export function useConversationSourceControl(props: {
     }
   }
 
-  return { status, panel, busy, generatePush }
+  return { available, status, panel, busy, generatePush }
 }

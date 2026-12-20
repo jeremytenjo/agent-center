@@ -102,7 +102,7 @@ test('phoneProjectUrl matches the server phoneProjectId for deep-linking into a 
     directory,
   })
   assert.equal(projectId, expectedId)
-  assert.equal(url, `https://mac.tailnet.ts.net:8443/#/p/${expectedId}`)
+  assert.equal(url, `https://mac.tailnet.ts.net:8443/p/${expectedId}/#/`)
 })
 
 test('command palette mirrors every title bar menu option from the shared catalog', () => {

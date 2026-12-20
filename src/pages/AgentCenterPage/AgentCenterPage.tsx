@@ -1,4 +1,6 @@
 import { featureChatAttachmentUrl } from '../../lib/featureChatAttachments/featureChatAttachments'
+import { useHostCapability } from '../../lib/host/hostCapabilities'
+import { useFeatureRuns } from './useFeatureRuns/useFeatureRuns'
 import { featureConversationItems } from '../../lib/featureConversationItems/featureConversationItems'
 import { useConversationQueue } from '../../hooks/useConversationQueue/useConversationQueue'
 import { conversationItemText } from '../../components/ConversationMessage/ConversationMessage'
@@ -89,21 +91,9 @@ export function AgentCenterPage(props: {
   initialMessage?: { id: string; text: string; files: File[] } | null
   onInitialMessageSent?: () => void
 }) {
-  const {
-    data: runsData,
-    error: runsRequestError,
-    mutate: mutateRuns,
-  } = useSWR<{ runs: ListedRun[] }>(
-    '/api/agents',
-    (path) => apiGet<{ runs: ListedRun[] }>({ path }),
-    { refreshInterval: 3000, revalidateOnFocus: true },
-  )
-  const runs = runsData?.runs ?? null
-  const error = runsRequestError
-    ? runsRequestError instanceof Error
-      ? runsRequestError.message
-      : String(runsRequestError)
-    : null
+  const { runs, error, mutateRuns } = useFeatureRuns()
+  // Git status stays on the Mac behind the phone gateway.
+  const sourceControl = useHostCapability('sourceControl.read')
   const [selected, setSelected] = useState<ListedRun | null>(() =>
     props.selectedFeature
       ? {
@@ -197,7 +187,7 @@ export function AgentCenterPage(props: {
     isRepo: boolean
     changedFiles: number
   }>(
-    selected ? `${sourceControlBasePath}/status` : null,
+    selected && sourceControl ? `${sourceControlBasePath}/status` : null,
     (path: string) => apiGet<{ isRepo: boolean; changedFiles: number }>({ path }),
     {
       refreshInterval: 5000,

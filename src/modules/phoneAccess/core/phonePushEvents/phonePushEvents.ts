@@ -1,3 +1,5 @@
+import { phonePageUrl } from '../phoneUrls/phoneUrls'
+
 export type PushConversation = {
   id: string
   title: string
@@ -126,7 +128,7 @@ export function pushNotificationText(props: {
   }
 }
 
-/** The phone app route a push or inbox notification opens. */
+/** The page a push or inbox notification opens, and the tag that groups it. */
 export function pushRoute(props: {
   projectId?: string
   conversationId?: string
@@ -136,27 +138,33 @@ export function pushRoute(props: {
 }): { url: string; tag: string } {
   if (props.email)
     return {
-      url: `/#/email/${encodeURIComponent(props.email.accountId)}/${encodeURIComponent(props.email.threadId)}`,
+      url: phonePageUrl({ kind: 'email', ...props.email }),
       tag: `email:${props.email.accountId}:${props.email.threadId}`,
     }
   if (props.personal)
     return {
-      url: props.conversationId ? `/#/personal/c/${props.conversationId}` : '/#/personal',
+      url: phonePageUrl({
+        kind: 'personal',
+        ...(props.conversationId ? { conversationId: props.conversationId } : {}),
+      }),
       tag: `personal:${props.conversationId ?? ''}`,
     }
   const projectId = props.projectId ?? ''
   if (props.feature)
-    return props.feature.agentId
-      ? {
-          url: `/#/p/${projectId}/f/${props.feature.featureId}/a/${props.feature.agentId}`,
-          tag: `${projectId}:${props.feature.featureId}:${props.feature.agentId}`,
-        }
-      : {
-          url: `/#/p/${projectId}/f/${props.feature.featureId}`,
-          tag: `${projectId}:${props.feature.featureId}`,
-        }
+    return {
+      url: phonePageUrl({ kind: 'feature', projectId, ...props.feature }),
+      tag: props.feature.agentId
+        ? `${projectId}:${props.feature.featureId}:${props.feature.agentId}`
+        : `${projectId}:${props.feature.featureId}`,
+    }
   return {
-    url: `/#/p/${projectId}/c/${props.conversationId ?? ''}`,
+    url: props.conversationId
+      ? phonePageUrl({
+          kind: 'conversation',
+          projectId,
+          conversationId: props.conversationId,
+        })
+      : phonePageUrl({ kind: 'project', projectId }),
     tag: `${projectId}:${props.conversationId ?? ''}`,
   }
 }

@@ -27,9 +27,12 @@ import { NEW_FEATURE_EVENT } from './lib/newFeatureEvent'
 import { apiPost } from './utils/api'
 import { emailPageHash } from './pages/EmailPage/emailPageHash/emailPageHash'
 import { desktopBridge } from './lib/host/host'
+import { gatewayRedirect, gatewayScope } from './lib/host/gatewayScope'
+import { useHostCapabilities, useHostCapability } from './lib/host/hostCapabilities'
 import { usePhoneLayout } from './lib/host/usePhoneLayout'
 import { phoneProjectSection } from './components/PhoneLayout/PhoneProjectShell'
 import { HqPanel } from './modules/hq/ui'
+import { PhoneDeviceSettings } from './modules/phoneAccess/ui'
 
 const ProjectsPage = lazy(() =>
   import('./pages/ProjectsPage/ProjectsPage').then((module) => ({
@@ -98,6 +101,29 @@ export function App() {
   const [createFeatureOpen, setCreateFeatureOpen] = useState(false)
   const [commandBarOpen, setCommandBarOpen] = useState(false)
   const mainAppUrl = resolveMainAppUrl({ configured: import.meta.env.VITE_APP_URL }).url
+  const globalRoute =
+    route.name === 'projects' ||
+    route.name === 'email' ||
+    route.name === 'browser' ||
+    route.name === 'personal-assistant' ||
+    route.name === 'app-settings'
+  // Behind the phone gateway each page talks to one server, so a route that
+  // belongs to the other one moves there.
+  const gatewayMove = gatewayRedirect({ global: globalRoute, hash: window.location.hash })
+  useEffect(() => {
+    if (gatewayMove) window.location.replace(gatewayMove)
+  }, [gatewayMove])
+  // Without a feature's plan (behind the phone gateway) a feature opens its
+  // agents in the chat, where its task progress shows.
+  const featureDetail = useHostCapability('features.detail')
+  const capabilitiesKnown = useHostCapabilities() !== undefined
+  const featureFallback =
+    capabilitiesKnown && !featureDetail && route.name === 'feature'
+      ? `#/?agentFeature=${encodeURIComponent(route.featureId)}`
+      : null
+  useEffect(() => {
+    if (featureFallback) window.location.replace(featureFallback)
+  }, [featureFallback])
   useEffect(() => {
     if (route.name !== 'agent-settings') return
     const settingsHash = withAgentCenterParams(`#/agent-center/settings/${route.tab}`)
@@ -211,13 +237,9 @@ export function App() {
     })()
   }
 
-  if (
-    route.name === 'projects' ||
-    route.name === 'email' ||
-    route.name === 'browser' ||
-    route.name === 'personal-assistant' ||
-    route.name === 'app-settings'
-  ) {
+  if (gatewayMove || featureFallback || (route.name === 'feature' && !capabilitiesKnown))
+    return null
+  if (globalRoute) {
     const globalPage = route.name === 'app-settings' ? ('settings' as const) : route.name
     return (
       <GlobalShell
@@ -274,6 +296,8 @@ export function App() {
             conversationId={route.conversationId}
             onNavigate={(to) => navigate({ to })}
           />
+        ) : route.name === 'app-settings' && gatewayScope() ? (
+          <PhoneDeviceSettings />
         ) : route.name === 'app-settings' ? (
           <AppSettingsPage
             tab={route.tab}

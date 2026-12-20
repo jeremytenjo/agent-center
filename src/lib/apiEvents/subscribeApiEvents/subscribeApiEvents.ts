@@ -1,3 +1,4 @@
+import { apiUrl } from '../../../utils/api'
 import type { ApiEvent } from '../matchesApiEvent/matchesApiEvent'
 
 type Listener = (event: ApiEvent) => void
@@ -24,7 +25,7 @@ let shared: Shared | null = null
 export const API_EVENTS_RECONNECTED = 'reconnected'
 
 function open(): Shared {
-  const source = new EventSource('/api/events')
+  const source = new EventSource(apiUrl('/api/events'))
   const next: Shared = {
     source,
     listeners: new Set(),

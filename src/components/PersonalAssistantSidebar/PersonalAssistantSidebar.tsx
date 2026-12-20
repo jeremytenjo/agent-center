@@ -39,6 +39,7 @@ import { formatAgentRelative } from '../../pages/AgentCenterPage/utils/agentCent
 import { PERSONAL_ASSISTANT_TYPE_ID } from '../../schemas/agentType.schema'
 import { useOptimisticSettle } from '../../hooks/useOptimisticSettle/useOptimisticSettle'
 import { apiDelete, apiGet, apiPost } from '../../utils/api'
+import { useHostCapability } from '../../lib/host/hostCapabilities'
 import { applyOptimisticArchivedAt } from '../../utils/optimisticSettle/optimisticSettle'
 
 type SidebarResponse = {
@@ -109,6 +110,7 @@ export function PersonalAssistantSidebar(props: {
   const [showSettled, setShowSettled] = useState(false)
   const [creating, setCreating] = useState(false)
   const [pendingDelete, setPendingDelete] = useState<ListedAgentConversation | null>(null)
+  const canDelete = useHostCapability('conversations.delete')
   const [actionError, setActionError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -235,7 +237,7 @@ export function PersonalAssistantSidebar(props: {
             conversation.archivedAt ? 'unarchive' : 'archive',
           )
         }
-        onDelete={() => setPendingDelete(conversation)}
+        onDelete={canDelete ? () => setPendingDelete(conversation) : undefined}
       />
     )
   }

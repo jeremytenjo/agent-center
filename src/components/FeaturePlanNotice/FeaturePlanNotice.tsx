@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useHostCapability } from '../../lib/host/hostCapabilities'
 
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert'
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
@@ -19,8 +20,10 @@ type ApprovalNotice = {
  */
 export function FeaturePlanNotice(props: { featureId: string }) {
   const [notice, setNotice] = useState<ApprovalNotice | null>(null)
+  const approvals = useHostCapability('featureApprovals')
 
   useEffect(() => {
+    if (!approvals) return
     let active = true
     apiGet<ApprovalNotice>({
       path: `/api/features/${encodeURIComponent(props.featureId)}/approval`,
@@ -34,7 +37,7 @@ export function FeaturePlanNotice(props: { featureId: string }) {
     return () => {
       active = false
     }
-  }, [props.featureId])
+  }, [approvals, props.featureId])
 
   if (!notice) return null
   const needsApproval = !notice.approved || notice.stale

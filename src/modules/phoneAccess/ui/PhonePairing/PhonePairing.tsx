@@ -43,7 +43,6 @@ export function PhonePairing(props: { code: string; onPaired: () => void }) {
     }
     try {
       await pending
-      window.location.hash = '#/'
       onPaired()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason))

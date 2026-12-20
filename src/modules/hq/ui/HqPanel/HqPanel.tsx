@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useHostCapability } from '../../../../lib/host/hostCapabilities'
 import { ChevronLeftIcon } from 'lucide-react'
 
 import {
@@ -70,8 +71,10 @@ export function HqPanel() {
     path: '/api/hq/pages',
     events: HQ_EVENTS,
   })
+  // The PostHog dashboard stays on the Mac, which holds the keys.
+  const analyticsAvailable = useHostCapability('hq.analytics')
   const analytics = useApiResource<HqAnalyticsResponse>({
-    path: '/api/hq/analytics',
+    path: analyticsAvailable ? '/api/hq/analytics' : null,
     events: HQ_EVENTS,
   })
   const [view, setView] = useState<HqView | null>(null)

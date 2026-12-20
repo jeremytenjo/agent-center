@@ -1,0 +1,200 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
+import { render } from 'vitest-browser-react'
+import { page } from 'vitest/browser'
+import { SWRConfig } from 'swr'
+import type { ReactNode } from 'react'
+
+import { PhoneProjectShell } from '../../src/components/PhoneLayout/PhoneProjectShell'
+import { resetHostCapabilities } from '../../src/lib/host/hostCapabilities'
+import { AgentSidebar } from '../../src/pages/AgentCenterPage/AgentSidebar/AgentSidebar'
+import { phoneCapabilities } from '../../src/modules/phoneAccess/core'
+
+/**
+ * A project's conversations on a phone are the desktop rail in the phone
+ * layout. Each scenario runs on a desktop window and on a phone-sized screen.
+ */
+
+beforeEach(() => {
+  sessionStorage.clear()
+  localStorage.clear()
+  window.location.hash = '#/'
+  resetHostCapabilities()
+})
+
+afterEach(async () => {
+  vi.unstubAllGlobals()
+  window.location.hash = ''
+  resetHostCapabilities()
+  await page.viewport(1280, 800)
+})
+
+const conversation = (props: { id: string; title: string; pinnedAt?: string }) => ({
+  id: props.id,
+  typeId: 'task',
+  typeName: 'Task',
+  typeBuiltIn: true,
+  title: props.title,
+  modelId: 'claude-opus-5-5',
+  effort: 'medium',
+  workspaceId: 'main',
+  messageCount: 1,
+  lastActivityAt: '2026-12-20T10:00:00.000Z',
+  createdAt: '2026-12-20T09:00:00.000Z',
+  updatedAt: '2026-12-20T10:00:00.000Z',
+  ...(props.pinnedAt ? { pinnedAt: props.pinnedAt } : {}),
+})
+
+type Call = { method: string; path: string; body: unknown }
+
+function stubApi(props: { gateway?: boolean } = {}) {
+  const calls: Call[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const url = new URL(String(input), 'http://localhost')
+      calls.push({
+        method: init?.method ?? 'GET',
+        path: url.pathname,
+        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+      })
+      if (url.pathname === '/gateway/capabilities')
+        return props.gateway
+          ? Response.json(phoneCapabilities())
+          : new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html' } })
+      if (url.pathname === '/api/agents/sidebar')
+        return Response.json({
+          features: [],
+          agentConversations: {
+            groups: [
+              {
+                typeId: 'task',
+                typeName: 'Task',
+                archived: false,
+                conversations: [
+                  conversation({ id: 'c-1', title: 'Fix the checkout bug' }),
+                  conversation({
+                    id: 'c-2',
+                    title: 'Weekly release notes',
+                    pinnedAt: '2026-12-19T10:00:00.000Z',
+                  }),
+                ],
+              },
+            ],
+          },
+        })
+      if (url.pathname === '/api/agent-conversations/c-1')
+        return Response.json({
+          conversation: {
+            ...conversation({ id: 'c-1', title: 'Fix the checkout bug' }),
+            messages: [
+              {
+                id: 'm-1',
+                role: 'agent',
+                text: 'The checkout total is fixed.',
+                createdAt: '2026-12-20T10:00:00.000Z',
+              },
+            ],
+          },
+        })
+      if (url.pathname === '/api/agent-models') return Response.json({ models: [] })
+      if (url.pathname === '/api/project/config')
+        return Response.json({
+          source: 'config',
+          diagnostics: [],
+          config: { preview: {} },
+        })
+      if (url.pathname === '/api/project/git-checkout')
+        return Response.json({ isRepo: true })
+      if (url.pathname === '/api/agent-types') return Response.json({ types: [] })
+      return Response.json({})
+    }),
+  )
+  return { calls }
+}
+
+const tree = (node: ReactNode) => (
+  <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>{node}</SWRConfig>
+)
+
+const shells = [
+  {
+    name: 'desktop',
+    render: async () => {
+      await page.viewport(1280, 800)
+      return render(tree(<AgentSidebar />))
+    },
+  },
+  {
+    name: 'phone',
+    render: async () => {
+      await page.viewport(390, 844)
+      return render(
+        tree(
+          <PhoneProjectShell section='chat' rail={<AgentSidebar docked />}>
+            <p>Project page</p>
+          </PhoneProjectShell>,
+        ),
+      )
+    },
+  },
+]
+
+describe.each(shells)('$name conversations', (shell) => {
+  test('pinned conversations sit in their own section above the rest', async () => {
+    stubApi()
+    const screen = await shell.render()
+    await expect.element(screen.getByText('Weekly release notes')).toBeVisible()
+    await expect.element(screen.getByText('Pinned', { exact: true })).toBeVisible()
+    const titles = screen
+      .getByText(/Fix the checkout bug|Weekly release notes/)
+      .elements()
+      .map((element) => element.textContent)
+    expect(titles[0]).toBe('Weekly release notes')
+  })
+
+  test('opening a conversation shows it with its reply box', async () => {
+    stubApi()
+    const screen = await shell.render()
+    await screen.getByText('Fix the checkout bug').click()
+    await expect.poll(() => window.location.hash).toContain('conversation=c-1')
+    await expect.element(screen.getByText('The checkout total is fixed.')).toBeVisible()
+    await expect.element(screen.getByRole('textbox').first()).toBeVisible()
+    if (shell.name === 'phone')
+      expect(
+        screen.getByRole('navigation', { name: 'Main navigation' }).query(),
+      ).toBeNull()
+  })
+
+  test('pinning from a row pins the conversation', async () => {
+    const api = stubApi()
+    const screen = await shell.render()
+    await expect.element(screen.getByText('Fix the checkout bug')).toBeVisible()
+    await screen.getByRole('button', { name: 'Pin conversation' }).first().click()
+    await vi.waitFor(() =>
+      expect(
+        api.calls.find(
+          (call) =>
+            call.method === 'POST' && call.path === '/api/agent-conversations/c-1/inbox',
+        )?.body,
+      ).toMatchObject({ action: 'pin' }),
+    )
+  })
+})
+
+test('behind the phone gateway the rail offers only what the gateway forwards', async () => {
+  stubApi({ gateway: true })
+  await page.viewport(390, 844)
+  const screen = await render(
+    tree(
+      <PhoneProjectShell section='chat' rail={<AgentSidebar docked />}>
+        <p>Project page</p>
+      </PhoneProjectShell>,
+    ),
+  )
+  await expect.element(screen.getByText('Fix the checkout bug')).toBeVisible()
+  await expect.element(screen.getByRole('button', { name: 'New Agent' })).toBeVisible()
+  // Provider accounts are configuration, which stays on the Mac.
+  await expect
+    .element(screen.getByRole('link', { name: 'AI provider settings' }))
+    .not.toBeInTheDocument()
+})

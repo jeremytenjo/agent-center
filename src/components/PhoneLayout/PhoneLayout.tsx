@@ -2,6 +2,8 @@ import { useEffect, type ReactNode } from 'react'
 import { FolderGit2Icon, MailIcon, SettingsIcon, SparklesIcon } from 'lucide-react'
 
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs'
+import { globalPageHref } from '../../lib/host/gatewayScope'
+import { useVisualViewport } from '../../lib/host/useVisualViewport'
 import { cn } from '../../lib/utils'
 
 export type PhoneMainTab = 'projects' | 'personal' | 'email' | 'settings'
@@ -33,10 +35,15 @@ export function PhoneLayout(props: {
     document.documentElement.classList.add('phone-layout')
     return () => document.documentElement.classList.remove('phone-layout')
   }, [])
+  // Keeps the composer above the on-screen keyboard, which iOS lays over the page.
+  const viewport = useVisualViewport()
   return (
-    <div className='flex h-dvh min-h-0 flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top,0px)] pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)] text-foreground'>
+    <div
+      style={viewport.style}
+      className='flex h-dvh min-h-0 flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top,0px)] pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)] text-foreground'
+    >
       <div className='flex min-h-0 flex-1 flex-col'>{props.children}</div>
-      {props.hideNavigation ? null : (
+      {props.hideNavigation || viewport.keyboardOpen ? null : (
         <nav
           aria-label='Main navigation'
           className='shrink-0 border-t border-border bg-background px-2 pt-1 pb-[max(env(safe-area-inset-bottom,0px),0.25rem)]'
@@ -47,7 +54,7 @@ export function PhoneLayout(props: {
               return (
                 <li key={item.tab} className='flex flex-1'>
                   <a
-                    href={item.href}
+                    href={globalPageHref(item.href)}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
                       'flex h-12 flex-1 touch-manipulation flex-col items-center justify-center gap-1 rounded-lg text-[11px] leading-none font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none [&_svg]:size-5',

@@ -1,4 +1,5 @@
 import useSWR, { mutate } from 'swr'
+import { useHostCapability } from './host/hostCapabilities'
 
 import { apiGet, apiPost } from '../utils/api'
 import {
@@ -44,8 +45,10 @@ const refreshWorkspaces = (): Promise<unknown> => mutate(workspacesPath)
  * server is booting, so the interval stops as soon as every one has settled.
  */
 export function useWorkspaces() {
+  // Workspaces are Git worktrees, which stay on the Mac.
+  const available = useHostCapability('sourceControl.read')
   return useSWR<WorkspacesResponse>(
-    workspacesPath,
+    available ? workspacesPath : null,
     // A server without workspaces may answer without the list; treat it as empty.
     async (path: string) => {
       const response = await apiGet<Partial<WorkspacesResponse>>({ path })

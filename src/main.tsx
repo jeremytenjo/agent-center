@@ -1,5 +1,6 @@
 import { StrictMode, Suspense, useEffect, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
+import { SWRConfig } from 'swr'
 
 import './styles.css'
 import { AppErrorBoundary } from './components/AppErrorBoundary/AppErrorBoundary'
@@ -7,7 +8,10 @@ import { Skeleton } from './components/ui/skeleton'
 import { setProjectStartup } from './lib/projectStartup/projectStartup'
 import { setProjectStorageScope } from './lib/projectStorage/projectStorage'
 import { restoreLastAgentChat } from './lib/agentFeatureUrl'
-import { desktopBridge } from './lib/host/host'
+import { persistedSwrConfig } from './lib/apiCache/persistedSwrCache'
+import { desktopBridge, hostKind } from './lib/host/host'
+import { isPhoneLayout } from './lib/host/usePhoneLayout'
+import { apiUrl } from './utils/api'
 
 function ProjectShellPainted() {
   useEffect(() => {
@@ -28,13 +32,28 @@ async function start(): Promise<void> {
   const root = document.getElementById('root')
   if (!root) throw new Error('Root element not found.')
 
+  // Behind the phone gateway the page path names the server to talk to.
+  const phone =
+    hostKind() === 'web' ? await import('./modules/phoneAccess/ui') : undefined
+  const gateway = phone ? await phone.startPhoneGateway() : { kind: 'none' as const }
+  if (gateway.kind === 'redirect') return
+  if (gateway.kind === 'screen') {
+    createRoot(root).render(<StrictMode>{gateway.screen}</StrictMode>)
+    return
+  }
+  const gatewayStorage =
+    gateway.kind === 'app' && phone ? phone.gatewayStorageScope(gateway.scope) : null
+
   const bootstrap = desktopBridge()
     ?.projectBootstrap?.()
     .catch(() => null)
   const scope = Promise.resolve(bootstrap).then(async (startup) => {
     setProjectStartup({ startup: startup ?? null })
     if (startup) return startup.storageScope
-    return fetch('/api/project/storage-scope', { signal: AbortSignal.timeout(3000) })
+    if (gatewayStorage) return gatewayStorage
+    return fetch(apiUrl('/api/project/storage-scope'), {
+      signal: AbortSignal.timeout(3000),
+    })
       .then(async (response) => {
         if (!response.ok) throw new Error('Project scope unavailable')
         return ((await response.json()) as { scope: string }).scope
@@ -58,7 +77,9 @@ async function start(): Promise<void> {
   const DatabaseUpdateNotice = databaseNotice?.DatabaseUpdateNotice
   const HostUpdateLogSidebar = updateLog?.HostUpdateLogSidebar
   setProjectStorageScope({ scope: storageScope })
-  restoreLastAgentChat()
+  // A phone opens on the list; the chat it last showed is one tap away.
+  if (!isPhoneLayout()) restoreLastAgentChat()
+  const swrConfig = gatewayStorage ? persistedSwrConfig({ scope: gatewayStorage }) : null
 
   const fallback = (
     <div
@@ -92,7 +113,9 @@ async function start(): Promise<void> {
   )
   const renderer = createRoot(root)
   const render = (props: { App?: ComponentType }) => {
-    const content = props.App ? <props.App /> : null
+    const app = props.App ? <props.App /> : null
+    const content =
+      swrConfig && app ? <SWRConfig value={swrConfig}>{app}</SWRConfig> : app
     renderer.render(
       <StrictMode>
         {DesktopTitleBar ? (

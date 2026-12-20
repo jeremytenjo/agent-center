@@ -1,17 +1,17 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
-import { userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { SWRConfig } from 'swr'
 import type { ReactNode } from 'react'
 
+import { PhoneGlobalShell } from '../../src/components/PhoneLayout/PhoneGlobalShell'
 import { EmailClient } from '../../src/modules/email/ui'
-import { PhoneEmail } from '../../src/modules/phoneAccess/ui/PhoneEmail/PhoneEmail'
-import { PhoneEmailThread } from '../../src/modules/phoneAccess/ui/PhoneEmailThread/PhoneEmailThread'
+import { EmailPage } from '../../src/pages/EmailPage/EmailPage'
 
 /**
- * The phone app and the desktop client run the same email hooks and
- * components. Each scenario here runs against both shells, so a feature one
- * has and the other lacks fails here.
+ * Phones run the same app as the desktop: the Email page inside the phone
+ * layout. Each scenario here runs on a desktop window and on a phone-sized
+ * screen, so a feature that works on one and not the other fails here.
  */
 
 beforeEach(() => {
@@ -19,9 +19,10 @@ beforeEach(() => {
   localStorage.clear()
 })
 
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllGlobals()
   window.location.hash = ''
+  await page.viewport(1280, 800)
 })
 
 const summary = {
@@ -122,6 +123,17 @@ type Shell = {
 
 const openConversation = vi.fn()
 
+/** What the app renders for `#/email` on a phone. */
+const phoneEmail = () => (
+  <PhoneGlobalShell page='email'>
+    <EmailPage
+      onNavigate={(to) => {
+        window.location.hash = to
+      }}
+    />
+  </PhoneGlobalShell>
+)
+
 const shells: Shell[] = [
   {
     name: 'desktop',
@@ -146,11 +158,16 @@ const shells: Shell[] = [
   },
   {
     name: 'phone',
-    renderInbox: () => render(tree('phone-inbox', <PhoneEmail />)),
-    openThread: () =>
-      render(
-        tree('phone-thread', <PhoneEmailThread accountId='work' threadId='thread-1' />),
-      ),
+    renderInbox: async () => {
+      await page.viewport(390, 844)
+      return render(tree('phone', phoneEmail()))
+    },
+    openThread: async () => {
+      await page.viewport(390, 844)
+      const screen = await render(tree('phone', phoneEmail()))
+      await screen.getByText('Lease renewal 2027').click()
+      return screen
+    },
     threadAction: async (screen, label) => {
       const region = screen.getByRole('region', { name: 'Email thread' })
       const button = region.getByRole('button', { name: label, exact: true })
@@ -158,17 +175,12 @@ const shells: Shell[] = [
         await button.click()
         return
       }
-      await region.getByRole('button', { name: 'More email actions' }).click()
+      await region.getByRole('button', { name: /more/i }).first().click()
       await screen.getByRole('menuitem', { name: label }).click()
     },
-    afterLeavingThread: async (screen) => {
-      await expect.poll(() => window.location.hash).toBe('#/email')
-      await screen.rerender(tree('phone-inbox', <PhoneEmail />))
-    },
-    openSearch: async (screen) => {
-      await screen.getByRole('button', { name: 'Search email' }).click()
-    },
-    searchbox: (screen) => screen.getByRole('searchbox'),
+    afterLeavingThread: async () => undefined,
+    openSearch: async () => undefined,
+    searchbox: (screen) => screen.getByRole('searchbox', { name: 'Search mail' }),
   },
 ]
 
@@ -233,7 +245,7 @@ describe.each(shells)('$name email', (shell) => {
     else
       await expect
         .poll(() => window.location.hash)
-        .toBe('#/email/work/thread-1/agent/email-conversation')
+        .toBe('#/email/work?thread=thread-1&conversation=email-conversation')
   })
 
   test('archiving a thread offers Undo, which brings it back', async () => {

@@ -17,11 +17,11 @@ const types: Record<string, string> = {
   '.map': 'application/json',
 }
 
-/** The page shell for `/` and any path that is not a built file; routes live in the hash. */
-const PAGE = 'phone.html'
+/** The page for `/`, `/p/<id>/`, `/personal/` and any path that is not a built file. */
+const PAGE = 'index.html'
 
 /**
- * Serves the built phone app from `desktop/.build/phone`. It holds no project
+ * Serves the app's phone build from `desktop/.build/phone`. It holds no project
  * data, so it is served before pairing: the pairing page is part of it.
  */
 export function servePhoneStatic(props: {

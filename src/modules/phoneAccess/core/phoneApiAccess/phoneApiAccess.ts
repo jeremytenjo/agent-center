@@ -18,6 +18,9 @@ const allowed: { method: string; path: RegExp }[] = [
   { method: 'GET', path: /^\/api\/events$/ },
   { method: 'GET', path: /^\/api\/agent-types$/ },
   { method: 'GET', path: /^\/api\/agent-models$/ },
+  // The conversation list: feature rows and agent conversations together (D-06),
+  // the same data as the feature and conversation reads above.
+  { method: 'GET', path: /^\/api\/agents\/sidebar$/ },
   { method: 'GET', path: /^\/api\/agent-conversations$/ },
   { method: 'POST', path: /^\/api\/agent-conversations$/ },
   { method: 'GET', path: new RegExp(`^${conversation}$`) },

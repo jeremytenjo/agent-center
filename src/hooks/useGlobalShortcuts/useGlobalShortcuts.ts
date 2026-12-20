@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import useSWR from 'swr'
+import { useHostCapability } from '../../lib/host/hostCapabilities'
 
 import {
   KEYBOARD_SHORTCUT_ACTIONS,
@@ -25,8 +26,10 @@ export type GlobalShortcutHandlers = Partial<Record<KeyboardShortcutActionId, ()
 export function useGlobalShortcuts(props: GlobalShortcutHandlers): void {
   const handlers = useRef(props)
   handlers.current = props
+  // Shortcuts are project configuration, which only the Mac reads.
+  const shortcuts = useHostCapability('projectConfig.read')
   const { data } = useSWR<KeyboardShortcutsResponse>(
-    KEYBOARD_SHORTCUTS_PATH,
+    shortcuts ? KEYBOARD_SHORTCUTS_PATH : null,
     (path: string) => apiGet({ path, schema: keyboardShortcutsResponseSchema }),
   )
   useEffect(() => {

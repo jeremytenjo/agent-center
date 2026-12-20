@@ -2,6 +2,7 @@ import { PERSONAL_NOTIFICATION_SOURCE } from '../../../src/core/agents/notificat
 import { EMAIL_NOTIFICATION_SOURCE } from '../../../src/modules/email/core'
 import {
   detectPushEvents,
+  phonePageUrl,
   pushNotificationText,
   pushRoute,
   type PhonePushPayload,
@@ -195,7 +196,7 @@ export function createPhonePushWatcher(props: {
                     threadId: item.emailThreadId,
                   },
                 })
-              : { url: '/#/email', tag: `email:${item.title}` }
+              : { url: phonePageUrl({ kind: 'email' }), tag: `email:${item.title}` }
             : item.isPersonal || item.projectPath === PERSONAL_NOTIFICATION_SOURCE
               ? pushRoute({
                   personal: true,

@@ -273,7 +273,7 @@ test('the watcher reads nothing without subscribers, and pushes after its baseli
   assert.deepEqual(sent[0], {
     title: 'Fix the build · Repo',
     body: 'All tests pass.',
-    url: `/#/p/${projectId}/c/c-1`,
+    url: `/p/${projectId}/#/?conversation=c-1`,
     tag: `${projectId}:c-1`,
   })
   assert.deepEqual(forgotten, ['stale'])
@@ -351,12 +351,15 @@ test('a feature agent asking for the person notifies and opens its chat', () => 
       projectId: 'p1',
       feature: { featureId: 'checkout-flow', agentId: 'agent-1a2b' },
     }),
-    { url: '/#/p/p1/f/checkout-flow/a/agent-1a2b', tag: 'p1:checkout-flow:agent-1a2b' },
+    {
+      url: '/p/p1/#/?agentFeature=checkout-flow&agent=agent-1a2b',
+      tag: 'p1:checkout-flow:agent-1a2b',
+    },
   )
   assert.deepEqual(
     pushRoute({ projectId: 'p1', feature: { featureId: 'checkout-flow' } }),
     {
-      url: '/#/p/p1/f/checkout-flow',
+      url: '/p/p1/#/?agentFeature=checkout-flow',
       tag: 'p1:checkout-flow',
     },
   )
@@ -428,13 +431,13 @@ test('desktop feature notifications reach the phone with a link to the feature',
     {
       title: 'Builder finished · Repo',
       body: 'All tasks verified.',
-      url: `/#/p/${projectId}/f/checkout-flow/a/agent-1`,
+      url: `/p/${projectId}/#/?agentFeature=checkout-flow&agent=agent-1`,
       tag: `${projectId}:checkout-flow:agent-1`,
     },
     {
       title: 'Ready to merge · Repo',
       body: 'All tasks verified.',
-      url: `/#/p/${projectId}/f/checkout-flow`,
+      url: `/p/${projectId}/#/?agentFeature=checkout-flow`,
       tag: `${projectId}:checkout-flow`,
     },
   ])
@@ -668,7 +671,7 @@ test('email notifications route to email thread and conversation-activity is not
     {
       title: 'Design review · me@example.com',
       body: 'Alice — Looks good',
-      url: '/#/email/acct-1/thr-99',
+      url: '/personal/#/email/acct-1?thread=thr-99',
       tag: 'email:acct-1:thr-99',
     },
   ])
@@ -757,8 +760,8 @@ test('gateway serves the unified host notification inbox and syncs read and arch
     assert.deepEqual(
       payload.notifications.map((n) => [n.id, n.sourceId, n.url]),
       [
-        ['n-conv', projectId, `/#/p/${projectId}/c/c-7`],
-        ['email:acct-1:thr-2', 'email', '/#/email/acct-1/thr-2'],
+        ['n-conv', projectId, `/p/${projectId}/#/?conversation=c-7`],
+        ['email:acct-1:thr-2', 'email', '/personal/#/email/acct-1?thread=thr-2'],
       ],
     )
     const readRes = await fetch(`${base}/gateway/notifications/read`, {

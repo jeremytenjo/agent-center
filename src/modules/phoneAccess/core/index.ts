@@ -34,3 +34,4 @@ export {
   type PushFeatureTarget,
   type PushProjectState,
 } from './phonePushEvents/phonePushEvents'
+export { legacyPhonePageUrl, phonePageUrl, type PhoneTarget } from './phoneUrls/phoneUrls'

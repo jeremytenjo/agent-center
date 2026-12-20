@@ -195,7 +195,8 @@ async function npmCi(props: { path: string; log?: UpdateLogger }): Promise<void>
 
 export const projectWheelEntry = 'src/modules/projectWheel/ui/projectWheel.html'
 
-export const phoneAppEntry = 'src/modules/phoneAccess/ui/phone.html'
+/** Present in every checkout that has a phone build (`--mode phone`). */
+export const phoneAppEntry = 'src/modules/phoneAccess/ui/public/manifest.webmanifest'
 
 export async function buildDesktopRenderer(props: {
   path: string

@@ -11,7 +11,9 @@ import { createPhoneGateway } from '../desktop/phoneGateway/createPhoneGateway/c
 import {
   isPersonalPhoneApiRequestAllowed,
   isPhoneApiRequestAllowed,
+  legacyPhonePageUrl,
   phoneCapabilities,
+  phonePageUrl,
 } from '../src/modules/phoneAccess/core'
 import {
   createPhoneDevices,
@@ -19,7 +21,7 @@ import {
   PAIRING_LIFETIME_MS,
   phoneProjectId,
 } from '../src/modules/phoneAccess/server'
-import { parsePhoneRoute } from '../src/modules/phoneAccess/ui/phoneRoute/phoneRoute'
+import { gatewayApiBase, gatewayScope } from '../src/lib/host/gatewayScope'
 
 const temporary = (): string => mkdtempSync(join(tmpdir(), 'ac-phone-'))
 
@@ -157,83 +159,81 @@ test('a pairing code works once, expires, and is replaced by the next one', () =
   assert.equal(pairing.redeem({ code: 42 }).redeemed, false)
 })
 
-test('phone routes parse from the hash', () => {
-  assert.deepEqual(parsePhoneRoute('#/').route, { name: 'projects' })
-  assert.deepEqual(parsePhoneRoute('#/email').route, { name: 'email' })
-  assert.deepEqual(parsePhoneRoute('#/email/compose').route, { name: 'emailCompose' })
-  assert.deepEqual(parsePhoneRoute('#/email/compose/gmail-work').route, {
-    name: 'emailCompose',
-    accountId: 'gmail-work',
-  })
-  assert.deepEqual(parsePhoneRoute('#/email/gmail-work/thread_123').route, {
-    name: 'emailThread',
-    accountId: 'gmail-work',
-    threadId: 'thread_123',
-  })
-  assert.deepEqual(
-    parsePhoneRoute('#/email/gmail-work/thread_123/agent/email-0123456789abcdef').route,
-    {
-      name: 'emailAgent',
-      accountId: 'gmail-work',
-      threadId: 'thread_123',
-      conversationId: 'email-0123456789abcdef',
-    },
+test('phone pages are the app under a project or the personal scope', () => {
+  assert.equal(phonePageUrl({ kind: 'projects' }), '/personal/#/projects')
+  assert.equal(phonePageUrl({ kind: 'settings' }), '/personal/#/settings')
+  assert.equal(phonePageUrl({ kind: 'personal' }), '/personal/#/personal-assistant')
+  assert.equal(
+    phonePageUrl({ kind: 'personal', conversationId: 'c-1' }),
+    '/personal/#/personal-assistant?conversation=c-1',
   )
-  assert.deepEqual(parsePhoneRoute('#/settings').route, { name: 'settings' })
-  assert.deepEqual(parsePhoneRoute('#/pair/abc_DEF-1').route, {
-    name: 'pair',
-    code: 'abc_DEF-1',
-  })
-  assert.deepEqual(parsePhoneRoute('#/p/0123456789abcdef').route, {
-    name: 'project',
-    projectId: '0123456789abcdef',
-    tab: 'conversations',
-  })
-  assert.deepEqual(parsePhoneRoute('#/p/0123456789abcdef/features').route, {
-    name: 'project',
-    projectId: '0123456789abcdef',
-    tab: 'features',
-  })
-  assert.deepEqual(parsePhoneRoute('#/p/0123456789abcdef/f/checkout-flow').route, {
-    name: 'feature',
-    projectId: '0123456789abcdef',
-    featureId: 'checkout-flow',
-  })
-  assert.deepEqual(
-    parsePhoneRoute('#/p/0123456789abcdef/f/checkout-flow/a/agent-1a2b').route,
-    {
-      name: 'featureAgent',
-      projectId: '0123456789abcdef',
-      featureId: 'checkout-flow',
-      agentId: 'agent-1a2b',
-    },
+  assert.equal(phonePageUrl({ kind: 'email' }), '/personal/#/email')
+  assert.equal(
+    phonePageUrl({ kind: 'email', accountId: 'work', threadId: 't-1' }),
+    '/personal/#/email/work?thread=t-1',
   )
-  assert.deepEqual(parsePhoneRoute('#/p/0123456789abcdef/f/Bad_Id').route, {
-    name: 'project',
+  const projectId = '0123456789abcdef'
+  assert.equal(phonePageUrl({ kind: 'project', projectId }), `/p/${projectId}/#/`)
+  assert.equal(
+    phonePageUrl({ kind: 'project', projectId, section: 'hq' }),
+    `/p/${projectId}/#/hq`,
+  )
+  assert.equal(
+    phonePageUrl({ kind: 'conversation', projectId, conversationId: 'c-1' }),
+    `/p/${projectId}/#/?conversation=c-1`,
+  )
+  assert.equal(
+    phonePageUrl({
+      kind: 'feature',
+      projectId,
+      featureId: 'checkout',
+      agentId: 'agent-1',
+    }),
+    `/p/${projectId}/#/?agentFeature=checkout&agent=agent-1`,
+  )
+})
+
+test('links from the old phone app open the same place in the app', () => {
+  const projectId = '0123456789abcdef'
+  assert.equal(legacyPhonePageUrl('#/'), '/personal/#/projects')
+  assert.equal(legacyPhonePageUrl('#/settings'), '/personal/#/settings')
+  assert.equal(legacyPhonePageUrl('#/personal'), '/personal/#/personal-assistant')
+  assert.equal(
+    legacyPhonePageUrl('#/personal/c/conv-1'),
+    '/personal/#/personal-assistant?conversation=conv-1',
+  )
+  assert.equal(legacyPhonePageUrl('#/email'), '/personal/#/email')
+  assert.equal(legacyPhonePageUrl('#/email/compose/work'), '/personal/#/email')
+  assert.equal(
+    legacyPhonePageUrl('#/email/gmail-work/thread_123'),
+    '/personal/#/email/gmail-work?thread=thread_123',
+  )
+  assert.equal(legacyPhonePageUrl(`#/p/${projectId}`), `/p/${projectId}/#/`)
+  assert.equal(legacyPhonePageUrl(`#/p/${projectId}/hq/roadmap`), `/p/${projectId}/#/hq`)
+  assert.equal(
+    legacyPhonePageUrl(`#/p/${projectId}/c/conv-1`),
+    `/p/${projectId}/#/?conversation=conv-1`,
+  )
+  assert.equal(
+    legacyPhonePageUrl(`#/p/${projectId}/f/checkout-flow/a/agent-1a2b`),
+    `/p/${projectId}/#/?agentFeature=checkout-flow&agent=agent-1a2b`,
+  )
+  assert.equal(legacyPhonePageUrl('#/p/not-a-project'), '/personal/#/projects')
+})
+
+test('the page path names the server behind the gateway', () => {
+  assert.deepEqual(gatewayScope('/p/0123456789abcdef/'), {
+    kind: 'project',
     projectId: '0123456789abcdef',
-    tab: 'conversations',
   })
-  assert.deepEqual(parsePhoneRoute('#/p/0123456789abcdef/c/conv-1').route, {
-    name: 'conversation',
-    projectId: '0123456789abcdef',
-    conversationId: 'conv-1',
-  })
-  assert.deepEqual(parsePhoneRoute('#/p/0123456789abcdef/hq').route, {
-    name: 'project',
-    projectId: '0123456789abcdef',
-    tab: 'hq',
-  })
-  assert.deepEqual(parsePhoneRoute('#/p/0123456789abcdef/hq/roadmap/q1').route, {
-    name: 'hqPage',
-    projectId: '0123456789abcdef',
-    pageId: 'roadmap/q1',
-  })
-  assert.deepEqual(parsePhoneRoute('#/p/0123456789abcdef/hq/../x').route, {
-    name: 'project',
-    projectId: '0123456789abcdef',
-    tab: 'hq',
-  })
-  assert.deepEqual(parsePhoneRoute('#/p/not-a-project').route, { name: 'projects' })
+  assert.deepEqual(gatewayScope('/personal/'), { kind: 'personal' })
+  assert.equal(gatewayScope('/'), null)
+  assert.equal(gatewayScope('/p/not-a-project/'), null)
+  assert.equal(
+    gatewayApiBase({ kind: 'project', projectId: '0123456789abcdef' }),
+    '/p/0123456789abcdef',
+  )
+  assert.equal(gatewayApiBase({ kind: 'personal' }), '/personal')
 })
 
 test('windowless servers start once, stay up while used, and stop when idle', async () => {
@@ -287,8 +287,8 @@ async function startGateway(): Promise<{
   const staticDirectory = join(root, 'phone')
   mkdirSync(join(staticDirectory, 'assets'), { recursive: true })
   writeFileSync(
-    join(staticDirectory, 'phone.html'),
-    '<!doctype html><title>phone</title>',
+    join(staticDirectory, 'index.html'),
+    '<!doctype html><title>Agent Center app</title>',
   )
   writeFileSync(
     join(staticDirectory, 'assets', 'pdf.worker.min-test.mjs'),
@@ -337,7 +337,13 @@ test('the gateway refuses everything but the app shell until the phone pairs', a
   try {
     const page = await fetch(`${gateway.base}/`)
     assert.equal(page.status, 200)
-    assert.match(await page.text(), /phone/)
+    assert.match(await page.text(), /Agent Center app/)
+    // A project's and the personal pages are the same app; the path names the server.
+    for (const path of [`/p/${gateway.projectId}/`, '/personal/', '/personal/x/y']) {
+      const scoped = await fetch(`${gateway.base}${path}`)
+      assert.equal(scoped.status, 200, path)
+      assert.match(await scoped.text(), /Agent Center app/)
+    }
     assert.match(
       page.headers.get('content-security-policy') ?? '',
       /frame-ancestors 'none'/,
@@ -355,6 +361,7 @@ test('the gateway refuses everything but the app shell until the phone pairs', a
     const traversal = await fetch(`${gateway.base}/..%2Fsecret.txt`)
     assert.doesNotMatch(await traversal.text(), /secret/)
     assert.equal((await fetch(`${gateway.base}/gateway/projects`)).status, 401)
+    assert.equal((await fetch(`${gateway.base}/personal/api/jobs`)).status, 401)
     assert.equal(
       (await fetch(`${gateway.base}/p/${gateway.projectId}/api/agent-conversations`))
         .status,

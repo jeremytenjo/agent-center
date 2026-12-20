@@ -755,7 +755,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
             },
           }}
           sourceControl={{
-            visible: true,
+            visible: sourceControl.available,
             busy: sourceControl.busy,
             changedFiles: sourceControl.status.data?.changedFiles,
             onOpen: () => sourceControl.panel.open(),

@@ -8,7 +8,7 @@ import {
   isPhoneApiRequestAllowed,
 } from '../phoneApiAccess/phoneApiAccess'
 
-type Probe = { method: 'GET' | 'POST'; pathname: string }
+type Probe = { method: 'GET' | 'POST' | 'DELETE'; pathname: string }
 
 const conversation = '/api/agent-conversations/probe'
 const feature = '/api/features/probe'
@@ -32,9 +32,15 @@ export const phoneCapabilityProbes: Record<HostCapability, Probe[]> = {
     { method: 'GET', pathname: '/api/agent-types' },
     { method: 'POST', pathname: '/api/agent-conversations' },
   ],
+  'conversations.delete': [{ method: 'DELETE', pathname: conversation }],
   'features.read': [
     { method: 'GET', pathname: '/api/features' },
     { method: 'GET', pathname: `${feature}/tasks` },
+  ],
+  'features.detail': [{ method: 'GET', pathname: feature }],
+  featureRuns: [{ method: 'GET', pathname: '/api/agents' }],
+  'featureAgents.manage': [
+    { method: 'POST', pathname: `${feature}/chat-agents/agent-probe/active` },
   ],
   'featureAgents.reply': [
     { method: 'POST', pathname: `${feature}/chat-agents/agent-probe/messages` },
@@ -45,6 +51,7 @@ export const phoneCapabilityProbes: Record<HostCapability, Probe[]> = {
     { method: 'GET', pathname: '/api/hq/page' },
   ],
   'hq.write': [{ method: 'POST', pathname: '/api/hq/page' }],
+  'hq.analytics': [{ method: 'GET', pathname: '/api/hq/analytics' }],
   'email.read': [
     { method: 'GET', pathname: '/api/email/accounts' },
     { method: 'GET', pathname: '/api/email/threads' },

@@ -30,6 +30,7 @@ import { cn } from '../../lib/utils'
 import { apiGet, apiPost } from '../../utils/api'
 import { formatNotificationBody } from './utils/formatNotificationBody/formatNotificationBody'
 import { desktopBridge } from '../../lib/host/host'
+import { gatewayScope } from '../../lib/host/gatewayScope'
 
 export type NotificationScopeView =
   | { kind: 'global' }
@@ -60,6 +61,8 @@ export type NotificationItem = {
   /** Set by the desktop host, whose inbox spans every registered project and email account. */
   projectName?: string
   projectPath?: string
+  /** Behind the phone gateway, the page the notification opens. */
+  url?: string
 }
 
 type NotificationListResponse = {
@@ -154,6 +157,83 @@ const desktopSource = (): NotificationSource | null => {
   }
 }
 
+type GatewayNotification = {
+  id: string
+  sourceId: string
+  kind: NotificationItem['kind']
+  title: string
+  body?: string
+  projectName: string
+  url: string
+  createdAt: string
+  readAt?: string
+  archivedAt?: string
+}
+
+const gatewayPost = async (path: string, body: unknown): Promise<void> => {
+  const response = await fetch(path, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
+}
+
+const gatewayItems = (items?: NotificationItem[]) =>
+  items
+    ? {
+        items: items.flatMap((item) =>
+          item.projectPath ? [{ sourceId: item.projectPath, id: item.id }] : [],
+        ),
+      }
+    : {}
+
+/**
+ * Behind the phone gateway the bell reads the desktop host's inbox, which spans
+ * every project and email account, through the gateway; each item names the
+ * page it opens. The gateway never shows a project's folder.
+ */
+const gatewaySource = (): NotificationSource => ({
+  key: 'gateway:notifications',
+  syncInBackground: false,
+  list: async ({ includeArchived, refresh }) => {
+    const query = new URLSearchParams()
+    if (includeArchived) query.set('includeArchived', '1')
+    if (refresh) query.set('refresh', '1')
+    const response = await fetch(`/gateway/notifications?${query.toString()}`, {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    })
+    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
+    const body = (await response.json()) as {
+      notifications: GatewayNotification[]
+      unreadCount: number
+    }
+    return {
+      unreadCount: body.unreadCount,
+      notifications: body.notifications.map((item) => ({
+        id: item.id,
+        kind: item.kind,
+        featureId: '',
+        title: item.title,
+        ...(item.body ? { body: item.body } : {}),
+        dedupeKey: `${item.sourceId}:${item.id}`,
+        createdAt: item.createdAt,
+        ...(item.readAt ? { readAt: item.readAt } : {}),
+        ...(item.archivedAt ? { archivedAt: item.archivedAt } : {}),
+        projectName: item.projectName,
+        projectPath: item.sourceId,
+        url: item.url,
+      })),
+    }
+  },
+  archive: ({ archived, items }) =>
+    gatewayPost('/gateway/notifications/archive', { archived, ...gatewayItems(items) }),
+  markRead: ({ items }) =>
+    gatewayPost('/gateway/notifications/read', gatewayItems(items)),
+})
+
 const notificationsPath = (props: {
   scope: NotificationScopeView
   includeArchived: boolean
@@ -213,7 +293,9 @@ export function NotificationPopover(props: {
   )
   const source = useMemo(
     () =>
-      (props.source === 'desktop' ? desktopSource() : null) ?? projectSource({ scope }),
+      (props.source === 'desktop' ? desktopSource() : null) ??
+      (gatewayScope() ? gatewaySource() : null) ??
+      projectSource({ scope }),
     [props.source, scope],
   )
   const { data, error, mutate } = useSWR<NotificationListResponse>(
@@ -469,7 +551,8 @@ export function NotificationPopover(props: {
                     onClick={() => {
                       if (!notification.readAt && !notification.archivedAt)
                         void markRead([notification])
-                      props.onOpen(notification)
+                      if (notification.url) window.location.assign(notification.url)
+                      else props.onOpen(notification)
                       setOpen(false)
                     }}
                   >

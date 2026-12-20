@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from 'react'
 import useSWR from 'swr'
+import { useHostCapability } from '../../lib/host/hostCapabilities'
 import {
   ArrowRightLeftIcon,
   BotIcon,
@@ -165,8 +166,10 @@ export function CommandBar(props: {
   onProjectHome: () => void
   onRefresh: () => void
 }) {
+  // Shortcuts are project configuration, which only the Mac reads.
+  const shortcuts = useHostCapability('projectConfig.read')
   const { data } = useSWR<KeyboardShortcutsResponse>(
-    KEYBOARD_SHORTCUTS_PATH,
+    shortcuts ? KEYBOARD_SHORTCUTS_PATH : null,
     (path: string) => apiGet({ path, schema: keyboardShortcutsResponseSchema }),
   )
   const { data: agentTypesData, mutate: mutateAgentTypes } = useSWR<AgentTypesResponse>(

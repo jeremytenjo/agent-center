@@ -12,8 +12,7 @@ import {
   DialogTitle,
 } from '../../../../components/ui/dialog'
 import { Skeleton } from '../../../../components/ui/skeleton'
-import { phoneAccessStatusSchema, type PhoneAccessStatus } from '../../core'
-import { phoneHref } from '../phoneRoute/phoneRoute'
+import { phoneAccessStatusSchema, phonePageUrl, type PhoneAccessStatus } from '../../core'
 import { desktopBridge } from '../../../../lib/host/host'
 
 const messageOf = (reason: unknown): string =>
@@ -39,7 +38,7 @@ export async function phoneProjectUrl(props: {
   const base = props.baseUrl.replace(/\/+$/, '')
   return {
     projectId,
-    url: `${base}/${phoneHref({ name: 'project', projectId, tab: 'conversations' })}`,
+    url: `${base}${phonePageUrl({ kind: 'project', projectId })}`,
   }
 }
 

@@ -16,14 +16,9 @@ import { CreateProjectDialog } from './CreateProjectDialog/CreateProjectDialog'
 import { ProviderOnboarding } from './ProviderOnboarding/ProviderOnboarding'
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 import { desktopBridge } from '../../lib/host/host'
+import { listHostProjects, type HostProject } from '../../lib/host/hostProjects'
 
-type Project = {
-  name: string
-  path: string
-  available: boolean
-  favicon?: string
-  pinned?: boolean
-}
+type Project = HostProject
 
 export function ProjectsPage(props: { onCurrentProject: () => void }) {
   const {
@@ -31,21 +26,21 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
     error: loadError,
     isLoading,
     mutate,
-  } = useSWR<{ projects: Project[] }>(
-    'desktop:projects',
-    async () => (await desktopBridge()?.listProjects()) ?? { projects: [] },
-  )
+  } = useSWR<{ projects: Project[] }>('host:projects', () => listHostProjects())
   const { data: current } = useSWR<{ root: string }>('/api/health', (path: string) =>
     apiGet<{ root: string }>({ path }),
   )
   const { data: logos, mutate: refreshLogos } = useSWR(
-    data ? 'desktop:project-logos' : null,
-    () => desktopBridge()?.listProjects({ logos: true }),
+    data ? 'host:project-logos' : null,
+    () => listHostProjects({ logos: true }),
   )
   const projects = (data?.projects ?? []).map((project) => ({
     ...project,
-    favicon: logos?.projects.find((item) => item.path === project.path)?.favicon,
+    favicon: logos?.projects.find((item) => item.key === project.key)?.favicon,
   }))
+  // On the Mac the Projects page adds, creates and pins projects; behind the
+  // phone gateway it only opens them.
+  const manages = Boolean(desktopBridge())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [initProgress, setInitProgress] = useState<InitProgress | null>(null)
@@ -80,7 +75,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
   const resultRefs = useRef(new Map<string, HTMLDivElement>())
   const query = search.trim().toLowerCase()
   const matchingProjects = projects.filter((project) =>
-    `${project.name} ${project.path}`.toLowerCase().includes(query),
+    `${project.name} ${project.path ?? ''}`.toLowerCase().includes(query),
   )
   const availableProjects = matchingProjects.filter((project) => project.available)
 
@@ -91,7 +86,12 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
     setInitProgress(null)
     void mutate()
     void refreshLogos()
-    void open(project.path)
+    void open({
+      key: project.path,
+      name: project.name,
+      available: true,
+      path: project.path,
+    })
   }
   // A folder picked without Git waits here for one click on Initialize Git.
   const [needsGit, setNeedsGit] = useState<string | null>(null)
@@ -114,13 +114,18 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
     }
   }
   addExistingRef.current = () => void addExisting()
-  const open = async (path: string): Promise<void> => {
+  const open = async (project: Project): Promise<void> => {
     // In the desktop app every project has its own window; the main process
-    // focuses it when it is already open. Without it, this page belongs to
-    // the open project.
+    // focuses it when it is already open. Behind the phone gateway a project
+    // is a page of its own. Otherwise this page belongs to the open project.
+    if (project.href) {
+      window.location.assign(project.href)
+      return
+    }
     const bridge = desktopBridge()
-    if (!bridge) {
-      if (path === current?.root) props.onCurrentProject()
+    const path = project.path
+    if (!bridge || !path) {
+      if (path && path === current?.root) props.onCurrentProject()
       return
     }
     setBusy(true)
@@ -138,7 +143,8 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
     setBusy(true)
     setError(null)
     try {
-      await desktopBridge()?.setProjectPinned(project.path, !project.pinned)
+      if (project.path)
+        await desktopBridge()?.setProjectPinned(project.path, !project.pinned)
       await mutate()
       void refreshLogos()
     } catch (failure) {
@@ -150,16 +156,18 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
 
   return (
     <div className='flex min-h-0 flex-1 flex-col overflow-y-auto bg-background text-foreground'>
-      <GlobalHeaderActions>
-        <Button variant='outline' onClick={() => void addExisting()} disabled={busy}>
-          <FolderOpenIcon data-icon='inline-start' />
-          Add existing project
-        </Button>
-        <Button onClick={() => setCreateOpen(true)} disabled={busy || !desktopBridge()}>
-          <PlusIcon data-icon='inline-start' />
-          Create project
-        </Button>
-      </GlobalHeaderActions>
+      {manages ? (
+        <GlobalHeaderActions>
+          <Button variant='outline' onClick={() => void addExisting()} disabled={busy}>
+            <FolderOpenIcon data-icon='inline-start' />
+            Add existing project
+          </Button>
+          <Button onClick={() => setCreateOpen(true)} disabled={busy}>
+            <PlusIcon data-icon='inline-start' />
+            Create project
+          </Button>
+        </GlobalHeaderActions>
+      ) : null}
       <CreateProjectDialog
         open={createOpen}
         onOpenChange={setCreateOpen}
@@ -172,7 +180,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
             Choose a project to open its agents and workspace.
           </p>
         </div>
-        <ProviderOnboarding />
+        {manages ? <ProviderOnboarding /> : null}
         <Input
           ref={searchRef}
           type='search'
@@ -185,10 +193,10 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
             if (event.nativeEvent.isComposing) return
             if (event.key === 'ArrowDown' && availableProjects[0]) {
               event.preventDefault()
-              resultRefs.current.get(availableProjects[0].path)?.focus()
+              resultRefs.current.get(availableProjects[0].key)?.focus()
             } else if (event.key === 'Enter' && availableProjects[0] && !busy) {
               event.preventDefault()
-              void open(availableProjects[0].path)
+              void open(availableProjects[0])
             } else if (event.key === 'Escape' && search) {
               event.preventDefault()
               setSearch('')
@@ -238,7 +246,14 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
                 <Button
                   size='sm'
                   disabled={busy}
-                  onClick={() => void open(createdProject.path)}
+                  onClick={() =>
+                    void open({
+                      key: createdProject.path,
+                      name: createdProject.name,
+                      available: true,
+                      path: createdProject.path,
+                    })
+                  }
                 >
                   {busy ? 'Opening…' : 'Open project'}
                 </Button>
@@ -275,11 +290,11 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
         ) : (
           <ul className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3'>
             {matchingProjects.map((project) => (
-              <li key={project.path}>
+              <li key={project.key}>
                 <Card
                   ref={(element) => {
-                    if (element) resultRefs.current.set(project.path, element)
-                    else resultRefs.current.delete(project.path)
+                    if (element) resultRefs.current.set(project.key, element)
+                    else resultRefs.current.delete(project.key)
                   }}
                   role='button'
                   tabIndex={project.available ? 0 : -1}
@@ -297,14 +312,14 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
                     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                       event.preventDefault()
                       const index = availableProjects.findIndex(
-                        (item) => item.path === project.path,
+                        (item) => item.key === project.key,
                       )
                       if (event.key === 'ArrowUp' && index === 0)
                         searchRef.current?.focus()
                       else {
                         const next =
                           availableProjects[index + (event.key === 'ArrowDown' ? 1 : -1)]
-                        if (next) resultRefs.current.get(next.path)?.focus()
+                        if (next) resultRefs.current.get(next.key)?.focus()
                       }
                       return
                     }
@@ -313,62 +328,53 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
                       (event.key === 'Enter' || event.key === ' ')
                     ) {
                       event.preventDefault()
-                      if (!busy && project.available) void open(project.path)
+                      if (!busy && project.available) void open(project)
                     }
                   }}
                   onClick={() => {
-                    if (!busy && project.available) void open(project.path)
+                    if (!busy && project.available) void open(project)
                   }}
                 >
                   <CardHeader>
                     <div className='flex min-w-0 items-start gap-3'>
-                      <span className='flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted'>
-                        {project.favicon ? (
-                          <img
-                            src={project.favicon}
-                            alt=''
-                            className='size-full object-contain'
-                          />
-                        ) : (
-                          <FolderGit2Icon
-                            aria-hidden='true'
-                            className='size-5 text-muted-foreground'
-                          />
-                        )}
-                      </span>
+                      <ProjectLogo favicon={project.favicon} />
                       <div className='min-w-0'>
                         <CardTitle>{project.name}</CardTitle>
-                        <CardDescription className='break-all'>
-                          {project.path}
-                        </CardDescription>
+                        {project.path ? (
+                          <CardDescription className='break-all'>
+                            {project.path}
+                          </CardDescription>
+                        ) : null}
                         {!project.available ? (
                           <p className='mt-1 text-xs text-muted-foreground'>
                             Folder unavailable
                           </p>
                         ) : null}
                       </div>
-                      <Button
-                        variant='ghost'
-                        size='icon'
-                        className={cn(
-                          'ml-auto shrink-0 transition-opacity',
-                          // Unpinned cards show the pin on hover or focus; a pinned
-                          // card keeps its filled pin so its state stays visible.
-                          // Touch screens without hover always show it.
-                          !project.pinned &&
-                            '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100',
-                        )}
-                        aria-label={`${project.pinned ? 'Unpin' : 'Pin'} ${project.name}`}
-                        title={project.pinned ? 'Unpin project' : 'Pin project'}
-                        aria-pressed={project.pinned === true}
-                        disabled={busy}
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          void setPinned(project)
-                        }}
-                      >
-                        <PinStateIcon pinned={project.pinned === true} />
-                      </Button>
+                      {manages ? (
+                        <Button
+                          variant='ghost'
+                          size='icon'
+                          className={cn(
+                            'ml-auto shrink-0 transition-opacity',
+                            // Unpinned cards show the pin on hover or focus; a pinned
+                            // card keeps its filled pin so its state stays visible.
+                            // Touch screens without hover always show it.
+                            !project.pinned &&
+                              '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100',
+                          )}
+                          aria-label={`${project.pinned ? 'Unpin' : 'Pin'} ${project.name}`}
+                          title={project.pinned ? 'Unpin project' : 'Pin project'}
+                          aria-pressed={project.pinned === true}
+                          disabled={busy}
+                          onClick={(event) => {
+                            event.stopPropagation()
+                            void setPinned(project)
+                          }}
+                        >
+                          <PinStateIcon pinned={project.pinned === true} />
+                        </Button>
+                      ) : null}
                     </div>
                   </CardHeader>
                 </Card>
@@ -378,5 +384,25 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
         )}
       </main>
     </div>
+  )
+}
+
+/** The project's logo; a missing one (the gateway answers 404) shows the folder icon. */
+function ProjectLogo(props: { favicon?: string }) {
+  const [failed, setFailed] = useState<string | null>(null)
+  const src = props.favicon && props.favicon !== failed ? props.favicon : null
+  return (
+    <span className='flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted'>
+      {src ? (
+        <img
+          src={src}
+          alt=''
+          className='size-full object-contain'
+          onError={() => setFailed(src)}
+        />
+      ) : (
+        <FolderGit2Icon aria-hidden='true' className='size-5 text-muted-foreground' />
+      )}
+    </span>
   )
 }

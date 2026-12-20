@@ -1,6 +1,6 @@
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
@@ -109,6 +109,49 @@ function desktopPreview(props: { mode: string }): Plugin {
   }
 }
 
+const phonePublicDirectory = resolve(
+  integrationDirectory,
+  'src/modules/phoneAccess/ui/public',
+)
+
+/**
+ * Makes the phone build installable: the web app manifest, the service worker
+ * and the Home Screen icons, and the page settings a standalone PWA needs.
+ */
+function phonePwa(): Plugin {
+  return {
+    name: 'agent-center-phone-pwa',
+    transformIndexHtml(html) {
+      return html
+        .replace(
+          /<meta\s+name="viewport"[^>]*>/,
+          '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" />',
+        )
+        .replace(
+          '</head>',
+          [
+            '<meta name="apple-mobile-web-app-capable" content="yes" />',
+            '<meta name="mobile-web-app-capable" content="yes" />',
+            '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />',
+            '<meta name="apple-mobile-web-app-title" content="Agent Center" />',
+            '<link rel="manifest" href="/manifest.webmanifest" />',
+            '<link rel="apple-touch-icon" href="/apple-touch-icon.png" />',
+            '</head>',
+          ].join('\n'),
+        )
+    },
+    async generateBundle() {
+      const files = await readdir(phonePublicDirectory)
+      for (const fileName of files)
+        this.emitFile({
+          type: 'asset',
+          fileName,
+          source: await readFile(resolve(phonePublicDirectory, fileName)),
+        })
+    },
+  }
+}
+
 export default defineConfig(async ({ mode, isPreview }) => {
   const build = { outDir: 'dist', sourcemap: true }
   const alias = { '@agent-center': resolve(integrationDirectory, 'src') }
@@ -131,20 +174,16 @@ export default defineConfig(async ({ mode, isPreview }) => {
         },
       },
     }
-  // The phone app: a PWA the phone gateway serves over `tailscale serve`.
+  // The app's phone build: the same app as a PWA, which the phone gateway
+  // serves over `tailscale serve` (see docs/phone-access.md).
   if (mode === 'phone')
     return {
-      root: resolve(integrationDirectory, 'src/modules/phoneAccess/ui'),
       base: '/',
-      publicDir: resolve(integrationDirectory, 'src/modules/phoneAccess/ui/public'),
-      plugins: [react(), tailwindcss()],
+      plugins: [react(), tailwindcss(), phonePwa()],
       resolve: { alias },
       build: {
         outDir: resolve(integrationDirectory, 'desktop/.build/phone'),
         emptyOutDir: true,
-        rollupOptions: {
-          input: resolve(integrationDirectory, 'src/modules/phoneAccess/ui/phone.html'),
-        },
       },
     }
   if (mode === 'desktop-renderer')

@@ -22,6 +22,7 @@ import {
   TableRow,
 } from '../../../components/ui/table'
 import type { FeatureDetailView } from '../../../core/presentation/buildFeatureViews/buildFeatureViews'
+import { apiUrl } from '../../../utils/api'
 
 function formatLatency(ms: number): string {
   if (ms < 1_000) return `${Math.round(ms)}ms`
@@ -48,7 +49,9 @@ export function EvidenceLink(props: {
       : null
   const localUrl =
     props.featureId && props.runId && props.evidence.id && props.evidence.path
-      ? `/api/features/${encodeURIComponent(props.featureId)}/evidence/${encodeURIComponent(props.runId)}/${encodeURIComponent(props.evidence.id)}`
+      ? apiUrl(
+          `/api/features/${encodeURIComponent(props.featureId)}/evidence/${encodeURIComponent(props.runId)}/${encodeURIComponent(props.evidence.id)}`,
+        )
       : null
   const mediaUrl = safeUrl ?? localUrl
   const location = props.evidence.path ?? safeUrl ?? ''
