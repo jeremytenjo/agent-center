@@ -19,7 +19,10 @@ import {
   type PhoneDevices,
   type PhonePairingCodes,
 } from '../../../src/modules/phoneAccess/server'
-import type { HostNotification, HostNotificationList } from '../../notifications/notificationProtocol'
+import type {
+  HostNotification,
+  HostNotificationList,
+} from '../../notifications/notificationProtocol'
 import { servePhoneStatic } from '../servePhoneStatic/servePhoneStatic'
 
 export const PHONE_COOKIE = 'ac_phone'
@@ -125,8 +128,13 @@ export function createPhoneGateway(props: {
   projectLogo?: (directory: string) => Promise<string | undefined>
   /** Shared host notification inbox, exposed to paired phones with opaque source ids. */
   notifications?: {
-    list: (options: { includeArchived: boolean; refresh: boolean }) => Promise<HostNotificationList>
-    markRead: (options: { items?: { projectPath: string; id: string }[] }) => Promise<void>
+    list: (options: {
+      includeArchived: boolean
+      refresh: boolean
+    }) => Promise<HostNotificationList>
+    markRead: (options: {
+      items?: { projectPath: string; id: string }[]
+    }) => Promise<void>
     archive: (options: {
       archived: boolean
       items?: { projectPath: string; id: string }[]

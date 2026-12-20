@@ -14,6 +14,7 @@ tags:
   - project-wheel
   - ux
 ---
+
 A radial switcher feels fast until you have more projects than wedges.
 
 In Agent Center's Project Wheel, hover the **More projects** wedge and a second wheel opens right beside the first, positioned in the direction that wedge points. If you have even more projects, that wheel's own **More projects** wedge chains into a third.

@@ -107,11 +107,9 @@ test.describe('phone access', () => {
     expect(paired.status).toBe(200)
 
     // The card notices the new phone and drops the used code.
-    const phones = window
-      .locator('[data-slot=card]')
-      .filter({
-        has: window.getByRole('heading', { name: 'Paired phones', exact: true }),
-      })
+    const phones = window.locator('[data-slot=card]').filter({
+      has: window.getByRole('heading', { name: 'Paired phones', exact: true }),
+    })
     await expect(phones.getByText('E2E phone', { exact: true })).toBeVisible()
     await expect(
       window.getByRole('img', { name: 'QR code that pairs a phone' }),

@@ -23,8 +23,13 @@ export function createBackgroundServices(props: {
     directory: string,
   ) => { serverUrl?: string; publishingHostToken?: string } | undefined
   notifications?: {
-    list: (options: { includeArchived: boolean; refresh: boolean }) => Promise<HostNotificationList>
-    markRead: (options: { items?: { projectPath: string; id: string }[] }) => Promise<void>
+    list: (options: {
+      includeArchived: boolean
+      refresh: boolean
+    }) => Promise<HostNotificationList>
+    markRead: (options: {
+      items?: { projectPath: string; id: string }[]
+    }) => Promise<void>
     archive: (options: {
       archived: boolean
       items?: { projectPath: string; id: string }[]

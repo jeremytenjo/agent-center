@@ -15,6 +15,7 @@ tags:
   - pwa
   - ai
 ---
+
 I added full-screen email search to Agent Center's phone PWA, plus a plain-language **Ask the agent** mode for when you can't remember the exact subject line or sender.
 
 Tap the search button next to the email menu and you get instant matches from the loaded inbox, Gmail query support across all mail or just the inbox, people suggestions, filter chips, highlighted terms, recent searches, and paging. Open a thread, hit back, and your search state is still right where you left it.

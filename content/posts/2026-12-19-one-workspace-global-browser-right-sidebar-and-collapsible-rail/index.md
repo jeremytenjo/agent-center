@@ -1,5 +1,5 @@
 ---
-title: "One workspace: global Browser, right-side app drawer, and a collapsible Agents rail"
+title: 'One workspace: global Browser, right-side app drawer, and a collapsible Agents rail'
 type: development-update
 status: draft
 id: 1eb08c39-33f4-41f8-8078-b159e2a45009
