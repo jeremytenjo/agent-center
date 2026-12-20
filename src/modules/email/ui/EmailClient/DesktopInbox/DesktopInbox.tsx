@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import { MessageSquareIcon, Undo2Icon } from 'lucide-react'
 
 import { Button } from '../../../../../components/ui/button'
@@ -9,6 +16,7 @@ import type {
 } from '../../../../../schemas/email.schema'
 import { EmailThreadList } from '../../EmailThreadList/EmailThreadList'
 import { EmailThreadView } from '../../EmailThreadView/EmailThreadView'
+import { useEmailListWidth } from './useEmailListWidth/useEmailListWidth'
 import {
   SETTLE_VERB,
   useEmailInbox,
@@ -238,6 +246,8 @@ export function DesktopInbox(props: {
     ),
   )
 
+  const { width: listWidth, handle: listResizeHandle } = useEmailListWidth()
+
   return (
     <>
       <div
@@ -252,12 +262,14 @@ export function DesktopInbox(props: {
       </div>
       <div className='flex min-h-0 flex-1 overflow-hidden'>
         <div
+          style={{ '--email-list-width': `${listWidth}px` } as CSSProperties}
           className={
             selectedId
-              ? 'hidden min-h-0 w-full shrink-0 @[720px]:block @[720px]:w-80 @[1024px]:w-96'
-              : 'block min-h-0 w-full shrink-0 @[720px]:w-80 @[1024px]:w-96'
+              ? 'relative hidden min-h-0 w-full shrink-0 @[720px]:block @[720px]:w-(--email-list-width) @[720px]:max-w-[60%]'
+              : 'relative block min-h-0 w-full shrink-0 @[720px]:w-(--email-list-width) @[720px]:max-w-[60%]'
           }
         >
+          {listResizeHandle}
           <EmailThreadList
             accountId={accountId}
             contactPhotoEmails={props.contactPhotoEmails}

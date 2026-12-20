@@ -208,6 +208,21 @@ test('EmailClient opens the default connected account inbox, replies, and archiv
   })
 })
 
+test('the message list width resizes with its handle and is remembered', async () => {
+  stubEmailApi()
+  const screen = await render(withCache(<EmailClient />))
+  await expect.element(screen.getByText('Q4 launch checklist')).toBeVisible()
+
+  const handle = screen.getByRole('separator', { name: 'Resize the message list' })
+  await expect.element(handle).toHaveAttribute('aria-valuenow', '384')
+  ;(handle.element() as HTMLElement).focus()
+  await userEvent.keyboard('{ArrowRight}{ArrowRight}')
+  await expect.element(handle).toHaveAttribute('aria-valuenow', '416')
+  await userEvent.keyboard('{Home}')
+  await expect.element(handle).toHaveAttribute('aria-valuenow', '260')
+  expect(localStorage.getItem('agent-center:email-list-width')).toBe('260')
+})
+
 test('Escape in an attachment preview closes only the preview, not the open email', async () => {
   const { fetch } = stubEmailApi()
   const screen = await render(withCache(<EmailClient />))
