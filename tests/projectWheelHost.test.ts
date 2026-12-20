@@ -39,6 +39,7 @@ function activator(props: { open?: string[]; launchDelay?: number } = {}) {
       windows.add(directory)
     },
     openProjects: async () => void calls.push('projects'),
+    openGlobalPage: async (page) => void calls.push(`global ${page}`),
     requestNewProject: async () => void calls.push('new project'),
     requestExistingProject: async () => void calls.push('existing project'),
   })
@@ -80,6 +81,20 @@ test('wheel actions open the Projects screen, and unknown projects are refused',
   assert.deepEqual(calls, ['projects', 'new project', 'existing project'])
   await assert.rejects(activate('/p/missing'), /not registered or is unavailable/)
   await assert.rejects(activate('/p/elsewhere'), /not registered or is unavailable/)
+})
+
+test('floating wheel shortcuts open their global Agent Center destinations', async () => {
+  const { activate, calls } = activator()
+  await activate('open-email')
+  await activate('open-assistant')
+  await activate('open-browser')
+  await activate('open-settings')
+  assert.deepEqual(calls, [
+    'global email',
+    'global personal-assistant',
+    'global browser',
+    'global settings',
+  ])
 })
 
 function fakeShortcuts(props: { taken?: string[] } = {}) {

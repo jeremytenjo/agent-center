@@ -63,7 +63,8 @@ test.describe('Project Wheel overlay', () => {
         }
       ).agentCenterDesktop.saveProjectWheelSettings({
         enabled: true,
-        shortcut: 'Shift+Space',
+        // The captured callback doesn't actually hold a keyboard modifier.
+        shortcut: 'F13',
         openAtLogin: false,
       }),
     )
@@ -108,6 +109,41 @@ test.describe('Project Wheel overlay', () => {
         ),
       )
       .toMatch(new RegExp(`^${launched.serverUrl}/`))
+  })
+
+  test('floating buttons above the wheel open the four global pages', async () => {
+    const destinations = [
+      { label: 'Email', hash: '#/email' },
+      { label: 'Personal Assistant', hash: '#/personal-assistant' },
+      { label: 'Browser', hash: '#/browser' },
+      { label: 'Settings', hash: '#/settings/ai-providers' },
+    ]
+    for (const destination of destinations) {
+      const overlay = await openWheel()
+      const shortcuts = overlay.getByRole('group', { name: 'Agent Center pages' })
+      const wheel = await overlay
+        .getByRole('menu', { name: 'Switch project' })
+        .boundingBox()
+      const row = await shortcuts.boundingBox()
+      expect(row!.y + row!.height).toBeLessThanOrEqual(wheel!.y)
+      for (const item of destinations)
+        await expect(
+          shortcuts.getByRole('button', { name: item.label, exact: true }),
+        ).toBeVisible()
+      await shortcuts
+        .getByRole('button', { name: destination.label, exact: true })
+        .click()
+      await expect.poll(overlayVisible).toBe(false)
+      await expect
+        .poll(
+          () =>
+            launched.app.evaluate(({ BrowserWindow }) =>
+              BrowserWindow.getAllWindows().map((window) => window.webContents.getURL()),
+            ),
+          { timeout: 45_000, message: `Open ${destination.label}` },
+        )
+        .toContainEqual(expect.stringMatching(new RegExp(`${destination.hash}$`)))
+    }
   })
 
   test('Add project opens the create form on the Projects page', async () => {

@@ -1,6 +1,8 @@
 import {
   ADD_EXISTING_PROJECT_ITEM_ID,
   ADD_PROJECT_ITEM_ID,
+  WHEEL_GLOBAL_ACTIONS,
+  type WheelGlobalPage,
 } from '../../../src/modules/projectWheel/core'
 
 export type WheelActivation =
@@ -9,6 +11,7 @@ export type WheelActivation =
   | { kind: 'projects' }
   | { kind: 'new-project' }
   | { kind: 'add-existing-project' }
+  | { kind: 'global-page'; page: WheelGlobalPage }
 
 /**
  * Turns a wheel selection into the existing window actions. A project with a
@@ -23,6 +26,7 @@ export function createWheelActivator<T>(props: {
   focusWindow: (window: T) => void
   launchProject: (directory: string) => Promise<void>
   openProjects: () => Promise<void>
+  openGlobalPage: (page: WheelGlobalPage) => Promise<void>
   requestNewProject: () => Promise<void>
   requestExistingProject: () => Promise<void>
 }) {
@@ -30,6 +34,11 @@ export function createWheelActivator<T>(props: {
 
   return {
     async activate(itemId: string): Promise<{ activation: WheelActivation }> {
+      const globalAction = WHEEL_GLOBAL_ACTIONS.find((action) => action.id === itemId)
+      if (globalAction) {
+        await props.openGlobalPage(globalAction.page)
+        return { activation: { kind: 'global-page', page: globalAction.page } }
+      }
       if (itemId === 'more-projects') {
         await props.openProjects()
         return { activation: { kind: 'projects' } }

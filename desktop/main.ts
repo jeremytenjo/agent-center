@@ -226,7 +226,7 @@ const projectWheel = createProjectWheel<AppWindow>({
   findWindow: windows.projectWindow,
   focusWindow: windows.focus,
   launchProject: (directory) => openProjectWindow({ directory }),
-  openProjects: openProjectsWindow,
+  openGlobalPage: projectWindows.openGlobalPage,
   projectsContents: () => windows.projectsWindow()?.window.webContents,
   notifications: () => notifications.hub.list({ includeArchived: false, refresh: false }),
   openAtLogin: (enabled) =>

@@ -18,6 +18,21 @@ export const ADD_PROJECT_ITEM_ID = 'new-project'
 /** The host action behind the wheel's Add existing project button. */
 export const ADD_EXISTING_PROJECT_ITEM_ID = 'add-existing-project'
 
+/** The floating global destinations use fixed ids on the overlay bridge. */
+export const WHEEL_GLOBAL_ACTIONS = [
+  { id: 'open-email', page: 'email', label: 'Email', key: 'KeyE' },
+  {
+    id: 'open-assistant',
+    page: 'personal-assistant',
+    label: 'Personal Assistant',
+    key: 'KeyA',
+  },
+  { id: 'open-browser', page: 'browser', label: 'Browser', key: 'KeyB' },
+  { id: 'open-settings', page: 'settings', label: 'Settings', key: 'KeyS' },
+] as const
+
+export type WheelGlobalPage = 'projects' | (typeof WHEEL_GLOBAL_ACTIONS)[number]['page']
+
 /** What the wheel asked the Projects page to start. */
 export type ProjectRequest = 'create' | 'add-existing'
 

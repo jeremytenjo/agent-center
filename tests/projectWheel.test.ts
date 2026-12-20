@@ -104,6 +104,16 @@ test('the wheel center follows the cursor but stays on screen', () => {
       .center,
     { x: 150, y: 150 },
   )
+  assert.deepEqual(
+    clampWheelCenter({
+      point: { x: 500, y: 10 },
+      width: 1440,
+      height: 900,
+      radius: 244,
+      topInset: 86,
+    }).center,
+    { x: 500, y: 330 },
+  )
 })
 
 test('the pointer selects the wedge it points at, beyond the ring too', () => {

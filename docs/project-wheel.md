@@ -8,6 +8,7 @@ The Project Wheel is a radial project switcher you can open from any app. Hold t
 - **Let go to close.** Releasing the shortcut's modifier closes the wheel without opening anything. A shortcut with no modifier has nothing to hold, so its wheel stays open until you click or press Escape.
 - **More projects opens another wheel.** Hovering **More projects** opens a second wheel beside the first, in the direction that wedge points, with the projects that did not fit. If there are still more, its own **More projects** opens a third, and so on. Every wheel you open stays open until the wheel closes, so you can go back to an earlier wheel and pick from it. The wheel under the pointer is the one you are choosing from; outside every wheel, the newest one takes the pointer's direction. Near a screen edge a new wheel turns to the nearest direction that keeps it clear of the open wheels. Clicking **More projects** still opens the Projects screen.
 - **Keyboard.** The arrow keys or Tab move the highlight through every open wheel in turn, and reaching **More projects** opens the next wheel; Enter opens the highlighted project, and 1–8 open a position in the newest wheel directly.
+- **Global pages.** The four floating buttons above the first wheel open Email, Personal Assistant, Browser or Settings in the shared Agent Center window. Press E, A, B or S for the same actions.
 - **Press the shortcut again** while it is open to move to the next wedge, like ⌘ Tab.
 - **Escape**, a click outside the wheel or switching to another app closes it without opening anything.
 

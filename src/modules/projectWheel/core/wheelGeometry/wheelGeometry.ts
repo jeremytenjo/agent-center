@@ -132,15 +132,16 @@ export function clampWheelCenter(props: {
   width: number
   height: number
   radius: number
+  topInset?: number
 }): { center: Point } {
-  const clamp = (value: number, size: number): number =>
+  const clamp = (value: number, size: number, inset = 0): number =>
     size < props.radius * 2
       ? size / 2
-      : Math.min(Math.max(value, props.radius), size - props.radius)
+      : Math.min(Math.max(value, props.radius + inset), size - props.radius)
   return {
     center: {
       x: clamp(props.point.x, props.width),
-      y: clamp(props.point.y, props.height),
+      y: clamp(props.point.y, props.height, props.topInset),
     },
   }
 }

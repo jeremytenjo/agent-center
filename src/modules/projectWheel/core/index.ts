@@ -6,8 +6,13 @@ export type {
   ProjectRequest,
   ProjectWheelSnapshot,
   WheelItem,
+  WheelGlobalPage,
 } from './projectWheelTypes'
-export { ADD_EXISTING_PROJECT_ITEM_ID, ADD_PROJECT_ITEM_ID } from './projectWheelTypes'
+export {
+  ADD_EXISTING_PROJECT_ITEM_ID,
+  ADD_PROJECT_ITEM_ID,
+  WHEEL_GLOBAL_ACTIONS,
+} from './projectWheelTypes'
 export {
   clampWheelCenter,
   polarPoint,

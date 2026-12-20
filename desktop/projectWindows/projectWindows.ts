@@ -8,6 +8,7 @@ import type {
   ProjectInitStep,
 } from '../../src/lib/projectInitialization/projectInitialization'
 import type { AppWindow } from '../appWindows/appWindow'
+import type { WheelGlobalPage } from '../../src/modules/projectWheel/core'
 import { stopServer } from '../appWindows/releaseWindow'
 import type { WindowRegistry } from '../appWindows/windowRegistry'
 import { createProjectInitTracker, type ProjectInit } from '../projectInit/projectInit'
@@ -175,6 +176,21 @@ export function createProjectWindows(props: {
     await target.queue.enqueue(() => loadProject(target, root, true))
   }
 
+  /** Open a global page in the shared Agent Center window. Wait for a window
+   * that's already starting before navigating its own server. */
+  async function openGlobalPage(page: WheelGlobalPage): Promise<void> {
+    await openProjectsWindow()
+    const target = windows.projectsWindow()
+    if (!target) throw new Error('The Agent Center window is unavailable.')
+    await target.queue.enqueue(async () => {
+      if (!target.serverUrl || target.window.isDestroyed())
+        throw new Error('The Agent Center window is unavailable.')
+      const hash = page === 'settings' ? 'settings/ai-providers' : page
+      await target.window.loadURL(`${target.serverUrl}/#/${hash}`)
+      windows.focus(target)
+    })
+  }
+
   async function openRegisteredProject(open: { directory: string }): Promise<void> {
     if (
       !readProjects(props.projectFiles()).projects.some(
@@ -207,6 +223,7 @@ export function createProjectWindows(props: {
     createProjectInit,
     openProjectWindow,
     openProjectsWindow,
+    openGlobalPage,
     openRegisteredProject,
     listAgentCenterProject,
   }

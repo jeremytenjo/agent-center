@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { GlobeIcon, MailIcon, SettingsIcon, SparklesIcon } from 'lucide-react'
 
 import { cn } from '../../../../lib/utils'
 import {
@@ -9,6 +10,7 @@ import {
   reduceWheelStack,
   stackCenters,
   WHEEL_DIMENSIONS,
+  WHEEL_GLOBAL_ACTIONS,
   wheelAtPoint,
   wheelPages,
   type HoldModifier,
@@ -39,6 +41,13 @@ function stackReducer(state: WheelStack, action: Action): WheelStack {
 }
 
 const WHEEL_RADIUS = WHEEL_SIZE / 2
+const GLOBAL_ACTION_SPACE = 86
+const GLOBAL_ACTION_ICONS = {
+  email: MailIcon,
+  'personal-assistant': SparklesIcon,
+  browser: GlobeIcon,
+  settings: SettingsIcon,
+}
 
 const MODIFIER_KEYS: Record<string, HoldModifier> = {
   Alt: 'alt',
@@ -132,6 +141,7 @@ export function ProjectWheelOverlay() {
             width: opening.size.width,
             height: opening.size.height,
             radius: WHEEL_RADIUS,
+            topInset: GLOBAL_ACTION_SPACE,
           }).center,
         )
         setPhase('entering')
@@ -163,6 +173,9 @@ export function ProjectWheelOverlay() {
     const keyDown = (event: KeyboardEvent): void => {
       if (live.current.phase === 'hidden' || live.current.phase === 'closing') return
       const digit = /^Digit([1-8])$/.exec(event.code)
+      const globalAction = WHEEL_GLOBAL_ACTIONS.find(
+        (action) => action.key === event.code,
+      )
       if (event.key === 'Escape') send({ type: 'cancel' })
       else if (event.key === 'Tab') send({ type: 'cycle', step: event.shiftKey ? -1 : 1 })
       else if (event.key === 'ArrowRight' || event.key === 'ArrowDown')
@@ -173,6 +186,7 @@ export function ProjectWheelOverlay() {
       else if (event.key === 'Enter') send({ type: 'confirm' })
       else if (event.code === 'KeyN') runActionRef.current(ADD_PROJECT_ITEM_ID)
       else if (event.code === 'KeyO') runActionRef.current(ADD_EXISTING_PROJECT_ITEM_ID)
+      else if (globalAction) runActionRef.current(globalAction.id)
       else if (digit) {
         send({ type: 'select', index: Number(digit[1]) - 1 })
         send({ type: 'confirm' })
@@ -242,7 +256,12 @@ export function ProjectWheelOverlay() {
       }}
       onPointerDown={(event) => {
         // Anywhere but the wheel itself dismisses it.
-        if (!(event.target instanceof Element && event.target.closest('svg')))
+        if (
+          !(
+            event.target instanceof Element &&
+            event.target.closest('svg, [data-wheel-action]')
+          )
+        )
           send({ type: 'cancel' })
       }}
     >
@@ -284,6 +303,36 @@ export function ProjectWheelOverlay() {
           </div>
         )
       })}
+      <div
+        role='group'
+        aria-label='Agent Center pages'
+        className='absolute z-10 flex -translate-x-1/2 items-center gap-2'
+        style={{
+          left: center.x,
+          top: Math.max(0, center.y - WHEEL_RADIUS - GLOBAL_ACTION_SPACE),
+        }}
+      >
+        {WHEEL_GLOBAL_ACTIONS.map((action) => {
+          const Icon = GLOBAL_ACTION_ICONS[action.page]
+          const key = action.key.slice(-1)
+          return (
+            <button
+              key={action.id}
+              type='button'
+              data-wheel-action=''
+              aria-keyshortcuts={key}
+              title={`${action.label} (${key})`}
+              onClick={() => runAction(action.id)}
+              className='flex h-[76px] w-28 flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-card/95 text-xs font-medium text-foreground/75 shadow-md transition-colors hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none'
+            >
+              <span className='flex size-9 items-center justify-center rounded-[10px] bg-muted'>
+                <Icon aria-hidden='true' className='size-4.5 text-muted-foreground' />
+              </span>
+              <span className='text-center'>{action.label}</span>
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }

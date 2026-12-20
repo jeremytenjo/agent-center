@@ -9,6 +9,7 @@ import {
   type HoldModifier,
   type ProjectRequest,
   type ProjectWheelStatus,
+  type WheelGlobalPage,
 } from '../../../src/modules/projectWheel/core'
 import { runningAgentCount } from '../../hostUpdater/hostUpdater'
 import { ipcRouteFor, type IpcSenders } from '../../ipcRoutes/ipcRoute'
@@ -53,7 +54,7 @@ export function createProjectWheel<T extends { window: BrowserWindow }>(props: {
   findWindow: (directory: string) => T | undefined
   focusWindow: (target: T) => void
   launchProject: (directory: string) => Promise<void>
-  openProjects: () => Promise<void>
+  openGlobalPage: (page: WheelGlobalPage) => Promise<void>
   projectsContents: () => Electron.WebContents | undefined
   notifications: () => Promise<{
     notifications: { kind: string; projectPath: string }[]
@@ -109,7 +110,7 @@ export function createProjectWheel<T extends { window: BrowserWindow }>(props: {
   // The Projects page takes the request when it loads or hears about it.
   const requestProject = async (request: ProjectRequest): Promise<void> => {
     pendingRequest = request
-    await props.openProjects()
+    await props.openGlobalPage('projects')
     props.projectsContents()?.send('project:new-request')
   }
 
@@ -118,7 +119,8 @@ export function createProjectWheel<T extends { window: BrowserWindow }>(props: {
     findWindow: props.findWindow,
     focusWindow: props.focusWindow,
     launchProject: props.launchProject,
-    openProjects: props.openProjects,
+    openProjects: () => props.openGlobalPage('projects'),
+    openGlobalPage: props.openGlobalPage,
     requestNewProject: () => requestProject('create'),
     requestExistingProject: () => requestProject('add-existing'),
   })
