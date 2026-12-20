@@ -29,6 +29,7 @@ export function SwipeActionRow(props: {
   if (!props.enabled) return <>{props.children}</>
 
   const armed = offset <= -TRIGGER_OFFSET_PX
+  const progress = Math.min(1, -offset / TRIGGER_OFFSET_PX)
 
   const onTouchStart = (event: TouchEvent<HTMLDivElement>): void => {
     const touch = event.touches[0]
@@ -75,15 +76,34 @@ export function SwipeActionRow(props: {
     <div className='relative overflow-hidden rounded-xl'>
       <div
         aria-hidden='true'
-        className={cn(
-          'pointer-events-none absolute inset-0 flex items-center justify-end gap-1.5 rounded-xl px-4 text-xs font-medium transition-colors',
-          armed
-            ? 'bg-primary text-primary-foreground'
-            : 'bg-muted text-muted-foreground',
-        )}
+        className='pointer-events-none absolute inset-0 flex items-center justify-end gap-1.5 rounded-xl bg-muted px-4 text-xs font-medium text-muted-foreground'
       >
         {props.icon}
         <span>{props.label}</span>
+      </div>
+      {/* The action color fills in with the drag and is complete once a release would fire. */}
+      <div
+        aria-hidden='true'
+        data-swipe-progress={progress.toFixed(2)}
+        style={{ opacity: progress }}
+        className={cn(
+          'pointer-events-none absolute inset-0 flex items-center justify-end gap-1.5 rounded-xl bg-primary px-4 text-xs font-medium text-primary-foreground',
+          !dragging &&
+            'transition-opacity duration-200 ease-out motion-reduce:transition-none',
+        )}
+      >
+        <span
+          style={{ transform: `scale(${0.85 + 0.15 * progress})` }}
+          className={cn(
+            'flex items-center gap-1.5',
+            armed && 'font-semibold',
+            !dragging &&
+              'transition-transform duration-200 ease-out motion-reduce:transition-none',
+          )}
+        >
+          {props.icon}
+          <span>{props.label}</span>
+        </span>
       </div>
       <div
         onTouchStart={onTouchStart}
