@@ -69,7 +69,7 @@ export function PhoneLayout(props: {
   )
 }
 
-/** Sections of one screen (a project's chat, features and HQ), as a segmented control. */
+/** Sections of one screen (a project's chat and HQ), as a segmented control. */
 export function PhoneSections<T extends string>(props: {
   label: string
   value: T

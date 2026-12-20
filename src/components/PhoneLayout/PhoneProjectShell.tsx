@@ -1,27 +1,26 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { BookOpenIcon, LayersIcon, MessageSquareIcon } from 'lucide-react'
+import { BookOpenIcon, MessageSquareIcon } from 'lucide-react'
 
 import { readAgentChatParam, readAgentConversationParam } from '../../lib/agentFeatureUrl'
 import type { Route } from '../../hooks/useHashRoute'
 import { PhoneLayout, PhoneSections } from './PhoneLayout'
 
-export type PhoneProjectSection = 'chat' | 'features' | 'hq'
+export type PhoneProjectSection = 'chat' | 'hq'
 
 const SECTIONS = [
   { value: 'chat', label: 'Chat', href: '#/', icon: <MessageSquareIcon /> },
-  { value: 'features', label: 'Features', href: '#/features', icon: <LayersIcon /> },
   { value: 'hq', label: 'HQ', href: '#/hq', icon: <BookOpenIcon /> },
 ] as const
 
-/** The project section a route belongs to on a phone, or null for other project pages. */
+/**
+ * The project section a route belongs to on a phone, or null for other project
+ * pages (a feature's detail, project settings). Features have no section of
+ * their own: as on desktop, they are rows in the chat list (D-06), and the
+ * features route (the workspaces table on the web) opens the chat.
+ */
 export function phoneProjectSection(route: Route): PhoneProjectSection | null {
-  if (route.name === 'home' || route.name === 'workspace') return 'chat'
-  if (
-    route.name === 'features' ||
-    route.name === 'feature' ||
-    route.name === 'feature-history'
-  )
-    return 'features'
+  if (route.name === 'home' || route.name === 'workspace' || route.name === 'features')
+    return 'chat'
   if (route.name === 'hq') return 'hq'
   return null
 }
@@ -44,8 +43,9 @@ function useRailChatOpen(): boolean {
 }
 
 /**
- * A project on a phone: its chat (the agents rail, full width), features and
- * HQ as sections, one at a time. An open chat fills the screen.
+ * A project on a phone: its chat (the agents rail, full width, with features
+ * among its rows) and HQ as sections, one at a time. An open chat fills the
+ * screen.
  */
 export function PhoneProjectShell(props: {
   section: PhoneProjectSection | null

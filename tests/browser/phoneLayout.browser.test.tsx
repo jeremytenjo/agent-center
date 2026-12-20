@@ -2,7 +2,10 @@ import { afterEach, expect, test } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
-import { PhoneProjectShell } from '../../src/components/PhoneLayout/PhoneProjectShell'
+import {
+  PhoneProjectShell,
+  phoneProjectSection,
+} from '../../src/components/PhoneLayout/PhoneProjectShell'
 import { isPhoneLayout } from '../../src/lib/host/usePhoneLayout'
 
 afterEach(async () => {
@@ -34,6 +37,13 @@ test('a project on a phone shows one section, and an open chat fills the screen'
   await expect
     .element(screen.getByRole('tab', { name: 'Chat' }))
     .toHaveAttribute('aria-selected', 'true')
+  // Features are rows in the chat list, as on desktop (D-06), not a section.
+  expect(
+    screen
+      .getByRole('tab')
+      .elements()
+      .map((tab) => tab.textContent),
+  ).toEqual(['Chat', 'HQ'])
   await expect
     .element(screen.getByRole('link', { name: 'Projects' }))
     .toHaveAttribute('aria-current', 'page')
@@ -65,4 +75,13 @@ test('other sections show their page, and switching sections changes the route',
   expect(screen.getByText('Agents rail').query()).toBeNull()
   await screen.getByRole('tab', { name: 'Chat' }).click()
   await expect.poll(() => window.location.hash).toBe('#/')
+})
+
+test('the features route opens the chat; a feature detail is a page of its own', () => {
+  expect(phoneProjectSection({ name: 'features' })).toBe('chat')
+  expect(phoneProjectSection({ name: 'home' })).toBe('chat')
+  expect(phoneProjectSection({ name: 'hq' })).toBe('hq')
+  expect(
+    phoneProjectSection({ name: 'feature', featureId: 'f-1', tab: 'summary' }),
+  ).toBeNull()
 })
