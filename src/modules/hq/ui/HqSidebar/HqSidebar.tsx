@@ -35,6 +35,8 @@ const parentOf = (id: string): string =>
 export function HqSidebar(props: {
   pages: HqPageSummary[]
   view: HqView | null
+  phone?: boolean
+  canManage?: boolean
   onSelect: (view: HqView) => void
   onCreate: (parentId?: string) => void
   onCreateFolder: (parentId?: string) => void
@@ -42,6 +44,8 @@ export function HqSidebar(props: {
   onAsk: (props: { pageId: string; pageTitle: string }) => void
   onReorder: (order: string[]) => void
 }) {
+  const canManage = props.canManage !== false
+  const phone = props.phone === true
   const [dragging, setDragging] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const selectedPage = props.view?.kind === 'page' ? props.view.id : null
@@ -77,17 +81,19 @@ export function HqSidebar(props: {
               onContextMenu={(event) => event.stopPropagation()}
             >
               <div
-                draggable
+                draggable={canManage && !phone}
                 onDragStart={(event) => {
+                  if (!canManage || phone) return
                   setDragging(page.id)
                   event.dataTransfer.effectAllowed = 'move'
                 }}
                 onDragEnd={() => setDragging(null)}
                 onDragOver={(event) => {
-                  if (dragging && parentOf(dragging) === parentOf(page.id))
+                  if (canManage && dragging && parentOf(dragging) === parentOf(page.id))
                     event.preventDefault()
                 }}
                 onDrop={(event) => {
+                  if (!canManage) return
                   event.preventDefault()
                   drop(pages, page.id)
                 }}
@@ -102,7 +108,8 @@ export function HqSidebar(props: {
                   type='button'
                   aria-label={open ? `Collapse ${page.title}` : `Expand ${page.title}`}
                   className={cn(
-                    'flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground',
+                    'flex shrink-0 touch-manipulation items-center justify-center rounded text-muted-foreground',
+                    phone ? 'size-8' : 'size-5',
                     !page.children.length && !isFolder && 'invisible',
                   )}
                   onClick={() => toggle(page.id)}
@@ -116,7 +123,10 @@ export function HqSidebar(props: {
                 </button>
                 <button
                   type='button'
-                  className='flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left'
+                  className={cn(
+                    'flex min-w-0 flex-1 touch-manipulation items-center gap-1.5 text-left',
+                    phone ? 'py-2' : 'py-1',
+                  )}
                   aria-expanded={isFolder ? open : undefined}
                   aria-current={selected ? 'page' : undefined}
                   onClick={() =>
@@ -153,13 +163,18 @@ export function HqSidebar(props: {
                   type='button'
                   aria-label={`Add a page inside ${page.title}`}
                   title={isFolder ? 'Add page' : 'Add sub-page'}
-                  className='flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+                  className={cn(
+                    'flex shrink-0 touch-manipulation items-center justify-center rounded text-muted-foreground',
+                    phone
+                      ? 'size-8 opacity-100'
+                      : 'size-5 opacity-0 group-hover:opacity-100 focus-visible:opacity-100',
+                  )}
                   onClick={() => {
                     setExpanded((previous) => new Set(previous).add(page.id))
                     props.onCreate(page.id)
                   }}
                 >
-                  <PlusIcon className='size-3.5' />
+                  <PlusIcon className={phone ? 'size-4' : 'size-3.5'} />
                 </button>
               </div>
             </ContextMenuTrigger>
@@ -201,14 +216,18 @@ export function HqSidebar(props: {
                   <span>New folder</span>
                 </ContextMenuItem>
               )}
-              <ContextMenuSeparator />
-              <ContextMenuItem
-                variant='destructive'
-                onSelect={() => props.onDelete(page.id)}
-              >
-                <Trash2Icon aria-hidden='true' className='size-3.5 shrink-0' />
-                <span>Delete</span>
-              </ContextMenuItem>
+              {canManage ? (
+                <>
+                  <ContextMenuSeparator />
+                  <ContextMenuItem
+                    variant='destructive'
+                    onSelect={() => props.onDelete(page.id)}
+                  >
+                    <Trash2Icon aria-hidden='true' className='size-3.5 shrink-0' />
+                    <span>Delete</span>
+                  </ContextMenuItem>
+                </>
+              ) : null}
             </ContextMenuContent>
           </ContextMenu>
           {open &&
@@ -230,7 +249,8 @@ export function HqSidebar(props: {
     <button
       type='button'
       className={cn(
-        'flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent/60',
+        'flex touch-manipulation items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent/60',
+        phone ? 'py-2.5' : 'py-1.5',
         props.view?.kind === view.kind && 'bg-accent text-accent-foreground',
       )}
       aria-current={props.view?.kind === view.kind ? 'page' : undefined}

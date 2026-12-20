@@ -19,11 +19,13 @@ const initialOf = (account: EmailAccount): string =>
  */
 export function EmailAccountList(props: {
   accounts: EmailAccount[]
+  canManage?: boolean
   onSelect: (accountId: string) => void
   onAdd: () => void
   onDisconnect: (account: EmailAccount) => void
   compact?: boolean
 }) {
+  const canManage = props.canManage !== false
   return (
     <div
       className={
@@ -39,22 +41,30 @@ export function EmailAccountList(props: {
             Select an account to open its inbox, archive, delete, and reply to threads.
           </p>
         </div>
-        <Button size='sm' onClick={props.onAdd}>
-          <PlusIcon data-icon='inline-start' />
-          Connect email
-        </Button>
+        {canManage ? (
+          <Button size='sm' onClick={props.onAdd}>
+            <PlusIcon data-icon='inline-start' />
+            Connect email
+          </Button>
+        ) : null}
       </div>
 
       {props.accounts.length === 0 ? (
         <EmptyState
           icon={<MailIcon className='size-6' />}
           title='No email accounts connected'
-          body='Connect Gmail via a local CLI (gws / gog) or Google OAuth to view and manage your inbox here.'
+          body={
+            canManage
+              ? 'Connect Gmail via a local CLI (gws / gog) or Google OAuth to view and manage your inbox here.'
+              : 'Connect Gmail in Agent Center on your Mac to view and manage your inbox here.'
+          }
           action={
-            <Button size='sm' onClick={props.onAdd}>
-              <PlusIcon data-icon='inline-start' />
-              Connect email
-            </Button>
+            canManage ? (
+              <Button size='sm' onClick={props.onAdd}>
+                <PlusIcon data-icon='inline-start' />
+                Connect email
+              </Button>
+            ) : undefined
           }
         />
       ) : (
@@ -62,8 +72,19 @@ export function EmailAccountList(props: {
           {props.accounts.map((account) => (
             <Card
               key={account.id}
-              className='group cursor-pointer transition-colors hover:border-foreground/30 hover:bg-accent/30'
+              role='button'
+              tabIndex={0}
+              className='group cursor-pointer transition-colors hover:border-foreground/30 hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
               onClick={() => props.onSelect(account.id)}
+              onKeyDown={(event) => {
+                if (
+                  event.target === event.currentTarget &&
+                  (event.key === 'Enter' || event.key === ' ')
+                ) {
+                  event.preventDefault()
+                  props.onSelect(account.id)
+                }
+              }}
             >
               <CardHeader className='flex flex-row items-center justify-between gap-3'>
                 <div className='flex min-w-0 items-center gap-3'>
@@ -86,19 +107,21 @@ export function EmailAccountList(props: {
                   </div>
                 </div>
                 <div className='flex shrink-0 items-center gap-1'>
-                  <Button
-                    size='icon-sm'
-                    variant='ghost'
-                    aria-label={`Disconnect ${account.label}`}
-                    title='Disconnect account'
-                    className='text-muted-foreground opacity-0 hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100'
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      props.onDisconnect(account)
-                    }}
-                  >
-                    <Trash2Icon className='size-3.5' />
-                  </Button>
+                  {canManage ? (
+                    <Button
+                      size='icon-sm'
+                      variant='ghost'
+                      aria-label={`Disconnect ${account.label}`}
+                      title='Disconnect account'
+                      className='text-muted-foreground opacity-0 hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100'
+                      onClick={(event) => {
+                        event.stopPropagation()
+                        props.onDisconnect(account)
+                      }}
+                    >
+                      <Trash2Icon className='size-3.5' />
+                    </Button>
+                  ) : null}
                   <ChevronRightIcon
                     aria-hidden='true'
                     className='size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5'

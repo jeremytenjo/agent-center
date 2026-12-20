@@ -27,6 +27,7 @@ import { ComposerInput, type ComposerCommand } from '../ComposerInput/ComposerIn
 import type { AgentModelSettingsView } from '../../schemas/agentModel.schema'
 import { cn } from '../../lib/utils'
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
+import { useHostCapability } from '../../lib/host/hostCapabilities'
 import { changedFilesLabel } from '../../lib/sourceControl/sourceControl'
 
 export type ComposerQueuedMessage = { id: string; text: string; files: File[] }
@@ -256,6 +257,7 @@ function QueuedMessages(props: {
 export function AgentComposer(props: AgentComposerProps) {
   const localFileInput = useRef<HTMLInputElement>(null)
   const fileInput = props.fileInputRef ?? localFileInput
+  const canManageProviders = useHostCapability('providerAccounts')
   const isFull = props.variant === 'full'
   const input = (
     <ComposerInput
@@ -465,12 +467,18 @@ export function AgentComposer(props: AgentComposerProps) {
           <div className='ml-auto flex min-w-0 items-center gap-1'>
             {props.model &&
             !props.model.settings.models.some((model) => model.enabled) ? (
-              <Button asChild size='sm' variant='outline' className='rounded-full'>
-                <a href={withAgentCenterParams('#/agent-center/settings/general')}>
-                  <SettingsIcon data-icon='inline-start' />
-                  Set up AI provider
-                </a>
-              </Button>
+              canManageProviders ? (
+                <Button asChild size='sm' variant='outline' className='rounded-full'>
+                  <a href={withAgentCenterParams('#/agent-center/settings/general')}>
+                    <SettingsIcon data-icon='inline-start' />
+                    Set up AI provider
+                  </a>
+                </Button>
+              ) : (
+                <span className='px-2 text-xs text-muted-foreground'>
+                  Set up AI provider on Mac
+                </span>
+              )
             ) : props.model ? (
               <AgentModelSelect
                 className='shrink'

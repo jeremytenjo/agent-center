@@ -73,6 +73,7 @@ export function HqPanel() {
   })
   // The PostHog dashboard stays on the Mac, which holds the keys.
   const analyticsAvailable = useHostCapability('hq.analytics')
+  const canManage = useHostCapability('hq.manage')
   const analytics = useApiResource<HqAnalyticsResponse>({
     path: analyticsAvailable ? '/api/hq/analytics' : null,
     events: HQ_EVENTS,
@@ -127,7 +128,23 @@ export function HqPanel() {
       </div>
     )
   if (!data)
-    return (
+    return phone ? (
+      <div
+        role='status'
+        aria-label='Loading HQ'
+        className='flex h-full min-h-0 flex-col gap-3 p-4'
+      >
+        <Skeleton className='h-10 w-full rounded-md' />
+        <div className='flex flex-col gap-2'>
+          {['w-4/5', 'w-3/4', 'w-2/3', 'w-5/6', 'w-3/5'].map((width, index) => (
+            <div key={index} className='flex items-center gap-2.5 px-2 py-2'>
+              <Skeleton className='size-4 shrink-0 rounded' />
+              <Skeleton className={`h-4 ${width}`} />
+            </div>
+          ))}
+        </div>
+      </div>
+    ) : (
       <div role='status' aria-label='Loading HQ' className='flex h-full min-h-0'>
         <aside className='flex w-56 shrink-0 flex-col gap-3 border-r p-2'>
           <Skeleton className='h-8 w-full rounded-md' />
@@ -164,6 +181,7 @@ export function HqPanel() {
     )
 
   const deletingPage = deleting ? findPage(pages, deleting) : undefined
+  const Content = phone ? 'div' : 'main'
 
   return (
     <div className='flex h-full min-h-0'>
@@ -176,6 +194,8 @@ export function HqPanel() {
         <HqSidebar
           pages={pages}
           view={view}
+          phone={phone}
+          canManage={canManage}
           onSelect={open}
           onCreate={(parentId) => {
             setNewTitle('')
@@ -195,22 +215,24 @@ export function HqPanel() {
           }
         />
       </aside>
-      <main
+      <Content
         className={cn(
           'flex min-w-0 flex-1 flex-col',
           phone && !phonePageOpen && 'hidden',
         )}
       >
         {phone ? (
-          <Button
-            variant='ghost'
-            size='sm'
-            className='self-start'
-            onClick={() => setPhonePageOpen(false)}
-          >
-            <ChevronLeftIcon data-icon='inline-start' />
-            Pages
-          </Button>
+          <div className='flex shrink-0 items-center border-b border-border px-2 py-1.5'>
+            <Button
+              variant='ghost'
+              size='sm'
+              className='h-9 touch-manipulation px-2'
+              onClick={() => setPhonePageOpen(false)}
+            >
+              <ChevronLeftIcon data-icon='inline-start' />
+              Pages
+            </Button>
+          </div>
         ) : null}
         {message && (
           <p role='alert' className='border-b px-4 py-2 text-xs text-destructive'>
@@ -225,13 +247,14 @@ export function HqPanel() {
               directory={data.directory}
               pages={pickerPages}
               charts={analytics.data?.analytics.charts ?? []}
+              canUploadImages={canManage}
               onOpenPage={(id) => open({ kind: 'page', id })}
             />
           ) : (
             <HqJournal onOpen={(id) => open({ kind: 'page', id })} />
           )}
         </div>
-      </main>
+      </Content>
       <Dialog
         open={creating !== null}
         onOpenChange={(open) => {

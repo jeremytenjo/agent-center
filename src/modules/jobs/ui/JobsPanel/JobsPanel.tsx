@@ -2,6 +2,7 @@ import { PlusIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { useApiResource } from '../../../../hooks/useApiResource'
+import { useHostCapability } from '../../../../lib/host/hostCapabilities'
 import { jobListResponseSchema, type JobSummary } from '../../../../schemas/job.schema'
 import { ErrorState } from '../../../../components/ui/Ui'
 import { Alert, AlertDescription, AlertTitle } from '../../../../components/ui/alert'
@@ -38,6 +39,7 @@ export function JobsPanel(props: {
   const [openId, setOpenId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
+  const canManage = useHostCapability('jobs.manage')
   const { data, error, loading, refresh } = useApiResource({
     path: '/api/jobs',
     schema: jobListResponseSchema,
@@ -66,6 +68,7 @@ export function JobsPanel(props: {
       <JobDetail
         id={openId}
         busy={busy}
+        canManage={canManage}
         error={actionError}
         onBack={() => {
           setActionError(null)
@@ -112,16 +115,18 @@ export function JobsPanel(props: {
             you like.
           </p>
         </div>
-        <Button
-          variant='outline'
-          onClick={() =>
-            act(() => startNewJob({ onOpenConversation: props.onOpenConversation }))
-          }
-          disabled={busy}
-        >
-          <PlusIcon data-icon='inline-start' />
-          New job
-        </Button>
+        {canManage ? (
+          <Button
+            variant='outline'
+            onClick={() =>
+              act(() => startNewJob({ onOpenConversation: props.onOpenConversation }))
+            }
+            disabled={busy}
+          >
+            <PlusIcon data-icon='inline-start' />
+            New job
+          </Button>
+        ) : null}
       </div>
       {actionError ? <p className='text-sm text-destructive'>{actionError}</p> : null}
       {error ? <ErrorState message={error} onRetry={refresh} /> : null}

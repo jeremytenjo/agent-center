@@ -20,6 +20,8 @@ import {
   DropdownMenuTrigger,
 } from '../../../../components/ui/dropdown-menu'
 import { Skeleton } from '../../../../components/ui/skeleton'
+import { useHostCapability } from '../../../../lib/host/hostCapabilities'
+import { usePhoneLayout } from '../../../../lib/host/usePhoneLayout'
 import { matchesApiEvent } from '../../../../lib/apiEvents/matchesApiEvent/matchesApiEvent'
 import {
   API_EVENTS_RECONNECTED,
@@ -86,14 +88,15 @@ type EmailClientProps = {
  */
 export function EmailClient(props: EmailClientProps) {
   const { onOpenConversation } = props
+  const phone = usePhoneLayout()
   const shell = useMemo<EmailShell>(
     () => ({
       scope: DESKTOP_EMAIL_SCOPE,
-      touch: false,
+      touch: phone,
       subscribe: subscribeToEmailEvents,
       ...(onOpenConversation ? { openConversation: onOpenConversation } : {}),
     }),
-    [onOpenConversation],
+    [onOpenConversation, phone],
   )
   return (
     <EmailShellProvider shell={shell}>
@@ -111,6 +114,7 @@ function DesktopEmailClient(props: EmailClientProps) {
   })
   const activeAccount = accounts.activeAccount
   const detectedClis = accounts.detectedClis
+  const canManageAccounts = useHostCapability('email.manage')
   const [connectOpen, setConnectOpen] = useState(false)
   const [composeOpen, setComposeOpen] = useState(false)
   const [disconnecting, setDisconnecting] = useState<EmailAccount | null>(null)
@@ -226,6 +230,7 @@ function DesktopEmailClient(props: EmailClientProps) {
         <div className='min-h-0 flex-1 overflow-y-auto'>
           <EmailAccountList
             accounts={accounts.accounts}
+            canManage={canManageAccounts}
             onSelect={(id) => selectAccount(id)}
             onAdd={() => setConnectOpen(true)}
             onDisconnect={setDisconnecting}
@@ -274,11 +279,15 @@ function DesktopEmailClient(props: EmailClientProps) {
                       <span className='truncate'>{account.label}</span>
                     </DropdownMenuItem>
                   ))}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => setConnectOpen(true)}>
-                    <PlusIcon className='mr-1.5 size-3.5' />
-                    Connect another email
-                  </DropdownMenuItem>
+                  {canManageAccounts ? (
+                    <>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onSelect={() => setConnectOpen(true)}>
+                        <PlusIcon className='mr-1.5 size-3.5' />
+                        Connect another email
+                      </DropdownMenuItem>
+                    </>
+                  ) : null}
                 </DropdownMenuContent>
               </DropdownMenu>
             </div>

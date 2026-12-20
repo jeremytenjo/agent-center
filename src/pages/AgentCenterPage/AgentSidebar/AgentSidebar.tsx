@@ -1,6 +1,7 @@
 import { useAgentSidebarWidth } from '../useAgentSidebarWidth/useAgentSidebarWidth'
 import { useHostCapability } from '../../../lib/host/hostCapabilities'
 import { ProviderSettingsLink } from './ProviderSettingsLink/ProviderSettingsLink'
+import { ConversationActionsMenu } from './ConversationActionsMenu/ConversationActionsMenu'
 import { AgentCenterPage } from '../AgentCenterPage'
 import {
   API_EVENTS_RECONNECTED,
@@ -41,13 +42,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../../components/ui/dialog'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '../../../components/ui/dropdown-menu'
 import {
   PinnedConversationSections,
   SettledConversations,
@@ -159,6 +153,7 @@ export function AgentSidebar(props: {
   }
 }) {
   const canDeleteConversations = useHostCapability('conversations.delete')
+  const canRenameConversations = useHostCapability('conversations.rename')
   const canManageFeatureAgents = useHostCapability('featureAgents.manage')
   const { connectedModel } = useConnectedModelLabel()
   const {
@@ -1331,7 +1326,7 @@ export function AgentSidebar(props: {
       aria-label='Agent conversations'
       className={
         props.docked
-          ? 'relative flex h-full min-h-0 shrink-0 flex-col gap-4 overflow-hidden border-r border-border bg-background p-4'
+          ? 'relative flex h-full min-h-0 shrink-0 flex-col gap-4 overflow-hidden bg-background p-4'
           : props.side === 'right'
             ? 'relative flex h-full min-h-0 shrink-0 flex-col gap-4 overflow-hidden border-l border-border bg-background p-4'
             : 'sticky top-0 z-10 flex h-screen shrink-0 flex-col gap-4 overflow-hidden border-r border-border bg-background p-4'
@@ -1440,44 +1435,22 @@ export function AgentSidebar(props: {
               ) : null}
               {selectedConversationId ? (
                 <>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        type='button'
-                        variant='outline'
-                        size='icon-sm'
-                        className='shrink-0'
-                        aria-label='Conversation actions'
-                        title='Conversation actions'
-                      >
-                        <MoreHorizontalIcon />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align='end'>
-                      <DropdownMenuItem
-                        onSelect={() => {
-                          setConversationName(selectedConversation?.title ?? '')
-                          setConversationNameError(null)
-                          setRenamingConversation(true)
-                        }}
-                      >
-                        Rename
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        variant='destructive'
-                        onSelect={() => {
-                          setDeleteError(null)
-                          setPendingDeleteConversation({
-                            id: selectedConversationId,
-                            title: selectedConversation?.title,
-                          })
-                        }}
-                      >
-                        Delete conversation
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  <ConversationActionsMenu
+                    canRename={canRenameConversations}
+                    canDelete={canDeleteConversations}
+                    onRename={() => {
+                      setConversationName(selectedConversation?.title ?? '')
+                      setConversationNameError(null)
+                      setRenamingConversation(true)
+                    }}
+                    onDelete={() => {
+                      setDeleteError(null)
+                      setPendingDeleteConversation({
+                        id: selectedConversationId,
+                        title: selectedConversation?.title,
+                      })
+                    }}
+                  />
                   <Button
                     type='button'
                     variant='outline'
@@ -1525,7 +1498,10 @@ export function AgentSidebar(props: {
                     type='button'
                     size='sm'
                     variant='outline'
-                    className='h-7 shrink-0 gap-1 px-2 text-xs'
+                    className={cn(
+                      'shrink-0 gap-1 px-2 text-xs',
+                      props.docked ? 'h-9 px-3' : 'h-7',
+                    )}
                     onClick={openNewAgent}
                   >
                     <PlusIcon aria-hidden='true' className='size-3' />
@@ -1543,17 +1519,22 @@ export function AgentSidebar(props: {
                   onOpen={openNotification}
                 />
               ) : null}
-              <Button
-                type='button'
-                size='sm'
-                variant='outline'
-                className='h-7 shrink-0 gap-1 px-2 text-xs'
-                onClick={() => void createAgent()}
-                disabled={creatingAgent}
-              >
-                <PlusIcon aria-hidden='true' className='size-3' />
-                {creatingAgent ? 'Creating…' : 'New agent'}
-              </Button>
+              {canManageFeatureAgents ? (
+                <Button
+                  type='button'
+                  size='sm'
+                  variant='outline'
+                  className={cn(
+                    'shrink-0 gap-1 px-2 text-xs',
+                    props.docked ? 'h-9 px-3' : 'h-7',
+                  )}
+                  onClick={() => void createAgent()}
+                  disabled={creatingAgent}
+                >
+                  <PlusIcon aria-hidden='true' className='size-3' />
+                  {creatingAgent ? 'Creating…' : 'New agent'}
+                </Button>
+              ) : null}
             </>
           ) : null}
           {selectedAgentId ? (

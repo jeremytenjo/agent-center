@@ -41,6 +41,7 @@ export function HqPageView(props: {
   directory: string
   pages: HqPickerItem[]
   charts: HqChartSpec[]
+  canUploadImages?: boolean
   onOpenPage: (id: string) => void
 }) {
   const { data, error, refresh } = useApiResource<HqPageResponse>({
@@ -326,11 +327,15 @@ export function HqPageView(props: {
                 )
               : undefined
           }}
-          uploadImage={async (upload) => {
-            setMessage(null)
-            return uploadHqImage({ pageId: props.pageId, file: upload.file })
-          }}
-          onUploadError={setMessage}
+          {...(props.canUploadImages !== false
+            ? {
+                uploadImage: async (upload: { file: File }) => {
+                  setMessage(null)
+                  return uploadHqImage({ pageId: props.pageId, file: upload.file })
+                },
+                onUploadError: setMessage,
+              }
+            : {})}
         />
       </div>
       <HqPagePicker

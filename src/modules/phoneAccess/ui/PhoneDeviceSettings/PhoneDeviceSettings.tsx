@@ -14,7 +14,7 @@ import { PhonePushNotifications } from './PhonePushNotifications'
 export function PhoneDeviceSettings() {
   const session = useSWR('/gateway/session', readPhoneSession)
   return (
-    <div className='flex flex-col gap-3'>
+    <div className='flex flex-col gap-3 p-4'>
       <PhonePushNotifications />
       <Card className='flex-row items-start gap-3 rounded-2xl p-4'>
         <span

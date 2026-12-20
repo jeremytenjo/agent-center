@@ -1,3 +1,4 @@
+import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
 import { EmailClient } from '../../modules/email/ui'
 import { emailPageHash } from './emailPageHash/emailPageHash'
 
@@ -12,7 +13,8 @@ export function EmailPage(props: {
   embedded?: boolean
   onNavigate?: (to: string) => void
 }) {
-  const Container = props.embedded ? 'div' : 'main'
+  const phone = usePhoneLayout()
+  const Container = props.embedded || phone ? 'div' : 'main'
   return (
     <Container className='flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'>
       <EmailClient

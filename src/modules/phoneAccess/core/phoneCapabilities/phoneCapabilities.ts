@@ -32,6 +32,7 @@ export const phoneCapabilityProbes: Record<HostCapability, Probe[]> = {
     { method: 'GET', pathname: '/api/agent-types' },
     { method: 'POST', pathname: '/api/agent-conversations' },
   ],
+  'conversations.rename': [{ method: 'POST', pathname: `${conversation}/title` }],
   'conversations.delete': [{ method: 'DELETE', pathname: conversation }],
   'features.read': [
     { method: 'GET', pathname: '/api/features' },
@@ -51,14 +52,25 @@ export const phoneCapabilityProbes: Record<HostCapability, Probe[]> = {
     { method: 'GET', pathname: '/api/hq/page' },
   ],
   'hq.write': [{ method: 'POST', pathname: '/api/hq/page' }],
+  'hq.manage': [
+    { method: 'DELETE', pathname: '/api/hq/page' },
+    { method: 'POST', pathname: '/api/hq/pages/order' },
+    { method: 'POST', pathname: '/api/hq/page/image' },
+  ],
   'hq.analytics': [{ method: 'GET', pathname: '/api/hq/analytics' }],
   'email.read': [
     { method: 'GET', pathname: '/api/email/accounts' },
     { method: 'GET', pathname: '/api/email/threads' },
   ],
   'email.write': [{ method: 'POST', pathname: '/api/email/send' }],
+  'email.manage': [{ method: 'POST', pathname: '/api/email/accounts' }],
   'jobs.read': [{ method: 'GET', pathname: '/api/jobs' }],
   'jobs.run': [{ method: 'POST', pathname: '/api/jobs/probe/run' }],
+  'jobs.manage': [
+    { method: 'POST', pathname: '/api/jobs/new' },
+    { method: 'POST', pathname: '/api/jobs/probe/add' },
+    { method: 'DELETE', pathname: '/api/jobs/probe' },
+  ],
   'files.read': [{ method: 'GET', pathname: '/api/project/files' }],
   'sourceControl.read': [{ method: 'GET', pathname: '/api/source-control/status' }],
   'projectConfig.read': [{ method: 'GET', pathname: '/api/project/config' }],

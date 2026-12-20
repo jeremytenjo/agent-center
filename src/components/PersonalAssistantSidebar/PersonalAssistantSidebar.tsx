@@ -309,16 +309,18 @@ export function PersonalAssistantSidebar(props: {
                       <CheckIcon />
                     )}
                   </Button>
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='icon-sm'
-                    aria-label='Delete conversation'
-                    title='Delete conversation'
-                    onClick={() => setPendingDelete(selectedConversation)}
-                  >
-                    <Trash2Icon />
-                  </Button>
+                  {canDelete ? (
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='icon-sm'
+                      aria-label='Delete conversation'
+                      title='Delete conversation'
+                      onClick={() => setPendingDelete(selectedConversation)}
+                    >
+                      <Trash2Icon />
+                    </Button>
+                  ) : null}
                 </>
               )}
             </div>

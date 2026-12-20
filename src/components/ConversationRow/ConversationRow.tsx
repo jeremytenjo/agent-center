@@ -124,7 +124,7 @@ export function ConversationRow(props: {
         </button>
         <div
           className={cn(
-            'flex shrink-0 flex-row items-center justify-center gap-0.5 px-1 opacity-100 transition-opacity sm:pointer-events-none sm:absolute sm:top-2 sm:right-2 sm:px-0 sm:opacity-0 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:pointer-events-auto sm:group-focus-within:opacity-100',
+            'flex shrink-0 flex-row items-center justify-center gap-1 px-1 opacity-100 transition-opacity sm:pointer-events-none sm:absolute sm:top-2 sm:right-2 sm:gap-0.5 sm:px-0 sm:opacity-0 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:pointer-events-auto sm:group-focus-within:opacity-100',
             // Disabling the button drops its focus; keep the spinner in view.
             props.settling && 'sm:pointer-events-auto sm:opacity-100',
           )}
@@ -137,10 +137,13 @@ export function ConversationRow(props: {
                   aria-label={props.pinned ? 'Unpin conversation' : 'Pin conversation'}
                   title={props.pinned ? 'Unpin conversation' : 'Pin conversation'}
                   aria-pressed={props.pinned === true}
-                  className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground'
+                  className='flex min-h-9 min-w-9 touch-manipulation items-center justify-center rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground sm:min-h-0 sm:min-w-0 sm:p-1'
                   onClick={props.onTogglePin}
                 >
-                  <PinStateIcon pinned={props.pinned === true} className='size-3' />
+                  <PinStateIcon
+                    pinned={props.pinned === true}
+                    className='size-4 sm:size-3'
+                  />
                 </button>
               ) : null}
             </>
@@ -152,17 +155,17 @@ export function ConversationRow(props: {
                 props.settled ? 'Un-settle conversation' : 'Settle conversation'
               }
               title={props.settled ? 'Un-settle conversation' : 'Settle conversation'}
-              className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:pointer-events-none'
+              className='flex min-h-9 min-w-9 touch-manipulation items-center justify-center rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground disabled:pointer-events-none sm:min-h-0 sm:min-w-0 sm:p-1'
               disabled={props.settling}
               aria-busy={props.settling}
               onClick={props.onToggleSettled}
             >
               {props.settling ? (
-                <LoaderIcon className='size-3 motion-safe:animate-spin' />
+                <LoaderIcon className='size-4 motion-safe:animate-spin sm:size-3' />
               ) : props.settled ? (
-                <Undo2Icon className='size-3' />
+                <Undo2Icon className='size-4 sm:size-3' />
               ) : (
-                <CheckIcon className='size-3' />
+                <CheckIcon className='size-4 sm:size-3' />
               )}
             </button>
           ) : null}
@@ -171,10 +174,10 @@ export function ConversationRow(props: {
               type='button'
               aria-label='Discard draft'
               title='Discard draft'
-              className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground'
+              className='flex min-h-9 min-w-9 touch-manipulation items-center justify-center rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground sm:min-h-0 sm:min-w-0 sm:p-1'
               onClick={props.onDiscardDraft}
             >
-              <XIcon className='size-3' />
+              <XIcon className='size-4 sm:size-3' />
             </button>
           ) : null}
           {props.onDelete ? (
@@ -182,10 +185,10 @@ export function ConversationRow(props: {
               type='button'
               aria-label='Delete conversation'
               title='Delete conversation'
-              className='rounded-md p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive'
+              className='flex min-h-9 min-w-9 touch-manipulation items-center justify-center rounded-md p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:min-h-0 sm:min-w-0 sm:p-1'
               onClick={props.onDelete}
             >
-              <Trash2Icon className='size-3' />
+              <Trash2Icon className='size-4 sm:size-3' />
             </button>
           ) : null}
         </div>

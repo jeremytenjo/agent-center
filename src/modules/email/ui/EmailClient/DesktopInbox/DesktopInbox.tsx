@@ -231,7 +231,13 @@ export function DesktopInbox(props: {
 
   return (
     <>
-      <div className='flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3'>
+      <div
+        className={
+          selectedId
+            ? 'hidden h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3 @[720px]:flex'
+            : 'flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3'
+        }
+      >
         {props.accountBar}
         <DesktopEmailNotice inbox={inbox} status={props.status} />
       </div>

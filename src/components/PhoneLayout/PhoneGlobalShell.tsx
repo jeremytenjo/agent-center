@@ -1,9 +1,31 @@
-import { useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { ListChecksIcon, MessageSquareIcon } from 'lucide-react'
 
 import type { AppPage } from '../AppPageHeader/AppPageHeader'
 import { PersonalAssistantSidebar } from '../PersonalAssistantSidebar/PersonalAssistantSidebar'
+import { Skeleton } from '../ui/skeleton'
 import { PhoneLayout, PhoneSections, type PhoneMainTab } from './PhoneLayout'
+
+function PhonePageFallback() {
+  return (
+    <div
+      role='status'
+      aria-label='Loading page'
+      className='flex min-h-0 flex-1 flex-col gap-3 p-4'
+    >
+      <Skeleton className='h-10 w-full rounded-lg' />
+      <Skeleton className='h-20 w-full rounded-xl' />
+      <Skeleton className='h-20 w-full rounded-xl' />
+      <Skeleton className='h-20 w-full rounded-xl' />
+    </div>
+  )
+}
+
+const readAssistantSection = (): 'chat' | 'jobs' =>
+  typeof window !== 'undefined' &&
+  /^#\/personal-assistant\/jobs(?:$|[/?])/.test(window.location.hash)
+    ? 'jobs'
+    : 'chat'
 
 const TABS: Record<AppPage, PhoneMainTab> = {
   projects: 'projects',
@@ -39,7 +61,14 @@ export function PhoneGlobalShell(props: {
   onClearConversation?: () => void
   children: ReactNode
 }) {
-  const [assistantSection, setAssistantSection] = useState<'chat' | 'jobs'>('chat')
+  const [assistantSection, setAssistantSection] = useState<'chat' | 'jobs'>(
+    readAssistantSection,
+  )
+  useEffect(() => {
+    const sync = (): void => setAssistantSection(readAssistantSection())
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
+  }, [])
   const assistant = props.page === 'personal-assistant'
   const conversation = props.conversationId ? (
     <PersonalAssistantSidebar
@@ -52,8 +81,10 @@ export function PhoneGlobalShell(props: {
   if (conversation)
     return (
       <PhoneLayout tab={TABS[props.page]} hideNavigation>
-        <div className='flex min-h-0 flex-1 flex-col p-3'>{conversation}</div>
-        <div hidden>{props.children}</div>
+        <div className='flex min-h-0 flex-1 flex-col'>{conversation}</div>
+        <div hidden>
+          <Suspense fallback={null}>{props.children}</Suspense>
+        </div>
       </PhoneLayout>
     )
   return (
@@ -70,21 +101,27 @@ export function PhoneGlobalShell(props: {
           label='Personal Assistant sections'
           value={assistantSection}
           sections={ASSISTANT_SECTIONS}
-          onValueChange={setAssistantSection}
+          onValueChange={(next) => {
+            setAssistantSection(next)
+            window.location.hash =
+              next === 'jobs' ? '#/personal-assistant/jobs' : '#/personal-assistant'
+          }}
         />
       ) : null}
       {assistant && assistantSection === 'chat' ? (
-        <div className='flex min-h-0 flex-1 flex-col p-3'>
+        <div className='flex min-h-0 flex-1 flex-col'>
           <PersonalAssistantSidebar
             embedded
             onSelectConversation={props.onSelectConversation}
             onClearConversation={props.onClearConversation}
           />
-          <div hidden>{props.children}</div>
+          <div hidden>
+            <Suspense fallback={null}>{props.children}</Suspense>
+          </div>
         </div>
       ) : (
         <main className='flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain'>
-          {props.children}
+          <Suspense fallback={<PhonePageFallback />}>{props.children}</Suspense>
         </main>
       )}
     </PhoneLayout>

@@ -36,6 +36,7 @@ function Heading(props: { children: string }) {
 function JobActions(props: {
   job: JobDetailView
   busy: boolean
+  canManage: boolean
   onAdd: () => void
   onToggle: (on: boolean) => void
   onRun: () => void
@@ -48,10 +49,14 @@ function JobActions(props: {
       ? props.onOpenConversation(conversationId)
       : openConversation({ conversationId })
   if (job.state === 'add')
-    return (
+    return props.canManage ? (
       <Button onClick={props.onAdd} disabled={props.busy}>
         {job.kind === 'habit' ? 'Switch on' : 'Add and set up'}
       </Button>
+    ) : (
+      <p className='text-xs text-muted-foreground'>
+        Add this job in Agent Center on your Mac.
+      </p>
     )
   return (
     <div className='flex flex-wrap items-center gap-2'>
@@ -82,29 +87,31 @@ function JobActions(props: {
           Open setup
         </Button>
       ) : null}
-      <AlertDialog>
-        <AlertDialogTrigger asChild>
-          <Button variant='ghost' size='sm' disabled={props.busy}>
-            <Trash2Icon data-icon='inline-start' />
-            Remove
-          </Button>
-        </AlertDialogTrigger>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove {job.name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Its schedules and habit will stop. Its work folder and run history stay if
-              you add it again later.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction variant='destructive' onClick={props.onRemove}>
+      {props.canManage ? (
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button variant='ghost' size='sm' disabled={props.busy}>
+              <Trash2Icon data-icon='inline-start' />
               Remove
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Remove {job.name}?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Its schedules and habit will stop. Its work folder and run history stay if
+                you add it again later.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction variant='destructive' onClick={props.onRemove}>
+                Remove
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
     </div>
   )
 }
@@ -113,6 +120,7 @@ function JobActions(props: {
 export function JobDetail(props: {
   id: string
   busy: boolean
+  canManage?: boolean
   error: string | null
   onBack: () => void
   onAdd: (job: JobDetailView) => void
@@ -133,7 +141,7 @@ export function JobDetail(props: {
       ? props.onOpenConversation(conversationId)
       : openConversation({ conversationId })
   return (
-    <div className='mx-auto flex w-full max-w-3xl flex-col gap-6 p-6'>
+    <div className='mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 sm:p-6'>
       <Button variant='ghost' size='sm' className='w-fit' onClick={props.onBack}>
         <ArrowLeftIcon data-icon='inline-start' />
         Jobs
@@ -196,6 +204,7 @@ export function JobDetail(props: {
             <JobActions
               job={job}
               busy={props.busy}
+              canManage={props.canManage !== false}
               onAdd={() => props.onAdd(job)}
               onToggle={(on) => props.onToggle(job, on)}
               onRun={() => props.onRun(job)}

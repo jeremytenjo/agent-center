@@ -17,6 +17,7 @@ import { ProviderOnboarding } from './ProviderOnboarding/ProviderOnboarding'
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 import { desktopBridge } from '../../lib/host/host'
 import { listHostProjects, type HostProject } from '../../lib/host/hostProjects'
+import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
 
 type Project = HostProject
 
@@ -41,6 +42,8 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
   // On the Mac the Projects page adds, creates and pins projects; behind the
   // phone gateway it only opens them.
   const manages = Boolean(desktopBridge())
+  const phone = usePhoneLayout()
+  const Content = phone ? 'div' : 'main'
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [initProgress, setInitProgress] = useState<InitProgress | null>(null)
@@ -173,7 +176,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
         onOpenChange={setCreateOpen}
         onCreated={projectCreated}
       />
-      <main className='flex w-full flex-col gap-5 p-4 md:gap-7 md:px-6 md:py-10'>
+      <Content className='flex w-full flex-col gap-5 p-4 md:gap-7 md:px-6 md:py-10'>
         <div className='flex flex-col gap-2'>
           <h1 className='text-2xl font-medium tracking-tight md:text-3xl'>Projects</h1>
           <p className='text-sm text-muted-foreground'>
@@ -279,7 +282,11 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
           <EmptyState
             icon={<FolderGit2Icon />}
             title='No projects yet'
-            body='Create a project or add an existing Git repository to get started.'
+            body={
+              manages
+                ? 'Create a project or add an existing Git repository to get started.'
+                : 'Open Agent Center on your Mac to add or create a project.'
+            }
           />
         ) : matchingProjects.length === 0 ? (
           <EmptyState
@@ -382,7 +389,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
             ))}
           </ul>
         )}
-      </main>
+      </Content>
     </div>
   )
 }

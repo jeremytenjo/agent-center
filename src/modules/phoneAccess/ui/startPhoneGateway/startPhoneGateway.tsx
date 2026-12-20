@@ -66,10 +66,6 @@ function trackPresence(): void {
 function installStandaloneApp(): void {
   if ('serviceWorker' in navigator)
     void navigator.serviceWorker.register('/sw.js').catch(() => undefined)
-  // iOS ignores the viewport's user-scalable=no in a standalone app.
-  const preventZoom = (event: Event): void => event.preventDefault()
-  document.addEventListener('gesturestart', preventZoom, { passive: false })
-  document.addEventListener('gesturechange', preventZoom, { passive: false })
 }
 
 const pairCode = (hash: string): string | null =>
