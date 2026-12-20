@@ -292,6 +292,65 @@ export function providerActivityItems(props: { activities: ProviderActivity[] })
   }
 }
 
+/**
+ * Collects the assistant text already streamed during a turn before it failed,
+ * collapsing cumulative chunks and skipping text that only repeats the error.
+ */
+export function partialResponseText(props: {
+  activities: ProviderActivity[]
+  text?: string
+  error?: string
+}): { text: string } {
+  const errorText = props.error?.trim() ?? ''
+  const parts: string[] = []
+  const push = (raw: string | undefined): void => {
+    const trimmed = raw?.trim() ?? ''
+    if (!trimmed) return
+    if (errorText && trimmed === errorText) return
+    const previous = parts.at(-1)
+    if (previous === trimmed) return
+    if (previous && trimmed.startsWith(previous)) {
+      parts[parts.length - 1] = trimmed
+      return
+    }
+    parts.push(trimmed)
+  }
+  props.activities.forEach((activity) => {
+    if (activity.kind === 'update') push(activity.text)
+  })
+  push(props.text)
+  return { text: parts.join('\n\n') }
+}
+
+/**
+ * Builds the messages to record when a turn ends in an error, preserving any
+ * assistant response already streamed before the failure.
+ */
+export function failedTurnMessages<T extends { role: 'agent' | 'error'; text: string }>(
+  props: {
+    activities: ProviderActivity[]
+    text?: string
+    error: string
+    errorMessage: T
+    /** Skip preserving partial text when the failure replaces the whole turn (e.g. setup sign-in). */
+    omitPartial?: boolean
+  },
+): { messages: ({ role: 'agent'; text: string } | T)[] } {
+  const partial = props.omitPartial
+    ? ''
+    : partialResponseText({
+        activities: props.activities,
+        text: props.text,
+        error: props.error,
+      }).text
+  return {
+    messages: [
+      ...(partial ? [{ role: 'agent' as const, text: partial }] : []),
+      props.errorMessage,
+    ],
+  }
+}
+
 /** Project supported Codex history items through the same event boundary as live updates. */
 export function normalizeCodexHistory(props: { history: any }): { history: any } {
   if (!Array.isArray(props.history?.turns)) return { history: props.history }

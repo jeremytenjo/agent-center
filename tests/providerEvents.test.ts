@@ -3,7 +3,9 @@ import test from 'node:test'
 import { providerEventSchema } from '../src/schemas/providerEvent.schema'
 import {
   applyProviderEvents,
+  failedTurnMessages,
   normalizeCodexHistory,
+  partialResponseText,
   providerActivityItems,
   translateProviderEvent,
 } from '../src/server/agents/providerEvents/providerEvents'
@@ -271,4 +273,58 @@ test('Codex plan updates translate to the shared plan shape and survive trimming
   }).activities
   assert.equal(activities.length, 200)
   assert.equal(activities.filter((item) => item.kind === 'plan').length, 1)
+})
+
+test('partialResponseText preserves streamed updates on failure and skips repeated errors', () => {
+  const claudeEvents = [
+    { type: 'text', text: 'Inspecting the mobile pages.' },
+    { type: 'text', text: 'Page 1: header overlaps on narrow screens.' },
+    { type: 'text', text: "You've hit your 5-hour limit · resets 5:20pm" },
+  ].flatMap((input) => translateProviderEvent({ provider: 'claude', input }).events)
+  const { activities } = applyProviderEvents({ activities: [], events: claudeEvents })
+  assert.equal(
+    partialResponseText({
+      activities,
+      text: "You've hit your 5-hour limit · resets 5:20pm",
+      error: "You've hit your 5-hour limit · resets 5:20pm",
+    }).text,
+    'Inspecting the mobile pages.\n\nPage 1: header overlaps on narrow screens.',
+  )
+
+  // Cumulative chunks (Antigravity) collapse to the latest prefix-extending text.
+  const cumulativeEvents = [
+    { type: 'text', text: 'Hello' },
+    { type: 'text', text: 'Hello world' },
+    { type: 'text', text: 'Hello world!' },
+  ].flatMap((input) => translateProviderEvent({ provider: 'antigravity', input }).events)
+  const cumulative = applyProviderEvents({ activities: [], events: cumulativeEvents })
+  assert.equal(
+    partialResponseText({
+      activities: cumulative.activities,
+      text: 'Hello world!',
+      error: 'Connection dropped.',
+    }).text,
+    'Hello world!',
+  )
+
+  assert.deepEqual(
+    failedTurnMessages({
+      activities,
+      error: "You've hit your 5-hour limit · resets 5:20pm",
+      errorMessage: {
+        role: 'error',
+        text: "You've hit your 5-hour limit · resets 5:20pm",
+      },
+    }).messages,
+    [
+      {
+        role: 'agent',
+        text: 'Inspecting the mobile pages.\n\nPage 1: header overlaps on narrow screens.',
+      },
+      {
+        role: 'error',
+        text: "You've hit your 5-hour limit · resets 5:20pm",
+      },
+    ],
+  )
 })

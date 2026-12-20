@@ -212,23 +212,25 @@ export function translateClaudeLine(props: {
     return events
   }
   if (line.type === 'result') {
-    const text =
-      typeof line.result === 'string' && line.result.trim()
+    const errorMessage =
+      (typeof line.result === 'string' && line.result.trim()) ||
+      (Array.isArray(line.errors) && line.errors.join('\n')) ||
+      `Claude Code finished with ${String(line.subtype ?? 'an error')}.`
+    const failed = line.is_error === true || line.subtype !== 'success'
+    const text = failed
+      ? props.state.text.trim() && props.state.text.trim() !== errorMessage.trim()
+        ? props.state.text
+        : ''
+      : typeof line.result === 'string' && line.result.trim()
         ? line.result
         : props.state.text
-    const failed = line.is_error === true || line.subtype !== 'success'
     events.push({
       type: 'final',
-      text: failed ? '' : text,
+      text,
       reason: failed
         ? {
             kind: 'error',
-            error: {
-              message:
-                (typeof line.result === 'string' && line.result.trim()) ||
-                (Array.isArray(line.errors) && line.errors.join('\n')) ||
-                `Claude Code finished with ${String(line.subtype ?? 'an error')}.`,
-            },
+            error: { message: errorMessage },
           }
         : { kind: 'completed' },
     })

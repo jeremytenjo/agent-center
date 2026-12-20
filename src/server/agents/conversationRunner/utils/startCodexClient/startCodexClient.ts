@@ -16,6 +16,8 @@ import {
 } from '../../../gitChanges/gitChanges'
 import {
   applyProviderEvents,
+  failedTurnMessages,
+  partialResponseText,
   translateProviderEvent,
 } from '../../../providerEvents/providerEvents'
 import { describeCodexTurnFailure } from '../../../runtimeFailures/runtimeFailures'
@@ -143,7 +145,13 @@ export async function startCodexClient(args: {
         appendAgentConversationMessages({
           root: args.root,
           id: args.conversationId,
-          messages: [{ role: 'error', text: error.message }],
+          messages: failedTurnMessages({
+            activities: client.activities,
+            text: client.progress,
+            error: error.message,
+            omitPartial: Boolean(client.stopped),
+            errorMessage: { role: 'error' as const, text: error.message },
+          }).messages,
         }),
       )
       .catch(() => undefined)
@@ -308,11 +316,32 @@ export async function startCodexClient(args: {
             }
             return
           }
+          const partialText = partialResponseText({
+            activities: client.activities,
+            text: client.progress,
+            error: failure,
+          }).text
+          const { attachments } = await saveGeneratedImages({
+            root: args.root,
+            conversationId: args.conversationId,
+            paths: generatedImages,
+          }).catch(() => ({ attachments: [] }))
           await appendAgentConversationMessages({
             root: args.root,
             id: args.conversationId,
             activitySession: activity?.session(),
-            messages: [{ role: 'error', text: failure, changes }],
+            messages: [
+              ...(partialText || attachments.length
+                ? [
+                    {
+                      role: 'agent' as const,
+                      text: partialText,
+                      ...(attachments.length ? { attachments } : {}),
+                    },
+                  ]
+                : []),
+              { role: 'error', text: failure, changes },
+            ],
           })
             .then(() => dropFileChangeActivities(client.activities))
             .catch(() => undefined)

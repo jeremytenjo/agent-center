@@ -5,6 +5,7 @@ import {
 } from '../runtimeActivity/runtimeActivity'
 import {
   applyProviderEvents,
+  failedTurnMessages,
   providerActivityItems,
   translateProviderEvent,
 } from '../providerEvents/providerEvents'
@@ -270,23 +271,20 @@ export function createConversationRunner(props: {
         if (props2.error) {
           const signInRequired =
             job.runtime === 'claude' && isClaudeSignInFailure(props2.error)
+          const setupSignIn = signInRequired && job.setupConversation
           await appendAgentConversationMessages({
             root: props.root,
             id: props2.conversationId,
             activitySession: job.activity.session(),
-            messages: [
-              signInRequired && job.setupConversation
-                ? {
-                    role: 'agent',
-                    text: providerSetupMessage.text,
-                    ctas: providerSetupMessage.ctas,
-                  }
-                : {
-                    role: 'error',
-                    text: signInRequired ? claudeSignInRequiredMessage : props2.error,
-                    changes,
-                  },
-            ],
+            messages: failedTurnMessages({
+              activities: job.activities,
+              text: props2.text,
+              error: props2.error,
+              omitPartial: setupSignIn,
+              errorMessage: setupSignIn
+                ? { role: 'agent' as const, text: providerSetupMessage.text, ctas: providerSetupMessage.ctas }
+                : { role: 'error' as const, text: signInRequired ? claudeSignInRequiredMessage : props2.error, changes },
+            }).messages,
           })
             .then(() => dropFileChangeActivities(job.activities))
             .catch(() => undefined)

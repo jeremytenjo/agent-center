@@ -583,6 +583,11 @@ test('records the Codex failure reason instead of a generic turn status', async 
       root: fixture.root,
       id: conversation.id,
     })
+    assert.deepEqual(
+      current.messages.map((message) => message.role),
+      ['user', 'agent', 'error'],
+    )
+    assert.equal(current.messages[1]?.text, 'Fake codex reply.')
     assert.equal(current.messages.at(-1)?.role, 'error')
     assert.match(String(current.messages.at(-1)?.text), /^Codex usage limit reached\./)
     assert.equal(current.lastError, current.messages.at(-1)?.text)

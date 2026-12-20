@@ -24,6 +24,7 @@ import {
 import { prepareRuntimeCapabilities } from '../agentCapabilities/runtimeCapabilityAdapters/runtimeCapabilityAdapters'
 import {
   applyProviderEvents,
+  failedTurnMessages,
   normalizeCodexHistory,
   providerActivityItems,
   translateProviderEvent,
@@ -832,19 +833,18 @@ export function createAgentRunner(props: {
           role: result.error ? 'error' : 'agent',
           text: result.error ?? result.text,
         }).catch(() => undefined)
-        if (result.error)
-          await appendMessages({
-            featureId: args.featureId,
-            agentId: args.agent.id,
-            messages: [{ role: 'error', text: result.error }],
-          }).catch(() => undefined)
-        else if (result.text?.trim())
-          await appendMessages({
-            featureId: args.featureId,
-            agentId: args.agent.id,
-            activitySession: activity.session(),
-            messages: [{ role: 'agent', text: result.text }],
-          }).catch(() => undefined)
+        const messages = result.error
+          ? failedTurnMessages({
+              activities: job.providerActivities,
+              text: result.text,
+              error: result.error,
+              errorMessage: { role: 'error', text: result.error },
+            }).messages
+          : result.text?.trim()
+            ? [{ role: 'agent' as const, text: result.text }]
+            : []
+        if (messages.length)
+          await appendMessages({ featureId: args.featureId, agentId: args.agent.id, activitySession: activity.session(), messages }).catch(() => undefined)
       }
     }
     const handleEvent = (event: DshEvent | PerTurnEvent): void => {

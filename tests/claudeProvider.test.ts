@@ -176,7 +176,19 @@ test('translates Claude Code stream-json into per-turn events', () => {
     state,
   })
   assert.equal(failure?.reason?.kind, 'error')
+  assert.equal(failure?.text, 'Done.')
   assert.equal(isClaudeSignInFailure(failure?.reason?.error?.message ?? ''), true)
+  // A failed result whose only text repeats the error does not echo it as reply text.
+  const [duplicateFailure] = translateClaudeLine({
+    line: {
+      type: 'result',
+      subtype: 'success',
+      is_error: true,
+      result: "You've hit your 5-hour limit",
+    },
+    state: { text: "You've hit your 5-hour limit" },
+  })
+  assert.equal(duplicateFailure?.text, '')
 })
 
 test('keeps Claude and DeepSeek sessions apart and builds headless arguments', () => {
@@ -473,5 +485,82 @@ test('the newest installed Claude Code CLI runs agents', async () => {
     if (previous === undefined) delete process.env.AC_CLAUDE_COMMAND
     else process.env.AC_CLAUDE_COMMAND = previous
     await rm(home, { recursive: true, force: true })
+  }
+})
+
+test('preserves Claude responses sent before hitting a rate limit error', async () => {
+  const fixture = await createFixture()
+  const rateLimitCommand = join(fixture.root, 'fake-claude-limit')
+  await writeFile(
+    rateLimitCommand,
+    `#!/usr/bin/env node
+const args = process.argv.slice(2)
+if (args[0] === 'auth' && args[1] === 'status') {
+  console.log(JSON.stringify({ loggedIn: true, email: 'dev@example.com' }))
+  process.exit(0)
+}
+const emit = (value) => console.log(JSON.stringify(value))
+const limitMessage = "You've hit your 5-hour limit · resets 5:20pm (America/Toronto)"
+const reply = () => {
+  emit({ type: 'system', subtype: 'init', session_id: 'session-limit' })
+  emit({ type: 'assistant', session_id: 'session-limit', message: { content: [{ type: 'text', text: 'Auditing the mobile pages.' }] } })
+  emit({ type: 'assistant', session_id: 'session-limit', message: { content: [{ type: 'text', text: 'Dashboard: nav overlaps on 375px.' }] } })
+  emit({ type: 'assistant', session_id: 'session-limit', message: { content: [{ type: 'text', text: limitMessage }] } })
+  emit({ type: 'result', subtype: 'success', is_error: true, result: limitMessage, session_id: 'session-limit' })
+}
+require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+  if (line.trim()) reply()
+})
+`,
+    'utf8',
+  )
+  await chmod(rateLimitCommand, 0o755)
+  process.env.AC_CLAUDE_COMMAND = rateLimitCommand
+  clearClaudeAuthStatusCache()
+  const runner = createConversationRunner({ root: fixture.root })
+  try {
+    await connectClaudeProvider({ root: fixture.root, account: 'project' })
+    const conversation = await createAgentConversation({
+      root: fixture.root,
+      input: {
+        typeId: 'task',
+        modelId: 'claude-sonnet-4-6',
+        effort: 'medium',
+        title: 'Audit mobile UI',
+      },
+    })
+    await runner.send({ conversationId: conversation.id, message: 'Audit each page' })
+    await waitFor({
+      check: async () =>
+        (
+          await getAgentConversation({ root: fixture.root, id: conversation.id })
+        ).messages.some((message) => message.role === 'error'),
+      label: 'the rate limit error',
+    })
+    const current = await getAgentConversation({
+      root: fixture.root,
+      id: conversation.id,
+    })
+    assert.deepEqual(
+      current.messages.map((message) => ({ role: message.role, text: message.text })),
+      [
+        { role: 'user', text: 'Audit each page' },
+        {
+          role: 'agent',
+          text: 'Auditing the mobile pages.\n\nDashboard: nav overlaps on 375px.',
+        },
+        {
+          role: 'error',
+          text: "You've hit your 5-hour limit · resets 5:20pm (America/Toronto)",
+        },
+      ],
+    )
+    assert.equal(
+      current.lastError,
+      "You've hit your 5-hour limit · resets 5:20pm (America/Toronto)",
+    )
+  } finally {
+    runner.close()
+    await fixture.cleanup()
   }
 })
