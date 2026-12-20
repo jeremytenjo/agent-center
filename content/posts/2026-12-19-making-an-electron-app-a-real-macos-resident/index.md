@@ -1,11 +1,11 @@
 ---
-title: Making an Electron app behave like a real macOS resident
+title: Keeping Agent Center running on macOS
 type: development-update
 status: draft
 id: 927539ef-b832-443e-a18b-d2f5da7118a7
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-19T23:53:00.000Z
+updatedAt: 2026-12-20T23:21:17.121Z
 description: Agent Center now stays alive in the menu bar on ⌘Q, opens hidden at login by default, and includes a pmset-verified Keep Mac awake switch.
 tags:
   - agent-center

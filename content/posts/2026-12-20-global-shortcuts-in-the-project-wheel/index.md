@@ -1,12 +1,13 @@
 ---
-title: 'Global shortcuts in the Project Wheel'
+title: Project Wheel shortcuts
 type: 'development-update'
 status: 'draft'
 id: 'ad4b1cdf-1d82-4bac-b056-e5751fa754b5'
 schemaVersion: 1
 createdAt: '2026-12-20T21:20:48.548Z'
-updatedAt: '2026-12-20T21:20:48.548Z'
-description: 'Added floating Email, Assistant, Browser and Settings shortcuts above the Project Wheel.'
+updatedAt: 2026-12-20T23:21:17.121Z
+description: 'Added floating Email, Assistant, Browser and Settings shortcuts
+  above the Project Wheel.'
 tags:
   - agent-center
   - project-wheel

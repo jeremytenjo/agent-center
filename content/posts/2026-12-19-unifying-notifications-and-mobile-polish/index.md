@@ -1,11 +1,11 @@
 ---
-title: Unifying notifications and mobile polish across Mac and Phone PWA
+title: Better alerts on Mac and phone
 type: development-update
 status: draft
 id: de6103bc-9dc6-44d3-952f-72ebcceca112
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-19T23:53:00.000Z
+updatedAt: 2026-12-20T23:21:17.121Z
 description: Standardized desktop and phone notifications with read state and Mac presence checks, plus visualViewport chat pinning, matched skeletons, and clearer offline retry states.
 tags:
   - agent-center

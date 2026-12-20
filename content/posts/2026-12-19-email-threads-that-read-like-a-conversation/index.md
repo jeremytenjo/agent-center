@@ -1,11 +1,11 @@
 ---
-title: Email threads that read like a conversation
+title: Email threads as conversations
 type: development-update
 status: draft
 id: 1a8b0b56-2736-4290-95ba-f3bdfa07fb74
 schemaVersion: 1
 createdAt: 2026-12-19T02:16:37.257Z
-updatedAt: 2026-12-19T23:58:00.000Z
+updatedAt: 2026-12-20T23:21:17.121Z
 description: Redesigned Agent Center's desktop email thread view with chat bubbles, collapsible quoted replies, and a pinned reply bar.
 tags:
   - agent-center

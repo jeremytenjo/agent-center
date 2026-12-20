@@ -1,12 +1,13 @@
 ---
-title: 'Keep the reply when an agent turn fails'
+title: Keeping replies when agents fail
 type: 'development-update'
 status: 'draft'
 id: 'bc81fa3d-fc2a-4af5-8704-547836522ba6'
 schemaVersion: 1
 createdAt: '2026-12-20T21:20:48.548Z'
-updatedAt: '2026-12-20T21:20:48.548Z'
-description: 'Agent Center preserves assistant text already streamed before a turn ends in an error.'
+updatedAt: 2026-12-20T23:21:17.121Z
+description: 'Agent Center preserves assistant text already streamed before a
+  turn ends in an error.'
 tags:
   - agent-center
   - agents

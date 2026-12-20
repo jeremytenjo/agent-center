@@ -1,11 +1,11 @@
 ---
-title: Taking Agent Center with me on my phone
+title: Agent Center on my phone
 type: development-update
 status: draft
 id: 9cc455f6-9043-4ab7-8873-12876f3cfb35
 schemaVersion: 1
 createdAt: 2026-12-19T02:16:37.320Z
-updatedAt: 2026-12-19T23:58:00.000Z
+updatedAt: 2026-12-20T23:21:17.121Z
 description: Upgraded the paired phone app with cleaner tab navigation, email threads with Personal Assistant handoff, swipe-to-settle chats, and foreground push suppression.
 tags:
   - agent-center

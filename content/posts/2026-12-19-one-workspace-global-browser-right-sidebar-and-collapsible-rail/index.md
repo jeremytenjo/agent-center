@@ -1,11 +1,11 @@
 ---
-title: 'One workspace: global Browser, right-side app drawer, and a collapsible Agents rail'
+title: Browser and email beside your project
 type: development-update
 status: draft
 id: 1eb08c39-33f4-41f8-8078-b159e2a45009
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-19T23:53:00.000Z
+updatedAt: 2026-12-20T23:21:17.121Z
 description: Added a global Browser page using the default profile, a resizable right sidebar for global apps inside projects, and drag-to-hide for the Agents rail.
 tags:
   - agent-center

@@ -1,11 +1,11 @@
 ---
-title: Plain-language email search with a tool-less agent on my phone
+title: Email search in your own words
 type: development-update
 status: draft
 id: 662b3a85-30eb-4e87-b270-28d2174970d3
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-19T23:56:24.284Z
+updatedAt: 2026-12-20T23:21:17.121Z
 description: Added full-screen email search to the phone PWA, including a
   locked-down "Ask the agent" mode that turns plain-language requests into Gmail
   queries.

@@ -1,11 +1,11 @@
 ---
-title: What I shipped this week in Agent Center
+title: This week in Agent Center
 type: development-update
 status: draft
 id: 27a745bc-7686-4609-b768-62d969adaf90
 schemaVersion: 1
 createdAt: 2026-12-19T02:16:37.351Z
-updatedAt: 2026-12-19T23:58:00.000Z
+updatedAt: 2026-12-20T23:21:17.121Z
 description: A week of shipping in Agent Center — Personal Assistant, HQ, Recipes, a conversational email client, and a bigger phone PWA.
 tags:
   - agent-center

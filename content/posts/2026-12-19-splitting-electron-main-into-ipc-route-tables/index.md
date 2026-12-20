@@ -1,11 +1,11 @@
 ---
-title: Splitting a 2,091-line Electron main.ts into typed IPC route tables
+title: Breaking up Electron’s main.ts
 type: article
 status: draft
 id: cc4e0824-daab-489b-9e0b-b9782140f653
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-19T23:53:00.000Z
+updatedAt: 2026-12-20T23:21:17.121Z
 description: Refactored Agent Center's Electron main process into a 417-line composition root with Zod-validated IPC route tables and contract tests.
 tags:
   - agent-center

@@ -1,11 +1,11 @@
 ---
-title: Shared browser profiles and email notifications
+title: Shared logins and email alerts
 type: development-update
 status: draft
 id: d01205ec-f72e-4aaa-93af-20bc51bd0471
 schemaVersion: 1
 createdAt: 2026-12-19T02:16:14.801Z
-updatedAt: 2026-12-19T23:58:00.000Z
+updatedAt: 2026-12-20T23:21:17.121Z
 description: Persistent browser profiles that carry logins across projects, plus unread email notifications in the global bell.
 tags:
   - agent-center
