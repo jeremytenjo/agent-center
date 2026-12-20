@@ -1,4 +1,5 @@
 import { resolveFeaturesRoot } from '../../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
+import { maxAttachmentRequestBytes } from '../../../../lib/chatAttachments/chatAttachments'
 import { createReadStream } from 'node:fs'
 import { readdir, realpath, stat } from 'node:fs/promises'
 import { basename, extname, isAbsolute, join, relative } from 'node:path'
@@ -404,20 +405,19 @@ export const featureAgentRoutes: Route[] = [
                 z
                   .object({
                     name: z.string().min(1).max(255),
-                    data: z.string().max(6_000_000),
+                    data: z.string(),
                   })
                   .strict(),
               )
-              .max(5)
               .optional(),
             model: z.string().min(1).max(80).optional(),
           })
           .strict()
-          .safeParse(await readBody({ request, maxBytes: 6_100_000 }))
+          .safeParse(await readBody({ request, maxBytes: maxAttachmentRequestBytes }))
         if (!parsed.success || (!parsed.data.message && !parsed.data.attachments?.length))
           throw new AgentCenterError({
             code: ERROR_CODES.invalidArguments,
-            message: 'Provide a message or up to five attachments within the size limit.',
+            message: 'Provide a message or attachments within the size limit.',
           })
         const model = parsed.data.model
           ? await resolveAgentModelConfig({
@@ -529,20 +529,19 @@ export const featureAgentRoutes: Route[] = [
               z
                 .object({
                   name: z.string().min(1).max(255),
-                  data: z.string().max(6_000_000),
+                  data: z.string(),
                 })
                 .strict(),
             )
-            .max(5)
             .optional(),
           model: z.string().min(1).max(80).optional(),
         })
         .strict()
-        .safeParse(await readBody({ request, maxBytes: 6_100_000 }))
+        .safeParse(await readBody({ request, maxBytes: maxAttachmentRequestBytes }))
       if (!parsed.success || (!parsed.data.message && !parsed.data.attachments?.length))
         throw new AgentCenterError({
           code: ERROR_CODES.invalidArguments,
-          message: 'Provide a message or up to five attachments within the size limit.',
+          message: 'Provide a message or attachments within the size limit.',
         })
       const model = parsed.data.model
         ? await resolveAgentModelConfig({

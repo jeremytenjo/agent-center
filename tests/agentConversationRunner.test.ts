@@ -28,6 +28,7 @@ import {
 } from '../src/core/agents/agentConversations/agentConversations'
 import { createAgentType } from '../src/core/agents/agentTypes/agentTypes'
 import { createConversationRunner } from '../src/server/agents/conversationRunner/conversationRunner'
+import { decodeAttachments } from '../src/server/agents/attachments/attachments'
 
 import { writeProjectConfig } from './helpers/fixtures'
 
@@ -768,16 +769,13 @@ for (const provider of ['dsh', 'codex'] as const) {
         }),
         /Invalid attachment/,
       )
-      await assert.rejects(
-        runner.send({
-          conversationId: conversation.id,
-          message: 'large',
-          attachments: [
-            { name: 'large', data: Buffer.alloc(4 * 1024 * 1024 + 1).toString('base64') },
-          ],
-        }),
-        /4 MB/,
-      )
+      const many = decodeAttachments({
+        attachments: Array.from({ length: 6 }, (_, index) => ({
+          name: `file-${index}`,
+          data: Buffer.alloc(1024 * 1024).toString('base64'),
+        })),
+      })
+      assert.equal(many.files.length, 6)
     } finally {
       runner.close()
       delete process.env.FAKE_DSH_RECORD

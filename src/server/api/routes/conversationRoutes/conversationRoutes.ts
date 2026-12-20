@@ -1,4 +1,5 @@
 import { resolveAgentRuntimeRoot } from '../../../../core/agents/agentRuntimeRoot/resolveAgentRuntimeRoot'
+import { maxAttachmentRequestBytes } from '../../../../lib/chatAttachments/chatAttachments'
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { extname, join } from 'node:path'
@@ -68,12 +69,7 @@ const agentConversationMessageBodySchema = z
   .object({
     message: z.string().trim().max(12_000),
     attachments: z
-      .array(
-        z
-          .object({ name: z.string().min(1).max(255), data: z.string().max(6_000_000) })
-          .strict(),
-      )
-      .max(5)
+      .array(z.object({ name: z.string().min(1).max(255), data: z.string() }).strict())
       .optional(),
   })
   .strict()
@@ -324,7 +320,7 @@ export const conversationRoutes: Route[] = [
       match: agentConversationMessages,
     }) => {
       const parsed = agentConversationMessageBodySchema.safeParse(
-        await readBody({ request, maxBytes: 6_100_000 }),
+        await readBody({ request, maxBytes: maxAttachmentRequestBytes }),
       )
       if (!parsed.success)
         throw new AgentCenterError({

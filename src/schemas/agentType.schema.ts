@@ -346,7 +346,6 @@ export const agentConversationMessageSchema = z
       .array(
         z.object({ id: z.string().uuid(), name: z.string().min(1).max(255) }).strict(),
       )
-      .max(5)
       .optional(),
     /** The files the turn that ended with this message changed, for its changes card. */
     changes: z

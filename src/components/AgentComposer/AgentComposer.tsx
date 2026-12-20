@@ -421,7 +421,7 @@ export function AgentComposer(props: AgentComposerProps) {
               variant='secondary'
               className={isFull ? 'rounded-full' : 'rounded-full'}
               aria-label='Attach files'
-              title='Attach files or paste an image (up to 5, 4 MB total)'
+              title='Attach files or paste an image'
               disabled={props.composerDisabled}
               onClick={() => fileInput.current?.click()}
             >

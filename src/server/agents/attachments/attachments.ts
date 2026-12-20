@@ -1,14 +1,17 @@
+import {
+  attachmentLimitError,
+  maxAttachmentBytes,
+} from '../../../lib/chatAttachments/chatAttachments'
+
 export type PendingAttachment = { name: string; data: string }
 
 export function decodeAttachments(props: { attachments: PendingAttachment[] }): {
   files: { name: string; data: Buffer }[]
 } {
-  if (props.attachments.length > 5)
-    throw new Error('Select up to five files with a combined size of 4 MB or less.')
   let total = 0
   const files = props.attachments.map((file) => {
-    if (file.data.length > Math.ceil((4 * 1024 * 1024) / 3) * 4)
-      throw new Error('Select up to five files with a combined size of 4 MB or less.')
+    if (file.data.length > Math.ceil(maxAttachmentBytes / 3) * 4)
+      throw new Error(attachmentLimitError)
     if (
       !file.name ||
       file.name.length > 255 ||
@@ -22,7 +25,6 @@ export function decodeAttachments(props: { attachments: PendingAttachment[] }): 
     total += data.length
     return { name: file.name, data }
   })
-  if (total > 4 * 1024 * 1024)
-    throw new Error('Select up to five files with a combined size of 4 MB or less.')
+  if (total > maxAttachmentBytes) throw new Error(attachmentLimitError)
   return { files }
 }
