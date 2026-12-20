@@ -1,4 +1,4 @@
-import type { AgentModelSettingsView } from '../../../../lib/agentModels'
+import type { AgentModelSettingsView } from '../../../../schemas/agentModel.schema'
 
 /** Effort options supported by a conversation's selected model. */
 export function effortsFor(props: {

@@ -153,12 +153,12 @@ const isPlainClick = (event: MouseEvent<HTMLElement>): boolean =>
 function useFileLinkRoots(): { root?: string; roots: string[] } {
   const workspaceId = useActiveWorkspaceId()
   const { data } = useWorkspaces()
-  const root = data?.workspaces.find((workspace) =>
+  // A server without workspaces (or a partial response) has none to resolve against.
+  const workspaces = data?.workspaces ?? []
+  const root = workspaces.find((workspace) =>
     workspaceId === 'main' ? workspace.main : workspace.id === workspaceId,
   )?.path
-  const roots = (data?.workspaces ?? [])
-    .map((workspace) => workspace.path)
-    .filter(Boolean)
+  const roots = workspaces.map((workspace) => workspace.path).filter(Boolean)
   return { root, roots }
 }
 

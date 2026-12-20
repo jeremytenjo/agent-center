@@ -46,7 +46,11 @@ const refreshWorkspaces = (): Promise<unknown> => mutate(workspacesPath)
 export function useWorkspaces() {
   return useSWR<WorkspacesResponse>(
     workspacesPath,
-    (path: string) => apiGet<WorkspacesResponse>({ path }),
+    // A server without workspaces may answer without the list; treat it as empty.
+    async (path: string) => {
+      const response = await apiGet<Partial<WorkspacesResponse>>({ path })
+      return { ...response, workspaces: response.workspaces ?? [] } as WorkspacesResponse
+    },
     {
       refreshInterval: (data?: WorkspacesResponse) =>
         data?.workspaces.some((workspace) => workspace.dev?.status === 'starting')

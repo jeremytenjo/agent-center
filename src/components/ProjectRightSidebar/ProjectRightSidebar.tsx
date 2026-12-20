@@ -56,7 +56,7 @@ const RIGHT_SIDEBAR_ORDER: RightSidebarPage[] = [
 const RIGHT_SIDEBAR_DESTINATIONS = RIGHT_SIDEBAR_ORDER.map((id) => {
   const match = appPageDestinations.find((destination) => destination.id === id)
   if (!match) throw new Error(`Missing app page destination for ${id}`)
-  return match
+  return { ...match, id }
 })
 
 function SidebarFallback(props: { page: RightSidebarPage | null }) {
