@@ -131,24 +131,23 @@ export function EmailThreadRow(props: {
 
   const content = (
     <>
-      <span className='flex shrink-0 items-center gap-1.5'>
+      {thread.unread ? (
         <span
-          aria-label={thread.unread ? 'Unread' : undefined}
-          aria-hidden={thread.unread ? undefined : 'true'}
+          aria-label='Unread'
           className={cn(
-            'size-2 shrink-0 rounded-full',
-            thread.unread ? 'bg-info' : 'bg-transparent',
+            'pointer-events-none absolute top-1/2 size-2 -translate-y-1/2 rounded-full bg-info',
+            touch ? 'left-1.5' : 'left-1',
           )}
         />
-        <EmailContactAvatar
-          accountId={props.accountId}
-          name={sender}
-          email={senderEmail}
-          hasPhoto={hasPhoto}
-          size='lg'
-          selected={props.selected}
-        />
-      </span>
+      ) : null}
+      <EmailContactAvatar
+        accountId={props.accountId}
+        name={sender}
+        email={senderEmail}
+        hasPhoto={hasPhoto}
+        size='lg'
+        selected={props.selected}
+      />
       <span className={cn('flex min-w-0 flex-1 flex-col', touch ? 'gap-1' : 'gap-0.5')}>
         <span className='flex items-center gap-2'>
           <span
@@ -215,9 +214,9 @@ export function EmailThreadRow(props: {
   )
 
   const className = touch
-    ? 'flex min-h-20 w-full touch-manipulation items-center gap-3 rounded-xl border bg-card px-3.5 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:bg-muted'
+    ? 'relative flex min-h-20 w-full touch-manipulation items-center gap-3 rounded-xl border bg-card px-3.5 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:bg-muted'
     : cn(
-        'flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left transition-colors outline-none hover:bg-accent/50 focus-visible:bg-accent/60',
+        'relative flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2.5 text-left transition-colors outline-none hover:bg-accent/50 focus-visible:bg-accent/60',
         props.selected && 'bg-accent',
       )
 
