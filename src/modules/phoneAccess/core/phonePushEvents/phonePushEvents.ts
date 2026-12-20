@@ -141,9 +141,7 @@ export function pushRoute(props: {
     }
   if (props.personal)
     return {
-      url: props.conversationId
-        ? `/#/personal/c/${props.conversationId}`
-        : '/#/personal',
+      url: props.conversationId ? `/#/personal/c/${props.conversationId}` : '/#/personal',
       tag: `personal:${props.conversationId ?? ''}`,
     }
   const projectId = props.projectId ?? ''

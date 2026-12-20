@@ -16,6 +16,7 @@ import type {
 import { conversationMessageItems } from '../../../../lib/conversationMessageItems/conversationMessageItems'
 import type { AgentConversation } from '../../../../schemas/agentType.schema'
 import { apiGet, apiPost, apiUrl } from '../../../../utils/api'
+import { PinStateIcon } from '../../../../components/ui/PinStateIcon'
 import { PhoneChat } from '../PhoneChat/PhoneChat'
 import { phoneHref } from '../phoneRoute/phoneRoute'
 import { usePhoneEvents } from '../utils/phoneSwr/phoneSwr'
@@ -56,6 +57,7 @@ export function PhoneConversation(props: {
   )
   const conversation = inspection.data?.conversation
   const [settling, setSettling] = useState(false)
+  const [pinning, setPinning] = useState(false)
   const backHref =
     props.backHref ??
     phoneHref({
@@ -78,6 +80,43 @@ export function PhoneConversation(props: {
       await inspection.mutate()
     } finally {
       setSettling(false)
+    }
+  }
+  const togglePinned = async (): Promise<void> => {
+    const snapshot = inspection.data
+    if (!snapshot || pinning) return
+    const pinned = !snapshot.conversation.pinnedAt
+    setPinning(true)
+    try {
+      await inspection.mutate(
+        async (current) => {
+          await apiPost({
+            path: `${path}/inbox`,
+            body: { action: pinned ? 'pin' : 'unpin' },
+          })
+          return current
+        },
+        {
+          optimisticData: (current) => {
+            const base = current ?? snapshot
+            return {
+              ...base,
+              conversation: {
+                ...base.conversation,
+                pinnedAt: pinned ? new Date().toISOString() : undefined,
+              },
+            }
+          },
+          rollbackOnError: true,
+          populateCache: false,
+          revalidate: true,
+        },
+      )
+      void globalMutate([props.projectId, '/api/agent-conversations'])
+    } catch {
+      // The optimistic pin rolled back; the button shows the real state again.
+    } finally {
+      setPinning(false)
     }
   }
   const groups = useMemo(
@@ -115,24 +154,39 @@ export function PhoneConversation(props: {
       backHref={backHref}
       headerAction={
         conversation ? (
-          <GlassButton
-            size='md'
-            icon={
-              settling ? (
-                <Loader2Icon className='motion-safe:animate-spin' />
-              ) : conversation.archivedAt ? (
-                <Undo2 />
-              ) : (
-                <Check />
-              )
-            }
-            aria-label={
-              conversation.archivedAt ? 'Un-settle conversation' : 'Settle conversation'
-            }
-            disabled={settling}
-            className='size-11 touch-manipulation !px-0'
-            onClick={() => void toggleSettled()}
-          />
+          <>
+            {conversation.archivedAt ? null : (
+              <GlassButton
+                size='md'
+                icon={<PinStateIcon pinned={Boolean(conversation.pinnedAt)} />}
+                aria-label={
+                  conversation.pinnedAt ? 'Unpin conversation' : 'Pin conversation'
+                }
+                aria-pressed={Boolean(conversation.pinnedAt)}
+                disabled={pinning}
+                className='size-11 touch-manipulation !px-0'
+                onClick={() => void togglePinned()}
+              />
+            )}
+            <GlassButton
+              size='md'
+              icon={
+                settling ? (
+                  <Loader2Icon className='motion-safe:animate-spin' />
+                ) : conversation.archivedAt ? (
+                  <Undo2 />
+                ) : (
+                  <Check />
+                )
+              }
+              aria-label={
+                conversation.archivedAt ? 'Un-settle conversation' : 'Settle conversation'
+              }
+              disabled={settling}
+              className='size-11 touch-manipulation !px-0'
+              onClick={() => void toggleSettled()}
+            />
+          </>
         ) : undefined
       }
       basePath={path}

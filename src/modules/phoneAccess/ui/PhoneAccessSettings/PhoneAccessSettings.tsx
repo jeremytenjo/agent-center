@@ -12,6 +12,7 @@ import {
   type PhoneAccessStatus,
   type PhonePairing,
 } from '../../core'
+import { openPhoneAppOnMac } from '../openPhoneAppOnMac/openPhoneAppOnMac'
 
 const messageOf = (reason: unknown): string =>
   reason instanceof Error
@@ -126,10 +127,8 @@ export function PhoneAccessSettings() {
 
   const openOnMac = () =>
     run(async () => {
-      const active = pairing ?? phonePairingSchema.parse(await bridge?.pairPhone?.())
-      if (!pairing) setPairing(active)
-      if (bridge?.openPhoneUrl) await bridge.openPhoneUrl(active.url)
-      else window.open(active.url, '_blank', 'noopener,noreferrer')
+      const { pairing: active } = await openPhoneAppOnMac({ pairing })
+      if (active !== pairing) setPairing(active)
     })
 
   const revoke = (id: string) =>

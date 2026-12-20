@@ -22,7 +22,11 @@ import {
 } from '../gatewayApi/gatewayApi'
 import { PhoneBottomTabs } from '../PhoneBottomTabs/PhoneBottomTabs'
 import { PhoneConversation } from '../PhoneConversation/PhoneConversation'
-import { PhoneConversations } from '../PhoneConversations/PhoneConversations'
+import {
+  PhoneConversations,
+  usePhoneAgentTypeFilter,
+} from '../PhoneConversations/PhoneConversations'
+import { PhoneAgentTypeFilter } from '../PhoneAgentTypeFilter/PhoneAgentTypeFilter'
 import { PhoneEmail } from '../PhoneEmail/PhoneEmail'
 import { PhoneEmailCompose } from '../PhoneEmailCompose/PhoneEmailCompose'
 import { PhoneEmailThread } from '../PhoneEmailThread/PhoneEmailThread'
@@ -242,12 +246,20 @@ function ProjectScreen(props: {
   const projectName =
     projects.data?.projects.find((item) => item.id === props.projectId)?.name ?? 'Project'
   const [creating, setCreating] = useState(false)
+  const [selectedType, setSelectedType] = useState<string | null>(null)
+  const typeFilter = usePhoneAgentTypeFilter({
+    projectId: props.projectId,
+    selected: selectedType,
+  })
   const { route } = props
   const tab = route.name === 'project' ? route.tab : 'conversations'
 
   useEffect(() => {
     setCreating(false)
   }, [props.projectId, tab])
+  useEffect(() => {
+    setSelectedType(null)
+  }, [props.projectId])
 
   if (route.name === 'feature')
     return <PhoneFeature projectId={props.projectId} featureId={route.featureId} />
@@ -275,18 +287,27 @@ function ProjectScreen(props: {
         backHref='#/'
         action={
           canCreate ? (
-            <GlassButton
-              size='md'
-              material={creating ? 'clear' : 'tinted'}
-              icon={creating ? <X /> : <Plus />}
-              aria-label={createLabel}
-              aria-expanded={creating}
-              className={cn(
-                'size-11 touch-manipulation !px-0',
-                creating ? '' : 'bg-primary text-primary-foreground',
-              )}
-              onClick={() => setCreating((open) => !open)}
-            />
+            <>
+              {tab === 'conversations' ? (
+                <PhoneAgentTypeFilter
+                  options={typeFilter.options}
+                  active={typeFilter.active}
+                  onSelect={setSelectedType}
+                />
+              ) : null}
+              <GlassButton
+                size='md'
+                material={creating ? 'clear' : 'tinted'}
+                icon={creating ? <X /> : <Plus />}
+                aria-label={createLabel}
+                aria-expanded={creating}
+                className={cn(
+                  'size-11 touch-manipulation !px-0',
+                  creating ? '' : 'bg-primary text-primary-foreground',
+                )}
+                onClick={() => setCreating((open) => !open)}
+              />
+            </>
           ) : undefined
         }
       />
@@ -304,6 +325,8 @@ function ProjectScreen(props: {
           projectId={props.projectId}
           creating={creating}
           onCloseCreate={() => setCreating(false)}
+          typeFilter={typeFilter.active}
+          onClearTypeFilter={() => setSelectedType(null)}
         />
       )}
     </div>
