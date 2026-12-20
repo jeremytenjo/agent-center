@@ -21,7 +21,7 @@ import { listHostProjects } from '../../lib/host/hostProjects'
 import { apiGet } from '../../utils/api'
 import type { ProjectPanelId, Route } from '../../hooks/useHashRoute'
 import type { HostCapability } from '../../schemas/hostCapabilities.schema'
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '../ui/empty'
+import { MacOnlyNotice } from '../ui/Ui'
 import { Skeleton } from '../ui/skeleton'
 import { PhoneHeader, PhoneLayout, PhoneSections } from './PhoneLayout'
 
@@ -33,7 +33,6 @@ const SECTIONS: {
   href: string
   icon: ReactNode
   capability?: HostCapability
-  desktopOnly?: boolean
 }[] = [
   { value: 'chat', label: 'Chat', href: '#/', icon: <MessageSquareIcon /> },
   {
@@ -48,7 +47,6 @@ const SECTIONS: {
     label: 'Browser',
     href: '#/panel/browser',
     icon: <GlobeIcon />,
-    desktopOnly: true,
   },
   {
     value: 'source-control',
@@ -69,14 +67,12 @@ const SECTIONS: {
     label: 'Terminal',
     href: '#/panel/terminal',
     icon: <TerminalIcon />,
-    desktopOnly: true,
   },
   {
     value: 'npm-scripts',
     label: 'Scripts',
     href: '#/panel/npm-scripts',
     icon: <ListChecksIcon />,
-    desktopOnly: true,
   },
   {
     value: 'analytics',
@@ -90,14 +86,12 @@ const SECTIONS: {
     label: 'Handoffs',
     href: '#/panel/handoffs',
     icon: <HandshakeIcon />,
-    desktopOnly: true,
   },
   {
     value: 'content-studio',
     label: 'Content',
     href: '#/panel/content-studio',
     icon: <PenLineIcon />,
-    desktopOnly: true,
   },
   {
     value: 'settings',
@@ -176,8 +170,7 @@ export function PhoneProjectShell(props: {
   const sections = paired
     ? SECTIONS.filter(
         (section) =>
-          !section.desktopOnly &&
-          (!section.capability || capabilities?.project.includes(section.capability)),
+          !section.capability || capabilities?.project.includes(section.capability),
       )
     : SECTIONS
   const unavailable =
@@ -215,18 +208,18 @@ export function PhoneProjectShell(props: {
             }
           >
             {unavailable ? (
-              <Empty>
-                <EmptyHeader>
-                  <EmptyTitle>
-                    {capabilities ? 'Available on your Mac' : 'Loading project access'}
-                  </EmptyTitle>
-                  {capabilities ? (
-                    <EmptyDescription>
-                      Open this section in Agent Center on your Mac.
-                    </EmptyDescription>
-                  ) : null}
-                </EmptyHeader>
-              </Empty>
+              capabilities ? (
+                <MacOnlyNotice className='m-4' />
+              ) : (
+                <div
+                  role='status'
+                  aria-label='Loading project access'
+                  className='flex min-h-0 flex-1 flex-col gap-3 p-4'
+                >
+                  <Skeleton className='h-10 w-full rounded-lg' />
+                  <Skeleton className='h-24 w-full rounded-xl' />
+                </div>
+              )
             ) : (
               props.children
             )}

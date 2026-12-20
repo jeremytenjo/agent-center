@@ -28,13 +28,47 @@ function workspaceHeaders(): Record<string, string> {
   }
 }
 
-async function readError(response: Response): Promise<string> {
+/** A failed API call, with the server's error code when it sent one. */
+export class ApiError extends Error {
+  readonly code: string | undefined
+  readonly status: number
+  constructor(props: { message: string; code?: string; status: number }) {
+    super(props.message)
+    this.name = 'ApiError'
+    this.code = props.code
+    this.status = props.status
+  }
+}
+
+/** The phone gateway's answer for an action it only allows on the Mac. */
+export const MAC_ONLY_ERROR_CODE = 'MAC_ONLY'
+
+const macOnlyMessage = 'This action is only available on your Mac.'
+
+export function isMacOnlyError(error: unknown): boolean {
+  return (
+    (error instanceof ApiError && error.code === MAC_ONLY_ERROR_CODE) ||
+    (error instanceof Error && isMacOnlyMessage(error.message))
+  )
+}
+
+/** For components that keep only the message of a failed call. */
+export function isMacOnlyMessage(message: string): boolean {
+  return message.trim() === macOnlyMessage
+}
+
+async function readError(response: Response): Promise<ApiError> {
   const text = await response.text().catch(() => '')
+  const fallback = `${response.status} ${response.statusText}`
   try {
     const parsed = JSON.parse(text) as ApiErrorBody
-    return parsed.error?.message ?? `${response.status} ${response.statusText}`
+    return new ApiError({
+      message: parsed.error?.message ?? fallback,
+      code: parsed.error?.code,
+      status: response.status,
+    })
   } catch {
-    return text || `${response.status} ${response.statusText}`
+    return new ApiError({ message: text || fallback, status: response.status })
   }
 }
 
@@ -71,7 +105,7 @@ export async function apiGet<T>(props: {
     headers: { Accept: 'application/json', ...workspaceHeaders() },
     signal: props.signal,
   })
-  if (!response.ok) throw new Error(await readError(response))
+  if (!response.ok) throw await readError(response)
   return readJson({ response, path: props.path, schema: props.schema })
 }
 
@@ -89,7 +123,7 @@ export async function apiPost<T>(props: {
     },
     body: JSON.stringify(props.body),
   })
-  if (!response.ok) throw new Error(await readError(response))
+  if (!response.ok) throw await readError(response)
   return readJson({ response, path: props.path, schema: props.schema })
 }
 
@@ -107,6 +141,6 @@ export async function apiDelete<T>(props: {
     },
     body: JSON.stringify(props.body),
   })
-  if (!response.ok) throw new Error(await readError(response))
+  if (!response.ok) throw await readError(response)
   return readJson({ response, path: props.path, schema: props.schema })
 }

@@ -18,33 +18,8 @@ import {
 } from '../src/schemas/hostCapabilities.schema'
 import { apiRoutes } from '../src/server/api/apiRoutes/apiRoutes'
 
-test('phone capabilities follow the gateway allowlist and keep desktop-only areas off', () => {
-  assert.deepEqual(phoneCapabilities(), {
-    project: [
-      'conversations.read',
-      'conversations.reply',
-      'conversations.start',
-      'conversations.rename',
-      'features.read',
-      'featureAgents.reply',
-      'hq.read',
-      'hq.write',
-    ],
-    personal: [
-      'conversations.read',
-      'conversations.reply',
-      'conversations.start',
-      'conversations.rename',
-      'features.read',
-      'featureAgents.reply',
-      'hq.read',
-      'hq.write',
-      'email.read',
-      'email.write',
-      'jobs.read',
-      'jobs.run',
-    ],
-  })
+test('a paired phone has every capability the desktop app has', () => {
+  assert.deepEqual(phoneCapabilities(), allHostCapabilities)
 })
 
 test('every capability probe is a request the API serves, and the allowlist agrees with it', () => {
@@ -126,10 +101,10 @@ test('behind the phone gateway the UI offers only what the gateway reports', asy
     hasHostCapability({ capabilities: value, scope: 'project', capability: 'hq.write' }),
   )
   assert.ok(
-    !hasHostCapability({
+    hasHostCapability({
       capabilities: value,
       scope: 'project',
-      capability: 'email.read',
+      capability: 'sourceControl.read',
     }),
   )
 })

@@ -338,36 +338,20 @@ test('job scheduler fires global root, reports per-run errors, and refreshes sta
   assert.match(errors[0]!, /boom/)
 })
 
-test('phone API allowlist grants Job routes only on /personal and blocks scheduled-runs', () => {
-  assert.equal(
-    isPhoneApiRequestAllowed({ method: 'GET', pathname: '/api/jobs' }).allowed,
-    false,
-  )
-  assert.equal(
-    isPersonalPhoneApiRequestAllowed({ method: 'GET', pathname: '/api/jobs' }).allowed,
-    true,
-  )
-  assert.equal(
-    isPersonalPhoneApiRequestAllowed({
-      method: 'POST',
-      pathname: '/api/jobs/daily-standup/on',
-    }).allowed,
-    true,
-  )
-  assert.equal(
-    isPersonalPhoneApiRequestAllowed({
-      method: 'POST',
-      pathname: '/api/jobs/daily-standup/run',
-    }).allowed,
-    true,
-  )
-  assert.equal(
-    isPersonalPhoneApiRequestAllowed({
-      method: 'POST',
-      pathname: '/api/jobs/scheduled-runs',
-    }).allowed,
-    false,
-  )
+test('phone API allowlist grants Job routes and blocks scheduled-runs', () => {
+  for (const allowed of [isPhoneApiRequestAllowed, isPersonalPhoneApiRequestAllowed]) {
+    assert.equal(allowed({ method: 'GET', pathname: '/api/jobs' }).allowed, true)
+    for (const action of ['on', 'run'])
+      assert.equal(
+        allowed({ method: 'POST', pathname: `/api/jobs/daily-standup/${action}` })
+          .allowed,
+        true,
+      )
+    assert.equal(
+      allowed({ method: 'POST', pathname: '/api/jobs/scheduled-runs' }).allowed,
+      false,
+    )
+  }
 })
 
 test('ensureDefaultJobs seeds built-in jobs with schedules once and respects removal', async () => {

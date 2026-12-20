@@ -15,7 +15,7 @@ afterEach(async () => {
   await page.viewport(1280, 800)
 })
 
-test('paired phone settings opens the accessible phone settings and diagnostics', async () => {
+test('paired phone settings offers every tab except the Mac-only ones', async () => {
   await page.viewport(390, 844)
   resetHostCapabilities()
   window.history.replaceState(null, '', '/personal/#/settings/ai-providers')
@@ -35,13 +35,13 @@ test('paired phone settings opens the accessible phone settings and diagnostics'
     </PhoneGlobalShell>,
   )
   await expect
-    .element(screen.getByRole('tab', { name: 'Phone Access' }))
-    .toHaveAttribute('aria-selected', 'true')
-  await expect.element(screen.getByRole('tab', { name: 'Debug' })).toBeVisible()
-  await expect
     .element(screen.getByRole('tab', { name: 'AI Providers' }))
-    .not.toBeInTheDocument()
-  expect(requests.some((path) => path.includes('/api/provider-source'))).toBe(false)
+    .toHaveAttribute('aria-selected', 'true')
+  for (const name of ['Agent Types', 'Content Studio', 'Phone Access', 'Email', 'Debug'])
+    await expect.element(screen.getByRole('tab', { name })).toBeVisible()
+  for (const name of ['Permissions', 'Project Wheel'])
+    await expect.element(screen.getByRole('tab', { name })).not.toBeInTheDocument()
+  expect(requests.some((path) => path.includes('/api/provider-source'))).toBe(true)
 })
 
 describe.each([

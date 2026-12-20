@@ -63,12 +63,13 @@ test('a project on a phone shows one section, and an open chat fills the screen'
     .toHaveAttribute('aria-selected', 'true')
   // Features are rows in the chat list, as on desktop (D-06), not a section.
   await expect.element(screen.getByRole('tab', { name: 'HQ' })).toBeVisible()
-  expect(
-    screen
-      .getByRole('tab')
-      .elements()
-      .map((tab) => tab.textContent),
-  ).toEqual(['Chat', 'HQ'])
+  // A paired phone offers every section the desktop has.
+  const tabs = screen
+    .getByRole('tab')
+    .elements()
+    .map((tab) => tab.textContent)
+  for (const name of ['Chat', 'HQ', 'Source Control', 'Files', 'Terminal', 'Settings'])
+    expect(tabs).toContain(name)
   await expect
     .element(screen.getByRole('link', { name: 'Projects' }))
     .toHaveAttribute('aria-current', 'page')
@@ -103,17 +104,39 @@ test('other sections show their page, and switching sections changes the route',
   await expect.poll(() => window.location.hash).toBe('#/')
 })
 
-test('a paired phone cannot open a desktop-only project panel through a deep link', async () => {
+test('a paired phone opens any project panel through a deep link', async () => {
   pairedProject()
+  await page.viewport(390, 844)
+  const screen = await render(
+    <PhoneProjectShell section='files' rail={<p>Agents rail</p>}>
+      <p>Project files</p>
+    </PhoneProjectShell>,
+  )
+  await expect.element(screen.getByText('Project files')).toBeVisible()
+  await expect
+    .element(screen.getByRole('tab', { name: 'Files' }))
+    .toHaveAttribute('aria-selected', 'true')
+})
+
+test('a panel the gateway does not offer shows the Mac-only notice', async () => {
+  pairedProject()
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string) => {
+      const path = new URL(input, window.location.origin).pathname
+      if (path === '/gateway/capabilities')
+        return Response.json({ project: ['conversations.read'], personal: [] })
+      return Response.json({ notifications: [], unreadCount: 0 })
+    }),
+  )
   await page.viewport(390, 844)
   const screen = await render(
     <PhoneProjectShell section='files' rail={<p>Agents rail</p>}>
       <p>Private files</p>
     </PhoneProjectShell>,
   )
-  await expect.element(screen.getByText('Available on your Mac')).toBeVisible()
+  await expect.element(screen.getByText('Finish this on your Mac')).toBeVisible()
   await expect.element(screen.getByText('Private files')).not.toBeInTheDocument()
-  await expect.element(screen.getByRole('tab', { name: 'Files' })).not.toBeInTheDocument()
 })
 
 test('the features route opens the chat; a feature detail is a page of its own', () => {

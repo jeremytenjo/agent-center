@@ -84,36 +84,8 @@ test('extractContactPhotos prefers primary non-default photos and keeps first em
   assert.equal(photos.has('untrusted@example.com'), false)
 })
 
-test('phone API allowlist exposes contact photo endpoints only on personal scope', () => {
-  assert.equal(
-    isPhoneApiRequestAllowed({ method: 'GET', pathname: '/api/email/contact-photos' })
-      .allowed,
-    false,
-  )
-  assert.equal(
-    isPhoneApiRequestAllowed({ method: 'GET', pathname: '/api/email/contact-photo' })
-      .allowed,
-    false,
-  )
-  assert.equal(
-    isPersonalPhoneApiRequestAllowed({
-      method: 'GET',
-      pathname: '/api/email/contact-photos',
-    }).allowed,
-    true,
-  )
-  assert.equal(
-    isPersonalPhoneApiRequestAllowed({
-      method: 'GET',
-      pathname: '/api/email/contact-photo',
-    }).allowed,
-    true,
-  )
-  assert.equal(
-    isPersonalPhoneApiRequestAllowed({
-      method: 'POST',
-      pathname: '/api/email/contact-photo',
-    }).allowed,
-    false,
-  )
+test('phone API allowlist exposes contact photo endpoints', () => {
+  for (const pathname of ['/api/email/contact-photos', '/api/email/contact-photo'])
+    for (const allowed of [isPhoneApiRequestAllowed, isPersonalPhoneApiRequestAllowed])
+      assert.equal(allowed({ method: 'GET', pathname }).allowed, true, pathname)
 })

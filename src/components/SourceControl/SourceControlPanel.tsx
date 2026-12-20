@@ -42,7 +42,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../ui/dialog'
-import { apiGet, apiPost, apiUrl } from '../../utils/api'
+import { apiGet, apiPost, apiUrl, isMacOnlyMessage } from '../../utils/api'
+import { MacOnlyNotice } from '../ui/Ui'
 import { cn } from '../../lib/utils'
 import { firstChangedLine } from '../../lib/sourceControl/diffLine'
 import {
@@ -371,7 +372,9 @@ export function SourceControlPanel(props: {
       : 'changes'
   const changesContent = (
     <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4'>
-      {feedback ? (
+      {feedback?.kind === 'error' && isMacOnlyMessage(feedback.text) ? (
+        <MacOnlyNotice />
+      ) : feedback ? (
         <p
           role='status'
           className={cn(

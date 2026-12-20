@@ -15,7 +15,7 @@ import {
 } from '../src/core/runtime/debugServerRegistry/debugServerRegistry'
 import { processTreeUsage } from '../src/server/debug/readProcessUsage/readProcessUsage'
 
-test('paired phones can use only the named diagnostic sections and actions', () => {
+test('paired phones can use every diagnostic section and action', () => {
   const id = randomUUID()
   for (const allowed of [isPhoneApiRequestAllowed, isPersonalPhoneApiRequestAllowed]) {
     debugSectionSchema.options.forEach((section) => {
@@ -28,10 +28,6 @@ test('paired phones can use only the named diagnostic sections and actions', () 
           .allowed,
         true,
       )
-      assert.equal(
-        allowed({ method: 'POST', pathname: `/api/debug/${section}` }).allowed,
-        false,
-      )
     })
     assert.equal(
       allowed({ method: 'POST', pathname: `/api/debug/project/${id}/action` }).allowed,
@@ -40,18 +36,6 @@ test('paired phones can use only the named diagnostic sections and actions', () 
     assert.equal(
       allowed({ method: 'GET', pathname: '/api/debug/projects' }).allowed,
       true,
-    )
-    assert.equal(
-      allowed({ method: 'GET', pathname: '/api/debug/identity' }).allowed,
-      false,
-    )
-    assert.equal(
-      allowed({ method: 'POST', pathname: `/api/debug/project/${id}/files` }).allowed,
-      false,
-    )
-    assert.equal(
-      allowed({ method: 'DELETE', pathname: '/api/debug/action' }).allowed,
-      false,
     )
   }
   assert.equal(

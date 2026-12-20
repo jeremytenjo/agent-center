@@ -116,8 +116,8 @@ Types: `line`, `area`, `bar`, `pie`, `number`, `table`. Results are capped at
 
 ## Phone
 
-Paired phones may read and save HQ pages and entries (`/api/hq/pages*`).
-Analytics, charts, keys and settings are not on the allowlist.
+Paired phones have all of HQ, including analytics, charts, images, deletes
+and settings, since phone access opened every feature (see `docs/phone-access.md`).
 
 ## Work
 

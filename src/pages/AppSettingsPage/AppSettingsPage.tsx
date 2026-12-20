@@ -119,13 +119,15 @@ function AppSettingsContent(props: {
   const isPhoneGateway = Boolean(gatewayScope())
   const canManageProviders = useHostCapability('providerAccounts')
   const canManageEmail = useHostCapability('email.manage')
+  // Permissions and Project Wheel configure the Mac itself (macOS prompts,
+  // global shortcuts), so a phone has nothing to set there.
   const settingsTabs = isPhoneGateway
     ? APP_SETTINGS_TABS.filter(
         ({ id }) =>
-          id === 'phone-access' ||
-          id === 'debug' ||
-          (id === 'ai-providers' && canManageProviders) ||
-          (id === 'email' && canManageEmail),
+          id !== 'permissions' &&
+          id !== 'project-wheel' &&
+          (id !== 'ai-providers' || canManageProviders) &&
+          (id !== 'email' || canManageEmail),
       )
     : APP_SETTINGS_TABS
   const tab = settingsTabs.some((item) => item.id === props.tab)

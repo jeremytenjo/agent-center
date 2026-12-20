@@ -1,11 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs'
-import {
-  createServer,
-  request as httpRequest,
-  type IncomingHttpHeaders,
-  type Server,
-} from 'node:http'
+import { createServer, type IncomingHttpHeaders, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -30,112 +25,66 @@ import { gatewayApiBase, gatewayScope } from '../src/lib/host/gatewayScope'
 
 const temporary = (): string => mkdtempSync(join(tmpdir(), 'ac-phone-'))
 
-test('the phone may call conversation and feature-agent routes and nothing else', () => {
+test('the phone may call every project API route except host-only ones', () => {
   const allowed = (method: string, pathname: string) =>
     isPhoneApiRequestAllowed({ method, pathname }).allowed
-  assert.ok(allowed('GET', '/api/agent-conversations'))
-  assert.ok(allowed('POST', '/api/agent-conversations'))
-  assert.ok(allowed('get', '/api/agent-conversations/abc-123'))
-  assert.ok(allowed('POST', '/api/agent-conversations/abc-123/messages'))
-  assert.ok(allowed('POST', '/api/agent-conversations/abc-123/stop'))
-  assert.ok(allowed('POST', '/api/agent-conversations/abc-123/approvals/tool%3A1'))
-  assert.ok(allowed('POST', '/api/agent-conversations/abc-123/questions/q-1'))
-  assert.ok(allowed('GET', '/api/agent-types'))
-  assert.ok(!allowed('DELETE', '/api/agent-conversations/abc-123'))
-  assert.ok(!allowed('POST', '/api/agent-conversations/abc-123/model'))
-  assert.ok(!allowed('POST', '/api/agent-types'))
-  assert.ok(!allowed('GET', '/api/project/files'))
-  assert.ok(!allowed('POST', '/api/project/config'))
   const agent = '/api/features/checkout-flow/chat-agents/agent-1a2b'
-  assert.ok(allowed('GET', '/api/features'))
-  assert.ok(allowed('GET', '/api/features/checkout-flow/tasks'))
-  assert.ok(allowed('GET', '/api/features/checkout-flow/chat-agents'))
-  assert.ok(allowed('GET', `${agent}/conversation`))
-  for (const action of ['messages', 'stop', 'inbox', 'questions/q-1', 'approvals/a-1'])
-    assert.ok(allowed('POST', `${agent}/${action}`), action)
-  assert.ok(!allowed('GET', '/api/features/checkout-flow'))
-  assert.ok(!allowed('POST', '/api/features/checkout-flow/approve'))
-  assert.ok(!allowed('POST', '/api/features/checkout-flow/section-approve'))
-  assert.ok(!allowed('POST', '/api/features/checkout-flow/chat-agents'))
-  assert.ok(!allowed('DELETE', agent))
-  assert.ok(!allowed('POST', `${agent}/model`))
-  assert.ok(!allowed('GET', `${agent}/image`))
-  assert.ok(!allowed('GET', `${agent}/source-control`))
-  assert.ok(!allowed('GET', '/api/features/../project/files/tasks'))
-  assert.ok(!allowed('POST', '/api/desktop/shutdown'))
-  assert.ok(!allowed('GET', '/api/agent-conversations/../project/files'))
-  assert.ok(!allowed('GET', '/api/agent-conversations/abc/attachments/../../x'))
-  assert.ok(allowed('POST', '/api/agent-conversations/abc-123/title'))
-  assert.ok(allowed('GET', '/api/notifications'))
-  for (const action of ['sync', 'read', 'archive'])
-    assert.ok(allowed('POST', `/api/notifications/${action}`))
-  assert.ok(!allowed('DELETE', '/api/notifications'))
-  assert.ok(!allowed('POST', '/api/agent-models/provider-key'))
-  assert.ok(!allowed('POST', '/api/source-control/commit'))
-  assert.ok(!allowed('GET', '/api/workspace/terminal'))
+  for (const [method, path] of [
+    ['GET', '/api/agent-conversations'],
+    ['get', '/api/agent-conversations/abc-123'],
+    ['POST', '/api/agent-conversations/abc-123/messages'],
+    ['DELETE', '/api/agent-conversations/abc-123'],
+    ['POST', '/api/agent-conversations/abc-123/model'],
+    ['POST', '/api/agent-types'],
+    ['GET', '/api/features/checkout-flow'],
+    ['POST', '/api/features/checkout-flow/approve'],
+    ['POST', '/api/features/checkout-flow/section-approve'],
+    ['DELETE', agent],
+    ['GET', `${agent}/source-control`],
+    ['GET', '/api/project/files'],
+    ['POST', '/api/project/config'],
+    ['POST', '/api/source-control/commit'],
+    ['GET', '/api/workspace/terminal'],
+    ['POST', '/api/agent-models/provider-key'],
+    ['DELETE', '/api/hq/page'],
+    ['GET', '/api/hq/analytics'],
+    ['POST', '/api/content/publishing'],
+    ['GET', '/api/desktop/previews'],
+    ['GET', '/api/email/accounts'],
+  ])
+    assert.ok(allowed(method, path), `${method} ${path}`)
+  for (const [method, path] of [
+    ['POST', '/api/desktop/shutdown'],
+    ['POST', '/api/jobs/scheduled-runs'],
+    ['POST', '/api/recipes/scheduled-runs'],
+    ['GET', '/api/features/../project/files/tasks'],
+    ['GET', '/api/agent-conversations/abc/attachments/../../x'],
+    ['GET', '/api/%2e%2e/secrets'],
+    ['GET', '/api/a%2fb'],
+    ['GET', '/api//x'],
+    ['GET', '/api'],
+    ['GET', '/gateway/projects'],
+    ['GET', '/other/api/x'],
+    ['TRACE', '/api/health'],
+    ['CONNECT', '/api/health'],
+  ])
+    assert.ok(!allowed(method, path), `${method} ${path}`)
 })
 
-test('the phone may read and save HQ pages, but not analytics, keys or deletes', () => {
-  const allowed = (method: string, pathname: string) =>
-    isPhoneApiRequestAllowed({ method, pathname }).allowed
-  assert.ok(allowed('GET', '/api/hq/pages'))
-  assert.ok(allowed('POST', '/api/hq/pages'))
-  assert.ok(allowed('GET', '/api/hq/entries'))
-  assert.ok(allowed('GET', '/api/hq/page'))
-  assert.ok(allowed('POST', '/api/hq/page'))
-  assert.ok(!allowed('DELETE', '/api/hq/page'))
-  assert.ok(!allowed('POST', '/api/hq/page/image'))
-  assert.ok(!allowed('POST', '/api/hq/pages/order'))
-  assert.ok(!allowed('GET', '/api/hq/analytics'))
-  assert.ok(!allowed('POST', '/api/hq/analytics/key'))
-  assert.ok(!allowed('POST', '/api/hq/analytics/settings'))
-  assert.ok(!allowed('GET', '/api/hq/charts/errors-by-day/data'))
-  assert.ok(!allowed('POST', '/api/hq/query'))
-  assert.ok(!allowed('GET', '/api/project/media'))
-})
-
-test('personal phone routes allow email reading, replying, sending, and thread agents only', () => {
-  const allowed = (method: string, pathname: string) =>
-    isPersonalPhoneApiRequestAllowed({ method, pathname }).allowed
-  assert.ok(allowed('GET', '/api/email/accounts'))
-  assert.ok(allowed('GET', '/api/email/threads'))
-  assert.ok(allowed('GET', '/api/email/threads/thread_123'))
-  assert.ok(allowed('GET', '/api/email/threads/thread_123/messages/msg_9/attachments/0'))
-  assert.equal(
-    isPhoneApiRequestAllowed({
-      method: 'GET',
-      pathname: '/api/email/threads/thread_123/messages/msg_9/attachments/0',
-    }).allowed,
-    false,
-  )
-  assert.equal(allowed('GET', '/api/email/threads/t/messages/m/attachments/../x'), false)
-  assert.ok(allowed('POST', '/api/email/threads/thread_123/reply'))
-  assert.ok(allowed('POST', '/api/email/threads/thread_123/archive'))
-  assert.ok(allowed('POST', '/api/email/threads/thread_123/unarchive'))
-  assert.ok(allowed('POST', '/api/email/threads/thread_123/labels'))
-  assert.ok(allowed('POST', '/api/email/threads/thread_123/conversation'))
-  assert.ok(allowed('POST', '/api/email/send'))
-  assert.ok(allowed('GET', '/api/email/contacts'))
-  assert.ok(allowed('POST', '/api/email/agent-search'))
-  assert.ok(!allowed('GET', '/api/email/agent-search'))
-  assert.ok(!allowed('POST', '/api/email/contacts'))
-  assert.ok(!allowed('POST', '/api/email/accounts'))
-  assert.ok(!allowed('DELETE', '/api/email/accounts/gmail-work'))
-  assert.ok(allowed('POST', '/api/email/threads/thread_123/trash'))
-  assert.ok(allowed('POST', '/api/email/threads/thread_123/untrash'))
-  assert.ok(
-    !isPhoneApiRequestAllowed({ method: 'GET', pathname: '/api/email/accounts' }).allowed,
-  )
-  assert.ok(
-    !isPhoneApiRequestAllowed({ method: 'POST', pathname: '/api/email/send' }).allowed,
-  )
-  assert.ok(
-    !isPhoneApiRequestAllowed({ method: 'GET', pathname: '/api/email/contacts' }).allowed,
-  )
-  assert.ok(
-    !isPhoneApiRequestAllowed({ method: 'POST', pathname: '/api/email/agent-search' })
-      .allowed,
-  )
+test('personal phone routes are open to the same extent as project routes', () => {
+  for (const [method, pathname] of [
+    ['GET', '/api/email/threads/thread_123/messages/msg_9/attachments/0'],
+    ['POST', '/api/email/accounts'],
+    ['DELETE', '/api/email/accounts/gmail-work'],
+    ['POST', '/api/jobs/new'],
+    ['POST', '/api/jobs/scheduled-runs'],
+    ['GET', '/api/email/threads/t/messages/m/attachments/../x'],
+  ])
+    assert.equal(
+      isPersonalPhoneApiRequestAllowed({ method, pathname }).allowed,
+      isPhoneApiRequestAllowed({ method, pathname }).allowed,
+      `${method} ${pathname}`,
+    )
 })
 
 test('a paired device is stored by token hash and can be revoked', () => {
@@ -482,7 +431,7 @@ test('a paired phone loads a project logo as an image, and only once paired', as
   }
 })
 
-test('a paired phone reaches allowed project routes only, without its cookie', async () => {
+test('a paired phone reaches project routes, but not host-only ones or with its cookie', async () => {
   const gateway = await startGateway()
   try {
     const paired = await fetch(`${gateway.base}/gateway/pair`, {
@@ -546,46 +495,40 @@ test('a paired phone reaches allowed project routes only, without its cookie', a
     )
     assert.equal(personalJobs.status, 200)
 
-    const count = gateway.seen.length
     const files = await fetch(
       `${gateway.base}/p/${gateway.projectId}/api/project/files`,
       {
-        headers: { cookie },
+        headers: {
+          cookie,
+          'X-Agent-Center-Host': 'forged',
+          'X-Agent-Center-Publishing': 'forged',
+        },
       },
     )
-    assert.equal(files.status, 403)
+    assert.equal(files.status, 200)
+    assert.equal(
+      gateway.seen.at(-1)?.headers['x-agent-center-host'],
+      undefined,
+      'the phone can never present a host token',
+    )
+    assert.equal(gateway.seen.at(-1)?.headers['x-agent-center-publishing'], undefined)
+    const count = gateway.seen.length
     for (const [method, path] of [
-      ['DELETE', `/p/${gateway.projectId}/api/agent-conversations/c-1`],
-      ['POST', `/p/${gateway.projectId}/api/features/checkout-flow/approve`],
-      ['POST', '/personal/api/email/accounts'],
+      ['POST', `/p/${gateway.projectId}/api/desktop/shutdown`],
+      ['POST', `/p/${gateway.projectId}/api/recipes/scheduled-runs`],
       ['POST', '/personal/api/jobs/scheduled-runs'],
-      ['GET', `/p/${gateway.projectId}/api/email/accounts`],
     ]) {
       const refused = await fetch(`${gateway.base}${path}`, {
         method,
         headers: { ...sameOrigin, cookie },
       })
       assert.equal(refused.status, 403, `${method} ${path}`)
-    }
-    const terminal = await new Promise<number | undefined>((resolve, reject) => {
-      const request = httpRequest(
-        `${gateway.base}/p/${gateway.projectId}/api/workspace/terminal`,
-        {
-          headers: { ...sameOrigin, cookie, Connection: 'Upgrade', Upgrade: 'websocket' },
-        },
-        (response) => {
-          response.resume()
-          resolve(response.statusCode)
-        },
+      assert.equal(
+        ((await refused.json()) as { error?: { code?: string } }).error?.code,
+        'MAC_ONLY',
+        'the UI recognizes the refusal and shows its Mac-only notice',
       )
-      request.on('upgrade', (_response, socket) => {
-        socket.destroy()
-        reject(new Error('Terminal connection must stay on the Mac.'))
-      })
-      request.on('error', reject)
-      request.end()
-    })
-    assert.equal(terminal, 403)
+    }
     const crossSite = await fetch(
       `${gateway.base}/p/${gateway.projectId}/api/agent-conversations/c-1/stop`,
       { method: 'POST', headers: { cookie, 'Sec-Fetch-Site': 'same-site' } },

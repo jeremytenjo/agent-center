@@ -71,8 +71,16 @@ function sendJson(response: ServerResponse, status: number, body: unknown): void
   response.end(JSON.stringify(body))
 }
 
-const sendError = (response: ServerResponse, status: number, message: string): void =>
-  sendJson(response, status, { error: { message } })
+const sendError = (
+  response: ServerResponse,
+  status: number,
+  message: string,
+  code?: string,
+): void => sendJson(response, status, { error: { message, ...(code ? { code } : {}) } })
+
+/** The UI recognizes this code and shows its "Open on your Mac" notice. */
+const MAC_ONLY = 'MAC_ONLY'
+const macOnlyMessage = 'This action is only available on your Mac.'
 
 function readCookie(headers: IncomingHttpHeaders): string | undefined {
   return (headers.cookie ?? '')
@@ -257,6 +265,7 @@ export function createPhoneGateway(props: {
         ([name]) =>
           !droppedRequestHeaders.has(name) &&
           !name.startsWith('x-forwarded-') &&
+          !name.startsWith('x-agent-center-') &&
           !name.startsWith('tailscale-'),
       ),
     )
@@ -466,7 +475,7 @@ export function createPhoneGateway(props: {
       if (!project?.available)
         return sendError(response, 404, 'This project is not available.')
       if (!isPhoneApiRequestAllowed({ method, pathname: projectRequest[2] }).allowed)
-        return sendError(response, 403, 'This action is only available on your Mac.')
+        return sendError(response, 403, macOnlyMessage, MAC_ONLY)
       return proxy({
         request,
         response,
@@ -484,7 +493,7 @@ export function createPhoneGateway(props: {
         !isPersonalPhoneApiRequestAllowed({ method, pathname: personalRequest[1] })
           .allowed
       )
-        return sendError(response, 403, 'This action is only available on your Mac.')
+        return sendError(response, 403, macOnlyMessage, MAC_ONLY)
       return proxy({
         request,
         response,
@@ -549,6 +558,7 @@ export function createPhoneGateway(props: {
             ([name]) =>
               !droppedRequestHeaders.has(name) &&
               !name.startsWith('x-forwarded-') &&
+              !name.startsWith('x-agent-center-') &&
               !name.startsWith('tailscale-'),
           )
           .map(([name, value]) =>

@@ -10,13 +10,16 @@ import {
   ClockIcon,
   EyeIcon,
   InboxIcon,
+  LaptopIcon,
   Loader2Icon,
   PlayIcon,
   RotateCcwIcon,
+  SmartphoneIcon,
   WifiOffIcon,
 } from 'lucide-react'
 
 import type { Finding } from '../../schemas/finding.schema'
+import { isMacOnlyMessage } from '../../utils/api'
 import { describeLoadError } from '../../utils/describeLoadError/describeLoadError'
 
 import { Alert, AlertDescription, AlertTitle } from './alert'
@@ -257,6 +260,64 @@ export function EmptyState(props: {
   )
 }
 
+/**
+ * Shown when the phone gateway refuses an action that only the Mac can do,
+ * instead of the raw error text. Check with `isMacOnlyError` or
+ * `isMacOnlyMessage` from `utils/api`.
+ */
+export function MacOnlyNotice(props: {
+  /** What the person tried, for the title ("Committing", "Shutting down"). */
+  action?: string
+  className?: string
+  compact?: boolean
+}) {
+  return (
+    <div
+      role='status'
+      aria-live='polite'
+      className={cn(
+        'flex flex-col items-center gap-4 rounded-xl border border-primary/30 bg-primary/5 p-6 text-center',
+        'animate-in duration-300 fade-in-0 zoom-in-95 slide-in-from-bottom-2 motion-reduce:animate-none',
+        props.compact && 'flex-row gap-3 p-3 text-left',
+        props.className,
+      )}
+    >
+      <div
+        aria-hidden
+        className={cn(
+          'flex shrink-0 items-center gap-1.5 rounded-full border border-primary/30 bg-background px-3 py-2 text-primary',
+          props.compact && 'px-2 py-1.5',
+        )}
+      >
+        <SmartphoneIcon
+          className={cn('size-4 opacity-60', props.compact && 'size-3.5')}
+        />
+        <span className='flex gap-0.5'>
+          {[0, 1, 2].map((dot) => (
+            <span
+              key={dot}
+              className='size-1 animate-pulse rounded-full bg-primary motion-reduce:animate-none'
+              style={{ animationDelay: `${dot * 200}ms` }}
+            />
+          ))}
+        </span>
+        <LaptopIcon className={cn('size-5', props.compact && 'size-4')} />
+      </div>
+      <div className='flex min-w-0 flex-col gap-1'>
+        <p className='font-heading text-sm font-medium tracking-tight text-balance text-foreground'>
+          {props.action
+            ? `${props.action} happens on your Mac`
+            : 'Finish this on your Mac'}
+        </p>
+        <p className='text-xs text-pretty text-muted-foreground'>
+          Agent Center keeps this one on the computer it runs on. Open it there to
+          continue. Everything else works right here.
+        </p>
+      </div>
+    </div>
+  )
+}
+
 function useOnline(): boolean {
   const [online, setOnline] = useState(() =>
     typeof navigator === 'undefined' ? true : navigator.onLine,
@@ -315,6 +376,7 @@ export function ErrorState(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [online])
 
+  if (isMacOnlyMessage(props.message)) return <MacOnlyNotice className='my-6' />
   const network = description.kind === 'offline' || description.kind === 'unreachable'
   return (
     <Alert variant='destructive' className='my-6' aria-live='assertive'>
