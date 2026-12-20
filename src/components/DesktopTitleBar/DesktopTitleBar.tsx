@@ -34,7 +34,7 @@ import { usePendingConversation } from '../../hooks/usePendingConversation/usePe
 import { usePendingPersonalAssistant } from '../../hooks/usePendingPersonalAssistant/usePendingPersonalAssistant'
 import { NotificationPopover } from '../NotificationPopover/NotificationPopover'
 import { PanelTabsMenu } from './PanelTabsMenu/PanelTabsMenu'
-import { PhoneProjectQrDialog } from '../../modules/phoneAccess/ui'
+import { PhoneProjectQrDialog, openPhoneAppOnMac } from '../../modules/phoneAccess/ui'
 import type { TitleBarMenuState } from '../../lib/titleBarMenuActions/titleBarMenuActions'
 import {
   setTitleBarMenuState,
@@ -180,6 +180,11 @@ export function DesktopTitleBar() {
       if (action === 'open-panel-tabs')
         window.requestAnimationFrame(() => setPanelTabsOpen(true))
       if (action === 'open-phone-qr') setPhoneQrOpen(true)
+      if (action === 'open-phone-app-on-mac')
+        // Phone access is off or Tailscale is down: the settings card says why.
+        void openPhoneAppOnMac().catch(() => {
+          window.location.hash = withAgentCenterParams('#/settings/phone-access')
+        })
       if (action === 'open-app-settings')
         window.location.hash = withAgentCenterParams('#/settings/ai-providers')
       if (action === 'reload') window.agentCenterDesktop?.reloadHost?.()
@@ -358,8 +363,10 @@ export function DesktopTitleBar() {
   if (route.name === 'app-settings') items.push({ label: 'Settings' })
 
   const phoneQr = Boolean(currentPath && window.agentCenterDesktop?.phoneAccessStatus)
+  const phoneApp = Boolean(window.agentCenterDesktop?.pairPhone)
   const titleBarMenuState: TitleBarMenuState = {
     pinned,
+    phoneApp,
     composerView: composerView.enabled,
     agentsOpen: agentsRail.open,
     ...(outsideProject
@@ -372,7 +379,7 @@ export function DesktopTitleBar() {
 
   useEffect(() => {
     setTitleBarMenuState({ state: titleBarMenuState })
-  }, [pinned, composerView.enabled, outsideProject, agentsRail.open, phoneQr])
+  }, [pinned, composerView.enabled, outsideProject, agentsRail.open, phoneQr, phoneApp])
 
   useEffect(() => () => setTitleBarMenuState({ state: null }), [])
 

@@ -17,7 +17,8 @@ function statesEqual(a: TitleBarMenuState | null, b: TitleBarMenuState | null): 
     a.pinned === b.pinned &&
     a.composerView === b.composerView &&
     a.panelTabs === b.panelTabs &&
-    a.phoneQr === b.phoneQr
+    a.phoneQr === b.phoneQr &&
+    a.phoneApp === b.phoneApp
   )
 }
 

@@ -6,6 +6,7 @@ export type TitleBarAction =
   | 'toggle-composer-view'
   | 'open-panel-tabs'
   | 'open-phone-qr'
+  | 'open-phone-app-on-mac'
   | 'open-app-settings'
   | 'reload'
 
@@ -17,6 +18,8 @@ export type TitleBarMenuState = {
   panelTabs?: boolean
   /** Project pages in the desktop app offer a QR code to open the project on a phone. */
   phoneQr?: boolean
+  /** The desktop app can open the phone app in the Mac's browser, on any page. */
+  phoneApp?: boolean
 }
 
 export type TitleBarMenuIcon =
@@ -105,6 +108,14 @@ export const TITLE_BAR_MENU_ACTIONS: TitleBarMenuActionDefinition[] = [
     keywords: ['phone', 'mobile', 'qr', 'remote', 'pair'],
     icon: 'smartphone',
     inTitleBarMenu: (state) => Boolean(state.phoneQr),
+  },
+  {
+    id: 'open-phone-app-on-mac',
+    label: () => 'Open Phone App on This Mac',
+    keywords: ['phone', 'pwa', 'mobile', 'mac', 'browser', 'pair', 'preview'],
+    icon: 'smartphone',
+    inTitleBarMenu: () => false,
+    inCommandPalette: (state) => Boolean(state.phoneApp),
   },
   {
     id: 'open-app-settings',

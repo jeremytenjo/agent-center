@@ -123,7 +123,9 @@ test('command palette mirrors every title bar menu option from the shared catalo
   })
   assert.deepEqual(
     paletteActions.map((action) => action.id),
-    TITLE_BAR_MENU_ACTIONS.map((action) => action.id),
+    TITLE_BAR_MENU_ACTIONS.map((action) => action.id).filter(
+      (id) => id !== 'open-phone-app-on-mac',
+    ),
   )
   assert.deepEqual(
     paletteActions.map((action) => action.label),
@@ -164,6 +166,24 @@ test('command palette reflects live toggle labels when pinned, collapsed, or in 
       { id: 'reload', label: 'Reload' },
     ],
   )
+})
+
+test('Open Phone App on This Mac is a command palette entry on every desktop page', () => {
+  const paletteIds = (state: Parameters<typeof resolveTitleBarMenuActions>[0]['state']) =>
+    resolveTitleBarMenuActions({ state, surface: 'command-palette' }).actions.map(
+      (action) => action.id,
+    )
+  assert.ok(paletteIds({ phoneApp: true }).includes('open-phone-app-on-mac'))
+  assert.ok(
+    paletteIds({ agentsOpen: true, phoneApp: true }).includes('open-phone-app-on-mac'),
+  )
+  assert.ok(!paletteIds({ agentsOpen: true }).includes('open-phone-app-on-mac'))
+  const menu = buildTitleBarMenu({
+    phoneApp: true,
+    onAction: () => undefined,
+    onReload: () => undefined,
+  })
+  assert.ok(!labels(menu.items).includes('Open Phone App on This Mac'))
 })
 
 test('titleBarMenuBridge delivers dispatched actions to subscribers and cleans up', () => {
