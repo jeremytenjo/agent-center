@@ -4,7 +4,12 @@ import { ListChecksIcon, MessageSquareIcon } from 'lucide-react'
 import type { AppPage } from '../AppPageHeader/AppPageHeader'
 import { PersonalAssistantSidebar } from '../PersonalAssistantSidebar/PersonalAssistantSidebar'
 import { Skeleton } from '../ui/skeleton'
-import { PhoneLayout, PhoneSections, type PhoneMainTab } from './PhoneLayout'
+import {
+  PhoneHeader,
+  PhoneLayout,
+  PhoneSections,
+  type PhoneMainTab,
+} from './PhoneLayout'
 
 function PhonePageFallback() {
   return (
@@ -35,9 +40,9 @@ const TABS: Record<AppPage, PhoneMainTab> = {
   settings: 'settings',
 }
 
-/** Page titles the shell shows; the Projects page has its own heading. */
-const TITLES: Record<AppPage, string | null> = {
-  projects: null,
+/** Page titles the mobile global header shows. */
+const TITLES: Record<AppPage, string> = {
+  projects: 'Projects',
   browser: 'Browser',
   'personal-assistant': 'Personal Assistant',
   email: 'Email',
@@ -89,13 +94,7 @@ export function PhoneGlobalShell(props: {
     )
   return (
     <PhoneLayout tab={TABS[props.page]}>
-      {TITLES[props.page] ? (
-        <header className='shrink-0 px-4 pt-3 pb-1'>
-          <h1 className='truncate text-xl font-semibold tracking-tight text-balance'>
-            {TITLES[props.page]}
-          </h1>
-        </header>
-      ) : null}
+      <PhoneHeader title={TITLES[props.page]} />
       {assistant ? (
         <PhoneSections
           label='Personal Assistant sections'

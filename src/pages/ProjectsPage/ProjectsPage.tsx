@@ -176,13 +176,24 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
         onOpenChange={setCreateOpen}
         onCreated={projectCreated}
       />
-      <Content className='flex w-full flex-col gap-5 p-4 md:gap-7 md:px-6 md:py-10'>
-        <div className='flex flex-col gap-2'>
-          <h1 className='text-2xl font-medium tracking-tight md:text-3xl'>Projects</h1>
+      <Content
+        className={cn(
+          'flex w-full flex-col gap-5 p-4 md:gap-7 md:px-6 md:py-10',
+          phone && 'pt-2',
+        )}
+      >
+        {phone ? (
           <p className='text-sm text-muted-foreground'>
             Choose a project to open its agents and workspace.
           </p>
-        </div>
+        ) : (
+          <div className='flex flex-col gap-2'>
+            <h1 className='text-2xl font-medium tracking-tight md:text-3xl'>Projects</h1>
+            <p className='text-sm text-muted-foreground'>
+              Choose a project to open its agents and workspace.
+            </p>
+          </div>
+        )}
         {manages ? <ProviderOnboarding /> : null}
         <Input
           ref={searchRef}

@@ -1,31 +1,94 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import useSWR from 'swr'
-import { BookOpenIcon, MessageSquareIcon } from 'lucide-react'
+import {
+  BarChart3Icon,
+  BookOpenIcon,
+  FolderIcon,
+  GitBranchIcon,
+  GlobeIcon,
+  HandshakeIcon,
+  ListChecksIcon,
+  MessageSquareIcon,
+  PenLineIcon,
+  SettingsIcon,
+  TerminalIcon,
+} from 'lucide-react'
 
 import { readAgentChatParam, readAgentConversationParam } from '../../lib/agentFeatureUrl'
 import { gatewayScope } from '../../lib/host/gatewayScope'
 import { listHostProjects } from '../../lib/host/hostProjects'
 import { apiGet } from '../../utils/api'
-import type { Route } from '../../hooks/useHashRoute'
-import { PhoneLayout, PhoneSections } from './PhoneLayout'
+import type { ProjectPanelId, Route } from '../../hooks/useHashRoute'
+import { Skeleton } from '../ui/skeleton'
+import { PhoneHeader, PhoneLayout, PhoneSections } from './PhoneLayout'
 
-export type PhoneProjectSection = 'chat' | 'hq'
+export type PhoneProjectSection = 'chat' | 'hq' | 'settings' | ProjectPanelId
 
-const SECTIONS = [
+const SECTIONS: {
+  value: PhoneProjectSection
+  label: string
+  href: string
+  icon: ReactNode
+}[] = [
   { value: 'chat', label: 'Chat', href: '#/', icon: <MessageSquareIcon /> },
   { value: 'hq', label: 'HQ', href: '#/hq', icon: <BookOpenIcon /> },
-] as const
+  { value: 'browser', label: 'Browser', href: '#/panel/browser', icon: <GlobeIcon /> },
+  {
+    value: 'source-control',
+    label: 'Source Control',
+    href: '#/panel/source-control',
+    icon: <GitBranchIcon />,
+  },
+  { value: 'files', label: 'Files', href: '#/panel/files', icon: <FolderIcon /> },
+  {
+    value: 'terminal',
+    label: 'Terminal',
+    href: '#/panel/terminal',
+    icon: <TerminalIcon />,
+  },
+  {
+    value: 'npm-scripts',
+    label: 'Scripts',
+    href: '#/panel/npm-scripts',
+    icon: <ListChecksIcon />,
+  },
+  {
+    value: 'analytics',
+    label: 'Analytics',
+    href: '#/panel/analytics',
+    icon: <BarChart3Icon />,
+  },
+  {
+    value: 'handoffs',
+    label: 'Handoffs',
+    href: '#/panel/handoffs',
+    icon: <HandshakeIcon />,
+  },
+  {
+    value: 'content-studio',
+    label: 'Content',
+    href: '#/panel/content-studio',
+    icon: <PenLineIcon />,
+  },
+  {
+    value: 'settings',
+    label: 'Settings',
+    href: '#/agent-center/settings/general',
+    icon: <SettingsIcon />,
+  },
+]
 
 /**
  * The project section a route belongs to on a phone, or null for other project
- * pages (a feature's detail, project settings). Features have no section of
- * their own: as on desktop, they are rows in the chat list (D-06), and the
- * features route (the workspaces table on the web) opens the chat.
+ * pages (a feature's detail). Features have no section of their own: as on
+ * desktop, they are rows in the chat list (D-06).
  */
 export function phoneProjectSection(route: Route): PhoneProjectSection | null {
   if (route.name === 'home' || route.name === 'workspace' || route.name === 'features')
     return 'chat'
   if (route.name === 'hq') return 'hq'
+  if (route.name === 'project-panel') return route.panel
+  if (route.name === 'agent-settings') return 'settings'
   return null
 }
 
@@ -80,11 +143,7 @@ export function PhoneProjectShell(props: {
   const name = useProjectName()
   return (
     <PhoneLayout tab='projects' hideNavigation={fullScreenChat}>
-      {fullScreenChat ? null : (
-        <h1 className='shrink-0 truncate px-4 pt-3 text-xl font-semibold tracking-tight'>
-          {name ?? 'Project'}
-        </h1>
-      )}
+      {fullScreenChat ? null : <PhoneHeader title={name ?? 'Project'} />}
       {fullScreenChat ? null : (
         <PhoneSections
           label='Project sections'
@@ -100,7 +159,20 @@ export function PhoneProjectShell(props: {
         <div className='flex min-h-0 flex-1 flex-col'>{props.rail}</div>
       ) : (
         <main className='flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain'>
-          {props.children}
+          <Suspense
+            fallback={
+              <div
+                role='status'
+                aria-label='Loading section'
+                className='flex min-h-0 flex-1 flex-col gap-3 p-4'
+              >
+                <Skeleton className='h-10 w-full rounded-lg' />
+                <Skeleton className='h-24 w-full rounded-xl' />
+              </div>
+            }
+          >
+            {props.children}
+          </Suspense>
         </main>
       )}
     </PhoneLayout>

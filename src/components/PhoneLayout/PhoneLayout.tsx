@@ -1,9 +1,11 @@
 import { useEffect, type ReactNode } from 'react'
 import { FolderGit2Icon, MailIcon, SettingsIcon, SparklesIcon } from 'lucide-react'
 
+import { NotificationPopover } from '../NotificationPopover/NotificationPopover'
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs'
 import { globalPageHref } from '../../lib/host/gatewayScope'
 import { useVisualViewport } from '../../lib/host/useVisualViewport'
+import { requestOpenNotification } from '../../lib/openNotificationEvent'
 import { cn } from '../../lib/utils'
 
 export type PhoneMainTab = 'projects' | 'personal' | 'email' | 'settings'
@@ -82,13 +84,29 @@ export function PhoneLayout(props: {
   )
 }
 
-/** Sections of one screen (a project's chat and HQ), as a segmented control. */
+/** Top header bar shared by mobile pages: page title on the left, notifications bell on the right. */
+export function PhoneHeader(props: { title: string }) {
+  return (
+    <header className='flex shrink-0 items-center justify-between gap-3 px-4 pt-3 pb-1'>
+      <h1 className='min-w-0 truncate text-xl font-semibold tracking-tight text-balance'>
+        {props.title}
+      </h1>
+      <NotificationPopover
+        scope={{ kind: 'global' }}
+        onOpen={requestOpenNotification}
+      />
+    </header>
+  )
+}
+
+/** Sections of one screen (a project's panels, or Assistant's Chat/Jobs), as a segmented control. */
 export function PhoneSections<T extends string>(props: {
   label: string
   value: T
   sections: readonly { value: T; label: string; icon?: ReactNode }[]
   onValueChange: (value: T) => void
 }) {
+  const scrollable = props.sections.length > 3
   return (
     <div className='shrink-0 border-b border-border px-3 py-2'>
       <Tabs
@@ -98,12 +116,23 @@ export function PhoneSections<T extends string>(props: {
           if (section) props.onValueChange(section.value)
         }}
       >
-        <TabsList variant='pill' aria-label={props.label} className='w-full'>
+        <TabsList
+          variant='pill'
+          aria-label={props.label}
+          className={cn(
+            scrollable
+              ? 'flex w-full justify-start overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+              : 'w-full',
+          )}
+        >
           {props.sections.map((section) => (
             <TabsTrigger
               key={section.value}
               value={section.value}
-              className='h-10 min-w-0 basis-0 touch-manipulation px-2.5 text-[13px]'
+              className={cn(
+                'h-10 touch-manipulation px-3 text-[13px]',
+                scrollable ? 'shrink-0 grow-0 whitespace-nowrap' : 'min-w-0 basis-0',
+              )}
             >
               {section.icon}
               {section.label}

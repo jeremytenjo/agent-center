@@ -31,6 +31,7 @@ import { gatewayRedirect, gatewayScope } from './lib/host/gatewayScope'
 import { useHostCapabilities, useHostCapability } from './lib/host/hostCapabilities'
 import { usePhoneLayout } from './lib/host/usePhoneLayout'
 import { phoneProjectSection } from './components/PhoneLayout/PhoneProjectShell'
+import { PhoneProjectPanel } from './components/PhoneProjectPanel/PhoneProjectPanel'
 import { HqPanel } from './modules/hq/ui'
 import { PhoneDeviceSettings } from './modules/phoneAccess/ui'
 
@@ -417,10 +418,18 @@ export function App() {
       <div hidden={!previewOpen && route.name !== 'workspace' && route.name !== 'home'}>
         <PreviewWorkspace target={previewTarget} request={previewRequest} />
       </div>
-      <div hidden={previewOpen || route.name === 'workspace' || route.name === 'home'}>
+      <div
+        hidden={previewOpen || route.name === 'workspace' || route.name === 'home'}
+        className={phone ? 'flex min-h-0 flex-1 flex-col' : undefined}
+      >
         {route.name === 'home' || route.name === 'workspace' ? null : route.name ===
           'hq' ? (
           <HqPanel />
+        ) : route.name === 'project-panel' ? (
+          <PhoneProjectPanel
+            panel={route.panel}
+            onOpenFile={() => navigate({ to: '#/panel/files' })}
+          />
         ) : route.name === 'features' ? (
           <FeaturesListPage
             refreshKey={refreshKey}

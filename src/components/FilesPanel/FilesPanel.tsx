@@ -9,6 +9,7 @@ import { ChevronRightIcon } from 'lucide-react'
 import { Button } from '../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
 import { apiGet } from '../../utils/api'
+import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
 import { cn } from '../../lib/utils'
 import {
   scopedProjectPath,
@@ -61,13 +62,15 @@ function Directory(props: { path: string }) {
 }
 function TreeEntry(props: { entry: Entry }) {
   const [open, setOpen] = useState(false)
+  const phone = usePhoneLayout()
   if (props.entry.type === 'file')
     return (
       <Button
         variant='ghost'
         size='sm'
         className={cn(
-          'w-full justify-start rounded-none font-normal',
+          'w-full touch-manipulation justify-start rounded-none font-normal',
+          phone && 'h-10 text-sm',
           props.entry.ignored && 'text-muted-foreground hover:text-muted-foreground',
         )}
         title={
@@ -94,7 +97,8 @@ function TreeEntry(props: { entry: Entry }) {
           variant='ghost'
           size='sm'
           className={cn(
-            'group w-full justify-start rounded-none font-normal',
+            'group w-full touch-manipulation justify-start rounded-none font-normal',
+            phone && 'h-10 text-sm',
             props.entry.ignored && 'text-muted-foreground hover:text-muted-foreground',
           )}
           title={

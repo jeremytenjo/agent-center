@@ -1,6 +1,7 @@
 import { openAgentRail } from '../hooks/useAgentRailOpen/useAgentRailOpen'
 import type { NotificationItem } from '../components/NotificationPopover/NotificationPopover'
 import { desktopBridge } from './host/host'
+import { isPhoneLayout } from './host/usePhoneLayout'
 
 /**
  * Asks the agents rail to open a notification's agent. The desktop title bar
@@ -12,6 +13,10 @@ export const OPEN_NOTIFICATION_EVENT = 'agent-center:open-notification'
 let pending: NotificationItem | null = null
 
 export function requestOpenNotification(notification: NotificationItem): void {
+  if (notification.url) {
+    window.location.assign(notification.url)
+    return
+  }
   if (notification.kind === 'email') {
     const accountSegment = notification.emailAccountId
       ? `/${encodeURIComponent(notification.emailAccountId)}`
@@ -40,7 +45,7 @@ export function takePendingNotification(): NotificationItem | null {
   return next
 }
 
-/** True when the desktop title bar is shown and owns the notifications bell. */
+/** True when the desktop title bar or phone header owns the notifications bell. */
 export function titleBarOwnsNotifications(): boolean {
-  return Boolean(desktopBridge()?.isMac)
+  return Boolean(desktopBridge()?.isMac) || isPhoneLayout()
 }

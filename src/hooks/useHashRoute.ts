@@ -37,6 +37,27 @@ export type ContentStudioSection = 'social-accounts' | 'portfolio' | 'writing-st
 
 export type PersonalAssistantTab = 'jobs'
 
+export type ProjectPanelId =
+  | 'browser'
+  | 'source-control'
+  | 'files'
+  | 'terminal'
+  | 'npm-scripts'
+  | 'analytics'
+  | 'handoffs'
+  | 'content-studio'
+
+const PROJECT_PANEL_IDS = new Set<string>([
+  'browser',
+  'source-control',
+  'files',
+  'terminal',
+  'npm-scripts',
+  'analytics',
+  'handoffs',
+  'content-studio',
+])
+
 export type Route =
   | { name: 'projects' }
   | { name: 'email'; accountId?: string; threadId?: string; conversationId?: string }
@@ -58,6 +79,7 @@ export type Route =
   | { name: 'workspace'; studioScope?: 'active' }
   | { name: 'features' }
   | { name: 'hq' }
+  | { name: 'project-panel'; panel: ProjectPanelId }
   | {
       name: 'agent-settings'
       tab: 'general' | 'browser' | 'config' | 'shortcuts' | 'danger'
@@ -94,6 +116,8 @@ export function parseHash(hash: string): Route {
   }
   if (segments[0] === 'projects') return { name: 'projects' }
   if (segments[0] === 'hq') return { name: 'hq' }
+  if (segments[0] === 'panel' && segments[1] && PROJECT_PANEL_IDS.has(segments[1]))
+    return { name: 'project-panel', panel: segments[1] as ProjectPanelId }
   if (segments[0] === 'browser') return { name: 'browser' }
   if (segments[0] === 'email') {
     const accountId = segments[1] ? decodeURIComponent(segments[1]) : undefined

@@ -20,6 +20,7 @@ import { renderTerminalText } from '../../lib/renderTerminalText/renderTerminalT
 import { estimateTerminalSize } from './utils/estimateTerminalSize/estimateTerminalSize'
 import { useWorkspaces } from '../../lib/workspaceServers'
 import { findTerminalFileLinks } from './terminalFileLinks/terminalFileLinks'
+import { gatewayApiBase, gatewayScope } from '../../lib/host/gatewayScope'
 
 import { sentCommands } from './utils/terminalCommands/terminalCommands'
 
@@ -180,8 +181,10 @@ export function WorkspaceTerminal(props: {
     // A command that has not been sent yet starts in a new shell instead of
     // reattaching to one left over from an earlier run of the same panel.
     const fresh = Boolean(props.command) && !sentCommands.has(sessionId)
+    const scope = gatewayScope()
+    const prefix = scope ? gatewayApiBase(scope) : ''
     const socket = new WebSocket(
-      `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/api/workspace/terminal?session=${encodeURIComponent(sessionId)}&workspace=${encodeURIComponent(workspaceId)}&cols=${terminal.cols}&rows=${terminal.rows}${resumeOnly ? '&resume=1' : ''}${props.preview ? '&preview=1' : ''}${props.script ? `&script=${encodeURIComponent(props.script)}` : ''}${restart ? '&restart=1' : ''}${fresh ? '&fresh=1' : ''}`,
+      `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}${prefix}/api/workspace/terminal?session=${encodeURIComponent(sessionId)}&workspace=${encodeURIComponent(workspaceId)}&cols=${terminal.cols}&rows=${terminal.rows}${resumeOnly ? '&resume=1' : ''}${props.preview ? '&preview=1' : ''}${props.script ? `&script=${encodeURIComponent(props.script)}` : ''}${restart ? '&restart=1' : ''}${fresh ? '&fresh=1' : ''}`,
     )
     let lastCols = 0
     let lastRows = 0
