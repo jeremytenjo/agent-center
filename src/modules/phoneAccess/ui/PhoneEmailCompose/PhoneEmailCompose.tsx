@@ -1,43 +1,37 @@
 import { useId } from 'react'
-import useSWR, { useSWRConfig } from 'swr'
 import { Loader2Icon, MailIcon, SendIcon } from 'lucide-react'
 
 import { GlassButton } from '../../../../../vendor/liquid-glass'
 import { ErrorState } from '../../../../components/ui/Ui'
 import { cn } from '../../../../lib/utils'
-import { apiGet } from '../../../../utils/api'
-import { useEmailCompose, type EmailAccountsResponse } from '../../../email/ui'
+import {
+  notifyEmailChanged,
+  PHONE_EMAIL_ACCOUNT,
+  useEmailAccounts,
+  useEmailCompose,
+} from '../../../email/ui'
 import { useVisualViewport } from '../PhoneChat/useVisualViewport/useVisualViewport'
+import { PhoneEmailShell } from '../PhoneEmailShell/PhoneEmailShell'
 import { PhoneHeader } from '../PhoneHeader/PhoneHeader'
 import { phoneHref } from '../phoneRoute/phoneRoute'
 
-const SELECTED_ACCOUNT_KEY = 'phone-email-account'
-
-const readStoredAccount = (): string | null => {
-  try {
-    return sessionStorage.getItem(SELECTED_ACCOUNT_KEY)
-  } catch {
-    return null
-  }
-}
-
 /** Full-screen email composer page for the phone PWA. */
 export function PhoneEmailCompose(props: { accountId?: string }) {
+  return (
+    <PhoneEmailShell>
+      <PhoneCompose {...props} />
+    </PhoneEmailShell>
+  )
+}
+
+function PhoneCompose(props: { accountId?: string }) {
   const toId = useId()
   const subjectId = useId()
   const viewport = useVisualViewport()
-  const { mutate: globalMutate } = useSWRConfig()
-
-  const accounts = useSWR<EmailAccountsResponse>(
-    ['personal', '/api/email/accounts'],
-    ([, path]: [string, string]) => apiGet<EmailAccountsResponse>({ path }),
-    { revalidateOnFocus: true },
-  )
-
-  const accountList = accounts.data?.accounts ?? []
-  const preferredId = props.accountId ?? readStoredAccount()
-  const activeAccount =
-    accountList.find((item) => item.id === preferredId) ?? accountList[0] ?? null
+  const { resource: accounts, activeAccount } = useEmailAccounts({
+    memory: PHONE_EMAIL_ACCOUNT,
+    ...(props.accountId ? { accountId: props.accountId } : {}),
+  })
   const accountLabel = activeAccount ? (activeAccount.email ?? activeAccount.label) : null
 
   const { compose } = useEmailCompose({
@@ -46,13 +40,7 @@ export function PhoneEmailCompose(props: { accountId?: string }) {
     ...(accountLabel ? { accountLabel } : {}),
     ...(activeAccount?.email ? { accountEmail: activeAccount.email } : {}),
     onSent: () => {
-      void globalMutate(
-        (key) =>
-          Array.isArray(key) &&
-          key[0] === 'personal' &&
-          typeof key[1] === 'string' &&
-          key[1].startsWith('/api/email/threads'),
-      )
+      notifyEmailChanged({ scope: 'personal' })
       window.location.hash = phoneHref({ name: 'email' })
     },
   })

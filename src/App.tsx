@@ -25,6 +25,7 @@ import { requestComposerFocus } from './lib/composerFocus/composerFocus'
 import { resolveMainAppUrl } from './lib/mainAppUrl/mainAppUrl'
 import { NEW_FEATURE_EVENT } from './lib/newFeatureEvent'
 import { apiPost } from './utils/api'
+import { emailPageHash } from './pages/EmailPage/emailPageHash/emailPageHash'
 
 const ProjectsPage = lazy(() =>
   import('./pages/ProjectsPage/ProjectsPage').then((module) => ({
@@ -217,7 +218,9 @@ export function App() {
       <GlobalShell
         page={globalPage}
         conversationId={
-          route.name === 'personal-assistant' ? route.conversationId : undefined
+          route.name === 'personal-assistant' || route.name === 'email'
+            ? route.conversationId
+            : undefined
         }
         onSelectConversation={
           route.name === 'personal-assistant'
@@ -225,12 +228,29 @@ export function App() {
                 navigate({
                   to: `#/personal-assistant?conversation=${encodeURIComponent(conversationId)}`,
                 })
-            : undefined
+            : route.name === 'email'
+              ? (conversationId) =>
+                  navigate({
+                    to: emailPageHash({
+                      ...(route.accountId ? { accountId: route.accountId } : {}),
+                      ...(route.threadId ? { threadId: route.threadId } : {}),
+                      conversationId,
+                    }),
+                  })
+              : undefined
         }
         onClearConversation={
           route.name === 'personal-assistant' && route.conversationId
             ? () => navigate({ to: '#/personal-assistant' })
-            : undefined
+            : route.name === 'email' && route.conversationId
+              ? () =>
+                  navigate({
+                    to: emailPageHash({
+                      ...(route.accountId ? { accountId: route.accountId } : {}),
+                      ...(route.threadId ? { threadId: route.threadId } : {}),
+                    }),
+                  })
+              : undefined
         }
       >
         {route.name === 'projects' ? (

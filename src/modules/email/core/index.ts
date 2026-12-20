@@ -37,6 +37,7 @@ export {
   replyEmailThread,
   sendEmailMessage,
   trashEmailThread,
+  untrashEmailThread,
   unarchiveEmailThread,
 } from './emailOperations/emailOperations'
 export {

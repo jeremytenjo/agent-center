@@ -105,7 +105,8 @@ test('personal phone routes allow email reading, replying, sending, and thread a
   assert.ok(!allowed('POST', '/api/email/contacts'))
   assert.ok(!allowed('POST', '/api/email/accounts'))
   assert.ok(!allowed('DELETE', '/api/email/accounts/gmail-work'))
-  assert.ok(!allowed('POST', '/api/email/threads/thread_123/trash'))
+  assert.ok(allowed('POST', '/api/email/threads/thread_123/trash'))
+  assert.ok(allowed('POST', '/api/email/threads/thread_123/untrash'))
   assert.ok(
     !isPhoneApiRequestAllowed({ method: 'GET', pathname: '/api/email/accounts' }).allowed,
   )

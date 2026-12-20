@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
+import { userEvent } from 'vitest/browser'
 
 import { EmailClient } from '../../src/modules/email/ui'
 
@@ -85,9 +86,53 @@ function stubEmailApi() {
             snippet: 'Everything is ready for tomorrow.',
             body: 'Everything is ready for tomorrow. Can you double-check the release notes?\n\nOn Fri, Dec 18, 2026 at 2:15 PM Alex Rivera wrote:\n> How are we looking for tomorrow?',
             labelIds: ['INBOX', 'UNREAD'],
+            attachments: [{ filename: 'notes.txt', mimeType: 'text/plain', size: 12 }],
+          },
+        ],
+      })
+    }
+    if (path === '/api/email/agent-search' && init?.method === 'POST') {
+      return Response.json({
+        summary: 'Your landlord sent the lease renewal in March.',
+        queries: ['from:landlord lease'],
+        threads: [
+          {
+            id: 'thread-9',
+            subject: 'Lease renewal 2027',
+            snippet: 'Please sign the attached lease.',
+            from: 'Pat Landlord <pat@rentals.dev>',
+            to: 'alex@acme.dev',
+            date: 'Mon, 16 Mar 2026 09:00:00 +0000',
+            messageCount: 1,
+            unread: false,
+            starred: false,
+            labelIds: [],
+            reason: 'The renewal lease, with the signing deadline.',
+          },
+        ],
+      })
+    }
+    if (path === '/api/email/threads/thread-9') {
+      return Response.json({
+        messages: [
+          {
+            id: 'msg-9',
+            threadId: 'thread-9',
+            from: 'Pat Landlord <pat@rentals.dev>',
+            to: 'alex@acme.dev',
+            subject: 'Lease renewal 2027',
+            date: 'Mon, 16 Mar 2026 09:00:00 +0000',
+            snippet: 'Please sign the attached lease.',
+            body: 'Please sign the attached lease by April 1.',
+            labelIds: [],
             attachments: [],
           },
         ],
+      })
+    }
+    if (path.includes('/attachments/')) {
+      return new Response('Release notes', {
+        headers: { 'content-type': 'application/octet-stream' },
       })
     }
     if (path.endsWith('/archive') && init?.method === 'POST') {
@@ -160,5 +205,72 @@ test('EmailClient opens the default connected account inbox, replies, and archiv
         init?.method === 'POST',
     )
     expect(archiveCall).toBeTruthy()
+  })
+})
+
+test('Escape in an attachment preview closes only the preview, not the open email', async () => {
+  const { fetch } = stubEmailApi()
+  const screen = await render(withCache(<EmailClient />))
+  await screen.getByText('Q4 launch checklist').click()
+  const body = screen.getByText(
+    'Everything is ready for tomorrow. Can you double-check the release notes?',
+  )
+  await expect.element(body).toBeVisible()
+
+  await screen.getByRole('button', { name: 'Preview notes.txt' }).click()
+  const dialog = screen.getByRole('dialog', { name: 'notes.txt' })
+  await expect.element(dialog.getByText('Release notes')).toBeVisible()
+
+  // Shortcuts belong to the preview while it is open.
+  await userEvent.keyboard('e')
+  await userEvent.keyboard('{Escape}')
+  await expect.element(dialog).not.toBeInTheDocument()
+  await expect.element(body).toBeVisible()
+  expect(fetch.mock.calls.some(([input]) => String(input).endsWith('/archive'))).toBe(
+    false,
+  )
+})
+
+test('asking the agent finds mail in plain language and opens a pick outside the folder', async () => {
+  const { fetch } = stubEmailApi()
+  const screen = await render(withCache(<EmailClient />))
+  await expect.element(screen.getByText('Q4 launch checklist')).toBeVisible()
+
+  await screen
+    .getByRole('searchbox', { name: 'Search mail' })
+    .fill('the lease my landlord sent')
+  await screen.getByRole('button', { name: /Ask the agent/ }).click()
+  const answer = screen.getByRole('region', { name: 'Agent answer' })
+  await expect
+    .element(answer.getByText('Your landlord sent the lease renewal in March.'))
+    .toBeVisible()
+  await expect
+    .element(answer.getByText('The renewal lease, with the signing deadline.'))
+    .toBeVisible()
+  const askCall = fetch.mock.calls.find(
+    ([input]) => String(input) === '/api/email/agent-search',
+  )
+  expect(JSON.parse(String(askCall?.[1]?.body))).toEqual({
+    accountId: 'work-gmail',
+    request: 'the lease my landlord sent',
+  })
+
+  // The pick is not in the inbox list, but it still opens in the reading pane.
+  await answer.getByRole('button', { name: /Lease renewal 2027/ }).click()
+  await expect
+    .element(screen.getByText('Please sign the attached lease by April 1.'))
+    .toBeVisible()
+
+  // A query the agent ran becomes a keyword search of the list.
+  await answer.getByRole('button', { name: 'Search for from:landlord lease' }).click()
+  await expect
+    .element(screen.getByRole('region', { name: 'Agent answer' }))
+    .not.toBeInTheDocument()
+  await vi.waitFor(() => {
+    expect(
+      fetch.mock.calls.some(([input]) =>
+        String(input).includes('q=from%3Alandlord+lease'),
+      ),
+    ).toBe(true)
   })
 })

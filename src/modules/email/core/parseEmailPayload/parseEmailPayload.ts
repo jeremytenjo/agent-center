@@ -18,6 +18,10 @@ export type ParsedEmailAttachment = {
 
 const MAX_PLAIN_BODY_LENGTH = 64_000
 const MAX_HTML_BODY_LENGTH = 512_000
+// Inline images Gmail leaves out of the message are fetched to show them in the
+// body; past these limits they stay as attachments only.
+const MAX_FETCHED_INLINE_IMAGES = 10
+const MAX_FETCHED_INLINE_BYTES = 5 * 1024 * 1024
 
 const findHeader = (headers: GmailHeader[] | undefined, name: string): string =>
   headers?.find((item) => item.name?.toLowerCase() === name.toLowerCase())?.value ?? ''
@@ -50,6 +54,9 @@ const stripHtml = (html: string): string =>
 
 const normalizeCid = (raw: string): string => raw.trim().replace(/^<|>$/g, '')
 
+const escapeRegExp = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
 const resolveCidImages = (props: {
   html: string
   cidMap: Map<string, string>
@@ -75,6 +82,12 @@ const uint8ToBase64 = (content: string | ArrayBuffer | Uint8Array): string => {
 export async function parseEmailPayload(props: {
   payload?: GmailPart
   raw?: string
+  /**
+   * Fetches a part Gmail sent only as an `attachmentId` (it does that for larger
+   * parts), returning its base64url data. Without it those inline images stay
+   * unresolved `cid:` references.
+   */
+  fetchAttachment?: (attachmentId: string) => Promise<string | undefined>
 }): Promise<{
   body: string
   html?: string
@@ -123,16 +136,32 @@ export async function parseEmailPayload(props: {
   const htmlParts: string[] = []
   const attachments: ParsedEmailAttachment[] = []
   const cidMap = new Map<string, string>()
+  const remoteInline: {
+    contentId: string
+    mimeType: string
+    attachmentId: string
+    size: number
+  }[] = []
+  const addInline = (contentId: string, mimeType: string, data: string): void => {
+    const dataUrl = `data:${mimeType};base64,${toStandardBase64(data)}`
+    cidMap.set(contentId, dataUrl)
+    cidMap.set(contentId.toLowerCase(), dataUrl)
+  }
 
   const visit = (part: GmailPart | undefined): void => {
     if (!part) return
     const mimeType = part.mimeType ?? ''
     const contentId = normalizeCid(findHeader(part.headers, 'Content-ID'))
 
-    if (contentId && part.body?.data && mimeType.toLowerCase().startsWith('image/')) {
-      const dataUrl = `data:${mimeType};base64,${toStandardBase64(part.body.data)}`
-      cidMap.set(contentId, dataUrl)
-      cidMap.set(contentId.toLowerCase(), dataUrl)
+    if (contentId && mimeType.toLowerCase().startsWith('image/')) {
+      if (part.body?.data) addInline(contentId, mimeType, part.body.data)
+      else if (part.body?.attachmentId)
+        remoteInline.push({
+          contentId,
+          mimeType,
+          attachmentId: part.body.attachmentId,
+          size: part.body.size ?? 0,
+        })
     }
 
     if (part.filename) {
@@ -158,6 +187,27 @@ export async function parseEmailPayload(props: {
   visit(props.payload)
 
   const combinedHtml = htmlParts.join('\n\n').trim()
+  const fetchAttachment = props.fetchAttachment
+  if (fetchAttachment && combinedHtml) {
+    let budget = MAX_FETCHED_INLINE_BYTES
+    const wanted = remoteInline
+      .filter((item) =>
+        new RegExp(`cid:${escapeRegExp(item.contentId)}`, 'i').test(combinedHtml),
+      )
+      .slice(0, MAX_FETCHED_INLINE_IMAGES)
+      .filter((item) => {
+        if (item.size > budget) return false
+        budget -= item.size
+        return true
+      })
+    await Promise.all(
+      wanted.map(async (item) => {
+        // A failed fetch leaves that image unresolved rather than failing the thread.
+        const data = await fetchAttachment(item.attachmentId).catch(() => undefined)
+        if (data) addInline(item.contentId, item.mimeType, data)
+      }),
+    )
+  }
   const resolvedHtml = combinedHtml
     ? resolveCidImages({ html: combinedHtml, cidMap }).html
     : ''

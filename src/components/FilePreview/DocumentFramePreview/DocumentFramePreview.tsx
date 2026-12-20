@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { Skeleton } from '../../../../../components/ui/skeleton'
+import { Skeleton } from '../../ui/skeleton'
 
 // No scripts, no network: only inline styles and embedded images render.
 const framePolicy =

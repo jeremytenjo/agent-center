@@ -37,6 +37,7 @@ import {
   searchEmailContacts,
   sendEmailMessage,
   trashEmailThread,
+  untrashEmailThread,
   updateEmailSettings,
 } from '../../core'
 
@@ -258,6 +259,24 @@ export const emailRoutes: Route[] = [
         request: props.request,
       })
       const result = await trashEmailThread({
+        root: emailRoot(props),
+        accountId: input.accountId,
+        threadId,
+      })
+      changed(props)
+      send(props, result)
+    },
+  },
+  {
+    method: 'POST',
+    path: threadPath('/untrash'),
+    handle: async (props) => {
+      const threadId = threadPath('/untrash').exec(props.url.pathname)![1]!
+      const input = await parse({
+        schema: emailThreadActionSchema,
+        request: props.request,
+      })
+      const result = await untrashEmailThread({
         root: emailRoot(props),
         accountId: input.accountId,
         threadId,

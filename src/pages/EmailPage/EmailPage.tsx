@@ -1,4 +1,5 @@
 import { EmailClient } from '../../modules/email/ui'
+import { emailPageHash } from './emailPageHash/emailPageHash'
 
 /**
  * Global Email page (`#/email`): connected accounts and inbox view inside the
@@ -21,9 +22,12 @@ export function EmailPage(props: {
         onAccountChange={
           props.onNavigate
             ? (accountId) =>
-                props.onNavigate?.(
-                  accountId ? `#/email/${encodeURIComponent(accountId)}` : '#/email',
-                )
+                props.onNavigate?.(emailPageHash(accountId ? { accountId } : {}))
+            : undefined
+        }
+        onOpenConversation={
+          props.onNavigate
+            ? (target) => props.onNavigate?.(emailPageHash(target))
             : undefined
         }
       />

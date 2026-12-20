@@ -4,12 +4,23 @@ import {
   type EmailThreadSummary,
 } from '../../../../../schemas/email.schema'
 
-const SEARCH_STATE_KEY = 'phone-email-search'
-const RECENT_KEY = 'phone-email-recent-searches'
+/** Where one shell keeps its open search (session) and recent searches (local). */
+export type EmailSearchStorage = { state: string; recent: string }
+
+export const PHONE_EMAIL_SEARCH_STORAGE: EmailSearchStorage = {
+  state: 'phone-email-search',
+  recent: 'phone-email-recent-searches',
+}
+
+export const DESKTOP_EMAIL_SEARCH_STORAGE: EmailSearchStorage = {
+  state: 'agent-center.email-search',
+  recent: 'agent-center.email-recent-searches',
+}
+
 export const RECENT_LIMIT = 8
 export const DEBOUNCE_MS = 250
 
-export type PhoneEmailSearchScope = 'all' | 'inbox'
+export type EmailSearchScope = 'all' | 'inbox'
 
 export const FILTERS = [
   { id: 'unread', label: 'Unread', operator: 'is:unread' },
@@ -27,7 +38,7 @@ export type StoredSearch = {
   open: boolean
   query: string
   filters: FilterId[]
-  scope: PhoneEmailSearchScope
+  scope: EmailSearchScope
   /** The agent's last answer, kept so returning from a thread shows it again. */
   agent?: AgentAnswer
 }
@@ -52,9 +63,11 @@ export function looksLikeQuestion(props: { query: string }): { question: boolean
 }
 
 /** The search the person left open, so returning from a thread lands back on its results. */
-export function readStoredEmailSearch(): StoredSearch {
+export function readStoredEmailSearch(props: {
+  storage: EmailSearchStorage
+}): StoredSearch {
   try {
-    const raw = sessionStorage.getItem(SEARCH_STATE_KEY)
+    const raw = sessionStorage.getItem(props.storage.state)
     if (!raw) return emptySearch
     const parsed = JSON.parse(raw) as Partial<StoredSearch>
     const known = new Set<string>(FILTERS.map((item) => item.id))
@@ -81,18 +94,21 @@ const readStoredAgent = (value: unknown): { agent?: AgentAnswer } => {
     : {}
 }
 
-export const saveStoredSearch = (state: StoredSearch): void => {
+export const saveStoredSearch = (
+  storage: EmailSearchStorage,
+  state: StoredSearch,
+): void => {
   try {
-    if (!state.open) sessionStorage.removeItem(SEARCH_STATE_KEY)
-    else sessionStorage.setItem(SEARCH_STATE_KEY, JSON.stringify(state))
+    if (!state.open) sessionStorage.removeItem(storage.state)
+    else sessionStorage.setItem(storage.state, JSON.stringify(state))
   } catch {
     /* Storage can be unavailable in private browsing. */
   }
 }
 
-export const readRecent = (): string[] => {
+export const readRecent = (storage: EmailSearchStorage): string[] => {
   try {
-    const parsed = JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]') as unknown
+    const parsed = JSON.parse(localStorage.getItem(storage.recent) ?? '[]') as unknown
     return Array.isArray(parsed)
       ? parsed
           .filter((item): item is string => typeof item === 'string')
@@ -103,10 +119,10 @@ export const readRecent = (): string[] => {
   }
 }
 
-export const writeRecent = (items: string[]): void => {
+export const writeRecent = (storage: EmailSearchStorage, items: string[]): void => {
   try {
-    if (items.length === 0) localStorage.removeItem(RECENT_KEY)
-    else localStorage.setItem(RECENT_KEY, JSON.stringify(items))
+    if (items.length === 0) localStorage.removeItem(storage.recent)
+    else localStorage.setItem(storage.recent, JSON.stringify(items))
   } catch {
     /* Storage can be unavailable in private browsing. */
   }
@@ -162,5 +178,3 @@ export function matchLoadedThreads(props: {
     }),
   }
 }
-
-/** Wraps each search term in a mark so the reason a result matched is visible. */

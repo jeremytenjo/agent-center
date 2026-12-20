@@ -87,6 +87,19 @@ export function emailThreadPath(props: { accountId: string; threadId: string }):
   return `/api/email/threads/${encodeURIComponent(props.threadId)}?${params}`
 }
 
+/** An attachment's size for display, for example `40 KB`. */
+export function formatAttachmentSize(props: { bytes: number }): { label: string } {
+  const { bytes } = props
+  return {
+    label:
+      bytes >= 1024 * 1024
+        ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+        : bytes >= 1024
+          ? `${Math.round(bytes / 1024)} KB`
+          : `${bytes} B`,
+  }
+}
+
 /**
  * Downloads one attachment as a `File` typed from the thread's metadata. The
  * server always answers with opaque bytes, so previews render from a Blob.
@@ -172,6 +185,32 @@ export async function trashThread(props: {
     path: `/api/email/threads/${encodeURIComponent(props.threadId)}/trash`,
     body: { accountId: props.accountId },
   })
+}
+
+export async function untrashThread(props: {
+  accountId: string
+  threadId: string
+}): Promise<void> {
+  await apiPost({
+    path: `/api/email/threads/${encodeURIComponent(props.threadId)}/untrash`,
+    body: { accountId: props.accountId },
+  })
+}
+
+/** Starts, or reopens, the agent conversation dedicated to one email thread. */
+export async function openThreadConversation(props: {
+  accountId: string
+  threadId: string
+  subject?: string
+}): Promise<{ conversationId: string }> {
+  const { conversation } = await apiPost<{ conversation: { id: string } }>({
+    path: `/api/email/threads/${encodeURIComponent(props.threadId)}/conversation`,
+    body: {
+      accountId: props.accountId,
+      ...(props.subject ? { subject: props.subject } : {}),
+    },
+  })
+  return { conversationId: conversation.id }
 }
 
 export async function modifyThreadLabels(props: {

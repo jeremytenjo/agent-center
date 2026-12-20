@@ -1,0 +1,180 @@
+import { Fragment, useEffect, useRef, type ReactNode, type RefObject } from 'react'
+import {
+  InboxIcon,
+  Loader2Icon,
+  MailIcon,
+  MailOpenIcon,
+  MessageSquareIcon,
+  SendIcon,
+  StarIcon,
+} from 'lucide-react'
+
+import { Button } from '../../../../components/ui/button'
+import { ErrorState } from '../../../../components/ui/Ui'
+import { cn } from '../../../../lib/utils'
+import type { EmailFolder, EmailThreadSummary } from '../../../../schemas/email.schema'
+import { useEmailShell } from '../emailData/emailData'
+import { EmailListSkeleton } from '../EmailListSkeleton/EmailListSkeleton'
+import { EmailThreadRow, type EmailRowActions } from '../EmailThreadRow/EmailThreadRow'
+import type { EmailInbox } from '../useEmailInbox/useEmailInbox'
+
+export const EMAIL_FOLDERS: { id: EmailFolder; label: string; Icon: typeof InboxIcon }[] =
+  [
+    { id: 'inbox', label: 'Inbox', Icon: InboxIcon },
+    { id: 'unread', label: 'Unread', Icon: MailIcon },
+    { id: 'starred', label: 'Starred', Icon: StarIcon },
+    { id: 'sent', label: 'Sent', Icon: SendIcon },
+    { id: 'all', label: 'All', Icon: MailOpenIcon },
+  ]
+
+/** The folders every shell offers. */
+export function EmailFolderPicker(props: {
+  folder: EmailFolder
+  onChange: (folder: EmailFolder) => void
+  className?: string
+}) {
+  const { touch } = useEmailShell()
+  return (
+    <div
+      role='group'
+      aria-label='Email folders'
+      className={cn(
+        'flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+        props.className,
+      )}
+    >
+      {EMAIL_FOLDERS.map(({ id, label, Icon }) => {
+        const active = props.folder === id
+        return (
+          <button
+            key={id}
+            type='button'
+            aria-pressed={active}
+            onClick={() => props.onChange(id)}
+            className={cn(
+              'inline-flex shrink-0 touch-manipulation items-center gap-1 rounded-full text-xs transition-colors',
+              touch ? 'h-9 px-3.5' : 'px-2.5 py-1',
+              active
+                ? 'bg-accent font-medium text-accent-foreground'
+                : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground',
+            )}
+          >
+            <Icon aria-hidden='true' className='size-3' />
+            {label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+const emptyText: Record<EmailFolder, string> = {
+  inbox: 'Your inbox is empty.',
+  unread: 'No unread conversations.',
+  starred: 'No starred conversations.',
+  sent: 'Nothing sent yet.',
+  all: 'No conversations yet.',
+  trash: 'Trash is empty.',
+}
+
+/**
+ * A folder's conversations in every shell: loading, error, empty, rows and
+ * paging as you scroll. A shell may wrap each row (the phone adds swipe).
+ */
+export function EmailInboxList(props: {
+  inbox: EmailInbox
+  accountId: string
+  folder: EmailFolder
+  contactPhotoEmails?: ReadonlySet<string>
+  selectedThreadId?: string | null
+  onOpen?: (thread: EmailThreadSummary) => void
+  actions?: EmailRowActions
+  /** Wraps a row in its own list item (the phone's swipe row is one). */
+  wrapRow?: (thread: EmailThreadSummary, row: ReactNode) => ReactNode
+  /** Scroll container for paging; the viewport when left out. */
+  scrollRef?: RefObject<HTMLElement | null>
+}) {
+  const { touch } = useEmailShell()
+  const { inbox } = props
+  const sentinelRef = useRef<HTMLDivElement>(null)
+  const { hasMore, loadingMore, loadMore } = inbox
+  const count = inbox.threads.length
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current
+    if (!sentinel || !hasMore || loadingMore) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) loadMore()
+      },
+      { root: props.scrollRef?.current ?? null, rootMargin: '320px 0px' },
+    )
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [hasMore, loadingMore, loadMore, count, props.scrollRef])
+
+  if (inbox.error && count === 0)
+    return <ErrorState message={inbox.error} onRetry={() => void inbox.refresh()} />
+  if (inbox.loading) return <EmailListSkeleton />
+  if (count === 0)
+    return (
+      <div className='flex flex-col items-center justify-center gap-2 px-6 py-12 text-center'>
+        <MessageSquareIcon
+          aria-hidden='true'
+          className='size-6 text-muted-foreground/60'
+        />
+        <p className='text-sm font-medium'>All caught up</p>
+        <p className='text-xs text-pretty text-muted-foreground'>
+          {emptyText[props.folder]}
+        </p>
+      </div>
+    )
+
+  return (
+    <>
+      <ul
+        role='list'
+        aria-label='Conversations'
+        className={cn('flex flex-col', touch ? 'phone-swipe-list gap-2' : 'gap-0.5 px-2')}
+      >
+        {inbox.threads.map((thread) => {
+          const row = (
+            <EmailThreadRow
+              accountId={props.accountId}
+              thread={thread}
+              contactPhotoEmails={props.contactPhotoEmails}
+              selected={thread.id === props.selectedThreadId}
+              onOpen={props.onOpen}
+              actions={props.actions}
+            />
+          )
+          return props.wrapRow ? (
+            <Fragment key={thread.id}>{props.wrapRow(thread, row)}</Fragment>
+          ) : (
+            <li key={thread.id}>{row}</li>
+          )
+        })}
+      </ul>
+      {hasMore || loadingMore ? (
+        <div
+          ref={sentinelRef}
+          className='flex min-h-10 items-center justify-center p-3 text-xs text-muted-foreground'
+        >
+          {loadingMore ? (
+            <Loader2Icon
+              aria-label='Loading more emails'
+              className='size-4 motion-safe:animate-spin'
+            />
+          ) : touch ? null : (
+            <Button size='sm' variant='outline' onClick={loadMore}>
+              Load more
+            </Button>
+          )}
+        </div>
+      ) : null}
+      {inbox.error && count > 0 ? (
+        <ErrorState message={inbox.error} onRetry={() => void inbox.refresh()} />
+      ) : null}
+    </>
+  )
+}

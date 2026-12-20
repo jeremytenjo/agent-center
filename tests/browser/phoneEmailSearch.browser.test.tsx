@@ -7,7 +7,7 @@ import { PhoneEmail } from '../../src/modules/phoneAccess/ui/PhoneEmail/PhoneEma
 import {
   matchLoadedThreads,
   searchTerms,
-} from '../../src/modules/phoneAccess/ui/PhoneEmailSearch/emailSearchState/emailSearchState'
+} from '../../src/modules/email/ui/utils/emailSearchState/emailSearchState'
 
 beforeEach(() => {
   sessionStorage.clear()

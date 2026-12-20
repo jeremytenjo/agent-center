@@ -39,7 +39,7 @@ export type PersonalAssistantTab = 'jobs'
 
 export type Route =
   | { name: 'projects' }
-  | { name: 'email'; accountId?: string; threadId?: string }
+  | { name: 'email'; accountId?: string; threadId?: string; conversationId?: string }
   | { name: 'browser' }
   | {
       name: 'personal-assistant'
@@ -95,11 +95,14 @@ export function parseHash(hash: string): Route {
   if (segments[0] === 'browser') return { name: 'browser' }
   if (segments[0] === 'email') {
     const accountId = segments[1] ? decodeURIComponent(segments[1]) : undefined
-    const threadId = new URLSearchParams(query).get('thread') ?? undefined
+    const params = new URLSearchParams(query)
+    const threadId = params.get('thread') ?? undefined
+    const conversationId = params.get('conversation') ?? undefined
     return {
       name: 'email',
       ...(accountId ? { accountId } : {}),
       ...(threadId ? { threadId } : {}),
+      ...(conversationId ? { conversationId } : {}),
     }
   }
   if (segments[0] === 'personal-assistant') {

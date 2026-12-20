@@ -152,14 +152,30 @@ const encodeBase64Url = (value: string): string =>
     .replace(/\//g, '_')
     .replace(/=+$/, '')
 
-async function toEmailMessage(props: { message: GmailApiMessage }): Promise<{
+async function toEmailMessage(props: {
+  message: GmailApiMessage
+  account?: EmailStoredAccount
+}): Promise<{
   message: EmailMessage
 }> {
   const raw = props.message
   const headers = raw.payload?.headers
+  const account = props.account
   const extracted = await parseEmailPayload({
     payload: raw.payload,
     raw: raw.raw,
+    ...(account
+      ? {
+          fetchAttachment: async (attachmentId: string) =>
+            (
+              await fetchGmailAttachment({
+                account,
+                messageId: raw.id,
+                attachmentId,
+              })
+            ).data,
+        }
+      : {}),
   })
   const cc = header(headers, 'Cc')
   const messageIdHeader = header(headers, 'Message-ID')
@@ -431,7 +447,7 @@ export async function getEmailThread(props: {
   const raw = await readFullThread({ account, threadId: props.threadId })
   const messages = await Promise.all(
     (raw.messages ?? []).map(
-      async (message) => (await toEmailMessage({ message })).message,
+      async (message) => (await toEmailMessage({ message, account })).message,
     ),
   )
   return { messages }
@@ -472,22 +488,10 @@ export async function getEmailAttachment(props: {
       mimeType: attachment.mimeType,
       data: attachment.data,
     }
-  const attachmentId = attachment.attachmentId ?? ''
-  const fetched = await gmailCall<{ data?: string }>({
+  const fetched = await fetchGmailAttachment({
     account,
-    oauth: {
-      method: 'GET',
-      path: `/messages/${encodeURIComponent(props.messageId)}/attachments/${encodeURIComponent(attachmentId)}`,
-    },
-    gws: [
-      'gmail',
-      'users',
-      'messages',
-      'attachments',
-      'get',
-      '--params',
-      JSON.stringify({ userId: 'me', messageId: props.messageId, id: attachmentId }),
-    ],
+    messageId: props.messageId,
+    attachmentId: attachment.attachmentId ?? '',
   })
   if (!fetched.data)
     throw new AgentCenterError({
@@ -499,6 +503,34 @@ export async function getEmailAttachment(props: {
     mimeType: attachment.mimeType,
     data: Buffer.from(fetched.data.replace(/-/g, '+').replace(/_/g, '/'), 'base64'),
   }
+}
+
+/** One attachment's base64url bytes, for a part Gmail sent only by id. */
+async function fetchGmailAttachment(props: {
+  account: EmailStoredAccount
+  messageId: string
+  attachmentId: string
+}): Promise<{ data?: string }> {
+  return gmailCall<{ data?: string }>({
+    account: props.account,
+    oauth: {
+      method: 'GET',
+      path: `/messages/${encodeURIComponent(props.messageId)}/attachments/${encodeURIComponent(props.attachmentId)}`,
+    },
+    gws: [
+      'gmail',
+      'users',
+      'messages',
+      'attachments',
+      'get',
+      '--params',
+      JSON.stringify({
+        userId: 'me',
+        messageId: props.messageId,
+        id: props.attachmentId,
+      }),
+    ],
+  })
 }
 
 async function readFullThread(props: {
@@ -581,26 +613,46 @@ export async function trashEmailThread(props: {
   accountId: string
   threadId: string
 }): Promise<{ trashed: true }> {
+  await setThreadTrashed({ ...props, trashed: true })
+  return { trashed: true }
+}
+
+/** Takes a thread back out of Trash, the undo of `trashEmailThread`. */
+export async function untrashEmailThread(props: {
+  root: string
+  accountId: string
+  threadId: string
+}): Promise<{ trashed: false }> {
+  await setThreadTrashed({ ...props, trashed: false })
+  return { trashed: false }
+}
+
+async function setThreadTrashed(props: {
+  root: string
+  accountId: string
+  threadId: string
+  trashed: boolean
+}): Promise<void> {
   const { account } = await findEmailAccount({
     root: props.root,
     accountId: props.accountId,
   })
+  const action = props.trashed ? 'trash' : 'untrash'
   await gmailCall<unknown>({
     account,
     oauth: {
       method: 'POST',
-      path: `/threads/${encodeURIComponent(props.threadId)}/trash`,
+      path: `/threads/${encodeURIComponent(props.threadId)}/${action}`,
     },
     gws: [
       'gmail',
       'users',
       'threads',
-      'trash',
+      action,
       '--params',
       JSON.stringify({ userId: 'me', id: props.threadId }),
     ],
   })
-  return { trashed: true }
 }
 
 /** Updates UNREAD and/or STARRED labels on a thread. */

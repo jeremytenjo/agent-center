@@ -70,6 +70,53 @@ test('parseEmailPayload resolves inline cid: images in Gmail HTML payloads', asy
   assert.equal(result.attachments[0]?.filename, 'logo.png')
 })
 
+test('parseEmailPayload fetches inline images Gmail sends only by attachment id', async () => {
+  const html =
+    '<p>Hi</p><img src="cid:banner@example.com" /><img src="cid:big@example.com" />'
+  const pngBytes = Buffer.from([137, 80, 78, 71])
+  const pngBase64Url = pngBytes.toString('base64').replace(/=+$/, '')
+  const fetched: string[] = []
+  const result = await parseEmailPayload({
+    payload: {
+      mimeType: 'multipart/related',
+      parts: [
+        { mimeType: 'text/html', body: { data: encodeBase64Url(html) } },
+        {
+          mimeType: 'image/png',
+          filename: 'image.png',
+          headers: [{ name: 'Content-ID', value: '<banner@example.com>' }],
+          body: { attachmentId: 'att-banner', size: 231_000 },
+        },
+        {
+          // Past the size budget, so it stays an attachment and is not fetched.
+          mimeType: 'image/png',
+          filename: 'huge.png',
+          headers: [{ name: 'Content-ID', value: '<big@example.com>' }],
+          body: { attachmentId: 'att-big', size: 50 * 1024 * 1024 },
+        },
+        {
+          // Not referenced by the HTML, so it is not fetched either.
+          mimeType: 'image/png',
+          filename: 'unused.png',
+          headers: [{ name: 'Content-ID', value: '<unused@example.com>' }],
+          body: { attachmentId: 'att-unused', size: 10 },
+        },
+      ],
+    },
+    fetchAttachment: async (attachmentId) => {
+      fetched.push(attachmentId)
+      return pngBase64Url
+    },
+  })
+
+  assert.deepEqual(fetched, ['att-banner'])
+  assert.equal(
+    result.html,
+    `<p>Hi</p><img src="data:image/png;base64,${pngBytes.toString('base64')}" /><img src="cid:big@example.com" />`,
+  )
+  assert.equal(result.attachments.length, 3)
+})
+
 test('parseEmailPayload parses raw RFC 822 MIME via postal-mime', async () => {
   const rawMime = [
     'From: OpenAI <noreply@openai.com>',

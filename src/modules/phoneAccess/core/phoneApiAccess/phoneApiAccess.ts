@@ -65,7 +65,9 @@ const personalAllowed: { method: string; path: RegExp }[] = [
   },
   {
     method: 'POST',
-    path: new RegExp(`^${emailThread}/(reply|archive|unarchive|labels|conversation)$`),
+    path: new RegExp(
+      `^${emailThread}/(reply|archive|unarchive|trash|untrash|labels|conversation)$`,
+    ),
   },
   { method: 'POST', path: /^\/api\/email\/send$/ },
   { method: 'POST', path: /^\/api\/email\/agent-search$/ },

@@ -3,6 +3,7 @@ import { render } from 'vitest-browser-react'
 
 import { EmailMessageBody } from '../../src/modules/email/ui/EmailMessageBody/EmailMessageBody'
 import { EmailThreadView } from '../../src/modules/email/ui/EmailThreadView/EmailThreadView'
+import { stubEmailThread } from './stubEmailThread'
 
 test('expands email iframe height immediately even when an external tracker blocks iframe load', async () => {
   // 10.255.255.1 is non-routable so the image request hangs and delays iframe `load`.
@@ -59,39 +60,35 @@ test('opening a tall email thread inside an overflow-hidden shell does not scrol
       <div style={{ display: 'flex', flex: 1, minHeight: 0, overflow: 'hidden' }}>
         <EmailThreadView
           accountId='acct-1'
-          thread={{
-            id: 'thr-1',
-            subject: 'Google Verification Code',
-            from: 'Google <noreply@accounts.google.com>',
-            snippet: '544781',
-            date: '2026-12-19T12:00:00Z',
-            unread: false,
-            starred: false,
-            messageCount: 1,
-          }}
-          messages={[
-            {
-              id: 'msg-1',
-              threadId: 'thr-1',
-              from: 'Google <noreply@accounts.google.com>',
-              to: 'user@gmail.com',
+          threadId='thr-1'
+          thread={stubEmailThread({
+            summary: {
+              id: 'thr-1',
               subject: 'Google Verification Code',
-              date: '2026-12-19T12:00:00Z',
+              from: 'Google <noreply@accounts.google.com>',
               snippet: '544781',
-              body: '544781',
-              html: tallHtml,
-              labelIds: ['INBOX'],
-              attachments: [],
+              date: '2026-12-19T12:00:00Z',
+              unread: false,
+              starred: false,
+              messageCount: 1,
             },
-          ]}
-          loading={false}
-          error={null}
+            messages: [
+              {
+                id: 'msg-1',
+                threadId: 'thr-1',
+                from: 'Google <noreply@accounts.google.com>',
+                to: 'user@gmail.com',
+                subject: 'Google Verification Code',
+                date: '2026-12-19T12:00:00Z',
+                snippet: '544781',
+                body: '544781',
+                html: tallHtml,
+                labelIds: ['INBOX'],
+                attachments: [],
+              },
+            ],
+          })}
           replyFocusTrigger={0}
-          onArchive={() => undefined}
-          onTrash={() => undefined}
-          onToggleUnread={() => undefined}
-          onToggleStar={() => undefined}
-          onReply={async () => undefined}
         />
       </div>
     </div>,
