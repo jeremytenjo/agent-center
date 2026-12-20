@@ -27,6 +27,7 @@ import { publishingPreview } from '../src/modules/content/core/publishing/publis
 import { publishingQueue } from '../src/modules/content/core/publishing/publishingQueue/publishingQueue'
 import { publishingRequest } from '../src/modules/content/core/publishing/publishingRequest/publishingRequest'
 import { runPublishingWorker } from '../src/modules/content/core/publishing/runPublishingWorker/runPublishingWorker'
+import { peekPublishingSchedule } from '../src/modules/content/core/publishing/peekPublishingSchedule/peekPublishingSchedule'
 import {
   publishingEditorialStatus,
   syncEditorialStatus,
@@ -1141,6 +1142,34 @@ test('a scheduled job marks its post scheduled and cancelling it returns the pos
   queue.cancel({ id: job.id })
   await syncEditorialStatus({ project: result.project, contentId: result.entry.id })
   assert.equal(await status(), 'approved')
+})
+
+test('the scheduler peek finds due scheduled posts per checkout without sending them', async (t) => {
+  const result = await fixture({ t, publish: async () => assert.fail('Must not send') })
+  const queue = publishingQueue({ project: result.project, adapters: result.adapters })
+  const scheduledAt = new Date(Date.now() + 3_600_000)
+  const { preview } = await publishingPreview({
+    project: result.project,
+    adapter: result.adapter,
+    selection: { ...result.selection, scheduledAt: scheduledAt.toISOString() },
+  })
+  const { job } = queue.submit({ preview })
+  const mine = (now: Date) =>
+    peekPublishingSchedule({ now }).checkouts.find(
+      (item) => item.checkout === result.project.repositoryRoot,
+    )
+  assert.deepEqual(mine(new Date()), {
+    checkout: result.project.repositoryRoot,
+    due: false,
+    nextAt: scheduledAt.toISOString(),
+  })
+  assert.equal(mine(new Date(scheduledAt.getTime() + 1_000))?.due, true)
+  queue.cancel({ id: job.id })
+  assert.equal(mine(new Date(scheduledAt.getTime() + 1_000)), undefined)
+  assert.deepEqual(
+    peekPublishingSchedule({ databasePath: join(result.root, '..', 'missing.sqlite') }),
+    { checkouts: [] },
+  )
 })
 
 test("the catalog lists only one post's jobs when asked for its content id", async (t) => {

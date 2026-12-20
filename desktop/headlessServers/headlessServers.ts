@@ -18,7 +18,7 @@ type Entry = {
 
 /**
  * Project servers for projects that have no window, started by the phone
- * gateway and the recipe scheduler. One per project, started on the first
+ * gateway and the scheduler. One per project, started on the first
  * request and stopped when idle. A running agent keeps its server alive: the
  * conversation supervisor outlives a server, but the phone would lose its
  * live view.

@@ -9,7 +9,7 @@ const SWEEP_INTERVAL_MS = 60_000
 
 /**
  * Shared pool of windowless project servers for the desktop host (phone access
- * and the recipe scheduler). One server per project, stopped once idle and no
+ * and the scheduler). One server per project, stopped once idle and no
  * agent is running there.
  */
 export function createAppHeadlessServers(props: {

@@ -54,24 +54,3 @@ export async function runPublishingWorker(props: { project?: ActivityProject } =
     unavailable: props.project ? 0 : roots.length - projects.length,
   }
 }
-
-export function schedulePublishingWorker(props: { root: string }) {
-  let busy = false
-  if (
-    !process.env.AGENT_CENTER_DESKTOP ||
-    process.env.AGENT_CENTER_PROVIDER_SCOPE === 'global'
-  )
-    return { stop: () => undefined }
-  const timer = setInterval(() => {
-    if (busy) return
-    busy = true
-    void resolveActivityProject({ root: props.root })
-      .then(({ project }) => runPublishingWorker({ project }))
-      .catch(() => undefined)
-      .finally(() => {
-        busy = false
-      })
-  }, 8_000)
-  timer.unref()
-  return { stop: () => clearInterval(timer) }
-}

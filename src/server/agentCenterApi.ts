@@ -1,4 +1,3 @@
-import { schedulePublishingWorker } from '../modules/content/core'
 import { scheduleActivityReconciliation } from '../core/activity/reconcileActivity/reconcileActivity'
 import { createAgentPreviews } from './agents/agentPreviews/agentPreviews'
 import { createDevServers } from './workspaces/devServers'
@@ -366,7 +365,6 @@ export function agentCenterApiPlugin(props: AgentCenterApiOptions): Plugin & {
       port: options.server.config.preview.port,
     })
     attach(options.mount)
-    const publishing = schedulePublishingWorker({ root: props.root })
     const activityReconciliation = scheduleActivityReconciliation({
       root: props.root,
       initialDelayMs: 750,
@@ -394,7 +392,6 @@ export function agentCenterApiPlugin(props: AgentCenterApiOptions): Plugin & {
     })().catch(() => undefined)
     options.server.httpServer.on('close', () => {
       closed = true
-      publishing.stop()
       activityReconciliation.stop()
       closeWatcher()
       previews.close()
@@ -409,7 +406,6 @@ export function agentCenterApiPlugin(props: AgentCenterApiOptions): Plugin & {
     async configureServer(server) {
       bindAgentCenterUrl({ server: server.httpServer, port: server.config.server.port })
       attach((handle) => server.middlewares.use(handle))
-      const publishing = schedulePublishingWorker({ root: props.root })
       const activityReconciliation = scheduleActivityReconciliation({ root: props.root })
       const resolved = await resolveFeaturesRoot({ root: props.root }).catch(() => null)
       const featuresRoot = resolved?.featuresRoot
@@ -454,7 +450,6 @@ export function agentCenterApiPlugin(props: AgentCenterApiOptions): Plugin & {
       server.watcher.on('all', (_event, path) => onChange(path))
       watchProjectFiles(activityReconciliation.changed)
       server.httpServer?.on('close', () => {
-        publishing.stop()
         activityReconciliation.stop()
         closeWatcher()
         previews.close()

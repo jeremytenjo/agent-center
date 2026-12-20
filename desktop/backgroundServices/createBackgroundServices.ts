@@ -1,17 +1,17 @@
 import type { AgentCenterBuild } from '../buildIdentity/buildIdentity'
 import { createAppHeadlessServers } from '../headlessServers/createAppHeadlessServers/createAppHeadlessServers'
 import type { PhoneHostUpdateStatus } from '../hostUpdater/hostUpdater'
-import { createAppJobScheduler } from '../jobScheduler/createAppJobScheduler/createAppJobScheduler'
 import type {
   HostNotification,
   HostNotificationList,
 } from '../notifications/notificationProtocol'
 import { personalConnectionsRoutes } from '../personalConnectionsRoutes/personalConnectionsRoutes'
 import { createPhoneAccess } from '../phoneGateway/createPhoneAccess/createPhoneAccess'
+import { createAppScheduler } from '../scheduler/createAppScheduler/createAppScheduler'
 
 /**
  * Background services that share one pool of windowless servers:
- * phone access and the global Personal Assistant job scheduler.
+ * phone access and the scheduler (Personal Assistant jobs and scheduled posts).
  */
 export function createBackgroundServices(props: {
   build: AgentCenterBuild
@@ -59,16 +59,17 @@ export function createBackgroundServices(props: {
     ...(props.hostUpdate ? { hostUpdate: props.hostUpdate } : {}),
     reportError: props.reportError,
   })
-  const jobScheduler = createAppJobScheduler({
+  const scheduler = createAppScheduler({
     build: props.build,
     globalRoot: props.settingsRoot,
+    projects: props.projects,
     windowServer: props.windowServer,
     headless,
     reportError: props.reportError,
   })
   return {
     phoneAccess,
-    jobScheduler,
+    scheduler,
     /** Phone access settings and the Personal Assistant's Gmail connection. */
     routes: [
       ...phoneAccess.routes,
@@ -76,15 +77,11 @@ export function createBackgroundServices(props: {
     ],
     start(): void {
       phoneAccess.start()
-      jobScheduler.start()
+      scheduler.start()
     },
-    trayLine: (): string | undefined => jobScheduler.trayLine(),
+    trayLine: (): string | undefined => scheduler.trayLine(),
     async dispose(): Promise<void> {
-      await Promise.all([
-        phoneAccess.dispose(),
-        jobScheduler.dispose(),
-        headless.dispose(),
-      ])
+      await Promise.all([phoneAccess.dispose(), scheduler.dispose(), headless.dispose()])
     },
   }
 }

@@ -21,7 +21,7 @@ A paired phone is therefore as powerful as the Mac it is paired with. Pair only 
 Only these stay on the Mac:
 
 - Host lifecycle calls (`/api/desktop/shutdown`), which would stop the phone's own project server.
-- Firing scheduled job and recipe runs (`/api/jobs/scheduled-runs`, `/api/recipes/scheduled-runs`); only the desktop scheduler fires them.
+- Firing scheduled job, recipe and post runs (`/api/jobs/scheduled-runs`, `/api/recipes/scheduled-runs`, `/api/content/publishing/scheduled-runs`); only the desktop scheduler fires them.
 - Anything the server guards with the desktop host token: handoff and initiative authorization, approvals in a conversation running a handoff (`assertPersonAnswersHandoffRun`), and native publishing confirmation.
 - Electron-only conveniences that have no web equivalent, such as native dialogs and the native preview view; the browser panel falls back to an iframe, which can only load addresses the phone can reach.
 

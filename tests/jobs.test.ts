@@ -4,10 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import {
-  createJobScheduler,
-  jobSchedulerEnabled,
-} from '../desktop/jobScheduler/jobScheduler'
+import { jobSource } from '../desktop/scheduler/jobSource/jobSource'
+import { createScheduler, schedulerEnabled } from '../desktop/scheduler/scheduler'
 import {
   addJob,
   builtinJobFiles,
@@ -290,33 +288,36 @@ test('setup brief, conversation subjects, and Gmail capability isolation', async
 })
 
 test('job scheduler fires global root, reports per-run errors, and refreshes status', async () => {
-  assert.equal(jobSchedulerEnabled({ build: 'everyday', env: {} }).enabled, true)
-  assert.equal(jobSchedulerEnabled({ build: 'dev', env: {} }).enabled, false)
+  assert.equal(schedulerEnabled({ build: 'everyday', env: {} }).enabled, true)
+  assert.equal(schedulerEnabled({ build: 'dev', env: {} }).enabled, false)
   assert.equal(
-    jobSchedulerEnabled({ build: 'dev', env: { AGENT_CENTER_JOB_SCHEDULER: '1' } })
-      .enabled,
+    schedulerEnabled({ build: 'dev', env: { AGENT_CENTER_JOB_SCHEDULER: '1' } }).enabled,
     true,
   )
 
   const errors: string[] = []
   let peeks = 0
   const calls: { url: string; token: string | null }[] = []
-  const scheduler = createJobScheduler({
-    globalRoot: () => '/global',
-    peek: async () => {
-      peeks += 1
-      return peeks === 1
-        ? {
-            due: true,
-            active: true,
-            next: { at: '2027-03-10T09:00:00.000Z', jobName: 'Daily standup' },
-          }
-        : {
-            due: false,
-            active: true,
-            next: { at: '2027-03-11T09:00:00.000Z', jobName: 'Daily standup' },
-          }
-    },
+  const scheduler = createScheduler({
+    sources: [
+      jobSource({
+        globalRoot: () => '/global',
+        peek: async () => {
+          peeks += 1
+          return peeks === 1
+            ? {
+                due: true,
+                active: true,
+                next: { at: '2027-03-10T09:00:00.000Z', jobName: 'Daily standup' },
+              }
+            : {
+                due: false,
+                active: true,
+                next: { at: '2027-03-11T09:00:00.000Z', jobName: 'Daily standup' },
+              }
+        },
+      }),
+    ],
     serverFor: async () => ({ url: 'http://server/global', hostToken: 'secret' }),
     fetch: (async (url: string, init: RequestInit) => {
       calls.push({ url, token: new Headers(init.headers).get('x-agent-center-host') })
@@ -333,7 +334,10 @@ test('job scheduler fires global root, reports per-run errors, and refreshes sta
     { url: 'http://server/global/api/jobs/scheduled-runs', token: 'secret' },
   ])
   assert.equal(peeks, 2)
-  assert.equal(scheduler.status().next?.at, '2027-03-11T09:00:00.000Z')
+  assert.deepEqual(scheduler.status().next, {
+    at: '2027-03-11T09:00:00.000Z',
+    label: 'Daily standup',
+  })
   assert.equal(errors.length, 1)
   assert.match(errors[0]!, /boom/)
 })

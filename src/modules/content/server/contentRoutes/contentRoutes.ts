@@ -1,6 +1,9 @@
 import { timingSafeEqual } from 'node:crypto'
 import { PublishingFailure } from '../../core/publishing/publishingAdapters/publishingAdapters'
 import { publishingRequest } from '../../core/publishing/publishingRequest/publishingRequest'
+import { runPublishingWorker } from '../../core/publishing/runPublishingWorker/runPublishingWorker'
+import { resolveActivityProject } from '../../../../core/activity/projectActivity/projectActivity'
+import { isTrustedHostRequest } from '../../../handoffs/server'
 import { contentGenerationRequest } from '../../core/content/contentGenerationRequest/contentGenerationRequest'
 import { knowledgeRequest } from '../../../../core/knowledge/knowledgeRequest/knowledgeRequest'
 import { resolveContentProjects } from '../../core/content/resolveContentProjects/resolveContentProjects'
@@ -16,6 +19,22 @@ import { readBody, sendJson } from '../../../../server/api/http/http'
 import type { Route } from '../../../../server/api/routeContext/routeContext'
 
 export const contentRoutes: Route[] = [
+  {
+    // Sends this project's due scheduled posts. Only the desktop scheduler
+    // calls it; publishing now starts the worker from the publishing request.
+    method: 'POST',
+    path: '/api/content/publishing/scheduled-runs',
+    handle: async ({ request, response, options, publishingHostToken }) => {
+      if (!isTrustedHostRequest({ request, hostToken: publishingHostToken }).trusted)
+        throw new AgentCenterError({
+          code: ERROR_CODES.repositoryBoundary,
+          message: 'Only the Agent Center desktop host sends scheduled posts.',
+        })
+      const { project } = await resolveActivityProject({ root: options.root })
+      const { processed } = await runPublishingWorker({ project })
+      sendJson({ response, status: 200, body: { processed } })
+    },
+  },
   {
     path: [
       '/api/content',

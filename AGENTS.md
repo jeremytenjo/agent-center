@@ -103,7 +103,7 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the featur
 
 - The recipes module (`src/modules/recipes`) owns the project Recipes tab. Built-in recipes are Markdown strings in `core/builtinRecipes`; project recipes are local `.agent-center/recipes/<id>/RECIPE.md`. Parse them, never execute them. See `docs/recipes.md`.
 - The built-in `recipe-agent` type (displayed as Recipe Agent) sets recipes up and does their runs. It runs at the project root, never in an agent worktree. It declares schedules in the recipe's work folder (`schedules.json`); Agent Center owns pausing and run history in `.agent-center/recipes.json`, written only through `mutateRecipeState`.
-- The scheduler is part of the one Agent Center desktop app (`desktop/recipeScheduler`), never a separate service. Only the Agent Center build fires schedules, through the host-token route `POST /api/recipes/scheduled-runs`; do not let agents or the UI fire scheduled runs.
+- The scheduler is part of the one Agent Center desktop app (`desktop/scheduler`), never a separate service. It is shared: each kind of scheduled work (Personal Assistant jobs, scheduled Content Studio posts) is a `ScheduleSource` that peeks without starting a server and fires through its host-token `scheduled-runs` route. Add new scheduled work as a source, never a second timer. Only the Agent Center build fires schedules; do not let agents or the UI fire scheduled runs.
 - Habits reach every conversation through `conversationInstructions` in the wording the person switched on; keep them under 800 bytes.
 
 ## HQ

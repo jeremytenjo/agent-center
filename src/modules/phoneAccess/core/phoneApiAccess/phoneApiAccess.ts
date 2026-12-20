@@ -23,7 +23,10 @@ const escapesPath = /(?:^|\/)\.{1,2}(?:\/|$)|%2e|%2f|%5c|\\/i
 
 const hostOnly: { method: string; path: RegExp }[] = [
   { method: 'POST', path: /^\/api\/desktop\/shutdown$/ },
-  { method: 'POST', path: /^\/api\/(?:jobs|recipes)\/scheduled-runs$/ },
+  {
+    method: 'POST',
+    path: /^\/api\/(?:jobs|recipes|content\/publishing)\/scheduled-runs$/,
+  },
 ]
 
 export function isPhoneApiRequestAllowed(props: { method: string; pathname: string }): {

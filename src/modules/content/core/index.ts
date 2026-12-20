@@ -10,10 +10,11 @@ export { resolveContentProjects } from './content/resolveContentProjects/resolve
 export { contentError } from './content/contentRepository/utils/contentFiles'
 export { checkContentDirectory } from './content/checkContentDirectory/checkContentDirectory'
 export { checkMediaBytes } from './content/contentRepository/utils/contentMarkdown'
+export { runPublishingWorker } from './publishing/runPublishingWorker/runPublishingWorker'
 export {
-  runPublishingWorker,
-  schedulePublishingWorker,
-} from './publishing/runPublishingWorker/runPublishingWorker'
+  peekPublishingSchedule,
+  type PublishingCheckoutSchedule,
+} from './publishing/peekPublishingSchedule/peekPublishingSchedule'
 export { defaultPublishingRegistry } from './publishing/defaultPublishingRegistry/defaultPublishingRegistry'
 export { publishingOAuth } from './publishing/publishingOAuth/publishingOAuth'
 export { writePublishingCredential } from './publishing/publishingCredentials/publishingCredentials'
