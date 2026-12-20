@@ -197,7 +197,7 @@ describe.each(shells)('$name conversations', (shell) => {
   })
 })
 
-test('behind the phone gateway the rail offers only what the gateway forwards', async () => {
+test('behind the phone gateway the rail offers what the desktop rail does', async () => {
   stubApi({ gateway: true })
   await page.viewport(390, 844)
   const screen = await render(
@@ -209,8 +209,8 @@ test('behind the phone gateway the rail offers only what the gateway forwards', 
   )
   await expect.element(screen.getByText('Fix the checkout bug')).toBeVisible()
   await expect.element(screen.getByRole('button', { name: 'New Agent' })).toBeVisible()
-  // Provider accounts are configuration, which stays on the Mac.
+  // A paired phone has every capability, provider accounts included.
   await expect
     .element(screen.getByRole('link', { name: 'AI provider settings' }))
-    .not.toBeInTheDocument()
+    .toBeVisible()
 })
