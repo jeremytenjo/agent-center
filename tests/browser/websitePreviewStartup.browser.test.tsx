@@ -167,12 +167,16 @@ test('the idle preview offers every npm script and saves the chosen command as d
   const menu = screen.getByRole('button', { name: 'Choose dev command' })
   await menu.click()
   await expect
-    .element(screen.getByRole('menuitemradio', { name: /npm run dev/ }))
+    .element(screen.getByRole('option', { name: /npm run dev/ }))
     .toHaveAttribute('aria-checked', 'true')
   await expect
-    .element(screen.getByRole('menuitemradio', { name: /npm run build/ }))
+    .element(screen.getByRole('option', { name: /npm run build/ }))
     .toBeVisible()
-  await screen.getByRole('menuitemradio', { name: /npm run web/ }).click()
+  await screen.getByRole('combobox', { name: 'Filter commands' }).fill('web')
+  await expect
+    .element(screen.getByRole('option', { name: /npm run build/ }))
+    .not.toBeInTheDocument()
+  await screen.getByRole('option', { name: /npm run web/ }).click()
   await expect
     .element(
       screen.getByRole('log', { name: 'Development server status' }).getByRole('alert'),
@@ -182,7 +186,7 @@ test('the idle preview offers every npm script and saves the chosen command as d
 
   failSave = false
   await menu.click()
-  await screen.getByRole('menuitemradio', { name: /npm run web/ }).click()
+  await screen.getByRole('option', { name: /npm run web/ }).click()
   await expect
     .element(screen.getByText('Starting the Main development server…'))
     .toBeVisible()
@@ -204,7 +208,7 @@ test('the idle preview offers every npm script and saves the chosen command as d
   await expect.element(screen.getByText('npm run web failed')).toBeVisible()
   await menu.click()
   await expect
-    .element(screen.getByRole('menuitemradio', { name: /npm run web/ }))
+    .element(screen.getByRole('option', { name: /npm run web/ }))
     .toHaveAttribute('aria-checked', 'true')
   await userEvent.keyboard('{Escape}')
   await screen.getByRole('button', { name: 'Run dev command' }).click()
