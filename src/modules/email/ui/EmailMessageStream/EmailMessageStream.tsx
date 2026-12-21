@@ -8,6 +8,7 @@ import { EmailAttachments } from '../EmailAttachments/EmailAttachments'
 import { EmailContactAvatar } from '../EmailContactAvatar/EmailContactAvatar'
 import { useEmailShell } from '../emailData/emailData'
 import { EmailMessageBody } from '../EmailMessageBody/EmailMessageBody'
+import { splitQuotedHtml } from '../utils/splitQuotedHtml/splitQuotedHtml'
 import { formatEmailDate, formatSenderName } from '../utils/emailApi/emailApi'
 import {
   extractEmailAddress,
@@ -161,6 +162,12 @@ export function EmailMessageStream(props: {
               const fullWidthHtml = hasHtml && !outgoing
               const { mainText, quotedText } = splitQuotedBody({ body: rawBody })
               const quoteOpen = expandedQuotes.has(message.id)
+              // A reply's HTML carries the whole thread below it; show only the
+              // new part until the person opens the quoted text.
+              const htmlSplit = message.html
+                ? splitQuotedHtml({ html: message.html })
+                : { mainHtml: '', hasQuote: false }
+              const hasQuote = hasHtml ? htmlSplit.hasQuote : Boolean(quotedText)
               const detailsOpen = expandedDetails.has(message.id)
 
               return (
@@ -258,14 +265,18 @@ export function EmailMessageStream(props: {
                       )}
                     >
                       <EmailMessageBody
-                        html={message.html}
+                        html={
+                          htmlSplit.hasQuote && !quoteOpen
+                            ? htmlSplit.mainHtml
+                            : message.html
+                        }
                         rawMime={message.rawMime}
                         text={mainText}
                         fallback='(empty message)'
                         title={`Email from ${senderName}`}
                       />
 
-                      {!hasHtml && quotedText && (
+                      {hasQuote && (
                         <div className='flex flex-col gap-1.5'>
                           <button
                             type='button'
@@ -289,7 +300,7 @@ export function EmailMessageStream(props: {
                               </>
                             )}
                           </button>
-                          {quoteOpen && (
+                          {quoteOpen && !hasHtml && (
                             <div
                               className={cn(
                                 'whitespace-pre-wrap break-words border-l-2 pl-2.5 text-xs leading-relaxed opacity-85',
