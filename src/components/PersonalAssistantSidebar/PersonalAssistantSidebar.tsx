@@ -298,24 +298,23 @@ export function PersonalAssistantSidebar(props: {
       {selectedId ? (
         <>
           <div className='flex shrink-0 items-center justify-between gap-2'>
-            <div className='flex min-w-0 items-center gap-1.5'>
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon-sm'
-                aria-label='Back to agents'
-                title='Back to agents'
-                onClick={() => {
-                  setSelectedId(null)
-                  props.onClearConversation?.()
-                }}
-              >
-                <ArrowLeftIcon />
-              </Button>
+            <Button
+              type='button'
+              variant='ghost'
+              size='sm'
+              className='-ml-2 min-w-0 flex-1 shrink justify-start gap-1.5 px-2 text-left'
+              title='Back to agents'
+              onClick={() => {
+                setSelectedId(null)
+                props.onClearConversation?.()
+              }}
+            >
+              <ArrowLeftIcon aria-hidden='true' className='size-4 shrink-0' />
+              <span className='sr-only'>Back to agents: </span>
               <span className='truncate text-sm font-medium'>
                 {selectedConversation?.title ?? 'Personal Assistant'}
               </span>
-            </div>
+            </Button>
             <div className='flex shrink-0 items-center gap-1'>
               {typeof window !== 'undefined' ? (
                 <NativeShareButton
