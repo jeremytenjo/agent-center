@@ -11,14 +11,12 @@ import {
 
 import { cn } from '../../../../lib/utils'
 import type { EmailThreadSummary } from '../../../../schemas/email.schema'
-import { EmailContactAvatar } from '../EmailContactAvatar/EmailContactAvatar'
-import { useEmailShell } from '../emailData/emailData'
 import {
-  formatEmailDate,
-  formatSenderName,
-  formatThreadTitle,
-} from '../utils/emailApi/emailApi'
-import { extractEmailAddress } from '../utils/messageFormatting/messageFormatting'
+  EmailAvatarGroup,
+  threadAvatarPeople,
+} from '../EmailAvatarGroup/EmailAvatarGroup'
+import { useEmailShell } from '../emailData/emailData'
+import { formatEmailDate, formatThreadTitle } from '../utils/emailApi/emailApi'
 
 /** Wraps each search term in a mark so the reason a result matched is visible. */
 export function Highlight(props: { text: string; terms?: string[] }): ReactNode {
@@ -126,14 +124,15 @@ export function EmailThreadRow(props: {
 }) {
   const shell = useEmailShell()
   const { thread, terms } = props
-  // The photo is the latest sender's; the title names everyone but you.
-  const sender = formatSenderName({ from: thread.from }).name
+  // The avatar and title show everyone but you, latest sender first.
+  const people = threadAvatarPeople({
+    participants: thread.participants,
+    from: thread.from,
+  })
   const { title } = formatThreadTitle({
     participants: thread.participants,
     from: thread.from,
   })
-  const senderEmail = extractEmailAddress({ raw: thread.from }).email
-  const hasPhoto = Boolean(senderEmail && props.contactPhotoEmails?.has(senderEmail))
   const date = formatEmailDate({ date: thread.date }).label
   const touch = shell.touch
   const hoverActionSpacing =
@@ -148,12 +147,10 @@ export function EmailThreadRow(props: {
           className='pointer-events-none absolute top-1/2 left-1.5 size-2 -translate-y-1/2 rounded-full bg-info'
         />
       ) : null}
-      <EmailContactAvatar
+      <EmailAvatarGroup
         accountId={props.accountId}
-        name={sender}
-        email={senderEmail}
-        hasPhoto={hasPhoto}
-        size='lg'
+        people={people}
+        contactPhotoEmails={props.contactPhotoEmails}
         selected={props.selected}
       />
       <span className={cn('flex min-w-0 flex-1 flex-col', touch ? 'gap-1' : 'gap-0.5')}>

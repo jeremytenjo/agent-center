@@ -31,18 +31,22 @@ export function isOutgoingMessage(props: {
 
 /** Computes 1-2 uppercase initials for a sender's display name. */
 export function getSenderInitials(props: { name: string }): { initials: string } {
-  const cleaned = props.name
+  let cleaned = props.name
     .replace(/<[^>]*>/g, '')
+    .replace(/\([^)]*\)?|\[[^\]]*\]?/g, ' ')
     .replace(/["']/g, '')
     .trim()
-  if (!cleaned) return { initials: '?' }
-  const parts = cleaned.split(/[\s._-]+/).filter(Boolean)
+  // "Squires, Levi" is a last-name-first display name: read it as Levi Squires.
+  const lastFirst = /^([^,]+),\s*([^,]+)$/.exec(cleaned)
+  if (lastFirst) cleaned = `${lastFirst[2]} ${lastFirst[1]}`
+  const parts = cleaned.split(/[\s._,-]+/).filter((part) => /^[\p{L}\p{N}]/u.test(part))
+  if (parts.length === 0) return { initials: '?' }
   if (parts.length >= 2) {
     const first = parts[0]?.charAt(0) ?? ''
     const last = parts[parts.length - 1]?.charAt(0) ?? ''
     return { initials: `${first}${last}`.toUpperCase() }
   }
-  return { initials: cleaned.slice(0, 2).toUpperCase() }
+  return { initials: parts[0]!.slice(0, 2).toUpperCase() }
 }
 
 /**

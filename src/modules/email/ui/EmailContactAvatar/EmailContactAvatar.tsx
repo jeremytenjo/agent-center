@@ -22,6 +22,8 @@ export function EmailContactAvatar(props: {
   hasPhoto: boolean
   size?: 'sm' | 'md' | 'lg'
   selected?: boolean
+  /** Shows one letter, for avatars too small for two. */
+  singleInitial?: boolean
   className?: string
 }) {
   const size = props.size ?? 'lg'
@@ -67,6 +69,8 @@ export function EmailContactAvatar(props: {
           onError={() => setFailedSrc(photoSrc)}
           className='size-full object-cover'
         />
+      ) : props.singleInitial ? (
+        initials.charAt(0)
       ) : (
         initials
       )}
