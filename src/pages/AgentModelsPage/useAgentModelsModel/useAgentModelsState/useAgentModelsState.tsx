@@ -34,6 +34,7 @@ export function useAgentModelsState(props: AgentModelsPageProps) {
   const [removeProviderError, setRemoveProviderError] = useState('')
   const [actionError, setActionError] = useState<string | null>(null)
   const [savingProviderDefault, setSavingProviderDefault] = useState<string | null>(null)
+  const [savingModelOrder, setSavingModelOrder] = useState(false)
   const [savingProviderEffort, setSavingProviderEffort] = useState<string | null>(null)
   const [savingGlobalDefault, setSavingGlobalDefault] = useState(false)
   const [savingGlobalEffort, setSavingGlobalEffort] = useState(false)
@@ -215,6 +216,8 @@ export function useAgentModelsState(props: AgentModelsPageProps) {
     setActionError,
     savingProviderDefault,
     setSavingProviderDefault,
+    savingModelOrder,
+    setSavingModelOrder,
     savingProviderEffort,
     setSavingProviderEffort,
     savingGlobalDefault,

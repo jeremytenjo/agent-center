@@ -189,6 +189,40 @@ export async function setAgentModelDefaultEffort(props: {
   return settingsView({ settings: next })
 }
 
+export async function reorderProviderModels(props: {
+  root: string
+  providerName: string
+  modelIds: string[]
+}): Promise<AgentModelSettingsView> {
+  const { settings: stored } = await readAgentModelSettings({ root: props.root })
+  const settings = normalizeSettings({ settings: stored })
+  const providerModels = settings.models.filter(
+    (model) => model.providerName === props.providerName,
+  )
+  const byId = new Map(providerModels.map((model) => [model.id, model]))
+  if (
+    providerModels.length === 0 ||
+    props.modelIds.length !== providerModels.length ||
+    new Set(props.modelIds).size !== providerModels.length ||
+    props.modelIds.some((id) => !byId.has(id))
+  )
+    throw new Error('The provider model list changed. Reload and try again.')
+  const defaultId = settings.providerDefaults[props.providerName]
+  if (defaultId && props.modelIds[0] !== defaultId)
+    throw new Error('The provider default model must stay first.')
+  let index = 0
+  const next = {
+    ...settings,
+    models: settings.models.map((model) =>
+      model.providerName === props.providerName
+        ? byId.get(props.modelIds[index++])!
+        : model,
+    ),
+  }
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
 export async function setProviderDefaultAgentModel(props: {
   root: string
   id: string

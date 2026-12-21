@@ -9,6 +9,7 @@ export function useAgentModelsActions(previous: ReturnType<typeof useAgentModelF
     setSavingProviderEffort,
     setSettings,
     setSavingProviderDefault,
+    setSavingModelOrder,
     setSavingGlobalEffort,
     setSavingCommitModel,
     setSavingCommitEffort,
@@ -66,6 +67,26 @@ export function useAgentModelsActions(previous: ReturnType<typeof useAgentModelF
       setActionError(failure instanceof Error ? failure.message : String(failure))
     } finally {
       setSavingProviderDefault(null)
+    }
+  }
+  const reorderModels = async (props: {
+    providerName: string
+    modelIds: string[]
+  }): Promise<void> => {
+    setActionError(null)
+    setSavingModelOrder(true)
+    try {
+      setSettings(
+        await apiPost<AgentModelSettingsView>({
+          path: '/api/agent-models/provider/reorder',
+          body: props,
+        }),
+      )
+      window.dispatchEvent(new Event('agent-models-changed'))
+    } catch (failure) {
+      setActionError(failure instanceof Error ? failure.message : String(failure))
+    } finally {
+      setSavingModelOrder(false)
     }
   }
   const setGlobalEffort = async (effort: string): Promise<void> => {
@@ -289,6 +310,7 @@ export function useAgentModelsActions(previous: ReturnType<typeof useAgentModelF
     ...previous,
     setProviderEffort,
     setProviderDefault,
+    reorderModels,
     setGlobalEffort,
     setCommitMessageModel,
     setCommitMessageEffort,

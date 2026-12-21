@@ -22,14 +22,6 @@ export type AvailableModelsResponse = {
   providers: Record<string, DiscoveredModel[]>
   errors: Record<string, string>
 }
-export type ProviderRow = {
-  key: string
-  id: string
-  name: string
-  description?: string
-  configured?: AgentModelSummary
-}
-
 export type ModelForm = {
   label: string
   description: string

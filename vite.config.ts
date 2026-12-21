@@ -257,7 +257,18 @@ export default defineConfig(async ({ mode, isPreview }) => {
     .slice(0, 16)
   return {
     cacheDir: resolve(integrationDirectory, 'node_modules/.vite', projectCacheKey),
-    optimizeDeps: { include: ['swr', 'swr/infinite', 'swr/subscription'] },
+    optimizeDeps: {
+      include: [
+        'swr',
+        'swr/infinite',
+        'swr/subscription',
+        '@dnd-kit/react',
+        '@dnd-kit/react/sortable',
+        '@dnd-kit/dom',
+        '@dnd-kit/helpers',
+        '@dnd-kit/collision',
+      ],
+    },
     plugins,
     server: {
       ...(process.env.AGENT_CENTER_SOURCE === '1' &&

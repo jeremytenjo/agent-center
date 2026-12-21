@@ -40,7 +40,10 @@ export function AgentModelSelect(props: AgentModelSelectProps) {
     () => props.models.filter((model) => model.enabled),
     [props.models],
   )
-  const groups = useMemo(() => groupAgentModels({ models: enabled }), [enabled])
+  const groups = useMemo(
+    () => groupAgentModels({ models: enabled, providerDefaults: props.providerDefaults }),
+    [enabled, props.providerDefaults],
+  )
   const selected = resolveAgentModel({
     models: enabled,
     defaultModelId: props.defaultModelId,
@@ -75,7 +78,9 @@ export function AgentModelSelect(props: AgentModelSelectProps) {
     groups.find((group) => group.label === provider) ?? selectedGroup ?? groups[0]
   const visibleModels = useMemo(() => {
     const needle = query.trim().toLowerCase()
-    const pool = needle ? enabled : (activeProvider?.models ?? [])
+    const pool = needle
+      ? groups.flatMap((group) => group.models)
+      : (activeProvider?.models ?? [])
     if (!needle) return pool
     return pool.filter((model) =>
       [model.label, model.shortName, model.providerName, model.model]
@@ -83,7 +88,7 @@ export function AgentModelSelect(props: AgentModelSelectProps) {
         .toLowerCase()
         .includes(needle),
     )
-  }, [activeProvider, enabled, query])
+  }, [activeProvider, groups, query])
   const activeModel = visibleModels[Math.min(activeIndex, visibleModels.length - 1)]
   const optionId = (model: AgentModelSummary): string => `${listId}-${model.id}`
   const activeOptionId = activeModel ? optionId(activeModel) : null

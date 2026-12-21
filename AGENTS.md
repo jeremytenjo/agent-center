@@ -133,6 +133,7 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the featur
 ## UI
 
 - Use Tailwind CSS v4 utilities and the shadcn/ui components in `src/components/ui/`. Do not add a second styling system or hand-written CSS for component visuals.
+- Use `@dnd-kit/react` for in-app drag-and-drop and sorting, including touch and keyboard input. Reuse `DragHandle` for draggable items. Dockview owns pane docking and splitting, and external file drops use the browser file-drop API.
 - Use semantic tokens (`bg-background`, `text-muted-foreground`, `bg-success/15`) instead of raw colors.
 - Compose shadcn primitives (`Button`, `Card`, `Badge`, `Table`, `Tabs`, `Field`, `Select`, `Alert`, `Empty`) instead of recreating their markup.
 - Keep domain wrappers (for example `Section`, `Metric`, status badges, and `FindingsList`) in `src/components/ui/Ui.tsx`; they must delegate to shadcn primitives.

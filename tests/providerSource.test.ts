@@ -11,6 +11,8 @@ import {
   changeProviderSource,
   connectedModelChoice,
   createAgentModel,
+  importProviderModel,
+  reorderProviderModels,
   resolveAgentTypeModelDefault,
   listProjectDefaultOverrides,
   resetProjectDefaults,
@@ -107,6 +109,44 @@ test('projects without their own providers use the global accounts and keep thei
       (await listAgentModelSettings({ root: props.global })).defaultModelId,
       global.defaultModelId,
     )
+  })
+})
+
+test('model ordering belongs to the shared provider accounts and preserves project defaults', async () => {
+  await withDesktopSettings(async (props) => {
+    await importProviderModel({
+      root: props.global,
+      providerName: 'OpenAI',
+      modelId: 'gpt-6.1-terra',
+      label: 'Terra',
+    })
+    await importProviderModel({
+      root: props.global,
+      providerName: 'OpenAI',
+      modelId: 'custom-third',
+      label: 'Third',
+    })
+    await setDefaultAgentModel({ root: props.first, id: 'gpt-5.6-luna' })
+    const order = ['gpt-6.1-terra', 'custom-third', 'gpt-5.6-luna']
+    await reorderProviderModels({
+      root: props.first,
+      providerName: 'OpenAI',
+      modelIds: order,
+    })
+    const global = await listAgentModelSettings({ root: props.global })
+    const first = await listAgentModelSettings({ root: props.first })
+    const second = await listAgentModelSettings({ root: props.second })
+    for (const view of [global, first, second]) {
+      assert.deepEqual(
+        view.models
+          .filter((model) => model.providerName === 'OpenAI')
+          .map((model) => model.id),
+        order,
+      )
+    }
+    assert.equal(first.defaultModelId, 'gpt-5.6-luna')
+    assert.equal(global.defaultModelId, 'gpt-6.1-terra')
+    assert.equal(second.defaultModelId, global.defaultModelId)
   })
 })
 

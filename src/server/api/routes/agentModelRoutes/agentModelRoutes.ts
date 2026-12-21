@@ -42,8 +42,10 @@ import {
 import { listAgentTypes } from '../../../../core/agents/agentTypes/agentTypes'
 import { readBody, sendJson } from '../../http/http'
 import type { Route } from '../../routeContext/routeContext'
+import { modelOrderRoute } from './modelOrderRoute'
 
 export const agentModelRoutes: Route[] = [
+  modelOrderRoute,
   {
     method: 'GET',
     path: '/api/agent-models',

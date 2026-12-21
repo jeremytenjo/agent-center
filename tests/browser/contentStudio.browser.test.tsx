@@ -5,6 +5,7 @@ import { SWRConfig } from 'swr'
 import { App } from '../../src/App'
 import { ContentOpportunities } from '../../src/modules/content/ui/ContentStudio/ContentOpportunities'
 import { ContentStudio } from '../../src/modules/content/ui/ContentStudio/ContentStudio'
+import { PostsBoard } from '../../src/modules/content/ui/ContentStudio/PostsHome/PostsBoard'
 import { StudioMarkdown } from '../../src/modules/content/ui/ContentStudio/StudioControls'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -550,7 +551,9 @@ const postRow = (props: { id: string; title: string; status: string }) => ({
   hasContext: false,
   diagnostics: [],
   publications:
-    props.status === 'published' ? [{ destination: 'x', status: 'published' }] : [],
+    props.status === 'published'
+      ? [{ destination: 'x', status: 'published' as const }]
+      : [],
 })
 const postEntry = (props: { id: string; title: string; status: string }) => ({
   path: 'content/posts/' + props.id,
@@ -689,6 +692,20 @@ test('the posts homepage toggles between a table and a board with publishing-own
   // Each move refreshes the board.
   await expect.poll(() => lists).toBeGreaterThan(listed)
   localStorage.removeItem('agent-center:content-studio:posts-layout')
+})
+
+test('dragging a post moves it to an editorial column and rejects publishing-owned targets', async () => {
+  const onMove = vi.fn(async () => undefined)
+  const rows = [postRow({ id: 'drafted', title: 'Drafted post', status: 'draft' })]
+  const screen = await render(
+    <PostsBoard rows={rows} chats={{}} onOpen={() => undefined} onMove={onMove} />,
+  )
+  const drag = screen.getByRole('button', { name: 'Drag Drafted post' })
+  await drag.dropTo(screen.getByRole('region', { name: 'Scheduled' }), { steps: 12 })
+  expect(onMove).not.toHaveBeenCalled()
+  await drag.dropTo(screen.getByRole('region', { name: 'In review' }), { steps: 12 })
+  await expect.poll(() => onMove.mock.calls.length).toBe(1)
+  expect(onMove).toHaveBeenCalledWith({ row: rows[0], status: 'in-review' })
 })
 
 test('the posts calendar shows published posts and scheduled sends on their days', async () => {

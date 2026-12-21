@@ -1,22 +1,8 @@
-import {
-  MoreHorizontalIcon,
-  PencilIcon,
-  PlusIcon,
-  SettingsIcon,
-  Trash2Icon,
-} from 'lucide-react'
+import { PlusIcon, SettingsIcon } from 'lucide-react'
 import { Popover as PopoverPrimitive } from 'radix-ui'
-import { Badge } from '../../../components/ui/Ui'
 import { ProviderTabs } from '../ProviderTabs/ProviderTabs'
 import { Button } from '../../../components/ui/button'
 import { Card } from '../../../components/ui/card'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '../../../components/ui/dropdown-menu'
 import { Field, FieldLabel } from '../../../components/ui/field'
 import { Input } from '../../../components/ui/input'
 import {
@@ -30,9 +16,10 @@ import { ProviderLogo } from '../../../components/ProviderLogo/ProviderLogo'
 import { CodexAccountsCard } from '../../../components/CodexAccounts/CodexAccountsCard'
 import { ClaudeAccountCard } from '../../../components/ClaudeAccount/ClaudeAccountCard/ClaudeAccountCard'
 import { revalidateProviderUsage } from '../../../hooks/useProviderUsage/useProviderUsage'
-import { type ProviderRow, effortDisplay } from '../agentModelsForm'
+import { effortDisplay } from '../agentModelsForm'
 import { ModelStatus, ProviderUsageDisplay } from '../ModelStatus/ModelStatus'
 import { AddModelDropdown } from '../AddModelDropdown/AddModelDropdown'
+import { ProviderModelsList } from '../ProviderModelsList/ProviderModelsList'
 import type { AgentModelsView } from '../deriveAgentModelsView/deriveAgentModelsView'
 
 export function ProviderGroupsPanel({ model }: { model: AgentModelsView }) {
@@ -41,6 +28,8 @@ export function ProviderGroupsPanel({ model }: { model: AgentModelsView }) {
     settings,
     availableErrors,
     savingProviderDefault,
+    savingModelOrder,
+    reorderModels,
     importingModelKey,
     openEdit,
     load,
@@ -75,13 +64,6 @@ export function ProviderGroupsPanel({ model }: { model: AgentModelsView }) {
             ? defaultModel
             : undefined)
         const statusModel = missingKeyModel ?? defaultModel
-        const rows: ProviderRow[] = group.models.map((model) => ({
-          key: `model:${model.id}`,
-          id: model.model,
-          name: model.label,
-          description: model.description,
-          configured: model,
-        }))
         const defaultOptions = group.models.filter((model) => model.enabled)
         const defaultValue = defaultModel ? `model:${defaultModel.id}` : ''
         const providerEfforts = defaultModel?.efforts?.length
@@ -93,7 +75,10 @@ export function ProviderGroupsPanel({ model }: { model: AgentModelsView }) {
             ? defaultModel.defaultEffort
             : providerEfforts[0]
         const busyProvider =
+          savingModelOrder ||
           savingProviderDefault === group.label ||
+          Boolean(savingProviderEffort) ||
+          Boolean(savingProviderKey) ||
           Boolean(importingModelKey?.startsWith(`${group.label}:`))
         return (
           <Card key={group.label} className='gap-0 overflow-hidden py-0'>
@@ -108,7 +93,7 @@ export function ProviderGroupsPanel({ model }: { model: AgentModelsView }) {
                     {group.label}
                   </span>
                   <span className='text-xs font-normal text-foreground/65'>
-                    {rows.length} {rows.length === 1 ? 'model' : 'models'}
+                    {group.models.length} {group.models.length === 1 ? 'model' : 'models'}
                   </span>
                   {statusModel ? <ModelStatus model={statusModel} /> : null}
                 </span>
@@ -120,6 +105,7 @@ export function ProviderGroupsPanel({ model }: { model: AgentModelsView }) {
                     className='text-foreground/75 hover:text-foreground'
                     aria-label={`Configure ${group.label}`}
                     title={`Configure ${group.label}`}
+                    disabled={busyProvider}
                     onClick={() => openEdit(defaultModel, 'provider')}
                   >
                     <SettingsIcon data-icon='inline-start' />
@@ -258,8 +244,7 @@ export function ProviderGroupsPanel({ model }: { model: AgentModelsView }) {
                       type='submit'
                       size='sm'
                       disabled={
-                        savingProviderKey === group.label ||
-                        !(providerKeyDrafts[group.label] ?? '').trim()
+                        busyProvider || !(providerKeyDrafts[group.label] ?? '').trim()
                       }
                     >
                       {savingProviderKey === group.label ? 'Saving…' : 'Save key'}
@@ -276,7 +261,7 @@ export function ProviderGroupsPanel({ model }: { model: AgentModelsView }) {
                     <h3 className='text-sm font-semibold text-foreground'>Models</h3>
                     <PopoverPrimitive.Root>
                       <PopoverPrimitive.Trigger asChild>
-                        <Button variant='outline' size='sm'>
+                        <Button variant='outline' size='sm' disabled={busyProvider}>
                           <PlusIcon data-icon='inline-start' />
                           Add model
                         </Button>
@@ -316,65 +301,17 @@ export function ProviderGroupsPanel({ model }: { model: AgentModelsView }) {
                       </PopoverPrimitive.Portal>
                     </PopoverPrimitive.Root>
                   </div>
-                  <div className='flex flex-col divide-y divide-border/50 rounded-xl bg-secondary/30 px-4'>
-                    {rows.map((row) => {
-                      const configured = row.configured
-                      const isDefault = configured?.id === defaultModel?.id
-                      return (
-                        <div
-                          key={row.key}
-                          className='flex items-center justify-between gap-4 py-3'
-                        >
-                          <div className='flex min-w-0 flex-col gap-0.5'>
-                            <div className='flex flex-wrap items-center gap-2'>
-                              <span className='text-sm font-medium text-foreground'>
-                                {row.name}
-                              </span>
-                              {isDefault ? <Badge tone='good'>Default</Badge> : null}
-                              {configured ? null : (
-                                <Badge tone='neutral'>Available</Badge>
-                              )}
-                            </div>
-                            {row.description ? (
-                              <p className='text-xs text-foreground/70'>
-                                {row.description}
-                              </p>
-                            ) : null}
-                          </div>
-                          {configured ? (
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button
-                                  type='button'
-                                  variant='ghost'
-                                  size='icon-sm'
-                                  className='shrink-0 text-foreground/70 hover:text-foreground'
-                                  aria-label={`Actions for ${row.name}`}
-                                >
-                                  <MoreHorizontalIcon className='size-4' />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align='end'>
-                                <DropdownMenuItem onSelect={() => openEdit(configured)}>
-                                  <PencilIcon className='size-3.5' />
-                                  Edit
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                  variant='destructive'
-                                  disabled={settings.models.length <= 1}
-                                  onSelect={() => setDeleteTarget(configured)}
-                                >
-                                  <Trash2Icon className='size-3.5' />
-                                  Delete
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
-                          ) : null}
-                        </div>
-                      )
-                    })}
-                  </div>
+                  <ProviderModelsList
+                    models={group.models}
+                    defaultId={defaultModel?.id}
+                    busy={busyProvider}
+                    canDelete={settings.models.length > 1}
+                    onEdit={openEdit}
+                    onDelete={setDeleteTarget}
+                    onReorder={(modelIds) =>
+                      void reorderModels({ providerName: group.label, modelIds })
+                    }
+                  />
                 </div>
               </div>
             </div>

@@ -130,7 +130,10 @@ export function agentModelShortName(props: { label: string }): string {
   return (words.at(-1) ?? 'Model').slice(0, 16)
 }
 
-export function groupAgentModels(props: { models: AgentModelSummary[] }): {
+export function groupAgentModels(props: {
+  models: AgentModelSummary[]
+  providerDefaults?: Record<string, string>
+}): {
   provider: AgentModelSummary['provider']
   label: string
   models: AgentModelSummary[]
@@ -153,7 +156,13 @@ export function groupAgentModels(props: { models: AgentModelSummary[] }): {
         models: [model],
       })
   })
-  return [...groups.values()]
+  const result = [...groups.values()]
+  result.forEach((group) => {
+    const defaultId = props.providerDefaults?.[group.label]
+    const index = group.models.findIndex((model) => model.id === defaultId)
+    if (index > 0) group.models.unshift(...group.models.splice(index, 1))
+  })
+  return result
 }
 
 export function findAgentModel(props: {

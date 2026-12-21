@@ -20,7 +20,10 @@ export function deriveAgentModelsView(
     importingModelKey,
     importModel,
   } = model
-  const groups = groupAgentModels({ models: settings.models })
+  const groups = groupAgentModels({
+    models: settings.models,
+    providerDefaults: settings.providerDefaults,
+  })
   const providerGroups = (() => {
     const byLabel = new Map(groups.map((group) => [group.label, group]))
     for (const label of Object.keys(availableModels)) {

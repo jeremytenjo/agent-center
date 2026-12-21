@@ -19,7 +19,16 @@ export default defineConfig({
     alias: { '@agent-center': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   optimizeDeps: {
-    include: ['pdfjs-dist/legacy/build/pdf.mjs', 'mammoth'],
+    include: [
+      'pdfjs-dist/legacy/build/pdf.mjs',
+      'mammoth',
+      'react-dom/client',
+      '@dnd-kit/react',
+      '@dnd-kit/react/sortable',
+      '@dnd-kit/dom',
+      '@dnd-kit/helpers',
+      '@dnd-kit/collision',
+    ],
   },
   test: {
     include: ['tests/browser/**/*.browser.test.tsx'],
