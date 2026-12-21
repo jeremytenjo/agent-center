@@ -117,3 +117,20 @@ test('withAgentCenterParams leaves the target untouched without selection state'
     removeWindow()
   }
 })
+
+test('withAgentCenterParams never copies the conversation onto Email or Personal Assistant addresses', () => {
+  installWindow({ hash: '#/email/work?thread=t-1&conversation=email-1' })
+  try {
+    assert.equal(
+      withAgentCenterParams('#/email/work?thread=t-1'),
+      '#/email/work?thread=t-1',
+    )
+    assert.equal(withAgentCenterParams('#/personal-assistant'), '#/personal-assistant')
+    assert.equal(
+      withAgentCenterParams('#/email/work?thread=t-1&conversation=email-2'),
+      '#/email/work?thread=t-1&conversation=email-2',
+    )
+  } finally {
+    removeWindow()
+  }
+})

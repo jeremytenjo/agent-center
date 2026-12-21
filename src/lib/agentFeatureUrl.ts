@@ -136,10 +136,20 @@ export function writeAgentCenterParams(
   else window.location.hash = next
 }
 
+/**
+ * Email and Personal Assistant addresses use `conversation` for their own open
+ * chat, so the project rail's selection is never copied onto them: closing that
+ * chat is a navigation without the parameter.
+ */
+const ownsConversationParam = (path: string): boolean =>
+  /^#\/(email|personal-assistant)(\/|$)/.test(path)
+
 export function withAgentCenterParams(to: string): string {
   const featureId = readAgentFeatureParam()
   const agentId = readAgentChatParam()
-  const conversationId = readAgentConversationParam()
+  const conversationId = ownsConversationParam(to.split('?')[0] ?? '')
+    ? null
+    : readAgentConversationParam()
   if (!featureId && !agentId && !conversationId) return to
   const [path] = to.split('?')
   const search = new URLSearchParams(queryFor(to))
