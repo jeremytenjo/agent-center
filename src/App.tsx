@@ -1,12 +1,8 @@
-import { WorkspacePage } from './pages/WorkspacePage/WorkspacePage'
-import {
-  PreviewWorkspace,
-  type PreviewTarget,
-} from './components/PreviewWorkspace/PreviewWorkspace'
-import { lazy, useEffect, useState } from 'react'
+import type { PreviewTarget } from './components/PreviewWorkspace/PreviewWorkspace'
+import { lazy, Suspense, useEffect, useState, type ComponentProps } from 'react'
 
 import { AgentSidebar } from './pages/AgentCenterPage/AgentSidebar/AgentSidebar'
-import { CommandBar, type WorkspaceTabPanelId } from './components/CommandBar/CommandBar'
+import type { WorkspaceTabPanelId } from './components/CommandBar/CommandBar'
 import { NewFeatureDialog } from './components/NewFeatureDialog/NewFeatureDialog'
 import { AppShell } from './components/AppShell/AppShell'
 import { GlobalShell } from './components/GlobalShell/GlobalShell'
@@ -32,7 +28,39 @@ import { useHostCapabilities, useHostCapability } from './lib/host/hostCapabilit
 import { usePhoneLayout } from './lib/host/usePhoneLayout'
 import { phoneProjectSection } from './components/PhoneLayout/PhoneProjectShell'
 import { PhoneProjectPanel } from './components/PhoneProjectPanel/PhoneProjectPanel'
-import { HqPanel } from './modules/hq/ui'
+
+// The desktop workspace (dock layout, previews, source control) and HQ's
+// editor and charts load on demand, so a phone opening its conversation list
+// never downloads them. The desktop app starts the workspace with the app.
+const loadWorkspacePage = () => import('./pages/WorkspacePage/WorkspacePage')
+if (desktopBridge()) void loadWorkspacePage()
+const WorkspacePage = lazy(() =>
+  loadWorkspacePage().then((module) => ({ default: module.WorkspacePage })),
+)
+const PreviewWorkspace = lazy(() =>
+  import('./components/PreviewWorkspace/PreviewWorkspace').then((module) => ({
+    default: module.PreviewWorkspace,
+  })),
+)
+// The command bar searches posts and pages, which reach into Content Studio;
+// it loads the first time it opens.
+const loadCommandBar = () => import('./components/CommandBar/CommandBar')
+if (desktopBridge()) void loadCommandBar()
+const LazyCommandBar = lazy(() =>
+  loadCommandBar().then((module) => ({ default: module.CommandBar })),
+)
+function CommandBar(props: ComponentProps<typeof LazyCommandBar>) {
+  const [opened, setOpened] = useState(props.open)
+  if (props.open && !opened) setOpened(true)
+  return opened ? (
+    <Suspense fallback={null}>
+      <LazyCommandBar {...props} />
+    </Suspense>
+  ) : null
+}
+const HqPanel = lazy(() =>
+  import('./modules/hq/ui').then((module) => ({ default: module.HqPanel })),
+)
 
 const ProjectsPage = lazy(() =>
   import('./pages/ProjectsPage/ProjectsPage').then((module) => ({
@@ -413,7 +441,12 @@ export function App() {
         onCreated={openCreatedFeature}
       />
       <div hidden={!previewOpen && route.name !== 'workspace' && route.name !== 'home'}>
-        <PreviewWorkspace target={previewTarget} request={previewRequest} />
+        {/* Phones never show the preview dock; desktop browsers keep it mounted. */}
+        {!phone || previewOpen ? (
+          <Suspense fallback={null}>
+            <PreviewWorkspace target={previewTarget} request={previewRequest} />
+          </Suspense>
+        ) : null}
       </div>
       <div
         hidden={previewOpen || route.name === 'workspace' || route.name === 'home'}
@@ -421,7 +454,9 @@ export function App() {
       >
         {route.name === 'home' || route.name === 'workspace' ? null : route.name ===
           'hq' ? (
-          <HqPanel />
+          <Suspense fallback={null}>
+            <HqPanel />
+          </Suspense>
         ) : route.name === 'project-panel' ? (
           <PhoneProjectPanel
             panel={route.panel}

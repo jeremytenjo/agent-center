@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
   AgentCenterError,
@@ -11,9 +12,21 @@ export function sendJson(props: {
   body: unknown
 }): void {
   const raw = JSON.stringify(props.body)
-  props.response.statusCode = props.status
   props.response.setHeader('Content-Type', 'application/json; charset=utf-8')
   props.response.setHeader('Cache-Control', 'no-store')
+  // A polled GET carries its body's hash, so a client that sends it back gets
+  // a bodyless 304 while nothing changed (`apiGet` keeps the parsed answer).
+  const request = props.response.req as IncomingMessage | undefined
+  if (props.status === 200 && request?.method === 'GET') {
+    const etag = `"${createHash('sha1').update(raw).digest('base64url')}"`
+    props.response.setHeader('ETag', etag)
+    if (request.headers['if-none-match'] === etag) {
+      props.response.statusCode = 304
+      props.response.end()
+      return
+    }
+  }
+  props.response.statusCode = props.status
   props.response.end(raw)
 }
 

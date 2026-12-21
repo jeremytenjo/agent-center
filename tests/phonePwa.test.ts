@@ -198,3 +198,57 @@ test('the share target stores files locally and redirects to the Assistant with 
   assert.ok(file instanceof File)
   assert.equal(file.name, 'notes.txt')
 })
+
+test('a new service worker keeps the hashed assets older builds cached', async () => {
+  const handlers = new Map<string, (event: any) => void>()
+  const stores = new Map<string, Map<string, string>>()
+  const open = async (name: string) => {
+    const store = stores.get(name) ?? new Map<string, string>()
+    stores.set(name, store)
+    return {
+      keys: async () => [...store.keys()].map((url) => ({ url })),
+      match: async (request: { url: string }) => store.get(request.url),
+      put: async (request: { url: string }, response: string) => {
+        store.set(request.url, response)
+      },
+    }
+  }
+  stores.set(
+    'agent-center-phone-old',
+    new Map([
+      [`${origin}/`, 'old page'],
+      [`${origin}/assets/EmailPage-a.js`, 'email'],
+      [`${origin}/assets/App-old.js`, 'old app'],
+    ]),
+  )
+  stores.set('agent-center-phone-shares-v1', new Map([[`${origin}/shared/1`, 'share']]))
+  runInNewContext(source, {
+    URL,
+    caches: {
+      open,
+      keys: async () => [...stores.keys()],
+      delete: async (name: string) => stores.delete(name),
+    },
+    self: {
+      location: { origin },
+      addEventListener: (name: string, handle: (event: any) => void) =>
+        handlers.set(name, handle),
+      clients: { claim: async () => undefined },
+    },
+  })
+  let work: Promise<void> | undefined
+  handlers.get('activate')?.({
+    waitUntil: (promise: Promise<void>) => {
+      work = promise
+    },
+  })
+  await work
+  assert.deepEqual([...stores.keys()].sort(), [
+    'agent-center-phone-__BUILD_ID__',
+    'agent-center-phone-shares-v1',
+  ])
+  assert.deepEqual([...stores.get('agent-center-phone-__BUILD_ID__')!.keys()].sort(), [
+    `${origin}/assets/App-old.js`,
+    `${origin}/assets/EmailPage-a.js`,
+  ])
+})

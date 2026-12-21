@@ -95,18 +95,43 @@ async function readJson<T>(props: {
   return parsed.data
 }
 
+/** Most recent answers by request, so an unchanged poll is a bodyless 304. */
+const revalidated = new Map<string, { etag: string; data: unknown }>()
+const MAX_REVALIDATED = 64
+
 export async function apiGet<T>(props: {
   path: string
   signal?: AbortSignal
   schema?: ZodType<T>
 }): Promise<T> {
-  const response = await fetch(apiUrl(props.path), {
+  const url = apiUrl(props.path)
+  const headers = workspaceHeaders()
+  const key = `${url}\n${JSON.stringify(headers)}`
+  const previous = revalidated.get(key)
+  const response = await fetch(url, {
     method: 'GET',
-    headers: { Accept: 'application/json', ...workspaceHeaders() },
+    headers: {
+      Accept: 'application/json',
+      ...headers,
+      ...(previous ? { 'If-None-Match': previous.etag } : {}),
+    },
     signal: props.signal,
   })
+  if (response.status === 304 && previous) {
+    revalidated.delete(key)
+    revalidated.set(key, previous)
+    return previous.data as T
+  }
   if (!response.ok) throw await readError(response)
-  return readJson({ response, path: props.path, schema: props.schema })
+  const data = await readJson({ response, path: props.path, schema: props.schema })
+  const etag = response.headers.get('ETag')
+  revalidated.delete(key)
+  if (etag) {
+    revalidated.set(key, { etag, data })
+    if (revalidated.size > MAX_REVALIDATED)
+      revalidated.delete(revalidated.keys().next().value as string)
+  }
+  return data
 }
 
 export async function apiPost<T>(props: {

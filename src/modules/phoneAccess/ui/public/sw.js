@@ -28,22 +28,42 @@ self.addEventListener('install', (event) => {
   self.skipWaiting()
 })
 
+// Only the startup files are precached; pages and grammars are cached when
+// they first load. Asset names carry their content hash, so the ones an older
+// build cached stay valid: the newest of them move to this build's cache.
+const CARRIED_ASSETS = 400
+
+async function carryAssets(oldCaches) {
+  const cache = await caches.open(CACHE)
+  const kept = new Set(
+    (await cache.keys()).map((request) => new URL(request.url).pathname),
+  )
+  const carried = []
+  for (const name of oldCaches) {
+    const old = await caches.open(name)
+    for (const request of await old.keys()) {
+      const path = new URL(request.url).pathname
+      if (path.startsWith('/assets/') && !kept.has(path)) carried.push([old, request])
+    }
+  }
+  for (const [old, request] of carried.slice(-CARRIED_ASSETS)) {
+    const response = await old.match(request)
+    if (response) await cache.put(request, response).catch(() => undefined)
+  }
+}
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter(
-              (key) =>
-                key.startsWith('agent-center-phone-') &&
-                key !== CACHE &&
-                key !== SHARE_CACHE,
-            )
-            .map((key) => caches.delete(key)),
-        ),
-      )
+      .then(async (keys) => {
+        const old = keys.filter(
+          (key) =>
+            key.startsWith('agent-center-phone-') && key !== CACHE && key !== SHARE_CACHE,
+        )
+        await carryAssets(old).catch(() => undefined)
+        await Promise.all(old.map((key) => caches.delete(key)))
+      })
       .then(() => self.clients.claim()),
   )
 })

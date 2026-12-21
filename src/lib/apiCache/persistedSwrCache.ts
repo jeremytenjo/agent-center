@@ -49,20 +49,26 @@ function writePersistedCache(
 ): void {
   if (!canUseStorage()) return
   try {
-    const entries: PersistedEntry[] = []
-    for (const [key, state] of map.entries()) {
-      if (!isPersistableKey(key)) continue
-      if (state?.data === undefined) continue
-      entries.push([key, state.data])
+    const keys = [...map.keys()].filter(
+      (key) => isPersistableKey(key) && map.get(key)?.data !== undefined,
+    )
+    // Keep the newest entries that fit, serializing each one at most once and
+    // none past the limit (re-serializing the whole cache per dropped entry
+    // took tens of milliseconds once it outgrew the limit).
+    const kept: string[] = []
+    let bytes = 2
+    for (let index = keys.length - 1; index >= 0; index -= 1) {
+      if (kept.length >= MAX_PERSISTED_ENTRIES) break
+      const key = keys[index]!
+      const entry = JSON.stringify([key, map.get(key)?.data] satisfies PersistedEntry)
+      if (bytes + entry.length + 1 > MAX_PERSISTED_BYTES) {
+        if (kept.length === 0) continue
+        break
+      }
+      kept.push(entry)
+      bytes += entry.length + 1
     }
-    const trimmed = entries.slice(-MAX_PERSISTED_ENTRIES)
-    let serialized = JSON.stringify(trimmed)
-    while (serialized.length > MAX_PERSISTED_BYTES && trimmed.length > 1) {
-      trimmed.shift()
-      serialized = JSON.stringify(trimmed)
-    }
-    if (serialized.length <= MAX_PERSISTED_BYTES)
-      window.localStorage.setItem(storageKey, serialized)
+    window.localStorage.setItem(storageKey, `[${kept.reverse().join(',')}]`)
   } catch {
     // Quota exceeded or private browsing — skip silently.
   }
@@ -95,20 +101,23 @@ function createPersistedSwrCache(props: { scope: string }): Cache<unknown> {
   const map = readPersistedCache(storageKey)
   let timer: number | null = null
 
+  // SWR sets an entry for every loading and validating change; only a changed
+  // response is worth rewriting the stored copy for.
+  let dirty = false
   const flush = (): void => {
     if (timer !== null) {
       window.clearTimeout(timer)
       timer = null
     }
-    if (generation === cacheGeneration) writePersistedCache(storageKey, map)
+    if (!dirty || generation !== cacheGeneration) return
+    dirty = false
+    writePersistedCache(storageKey, map)
   }
 
   const scheduleFlush = (): void => {
+    dirty = true
     if (typeof window === 'undefined' || timer !== null) return
-    timer = window.setTimeout(() => {
-      timer = null
-      if (generation === cacheGeneration) writePersistedCache(storageKey, map)
-    }, PERSIST_DEBOUNCE_MS)
+    timer = window.setTimeout(flush, PERSIST_DEBOUNCE_MS)
   }
 
   if (typeof window !== 'undefined') {
@@ -122,8 +131,10 @@ function createPersistedSwrCache(props: { scope: string }): Cache<unknown> {
     keys: () => map.keys(),
     get: (key) => map.get(key) as State<unknown, unknown> | undefined,
     set: (key, value) => {
+      const previous = map.get(key)?.data
       map.set(key, value as State<unknown, unknown>)
-      if (isPersistableKey(key)) scheduleFlush()
+      if (isPersistableKey(key) && (value as State<unknown, unknown>)?.data !== previous)
+        scheduleFlush()
     },
     delete: (key) => {
       map.delete(key)

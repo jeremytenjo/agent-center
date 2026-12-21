@@ -1,4 +1,4 @@
-import { useMemo, useState, type MouseEvent, type ReactNode } from 'react'
+import { memo, useMemo, useState, type MouseEvent, type ReactNode } from 'react'
 import Markdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
@@ -153,7 +153,8 @@ const isPlainClick = (event: MouseEvent<HTMLElement>): boolean =>
 /** The active workspace folder and known workspace roots for resolving file references. */
 function useFileLinkRoots(): { root?: string; roots: string[] } {
   const workspaceId = useActiveWorkspaceId()
-  const { data } = useWorkspaces()
+  // Roots change only when a worktree is added; no need to poll dev servers.
+  const { data } = useWorkspaces({ live: false })
   // A server without workspaces (or a partial response) has none to resolve against.
   const workspaces = data?.workspaces ?? []
   const root = workspaces.find((workspace) =>
@@ -185,7 +186,11 @@ function FileLinkCode(props: { link: ChatFileLink; children?: ReactNode }) {
   )
 }
 
-export function MessageText(props: {
+/**
+ * One message's Markdown. Memoized on its text: parsing is the costly part of
+ * a thread, and the thread re-renders on every composer keystroke and poll.
+ */
+export const MessageText = memo(function MessageText(props: {
   text: string
   featureId: string
   agentId: string | null
@@ -263,7 +268,7 @@ export function MessageText(props: {
       </Markdown>
     </div>
   )
-}
+})
 
 function ConversationErrorText(props: { error: ConversationError }) {
   const meta = [

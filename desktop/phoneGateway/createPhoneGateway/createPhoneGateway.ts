@@ -27,6 +27,11 @@ import type {
   HostNotificationList,
 } from '../../notifications/notificationProtocol'
 import { servePhoneStatic } from '../servePhoneStatic/servePhoneStatic'
+import {
+  acceptedEncoding,
+  compressibleAnswer,
+  createEncoder,
+} from '../compression/compression'
 
 export const PHONE_COOKIE = 'ac_phone'
 
@@ -282,8 +287,26 @@ export function createPhoneGateway(props: {
       },
       (answer) => {
         const { 'set-cookie': _cookie, ...answerHeaders } = answer.headers
-        response.writeHead(answer.statusCode ?? 502, answerHeaders)
-        answer.pipe(response)
+        const encoding = compressibleAnswer({
+          statusCode: answer.statusCode,
+          headers: answer.headers,
+        })
+          ? acceptedEncoding(request.headers['accept-encoding'])
+          : null
+        if (!encoding) {
+          response.writeHead(answer.statusCode ?? 502, answerHeaders)
+          answer.pipe(response)
+          return
+        }
+        const { 'content-length': _length, ...rest } = answerHeaders
+        response.writeHead(answer.statusCode ?? 502, {
+          ...rest,
+          'content-encoding': encoding,
+          vary: 'Accept-Encoding',
+        })
+        const encoder = createEncoder(encoding)
+        encoder.on('error', () => response.destroy())
+        answer.pipe(encoder).pipe(response)
       },
     )
     upstream.on('error', () => {
@@ -511,6 +534,7 @@ export function createPhoneGateway(props: {
       directory: props.staticDirectory,
       pathname: url.pathname,
       response,
+      encoding: acceptedEncoding(request.headers['accept-encoding']),
     })
   }
 

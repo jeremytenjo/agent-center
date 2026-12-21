@@ -1,13 +1,19 @@
 import { createHash } from 'node:crypto'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { readdir, readFile } from 'node:fs/promises'
+import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { promisify } from 'node:util'
+import { brotliCompress, constants as zlibConstants, gzip } from 'node:zlib'
 
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite'
 
 import { resolveMainAppUrl } from './src/lib/mainAppUrl/mainAppUrl'
+import {
+  phonePrecacheFiles,
+  type PrecacheBundleFile,
+} from './src/modules/phoneAccess/core'
 import { resolveServerRoot } from './src/server/resolveServerRoot/resolveServerRoot'
 import type { TerminalRuntime } from './src/server/terminalPlugin/terminalRuntime'
 
@@ -143,12 +149,11 @@ function phonePwa(): Plugin {
     },
     async generateBundle(_options, bundle) {
       const files = await readdir(phonePublicDirectory)
-      const precache = Object.keys(bundle)
-        .filter((fileName) => /^assets\/.*\.(?:js|css|woff2?|wasm)$/.test(fileName))
-        .sort()
-        .map((fileName) => `/${fileName}`)
+      const precache = phonePrecacheFiles(
+        bundle as unknown as Record<string, PrecacheBundleFile>,
+      )
       const buildId = createHash('sha256')
-        .update(precache.join('\n'))
+        .update(Object.keys(bundle).sort().join('\n'))
         .digest('hex')
         .slice(0, 16)
       for (const fileName of files) {
@@ -168,8 +173,35 @@ function phonePwa(): Plugin {
         })
       }
     },
+    // The gateway sends these to phones that accept them (`servePhoneStatic`).
+    async writeBundle(options, bundle) {
+      const directory = options.dir ?? ''
+      await Promise.all(
+        Object.keys(bundle)
+          .filter((fileName) =>
+            /^assets\/.*\.(?:js|mjs|css|svg|json|wasm)$/.test(fileName),
+          )
+          .map(async (fileName) => {
+            const source = await readFile(resolve(directory, fileName))
+            if (source.length < 1024) return
+            const [br, gz] = await Promise.all([
+              compressBrotli(source, {
+                params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 9 },
+              }),
+              compressGzip(source, { level: 9 }),
+            ])
+            await Promise.all([
+              writeFile(resolve(directory, `${fileName}.br`), br),
+              writeFile(resolve(directory, `${fileName}.gz`), gz),
+            ])
+          }),
+      )
+    },
   }
 }
+
+const compressBrotli = promisify(brotliCompress)
+const compressGzip = promisify(gzip)
 
 export default defineConfig(async ({ mode, isPreview }) => {
   const build = { outDir: 'dist', sourcemap: true }

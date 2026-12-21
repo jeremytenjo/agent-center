@@ -10,7 +10,7 @@ import { Button } from '../../../components/ui/button'
 import { ProjectPreviewEmpty } from './ProjectPreviewEmpty/ProjectPreviewEmpty'
 import { useProjectConfigFileChange } from '../../../hooks/useProjectConfigFileChange/useProjectConfigFileChange'
 import { PinStateIcon } from '../../../components/ui/PinStateIcon'
-import { PanelTab } from '../../../components/PanelTab/PanelTab'
+import { PanelTab } from '../../../components/PanelTab/DockPanelTab/DockPanelTab'
 import { apiGet } from '../../../utils/api'
 import { workspaceHasNpmScriptRun } from '../../../lib/npmScriptRuns'
 import {

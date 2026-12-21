@@ -10,6 +10,7 @@ import { setProjectStorageScope } from './lib/projectStorage/projectStorage'
 import { restoreLastAgentChat } from './lib/agentFeatureUrl'
 import { persistedSwrConfig } from './lib/apiCache/persistedSwrCache'
 import { desktopBridge, hostKind } from './lib/host/host'
+import { gatewayScope } from './lib/host/gatewayScope'
 import { isPhoneLayout } from './lib/host/usePhoneLayout'
 import { apiUrl } from './utils/api'
 
@@ -32,6 +33,9 @@ async function start(): Promise<void> {
   const root = document.getElementById('root')
   if (!root) throw new Error('Root element not found.')
 
+  // A phone page under a scope opens the app once its session checks out, so
+  // fetch the app's code meanwhile instead of after.
+  if (hostKind() === 'web' && gatewayScope()) void import('./App').catch(() => undefined)
   // Behind the phone gateway the page path names the server to talk to.
   const phone =
     hostKind() === 'web' ? await import('./modules/phoneAccess/ui') : undefined
@@ -81,7 +85,20 @@ async function start(): Promise<void> {
   if (!isPhoneLayout()) restoreLastAgentChat()
   const swrConfig = gatewayStorage ? persistedSwrConfig({ scope: gatewayStorage }) : null
 
-  const fallback = (
+  // A phone shows one column: the list it opens on.
+  const fallback = isPhoneLayout() ? (
+    <div
+      role='status'
+      aria-label='Loading application'
+      className='flex h-dvh min-h-0 flex-col gap-3 bg-background p-4 pt-[max(1rem,env(safe-area-inset-top))]'
+    >
+      <Skeleton className='h-8 w-40 rounded-md' />
+      <Skeleton className='h-9 w-full rounded-lg' />
+      {[0, 1, 2, 3, 4].map((item) => (
+        <Skeleton key={item} className='h-16 w-full rounded-xl' />
+      ))}
+    </div>
+  ) : (
     <div
       role='status'
       aria-label='Loading application'

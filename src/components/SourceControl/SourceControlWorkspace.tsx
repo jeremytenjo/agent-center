@@ -9,7 +9,8 @@ import {
 } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
 import { cn } from 'cn'
-import { PanelTab, panelTabsClassName } from '../PanelTab/PanelTab'
+import { panelTabsClassName } from '../PanelTab/PanelTab'
+import { PanelTab } from '../PanelTab/DockPanelTab/DockPanelTab'
 
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
 import { useDockTabCycle } from '../../hooks/useDockTabCycle/useDockTabCycle'

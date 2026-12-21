@@ -44,9 +44,15 @@ const refreshWorkspaces = (): Promise<unknown> => mutate(workspacesPath)
  * Workspaces plus their development servers. Polling is only worth it while a
  * server is booting, so the interval stops as soon as every one has settled.
  */
-export function useWorkspaces() {
+export function useWorkspaces(
+  props: {
+    /** Polls dev server status; readers of the list alone pass `false`. */
+    live?: boolean
+  } = {},
+) {
   // Workspaces are Git worktrees, which stay on the Mac.
   const available = useHostCapability('sourceControl.read')
+  const live = props.live ?? true
   return useSWR<WorkspacesResponse>(
     available ? workspacesPath : null,
     // A server without workspaces may answer without the list; treat it as empty.
@@ -56,9 +62,12 @@ export function useWorkspaces() {
     },
     {
       refreshInterval: (data?: WorkspacesResponse) =>
-        data?.workspaces.some((workspace) => workspace.dev?.status === 'starting')
-          ? 800
-          : 5000,
+        !live
+          ? 0
+          : data?.workspaces.some((workspace) => workspace.dev?.status === 'starting')
+            ? 800
+            : 5000,
+      ...(live ? {} : { revalidateOnFocus: false }),
     },
   )
 }

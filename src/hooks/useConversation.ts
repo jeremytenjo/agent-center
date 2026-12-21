@@ -7,6 +7,11 @@ import type {
   QuestionAnswerRecord,
 } from '../schemas/agentType.schema'
 import { apiGet } from '../utils/api'
+import {
+  IDLE_CONVERSATION_POLL_MS,
+  LIVE_CONVERSATION_POLL_MS,
+  useRefetchOnApiEvents,
+} from './useRefetchOnApiEvents/useRefetchOnApiEvents'
 import type { HandoffProvenance } from '../lib/handoffProvenance/handoffProvenance'
 
 export type ConversationItem = {
@@ -83,6 +88,9 @@ export type Conversation = {
   agent?: { id: string; name: string }
 }
 
+// A feature agent's run state lives in the feature; its chat in conversation files.
+const FEATURE_CONVERSATION_EVENTS = ['features-changed', 'agent-conversations-changed']
+
 const fetcher = (path: string): Promise<Conversation> => apiGet<Conversation>({ path })
 
 export function useConversation(props: {
@@ -102,11 +110,25 @@ export function useConversation(props: {
         : null
     : null
   const { data, error, mutate } = useSWR<Conversation>(path, fetcher, {
-    refreshInterval: 1500,
+    // Fast only while the run works or waits on the person; change events
+    // refetch an idle one.
+    refreshInterval: (current) =>
+      !current ||
+      current.busy ||
+      current.approval ||
+      current.question ||
+      current.run?.status === 'starting' ||
+      current.run?.status === 'running'
+        ? LIVE_CONVERSATION_POLL_MS
+        : IDLE_CONVERSATION_POLL_MS,
     refreshWhenHidden: false,
     revalidateOnFocus: true,
     shouldRetryOnError: false,
     dedupingInterval: 750,
+  })
+  useRefetchOnApiEvents({
+    types: FEATURE_CONVERSATION_EVENTS,
+    refetch: () => (path ? mutate() : undefined),
   })
   return {
     conversation: data,

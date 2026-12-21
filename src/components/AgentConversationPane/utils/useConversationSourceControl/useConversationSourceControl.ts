@@ -1,13 +1,15 @@
-import { useState } from 'react'
+import { createElement, useState } from 'react'
 import useSWR from 'swr'
 
 import { useSourceControlPanel } from '../../../../hooks/useSourceControlPanel/useSourceControlPanel'
 import { useHostCapability } from '../../../../lib/host/hostCapabilities'
 import { apiGet, apiPost } from '../../../../utils/api'
+import { LazySourceControlPanel } from '../LazySourceControlPanel/LazySourceControlPanel'
 
 /**
- * The Source control of a conversation: its changed-file count, its panel, and
- * the one-step commit and push.
+ * The Source control of a conversation: its changed-file count, its panel (and
+ * `panelElement`, which loads the panel the first time it opens), and the
+ * one-step commit and push.
  */
 export function useConversationSourceControl(props: {
   /** Reports a failed commit and push, and clears it (null) after one succeeds. */
@@ -47,5 +49,6 @@ export function useConversationSourceControl(props: {
     }
   }
 
-  return { available, status, panel, busy, generatePush }
+  const panelElement = createElement(LazySourceControlPanel, panel.props)
+  return { available, status, panel, panelElement, busy, generatePush }
 }

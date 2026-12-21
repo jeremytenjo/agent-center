@@ -2,7 +2,6 @@ import { useAgentSidebarWidth } from '../useAgentSidebarWidth/useAgentSidebarWid
 import { useHostCapability } from '../../../lib/host/hostCapabilities'
 import { ProviderSettingsLink } from './ProviderSettingsLink/ProviderSettingsLink'
 import { ConversationActionsMenu } from './ConversationActionsMenu/ConversationActionsMenu'
-import { AgentCenterPage } from '../AgentCenterPage'
 import {
   API_EVENTS_RECONNECTED,
   subscribeApiEvents,
@@ -14,7 +13,7 @@ import {
   attachmentLimitError,
   attachmentsFit,
 } from '../../../lib/chatAttachments/chatAttachments'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   noAiProviderLabel,
   useConnectedModelLabel,
@@ -136,6 +135,12 @@ export function AgentConversationErrors(props: {
     </p>
   )
 }
+
+// A feature agent's chat brings the feature's source control and plan views;
+// it loads when a feature agent opens, not with the conversation list.
+const AgentCenterPage = lazy(() =>
+  import('../AgentCenterPage').then((module) => ({ default: module.AgentCenterPage })),
+)
 
 export function AgentSidebar(props: {
   docked?: boolean
@@ -1563,15 +1568,17 @@ export function AgentSidebar(props: {
           onBack={closeConversation}
         />
       ) : selectedAgentId && currentFeature ? (
-        <AgentCenterPage
-          key={`${currentFeature.id}:${selectedAgentId}`}
-          selectedFeature={currentFeature}
-          selectionVersion={1}
-          initialAgentId={selectedAgentId}
-          compact
-          initialMessage={pendingFeatureMessage}
-          onInitialMessageSent={() => setPendingFeatureMessage(null)}
-        />
+        <Suspense fallback={<FeatureListSkeleton />}>
+          <AgentCenterPage
+            key={`${currentFeature.id}:${selectedAgentId}`}
+            selectedFeature={currentFeature}
+            selectionVersion={1}
+            initialAgentId={selectedAgentId}
+            compact
+            initialMessage={pendingFeatureMessage}
+            onInitialMessageSent={() => setPendingFeatureMessage(null)}
+          />
+        </Suspense>
       ) : error && !agentsData ? (
         <ErrorState message={error} onRetry={() => void load()} />
       ) : !features ? (

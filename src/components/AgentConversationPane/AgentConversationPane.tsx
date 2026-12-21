@@ -16,7 +16,6 @@ import type {
   ConversationQuestion,
   ConversationItem,
 } from '../../hooks/useConversation'
-import { SourceControlPanel } from '../SourceControl/SourceControlPanel'
 import { requestWorkspaceDiff } from '../../lib/workspaceDiffRequest/workspaceDiffRequest'
 import type { ComposerCommand } from '../ComposerInput/ComposerInput'
 import { generalCommands } from './utils/generalCommands/generalCommands'
@@ -51,6 +50,7 @@ import { apiGet, apiPost, apiUrl } from '../../utils/api'
 import { nextEffortFor } from './utils/conversationEffort/conversationEffort'
 import { loadConversationAttachments } from './utils/loadConversationAttachments/loadConversationAttachments'
 import { useConversationSourceControl } from './utils/useConversationSourceControl/useConversationSourceControl'
+import { useConversationInspection } from './utils/useConversationInspection/useConversationInspection'
 import {
   agentDraftKey,
   readAgentDraft,
@@ -115,11 +115,11 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     props.scope === 'global'
       ? `${path}${path.includes('?') ? '&' : '?'}scope=global`
       : path
-  const inspection = useSWR<ConversationInspection>(
-    scoped(`/api/agent-conversations/${encodeURIComponent(props.conversationId)}`),
-    (path: string) => apiGet<ConversationInspection>({ path }),
-    { refreshInterval: 1500, revalidateOnFocus: true, shouldRetryOnError: false },
-  )
+  const [pendingSince, setPendingSince] = useState<string | null>(null)
+  const inspection = useConversationInspection<ConversationInspection>({
+    path: scoped(`/api/agent-conversations/${encodeURIComponent(props.conversationId)}`),
+    pending: pendingSince !== null,
+  })
   const requests = useAgentRequestAnswers({
     conversationId: props.conversationId,
     questionId: inspection.data?.question?.id,
@@ -157,7 +157,6 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   const [effort, setEffort] = useState('')
   const [sending, setSending] = useState(false)
   const sendingRef = useRef(false)
-  const [pendingSince, setPendingSince] = useState<string | null>(null)
   const pendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [stopping, setStopping] = useState(false)
   const typedAnswerRef = useRef<((text: string) => boolean) | null>(null)
@@ -657,7 +656,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         />
       </div>
 
-      <SourceControlPanel {...sourceControl.panel.props} />
+      {sourceControl.panelElement}
       {isProjectSetup && !inspection.data?.question ? (
         <SetupConversationProgress
           conversationId={props.conversationId}

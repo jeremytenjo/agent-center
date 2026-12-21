@@ -2,10 +2,14 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ChevronLeftIcon, SaveIcon } from 'lucide-react'
 
 import type { ProjectPanelId } from '../../hooks/useHashRoute'
-import { PreviewWorkspace } from '../PreviewWorkspace/PreviewWorkspace'
 import { Button } from '../ui/button'
 import { Skeleton } from '../ui/skeleton'
 
+const PreviewWorkspace = lazy(() =>
+  import('../PreviewWorkspace/PreviewWorkspace').then((module) => ({
+    default: module.PreviewWorkspace,
+  })),
+)
 const SourceControlPanel = lazy(() =>
   import('../SourceControl/SourceControlPanel').then((module) => ({
     default: module.SourceControlPanel,
