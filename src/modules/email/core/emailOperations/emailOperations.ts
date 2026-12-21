@@ -235,7 +235,8 @@ export function buildEmailQuery(props: { folder: EmailFolder; query?: string }):
   query: string
 } {
   const folderFilter: Record<EmailFolder, string> = {
-    inbox: 'in:inbox',
+    // Sent mail sits in the inbox too, so a thread you started shows there.
+    inbox: '(in:inbox OR in:sent)',
     unread: 'in:inbox is:unread',
     starred: 'is:starred',
     sent: 'in:sent',
@@ -382,7 +383,14 @@ export async function listEmailThreads(props: {
     account,
     oauth: { method: 'GET', path: `/threads?${urlParams}` },
     gws: ['gmail', 'users', 'threads', 'list', '--params', JSON.stringify(listParams)],
-    gog: ['gmail', 'search', query || 'in:inbox', '--max', String(limit), '--json'],
+    gog: [
+      'gmail',
+      'search',
+      query || '(in:inbox OR in:sent)',
+      '--max',
+      String(limit),
+      '--json',
+    ],
   })
   const ids = (listed.threads ?? []).slice(0, limit)
   const summaries = await summarizeListedThreads({

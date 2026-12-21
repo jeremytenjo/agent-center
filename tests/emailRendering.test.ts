@@ -148,6 +148,17 @@ test('buildEmailSrcDoc enforces CSP and adapts surface for rich vs simple HTML',
 
   assert.equal(isRichEmailHtml({ html: richHtml }).rich, true)
   assert.equal(isRichEmailHtml({ html: simpleHtml }).rich, false)
+  // A webmail reply that paints its own black text needs the light canvas.
+  assert.equal(
+    isRichEmailHtml({
+      html: '<div style="font-family: arial; color: #000000"><p>I got the letter.</p><hr></div>',
+    }).rich,
+    true,
+  )
+  assert.equal(
+    isRichEmailHtml({ html: '<font color="#000000">I got the letter.</font>' }).rich,
+    true,
+  )
 
   const { srcDoc: richDoc } = buildEmailSrcDoc({
     sanitizedHtml: richHtml,

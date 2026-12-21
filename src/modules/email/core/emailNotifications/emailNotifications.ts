@@ -207,8 +207,7 @@ export async function syncEmailNotifications(props: { root: string }): Promise<{
         const { threads } = await listEmailThreads({
           root: props.root,
           accountId: account.id,
-          folder: 'inbox',
-          query: 'is:unread',
+          folder: 'unread',
           maxResults: THREADS_PER_ACCOUNT,
         })
         syncedByAccount.set(account.id, threads)

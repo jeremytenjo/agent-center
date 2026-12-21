@@ -1,11 +1,14 @@
-const RICH_HTML_PATTERN = /<(table|style|img)\b|bgcolor\s*=|background(?:-color)?\s*:/i
+// Explicit text colors count too: an email that paints its own (usually black)
+// text would be unreadable on the dark transparent surface.
+const RICH_HTML_PATTERN =
+  /<(table|style|img)\b|bgcolor\s*=|background(?:-color)?\s*:|(?:^|[\s;"'{])color\s*:|<font\b[^>]*\bcolor\s*=/i
 
 const EMAIL_CSP =
   "default-src 'none'; img-src https: http: data:; style-src 'unsafe-inline'; font-src https: data:;"
 
 /**
  * Detects whether an email HTML payload uses rich layout/branding markup
- * (tables, images, or explicit backgrounds) that should render on a light canvas.
+ * (tables, images, explicit backgrounds or text colors) that should render on a light canvas.
  */
 export function isRichEmailHtml(props: { html: string }): { rich: boolean } {
   return { rich: RICH_HTML_PATTERN.test(props.html) }
