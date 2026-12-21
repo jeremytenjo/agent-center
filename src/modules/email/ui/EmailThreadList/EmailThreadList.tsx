@@ -1,10 +1,12 @@
 import { useRef } from 'react'
 import { Loader2Icon, PenSquareIcon, SearchIcon, XIcon } from 'lucide-react'
 
+import { PullToRefresh } from '../../../../components/PullToRefresh/PullToRefresh'
 import { Button } from '../../../../components/ui/button'
 import { Input } from '../../../../components/ui/input'
 import { handleSearchNavigation } from '../../../../utils/searchNavigation/searchNavigation'
 import type { EmailFolder, EmailThreadSummary } from '../../../../schemas/email.schema'
+import { useEmailShell } from '../emailData/emailData'
 import { EmailFolderPicker, EmailInboxList } from '../EmailInboxList/EmailInboxList'
 import {
   EmailSearchFilters,
@@ -33,6 +35,7 @@ export function EmailThreadList(props: {
   actions: EmailRowActions
 }) {
   const { search } = props
+  const { touch } = useEmailShell()
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const close = (): void => {
@@ -120,7 +123,13 @@ export function EmailThreadList(props: {
         )}
       </div>
 
-      <div ref={scrollRef} className='min-h-0 flex-1 overflow-y-auto py-1.5'>
+      <PullToRefresh
+        scrollRef={scrollRef}
+        enabled={touch && !props.searchOpen}
+        onRefresh={props.inbox.refresh}
+        label='Refreshing emails'
+        className='min-h-0 flex-1 overflow-y-auto py-1.5'
+      >
         {props.searchOpen ? (
           <div className='px-3 py-1.5'>
             <EmailSearchResults
@@ -147,7 +156,7 @@ export function EmailThreadList(props: {
             scrollRef={scrollRef}
           />
         )}
-      </div>
+      </PullToRefresh>
     </div>
   )
 }
