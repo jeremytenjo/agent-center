@@ -50,7 +50,7 @@ export function PostsTable(props: {
                         data-search-result
                         size='sm'
                         variant='link'
-                        className='h-auto p-0 text-left whitespace-normal text-foreground'
+                        className='h-auto min-w-0 shrink p-0 text-left whitespace-normal text-foreground'
                       >
                         {row.title}
                       </Button>
