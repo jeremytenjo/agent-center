@@ -11,12 +11,26 @@ import {
 } from '../src/server/agents/claudeProcessPool/createClaudeProcessPool'
 
 // Replies to each stream-json user message with its pid and the message, and
-// exits when a message says "crash".
+// exits when a message says "crash". "notify-first" first runs a turn nobody
+// sent, as Claude Code does after a resume with a background task to report.
 const fakeClaude = `#!/usr/bin/env node
 const session = process.argv.includes('--resume') ? process.argv[process.argv.indexOf('--resume') + 1] : 'fresh-session'
+const out = (line) => console.log(JSON.stringify({ session_id: session, ...line }))
 require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
-  const text = JSON.parse(line).message.content
+  const { uuid, message } = JSON.parse(line)
+  const text = message.content
   if (text === 'crash') process.exit(7)
+  if (text === 'notify-first') {
+    out({ type: 'system', subtype: 'task_notification', status: 'stopped' })
+    out({ type: 'command_lifecycle', command_uuid: uuid, state: 'queued' })
+    out({ type: 'assistant', message: { content: [{ type: 'text', text: 'about the task' }] } })
+    out({ type: 'result', subtype: 'success', result: '' })
+    out({ type: 'command_lifecycle', command_uuid: uuid, state: 'started' })
+    out({ type: 'result', subtype: 'other', result: 'for another message', user_message_uuids: ['someone-else'] })
+    out({ type: 'result', subtype: 'success', result: process.pid + ':' + text, user_message_uuids: [uuid] })
+    out({ type: 'command_lifecycle', command_uuid: uuid, state: 'completed' })
+    return
+  }
   console.log(JSON.stringify({ type: 'result', session_id: session, result: process.pid + ':' + text }))
 })
 `
@@ -89,6 +103,52 @@ test('reuses a warm process for the next turn of the same session', async () => 
     assert.equal(second.reused, true)
     assert.equal(pidOf(second.result), pidOf(first.result))
     assert.match(second.result ?? '', /:two$/)
+  } finally {
+    pool.close()
+    await fixture.cleanup()
+  }
+})
+
+test('ends a turn on its own result, not on a turn Claude queued ahead of it', async () => {
+  const fixture = await createFixture()
+  const { pool } = createClaudeProcessPool()
+  try {
+    const lines: Record<string, any>[] = []
+    let settle: (result: string) => void = () => undefined
+    const done = new Promise<string>((resolve) => {
+      settle = resolve
+    })
+    const turn = await pool.turn({
+      key: 'agent-1',
+      signature: 'v1',
+      launch: async () => ({
+        command: fixture.command,
+        args: [],
+        cwd: tmpdir(),
+        env: process.env,
+      }),
+      message: 'notify-first',
+      handlers: {
+        line: (line) => {
+          lines.push(line)
+          if (line.type === 'result') settle(String(line.result))
+        },
+        stderr: () => undefined,
+        exit: () => settle('exited'),
+        error: () => settle('errored'),
+      },
+    })
+    assert.match(await done, /:notify-first$/)
+    turn.end()
+    // The queued turn's reply never reaches this turn; the session line does.
+    assert.equal(
+      lines.some((line) => line.type === 'assistant'),
+      false,
+    )
+    assert.equal(
+      lines.some((line) => line.subtype === 'task_notification'),
+      true,
+    )
   } finally {
     pool.close()
     await fixture.cleanup()

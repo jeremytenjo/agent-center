@@ -1,4 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -27,6 +28,8 @@ type Entry = {
   /** The session the process works in: the one it resumed, then the one it reports. */
   session?: string
   handlers?: ClaudeTurnHandlers
+  /** The uuid of the message the current turn sent, and whether Claude has started it. */
+  turnMessage?: { id: string; queued: boolean; started: boolean }
   idleTimer?: ReturnType<typeof setTimeout>
 }
 
@@ -68,6 +71,35 @@ export function createClaudeProcessPool(props: { idleMs?: number } = {}): {
   const idleMs = props.idleMs ?? DEFAULT_IDLE_MS
   const entries = new Map<string, Entry>()
 
+  /**
+   * Claude can run turns nobody sent: after a resume it reports background
+   * tasks from the previous process (`task_notification`) and finishes that
+   * turn with an empty `result` before it starts the queued message. The CLI
+   * tags our message's lifecycle and result with the uuid we sent, so lines
+   * from a turn queued ahead of ours, and results for other messages, are
+   * dropped. A CLI without these fields passes every line through.
+   */
+  const belongsToTurn = (args: {
+    line: Record<string, any>
+    turn: Entry['turnMessage']
+  }): boolean => {
+    const turn = args.turn
+    if (!turn) return true
+    if (args.line.type === 'command_lifecycle') {
+      if (args.line.command_uuid === turn.id) {
+        if (args.line.state === 'queued') turn.queued = true
+        if (args.line.state === 'started') turn.started = true
+      }
+      return true
+    }
+    // Session and status lines describe the process, not one turn.
+    if (args.line.type === 'system') return true
+    if (turn.queued && !turn.started) return false
+    if (args.line.type === 'result' && Array.isArray(args.line.user_message_uuids))
+      return args.line.user_message_uuids.includes(turn.id)
+    return true
+  }
+
   const retire = (args: { key: string; entry: Entry }): void => {
     if (entries.get(args.key) === args.entry) entries.delete(args.key)
     clearTimeout(args.entry.idleTimer)
@@ -108,7 +140,8 @@ export function createClaudeProcessPool(props: { idleMs?: number } = {}): {
       }
       if (typeof parsed.session_id === 'string' && parsed.session_id)
         entry.session = parsed.session_id
-      entry.handlers?.line(parsed)
+      if (belongsToTurn({ line: parsed, turn: entry.turnMessage }))
+        entry.handlers?.line(parsed)
     })
     child.stderr.on('data', (chunk: Buffer) => entry.handlers?.stderr(String(chunk)))
     child.on('error', (error) => entry.handlers?.error(error))
@@ -153,8 +186,10 @@ export function createClaudeProcessPool(props: { idleMs?: number } = {}): {
           entry.handlers = undefined
           throw error
         }
+        const messageId = randomUUID()
+        entry.turnMessage = { id: messageId, queued: false, started: false }
         entry.child.stdin.write(
-          `${JSON.stringify({ type: 'user', message: { role: 'user', content: args.message } })}\n`,
+          `${JSON.stringify({ type: 'user', uuid: messageId, message: { role: 'user', content: args.message } })}\n`,
         )
         return {
           child: entry.child,
@@ -163,6 +198,7 @@ export function createClaudeProcessPool(props: { idleMs?: number } = {}): {
           end: () => {
             if (entry.handlers !== args.handlers) return
             entry.handlers = undefined
+            entry.turnMessage = undefined
             if (entries.get(args.key) !== entry) return
             clearTimeout(entry.idleTimer)
             entry.idleTimer = setTimeout(() => retire({ key: args.key, entry }), idleMs)
