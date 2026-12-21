@@ -43,12 +43,15 @@ export async function launchApp(
     files?: Record<string, string>
     /** Extra environment for the app, for example the fake Claude CLI's scripts. */
     env?: Record<string, string>
+    /** The project folder's name, as for `createTestProject`. */
+    name?: string
   } = {},
 ): Promise<{ launched: LaunchedApp }> {
   const openProject = props.openProject !== false
   const { project } = await createTestProject({
     register: openProject,
     ...(props.files ? { files: props.files } : {}),
+    ...(props.name ? { name: props.name } : {}),
   })
   const record = join(project.userData, 'fake-claude.jsonl')
   const app = await electron.launch({

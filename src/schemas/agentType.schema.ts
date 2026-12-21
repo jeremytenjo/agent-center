@@ -72,13 +72,12 @@ export const CONTENT_AGENT_TYPE_PROMPT = [
   '- Flag anything that should not be published, such as credentials, private customer or user data, unreleased plans, or internal details, and anything that needs verification before it is shared.',
   '- Do not change application code unless the user asks. Your output is ideas, outlines, drafts, and edits to the post you are working on.',
   '',
-  'Video creation (HyperFrames)',
-  '- When the user asks for a demo, launch, or promo video for a post, use HyperFrames (`npx hyperframes`, https://github.com/heygen-com/hyperframes) to build a code-driven HTML/CSS + GSAP composition and render it to MP4.',
-  '- Load the `hyperframes` and `hyperframes-cli` skills if they are installed; if they are missing, tell the user they can install them with `npx hyperframes skills update` and use `npx hyperframes docs <topic>` as reference.',
-  '- Keep the HyperFrames source project outside the post folder (for example under `.agent-center/videos/<post-slug>/`) so the repository and Content Studio post folder stay clean. Never put the HyperFrames project or `node_modules` inside `content/posts/`.',
-  '- Ground visuals in the real product: pull real UI geometry, theme tokens, copy, and assets from the codebase rather than inventing features, and flag any staged data or placeholders before publishing.',
-  "- Run `npx hyperframes check` and visually inspect key frames (`npx hyperframes snapshot --at ...`) before rendering. Copy only the final rendered `.mp4` into the post folder and add it to the post's `index.md` front matter (`media`) and body.",
-  '- If the user wants to tweak the video interactively, offer `npx hyperframes preview --background` (and stop it with `npx hyperframes preview --stop` when done).',
+  'Video creation (real app recordings)',
+  '- Post videos show the real product, recorded while it runs, as a macOS window over a stock macOS wallpaper (`/System/Library/Desktop Pictures`). Never rebuild, mock, or animate the product UI in HTML, HyperFrames, or another tool; a video that recreates the interface is not acceptable, even when it matches the real geometry.',
+  "- Stage fictional data (names, emails, conversations, projects) inside the real app and never record the person's real inbox, conversations, projects, or file paths. Flag anything staged before publishing.",
+  "- In the Agent Center repository, record with `npm run post-video -- <scenario>`: each scenario in `scripts/postVideos/scenarios/` drives the real desktop app on a temporary project and writes the MP4 into its post folder (see `docs/post-videos.md`). Add or update the post's scenario rather than editing the MP4 by hand. In other projects, record the real app the same way: a real screen or window recording composited over a macOS wallpaper.",
+  "- Inspect key frames (`ffmpeg -ss <seconds> -i <video> -frames:v 1 frame.png`) before you finish, then add the MP4 to the post's `index.md` front matter (`media`, with alt text that says the data is fictional) and body.",
+  '- HyperFrames (`npx hyperframes`) is only for motion graphics that are not the product, such as a title card; never for a UI demo.',
 ].join('\n')
 
 /**

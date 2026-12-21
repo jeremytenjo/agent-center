@@ -30,9 +30,14 @@ export async function createTestProject(
     register?: boolean
     /** Extra files, by path from the project root, committed with the rest. Replaces a default file of the same path. */
     files?: Record<string, string>
+    /** The project folder's name, which the app shows; a random temporary name otherwise. */
+    name?: string
   } = {},
 ): Promise<{ project: TestProject }> {
-  const repository = await createTempRepository({ id: 'checkout' })
+  const repository = await createTempRepository({
+    id: 'checkout',
+    ...(props.name ? { name: props.name } : {}),
+  })
   await writeFile(
     join(repository.root, 'agent-center.config.ts'),
     "export default { features: { path: 'features' } }\n",

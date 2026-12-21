@@ -148,6 +148,8 @@ export async function createTempRepository(
     feature?: FeatureDefinitionInput
     approved?: boolean
     id?: string
+    /** The repository folder's name, which the app shows as the project name. */
+    name?: string
   } = {},
 ): Promise<{
   root: string
@@ -157,7 +159,9 @@ export async function createTempRepository(
   planVersion: string
   cleanup: () => Promise<void>
 }> {
-  const root = await mkdtemp(join(tmpdir(), 'agent-center-test-'))
+  const parent = await mkdtemp(join(tmpdir(), 'agent-center-test-'))
+  const root = props.name ? join(parent, props.name) : parent
+  if (props.name) await mkdir(root)
   const input = props.feature ?? baseFeatureInput()
   const featureId = props.id ?? input.id ?? 'sample-feature'
   const feature = featureDefinitionSchema.parse({ ...input, id: featureId })
@@ -234,7 +238,7 @@ export async function createTempRepository(
     stateFile,
     planVersion: version.planVersion,
     cleanup: async () => {
-      await rm(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+      await rm(parent, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
     },
   }
 }

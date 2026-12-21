@@ -760,6 +760,11 @@ test('global writing style applies across projects with optional per-project ove
   const { CONTENT_AGENT_TYPE_PROMPT } = await import('../src/schemas/agentType.schema')
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /status: published/)
   assert.doesNotMatch(CONTENT_AGENT_TYPE_PROMPT, /leave the editorial status/)
-  assert.match(CONTENT_AGENT_TYPE_PROMPT, /Video creation \(HyperFrames\)/)
-  assert.match(CONTENT_AGENT_TYPE_PROMPT, /npx hyperframes check/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /Video creation \(real app recordings\)/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /macOS wallpaper/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /npm run post-video/)
+  assert.match(
+    CONTENT_AGENT_TYPE_PROMPT,
+    /Never rebuild, mock, or animate the product UI/,
+  )
 })

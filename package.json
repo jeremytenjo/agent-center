@@ -21,6 +21,7 @@
     "test:watch": "node --import tsx --import ./tests/setupTestEnv.ts --test --watch tests/*.test.ts",
     "test:e2e": "playwright test --project app",
     "test:smoke": "playwright test --project smoke",
+    "post-video": "playwright test -c scripts/postVideos/playwright.config.ts",
     "test:browser": "vitest run",
     "ac": "tsx src/cli/ac.ts",
     "mcp": "tsx src/mcp/server.ts",
