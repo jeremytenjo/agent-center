@@ -64,7 +64,11 @@ test.describe('desktop settings cards', () => {
 
     await screen.getByRole('button', { name: 'Grant access' }).click()
     // Screen Recording was already denied, so the settings pane opens.
-    await expect(screen).toContainText('Turn on Agent Center in System Settings')
+    await expect(screen).toContainText('Drag Agent Center from the Finder window')
+    // macOS's "Quit & Reopen" starts bare Electron, so the card offers its own restart.
+    await expect(
+      computerUse.getByRole('button', { name: 'Restart Agent Center' }),
+    ).toBeVisible()
     expect(
       await launched.app.evaluate(
         () =>
@@ -89,8 +93,9 @@ test.describe('desktop settings cards', () => {
     expect(stub.opened.at(-1)).toBe(
       'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility',
     )
-    expect(stub.revealed).toHaveLength(1)
-    expect(stub.revealed[0]).toMatch(/\.app$/)
+    // Both requests show the app in Finder to drag into the list.
+    expect(stub.revealed).toHaveLength(2)
+    expect(stub.revealed[1]).toMatch(/\.app$/)
 
     // Grants made in System Settings show up without leaving the page.
     await launched.app.evaluate(() => {
@@ -104,6 +109,9 @@ test.describe('desktop settings cards', () => {
     })
     await expect(screen.getByText('Granted', { exact: true })).toBeVisible()
     await expect(accessibility.getByText('Granted', { exact: true })).toBeVisible()
+    await expect(
+      computerUse.getByRole('button', { name: 'Restart Agent Center' }),
+    ).toHaveCount(0)
   })
 
   test('Keep Mac awake turns on after pmset sees it, and Validate checks again', async () => {

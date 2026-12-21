@@ -85,17 +85,29 @@ export function ComputerUsePermissions(props: { enabled: boolean }) {
               </div>
               {!granted && permissions.requested.has(permission.id) ? (
                 <p className='text-sm text-pretty text-muted-foreground'>
-                  {permission.id === 'accessibility'
-                    ? 'macOS doesn’t add Agent Center to this list by itself. Drag Agent Center from the Finder window that opened into the list in System Settings (or click “+” and choose it), turn it on, then quit and reopen Agent Center.'
-                    : 'Turn on Agent Center in System Settings, then quit and reopen Agent Center. macOS applies Screen Recording access to apps started after it is granted.'}{' '}
-                  If Agent Center is already on there, remove it with “−” and add it
-                  again.
+                  macOS doesn’t add Agent Center to this list by itself. Drag Agent Center
+                  from the Finder window that opened into the {permission.title} list in
+                  System Settings (or click “+” and choose it) and turn it on. If it is
+                  already on there, remove it with “−” and add it again.
                 </p>
               ) : null}
             </li>
           )
         })}
       </ul>
+      {missing.length > 0 && permissions.requested.size > 0 ? (
+        <div className='flex items-center justify-between gap-3 rounded-md border px-3 py-2.5'>
+          <p className='text-sm text-pretty text-muted-foreground'>
+            macOS applies new access after Agent Center restarts. If macOS offers “Quit &
+            Reopen”, choose “Later” and restart here.
+          </p>
+          {permissions.restart ? (
+            <Button size='sm' variant='outline' onClick={permissions.restart}>
+              Restart Agent Center
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       {props.enabled && missing.length > 0 ? (
         <p role='status' className='text-sm text-pretty text-warning'>
           Computer use is on, but agents can’t use it until{' '}

@@ -57,5 +57,11 @@ export function useSystemPermissions() {
     }
   }
 
-  return { available, status, requesting, requested, error, request }
+  /**
+   * Restarts Agent Center through its launcher, so macOS applies new grants.
+   * macOS's own "Quit & Reopen" starts the bare Electron binary instead.
+   */
+  const restart = desktop?.reloadHost ? () => desktop.reloadHost?.() : null
+
+  return { available, status, requesting, requested, error, request, restart }
 }

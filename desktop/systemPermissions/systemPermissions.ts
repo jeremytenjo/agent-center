@@ -28,33 +28,28 @@ export function readSystemPermissions(): SystemPermissionStatus {
 }
 
 /**
- * Asks macOS for a permission. The first request shows the system prompt and
- * adds Agent Center to the list in System Settings; when the prompt was
- * already answered, the matching settings pane opens instead. Agents and
- * project servers Agent Center starts use its grants.
+ * Asks macOS for a permission, opens its pane in System Settings and shows
+ * the app in Finder. Newer macOS versions refuse to prompt for Screen
+ * Recording and Accessibility, so Agent Center does not appear in either list
+ * by itself: the person drags it in from Finder. Agents and project servers
+ * Agent Center starts use its grants.
  */
 export async function requestSystemPermission(props: {
   permission: SystemPermission
 }): Promise<SystemPermissionStatus> {
   if (process.platform !== 'darwin') return readSystemPermissions()
   if (props.permission === 'screen') {
-    const before = systemPreferences.getMediaAccessStatus('screen')
-    if (before !== 'granted') {
-      // Capturing is what registers the app and shows the prompt; Electron has
-      // no request API for screen access.
-      await desktopCapturer
-        .getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } })
-        .catch(() => undefined)
-      if (before !== 'not-determined') await shell.openExternal(settingsPane.screen)
-    }
-  } else if (!systemPreferences.isTrustedAccessibilityClient(true)) {
-    await shell.openExternal(settingsPane.accessibility)
-    // Newer macOS versions do not let an app ask for Accessibility, so Agent
-    // Center never appears in the list by itself. Show the app in Finder so
-    // the person can drag it into the list.
-    const bundle = appBundlePath()
-    if (bundle) shell.showItemInFolder(bundle)
-  }
+    if (systemPreferences.getMediaAccessStatus('screen') === 'granted')
+      return readSystemPermissions()
+    // Capturing is what asks for access; Electron has no request API for it.
+    await desktopCapturer
+      .getSources({ types: ['screen'], thumbnailSize: { width: 1, height: 1 } })
+      .catch(() => undefined)
+  } else if (systemPreferences.isTrustedAccessibilityClient(true))
+    return readSystemPermissions()
+  await shell.openExternal(settingsPane[props.permission])
+  const bundle = appBundlePath()
+  if (bundle) shell.showItemInFolder(bundle)
   return readSystemPermissions()
 }
 
