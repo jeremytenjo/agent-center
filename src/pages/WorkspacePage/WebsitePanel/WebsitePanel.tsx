@@ -43,7 +43,8 @@ import { WebsiteToolbar } from '../WebsiteToolbar'
 import { resolvePreviewScript, type PreviewStatus } from '../utils/previewScript'
 import { probePreviewUrl } from '../utils/probePreviewUrl/probePreviewUrl'
 import { NewTabFavorites } from './NewTabFavorites/NewTabFavorites'
-import { RestartPreviewButton } from './RestartPreviewButton/RestartPreviewButton'
+import { PreviewCommandButton } from './PreviewCommandButton/PreviewCommandButton'
+import { savePreviewScript } from '../../../lib/savePreviewScript/savePreviewScript'
 import {
   MainPreviewFavoriteContext,
   WorkspaceIdentityContext,
@@ -136,6 +137,7 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     )
   const devStarting = props.params.starting === true
   const [manualPreviewStarting, setManualPreviewStarting] = useState(false)
+  const manualPreviewPending = useRef(false)
   const [previewStartError, setPreviewStartError] = useState<string | null>(null)
   const previewBooting = (devStarting || manualPreviewStarting) && !previewStartError
   const previewOutput = useSyncExternalStore(
@@ -310,13 +312,14 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   ])
   useEffect(() => {
     if (status !== 'running') return
+    manualPreviewPending.current = false
     setManualPreviewStarting(false)
     setPreviewStartError(null)
   }, [status])
   useEffect(() => {
     // Restored terminals can report errors even when no dev command was requested.
-    if (!manualPreviewStarting) return
     const onResult = (event: Event) => {
+      if (!manualPreviewPending.current) return
       const detail = (
         event as CustomEvent<{
           workspaceId?: string
@@ -325,6 +328,7 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
         }>
       ).detail
       if (detail?.workspaceId !== workspaceKey || detail.success === true) return
+      manualPreviewPending.current = false
       setManualPreviewStarting(false)
       setPreviewStartError(
         typeof detail.message === 'string' && detail.message
@@ -334,10 +338,11 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     }
     window.addEventListener('workspace-preview-dev-result', onResult)
     return () => window.removeEventListener('workspace-preview-dev-result', onResult)
-  }, [workspaceKey, manualPreviewStarting])
+  }, [workspaceKey])
   useEffect(() => {
     if (!manualPreviewStarting || status === 'running') return
     const timer = window.setTimeout(() => {
+      manualPreviewPending.current = false
       setManualPreviewStarting(false)
       setPreviewStartError(
         'Timed out waiting for the development server. Open the terminal tab to inspect the output.',
@@ -412,6 +417,7 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
       runPreviewCommand({ script: previewScript, command: previewCommand })
       return
     }
+    manualPreviewPending.current = false
     setManualPreviewStarting(false)
     setPreviewStartError(null)
     setAttempt((value) => value + 1)
@@ -423,6 +429,7 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     replaceScript?: string
   }): void => {
     setPreviewStartError(null)
+    manualPreviewPending.current = true
     setManualPreviewStarting(true)
     requestPreviewTerminalRun({
       workspaceId: MAIN_WORKSPACE_ID,
@@ -431,21 +438,32 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     })
     setAttempt((value) => value + 1)
   }
+  const runSelectedScript = (script: string): void => {
+    const { command } = resolvePreviewScript({
+      configured: script,
+      customCommand: null,
+      args: null,
+      port: '',
+      scripts: [script],
+    })
+    if (!command) return
+    setPreviewScript(script)
+    setPreviewCommand(command)
+    setPreviewSetupError(null)
+    setPreviewScriptFix(null)
+    runPreviewCommand({ script, command, replaceScript: previewScript })
+  }
   const isMainPreview = workspaceId === MAIN_WORKSPACE_ID && props.params.project === true
-  const restartButton = (
-    <RestartPreviewButton
+  const commandButton = (mode: 'run' | 'restart') => (
+    <PreviewCommandButton
       scripts={isMainPreview ? projectScripts : []}
       current={previewScript}
-      onRestart={restartPreview}
-      onRunScript={(script) => {
-        const { command } = resolvePreviewScript({
-          configured: script,
-          customCommand: null,
-          args: null,
-          port: '',
-          scripts: [script],
-        })
-        if (command) runPreviewCommand({ script, command, replaceScript: previewScript })
+      command={previewCommand}
+      mode={mode}
+      onRun={restartPreview}
+      onRunScript={async (script) => {
+        if (script !== previewScript) await savePreviewScript({ script })
+        runSelectedScript(script)
       }}
     />
   )
@@ -465,7 +483,7 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
             },
           ]}
           output={bootLines}
-          actions={restartButton}
+          actions={commandButton('restart')}
         />
       </div>
     )
@@ -480,7 +498,7 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
       return (
         <ProjectPreviewEmpty
           scripts={previewScriptFix?.scripts}
-          onSaved={restartPreview}
+          onSaved={runSelectedScript}
         />
       )
     return (
@@ -492,7 +510,7 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
               label='Preview check progress'
               steps={checkSteps()}
               output={bootLines}
-              actions={restartButton}
+              actions={commandButton('restart')}
             />
           </>
         ) : (
@@ -551,7 +569,9 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
                     ? 'Choose the package.json script that starts the dev server.'
                     : previewSetupError
                       ? 'Update the preview script in Project settings, then retry.'
-                      : 'Run the project’s development server to open the preview.'
+                      : previewCommand
+                        ? `Run ${previewCommand} to open the preview.`
+                        : 'Run the project’s development server to open the preview.'
               }
               actions={
                 <>
@@ -559,12 +579,7 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
                     <PreviewScriptPicker
                       scripts={previewScriptFix.scripts}
                       current={previewScriptFix.current}
-                      onSaved={() => {
-                        // Reload the config; the person then runs the dev command.
-                        setManualPreviewStarting(false)
-                        setPreviewStartError(null)
-                        setAttempt((value) => value + 1)
-                      }}
+                      onSaved={runSelectedScript}
                     />
                   ) : null}
                   {!isWorktree && previewSetupError ? (
@@ -590,10 +605,7 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
                     </Button>
                   ) : null}
                   {!isWorktree && !previewSetupError && previewCommand ? (
-                    <Button size='sm' onClick={restartPreview}>
-                      <PlayIcon />
-                      Run dev command
-                    </Button>
+                    commandButton('run')
                   ) : previewSetupError && previewScriptFix ? null : (
                     <Button variant='outline' size='sm' onClick={restartPreview}>
                       Retry

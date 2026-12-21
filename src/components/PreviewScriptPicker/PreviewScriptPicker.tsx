@@ -10,8 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../ui/select'
-import { apiPost } from '../../utils/api'
-import { dispatchWorkspaceProjectFileChanged } from '../../lib/workspaceProjectFile/workspaceProjectFile'
+import { savePreviewScript } from '../../lib/savePreviewScript/savePreviewScript'
 import { suggestPreviewScript } from './utils/suggestPreviewScript/suggestPreviewScript'
 
 export type PreviewScriptOption = { name: string; command: string }
@@ -25,7 +24,7 @@ export function PreviewScriptPicker(props: {
   scripts: PreviewScriptOption[]
   /** The configured script, when it is set but no longer in package.json. */
   current: string | null
-  onSaved: () => void
+  onSaved: (script: string) => void
 }) {
   const [script, setScript] = useState(
     () =>
@@ -42,12 +41,8 @@ export function PreviewScriptPicker(props: {
     setSaving(true)
     setError(null)
     try {
-      const saved = await apiPost<{ ok: true; file: string }>({
-        path: '/api/project/config',
-        body: { preview: { npmScript: script } },
-      })
-      dispatchWorkspaceProjectFileChanged(saved.file)
-      props.onSaved()
+      await savePreviewScript({ script })
+      props.onSaved(script)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure))
     } finally {

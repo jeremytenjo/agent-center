@@ -9,7 +9,7 @@ import {
 
 export function ProjectPreviewEmpty(props: {
   scripts?: PreviewScriptOption[]
-  onSaved: () => void
+  onSaved: (script: string) => void
 }) {
   return (
     <EmptyState
