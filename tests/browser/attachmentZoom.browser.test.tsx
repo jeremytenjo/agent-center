@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
+import { page } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 
+import { ChatImage } from '../../src/components/ChatAttachment/ChatAttachment'
 import { AttachmentPreview } from '../../src/components/AttachmentPreview/AttachmentPreview'
 import { QueuedAttachments } from '../../src/components/QueuedAttachments/QueuedAttachments'
 
@@ -37,6 +39,24 @@ test('a sent attachment opens in a dialog that zooms', async () => {
   await screen.getByRole('button', { name: 'Zoom in' }).click()
   await expect.element(reset).toBeEnabled()
   await expect.element(screen.getByText('100%')).not.toBeInTheDocument()
+})
+
+test('a chat image preview closes from a button on a phone-sized screen', async () => {
+  await page.viewport(390, 844)
+  const file = await whitePng('chat.png')
+  const src = URL.createObjectURL(file)
+  try {
+    const screen = await render(<ChatImage src={src} alt='chat.png' />)
+    await screen.getByRole('button', { name: 'Open image preview' }).click()
+    const close = screen.getByRole('button', { name: 'Close preview' })
+    await expect.element(close).toBeVisible()
+    expect(close.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(16)
+    await close.click()
+    await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument()
+  } finally {
+    URL.revokeObjectURL(src)
+    await page.viewport(1280, 800)
+  }
 })
 
 test('a stroke drawn while zoomed in lands where it was drawn on the saved image', async () => {

@@ -729,7 +729,7 @@ export function SourceControlPanel(props: {
             style={
               { '--source-control-width': `${drawerWidth.width}px` } as CSSProperties
             }
-            className='top-0 left-auto right-0 h-dvh w-full max-w-full translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 rounded-none rounded-l-xl p-0 sm:w-(--source-control-width) sm:max-w-none'
+            className='top-0 left-auto right-0 h-dvh w-full max-w-full translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 rounded-none rounded-l-xl p-0 pt-[env(safe-area-inset-top,0px)] sm:w-(--source-control-width) sm:max-w-none'
           >
             <div
               role='separator'

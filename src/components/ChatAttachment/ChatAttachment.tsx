@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { PaperclipIcon } from 'lucide-react'
+import { PaperclipIcon, XIcon } from 'lucide-react'
 
-import { Dialog, DialogContent, DialogTitle } from '../ui/dialog'
+import { Button } from '../ui/button'
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '../ui/dialog'
 import { ZoomableImage } from '../ZoomableImage/ZoomableImage'
 import { NativeAttachmentShareButton } from '../NativeShareButton/NativeAttachmentShareButton'
 
@@ -35,17 +36,33 @@ export function ChatImage(props: { src: string; alt?: string; thumbnail?: boolea
         />
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className='h-dvh w-screen max-w-none place-items-center gap-0 overflow-hidden rounded-none bg-background/40 p-4 sm:max-w-none supports-backdrop-filter:backdrop-blur-2xl'>
+        <DialogContent
+          showCloseButton={false}
+          className='h-dvh w-screen max-w-none place-items-center gap-0 overflow-hidden rounded-none bg-background/40 p-4 sm:max-w-none supports-backdrop-filter:backdrop-blur-2xl'
+        >
           <DialogTitle className='sr-only'>{props.alt ?? 'Image preview'}</DialogTitle>
-          {open ? (
-            <div className='absolute top-4 left-4 z-10'>
+          {/* Below the status bar and notch, where a phone can reach them. */}
+          <div className='absolute inset-x-4 top-[max(1rem,env(safe-area-inset-top))] z-10 flex items-center justify-between gap-2'>
+            {open ? (
               <NativeAttachmentShareButton
                 key={props.src}
                 url={props.src}
                 name={props.alt || 'image.png'}
               />
-            </div>
-          ) : null}
+            ) : (
+              <span />
+            )}
+            <DialogClose asChild>
+              <Button
+                variant='secondary'
+                size='icon-lg'
+                className='rounded-full shadow-sm'
+                aria-label='Close preview'
+              >
+                <XIcon />
+              </Button>
+            </DialogClose>
+          </div>
           <ZoomableImage src={props.src} alt={props.alt ?? 'Generated image'} />
         </DialogContent>
       </Dialog>
