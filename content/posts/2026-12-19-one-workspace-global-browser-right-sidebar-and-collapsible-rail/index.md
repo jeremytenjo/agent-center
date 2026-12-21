@@ -5,15 +5,16 @@ status: draft
 id: 1eb08c39-33f4-41f8-8078-b159e2a45009
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-20T23:21:17.121Z
-description: Added a global Browser page using the default profile, a resizable right sidebar for global apps inside projects, and drag-to-hide for the Agents rail.
+updatedAt: 2026-12-21T01:04:06.957Z
+description: Added a global Browser page using the default profile, a resizable
+  right sidebar for global apps inside projects, and drag-to-hide for the Agents
+  rail.
 tags:
   - agent-center
   - workspace
   - browser
   - ui
 ---
-
 I made a set of layout updates in Agent Center so you can stay in one window instead of bouncing between Chrome, Gmail, and project tabs all day.
 
 First, there's a global **Browser** page that runs on the shared Default browser profile. Click a link inside an email and it opens right inside Agent Center's global Browser instead of kicking you out to an external window.
