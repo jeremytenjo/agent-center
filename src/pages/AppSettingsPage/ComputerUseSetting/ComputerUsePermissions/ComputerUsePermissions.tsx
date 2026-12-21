@@ -85,10 +85,11 @@ export function ComputerUsePermissions(props: { enabled: boolean }) {
               </div>
               {!granted && permissions.requested.has(permission.id) ? (
                 <p className='text-sm text-pretty text-muted-foreground'>
-                  Turn on Agent Center in System Settings, then quit and reopen Agent
-                  Center. macOS applies {permission.title} access to apps started after it
-                  is granted. If Agent Center is already on there, remove it with “−” and
-                  grant access again.
+                  {permission.id === 'accessibility'
+                    ? 'macOS doesn’t add Agent Center to this list by itself. Drag Agent Center from the Finder window that opened into the list in System Settings (or click “+” and choose it), turn it on, then quit and reopen Agent Center.'
+                    : 'Turn on Agent Center in System Settings, then quit and reopen Agent Center. macOS applies Screen Recording access to apps started after it is granted.'}{' '}
+                  If Agent Center is already on there, remove it with “−” and add it
+                  again.
                 </p>
               ) : null}
             </li>

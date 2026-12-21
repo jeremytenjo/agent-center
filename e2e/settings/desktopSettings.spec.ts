@@ -36,18 +36,23 @@ test.describe('desktop settings cards', () => {
 
   test('Computer use lists the macOS access it needs, asks for it and explains the restart', async () => {
     await launched.app.evaluate(({ systemPreferences, desktopCapturer, shell }) => {
-      const state = { screen: 'denied', accessibility: false, opened: [] as string[] }
+      const state = {
+        screen: 'denied',
+        accessibility: false,
+        opened: [] as string[],
+        revealed: [] as string[],
+      }
       Object.assign(globalThis, { permissionStub: state })
       systemPreferences.getMediaAccessStatus = () =>
         state.screen as ReturnType<typeof systemPreferences.getMediaAccessStatus>
-      systemPreferences.isTrustedAccessibilityClient = (prompt: boolean) => {
-        // Asking with a prompt is what macOS answers by granting here.
-        if (prompt) state.accessibility = true
-        return state.accessibility
-      }
+      // Newer macOS versions never prompt for Accessibility; asking changes nothing.
+      systemPreferences.isTrustedAccessibilityClient = () => state.accessibility
       desktopCapturer.getSources = async () => []
       shell.openExternal = async (url: string) => {
         state.opened.push(url)
+      }
+      shell.showItemInFolder = (path: string) => {
+        state.revealed.push(path)
       }
     })
     await openTab('permissions')
@@ -70,16 +75,35 @@ test.describe('desktop settings cards', () => {
       'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture',
     ])
 
+    // Accessibility opens its pane and shows the app in Finder to drag into the list.
     await accessibility.getByRole('button', { name: 'Grant access' }).click()
-    await expect(accessibility.getByText('Granted', { exact: true })).toBeVisible()
+    await expect(accessibility).toContainText('Drag Agent Center from the Finder window')
+    const stub = await launched.app.evaluate(
+      () =>
+        (
+          globalThis as unknown as {
+            permissionStub: { opened: string[]; revealed: string[] }
+          }
+        ).permissionStub,
+    )
+    expect(stub.opened.at(-1)).toBe(
+      'x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility',
+    )
+    expect(stub.revealed).toHaveLength(1)
+    expect(stub.revealed[0]).toMatch(/\.app$/)
 
-    // A grant made in System Settings shows up without leaving the page.
+    // Grants made in System Settings show up without leaving the page.
     await launched.app.evaluate(() => {
-      ;(
-        globalThis as unknown as { permissionStub: { screen: string } }
-      ).permissionStub.screen = 'granted'
+      const state = (
+        globalThis as unknown as {
+          permissionStub: { screen: string; accessibility: boolean }
+        }
+      ).permissionStub
+      state.screen = 'granted'
+      state.accessibility = true
     })
     await expect(screen.getByText('Granted', { exact: true })).toBeVisible()
+    await expect(accessibility.getByText('Granted', { exact: true })).toBeVisible()
   })
 
   test('Keep Mac awake turns on after pmset sees it, and Validate checks again', async () => {

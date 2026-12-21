@@ -49,8 +49,19 @@ export async function requestSystemPermission(props: {
     }
   } else if (!systemPreferences.isTrustedAccessibilityClient(true)) {
     await shell.openExternal(settingsPane.accessibility)
+    // Newer macOS versions do not let an app ask for Accessibility, so Agent
+    // Center never appears in the list by itself. Show the app in Finder so
+    // the person can drag it into the list.
+    const bundle = appBundlePath()
+    if (bundle) shell.showItemInFolder(bundle)
   }
   return readSystemPermissions()
+}
+
+/** The running app bundle, such as `/…/Agent Center.app`, or null when not run from one. */
+export function appBundlePath(executable: string = process.execPath): string | null {
+  const end = executable.indexOf('.app/Contents/MacOS/')
+  return end < 0 ? null : executable.slice(0, end + 4)
 }
 
 const route = ipcRouteFor<unknown>()
