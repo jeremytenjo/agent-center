@@ -45,9 +45,9 @@ export function writeKeepAwakeSettings(props: { root: string; settings: unknown 
 }
 
 /**
- * Reads `pmset -g assertions` output for the sleep assertion Electron's
- * `prevent-app-suspension` creates (`NoIdleSleepAssertion`, or
- * `PreventUserIdleSystemSleep` on some macOS versions) owned by `pid`.
+ * Reads `pmset -g assertions` output for the assertion Electron's
+ * `prevent-display-sleep` creates (`NoDisplaySleepAssertion`, or
+ * `PreventUserIdleDisplaySleep` on some macOS versions) owned by `pid`.
  */
 export function findSleepAssertion(props: { output: string; pid: number }): {
   validation: KeepAwakeValidation
@@ -57,7 +57,7 @@ export function findSleepAssertion(props: { output: string; pid: number }): {
     .find(
       (row) =>
         row.trim().startsWith(`pid ${props.pid}(`) &&
-        /NoIdleSleepAssertion|PreventUserIdleSystemSleep/.test(row),
+        /NoDisplaySleepAssertion|PreventUserIdleDisplaySleep/.test(row),
     )
   return {
     validation: line
@@ -71,14 +71,14 @@ export function findSleepAssertion(props: { output: string; pid: number }): {
 
 /** The part of Electron's `powerSaveBlocker` this needs. */
 export type PowerSaveBlocker = {
-  start: (type: 'prevent-app-suspension' | 'prevent-display-sleep') => number
+  start: (type: 'prevent-display-sleep') => number
   stop: (id: number) => void
 }
 
 /**
- * While the setting is on, holds a `prevent-app-suspension` blocker so the Mac
- * does not fall asleep while Agent Center runs. The display can still turn
- * off. The blocker is released when the setting is turned off or Agent Center
+ * While the setting is on, holds a `prevent-display-sleep` blocker so neither
+ * the Mac nor its display falls asleep while Agent Center runs (a display
+ * assertion also holds off idle system sleep). The blocker is released when the setting is turned off or Agent Center
  * quits. The setting is re-read on an interval because Agent Center and Agent
  * Center Preview share it, and either one can change it.
  */
@@ -100,7 +100,7 @@ export function createKeepAwake(props: {
     try {
       const want = readKeepAwakeSettings({ root: props.settingsRoot() }).settings.enabled
       if (want && blocker === null)
-        blocker = props.powerSaveBlocker.start('prevent-app-suspension')
+        blocker = props.powerSaveBlocker.start('prevent-display-sleep')
       else if (!want && blocker !== null) {
         props.powerSaveBlocker.stop(blocker)
         blocker = null
@@ -135,7 +135,7 @@ export function createKeepAwake(props: {
   const validate = async (): Promise<KeepAwakeStatus> => {
     checking = true
     const temporary = blocker === null
-    if (temporary) blocker = props.powerSaveBlocker.start('prevent-app-suspension')
+    if (temporary) blocker = props.powerSaveBlocker.start('prevent-display-sleep')
     let validation: KeepAwakeValidation
     try {
       validation = (await check()).validation

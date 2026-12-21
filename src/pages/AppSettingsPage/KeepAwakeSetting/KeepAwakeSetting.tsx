@@ -118,9 +118,9 @@ export function KeepAwakeSetting() {
     >
       <div className='flex flex-col gap-1.5 text-sm text-muted-foreground'>
         <p className='text-pretty'>
-          Stops the Mac from falling asleep while Agent Center is running, so agents and
-          long tasks are not cut off. The display can still turn off. Turning it on first
-          checks with pmset that macOS sees it.
+          Stops the Mac and its display from falling asleep while Agent Center is running,
+          so agents and long tasks are not cut off. Turning it on first checks with pmset
+          that macOS sees it.
         </p>
         {busy === 'enabling' ? (
           <p className='text-pretty'>Checking with pmset before turning it on…</p>

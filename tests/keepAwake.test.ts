@@ -18,7 +18,7 @@ const fakeBlocker = () => {
     held,
     blocker: {
       start: (type: string) => {
-        assert.equal(type, 'prevent-app-suspension')
+        assert.equal(type, 'prevent-display-sleep')
         held.add(next)
         return next++
       },
@@ -64,17 +64,24 @@ test('the Mac is held awake while the setting is on, whatever agents do', async 
 })
 
 const PMSET = `Assertion status system-wide:
+   PreventUserIdleDisplaySleep    1
    PreventUserIdleSystemSleep     1
 Listed by owning process:
    pid 862(mds_stores): [0x000083e8000b9c9a] 00:00:00 BackgroundTask named: "com.apple.metadata.mds_stores.power"
-   pid 69182(Electron): [0x000083b200019c8a] 00:00:54 NoIdleSleepAssertion named: "Electron"
+   pid 69182(Electron): [0x000083b200019c8a] 00:00:54 NoDisplaySleepAssertion named: "Electron"
+   pid 70000(Electron): [0x000083b200019c8b] 00:00:54 NoIdleSleepAssertion named: "Electron"
    pid 559(powerd): [0x000078ef0001943d] 00:46:49 PreventUserIdleSystemSleep named: "Powerd - Prevent sleep while display is on"
 `
 
 test('pmset output passes only with a sleep assertion owned by this process', () => {
   const found = findSleepAssertion({ output: PMSET, pid: 69182 }).validation
   assert.equal(found.ok, true)
-  assert.match(found.message, /NoIdleSleepAssertion/)
+  assert.match(found.message, /NoDisplaySleepAssertion/)
+  assert.equal(
+    findSleepAssertion({ output: PMSET, pid: 70000 }).validation.ok,
+    false,
+    'an idle-sleep assertion lets the display turn off',
+  )
   assert.equal(findSleepAssertion({ output: PMSET, pid: 862 }).validation.ok, false)
   assert.equal(findSleepAssertion({ output: PMSET, pid: 6918 }).validation.ok, false)
   assert.match(
