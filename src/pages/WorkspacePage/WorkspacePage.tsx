@@ -42,6 +42,7 @@ import {
   startWorkspaceDevServer,
   useWorkspaces,
 } from '../../lib/workspaceServers'
+import { onWorkspaceDiffRequest } from '../../lib/workspaceDiffRequest/workspaceDiffRequest'
 import {
   setActiveWorkspaceId,
   useActiveWorkspaceId,
@@ -278,6 +279,20 @@ export function WorkspacePage(props: {
       unsubscribe?.()
     }
   }, [])
+  const [diffRequest, setDiffRequest] = useState<{ path: string; id: number } | null>(
+    null,
+  )
+  const diffRequestId = useRef(0)
+  useEffect(
+    () =>
+      onWorkspaceDiffRequest((path) => {
+        window.dispatchEvent(
+          new CustomEvent('workspace-show-panel', { detail: 'source-code' }),
+        )
+        setDiffRequest({ path, id: ++diffRequestId.current })
+      }),
+    [],
+  )
   useEffect(() => {
     const subscription = subscribeApiEvents({
       listener: (event) => {
@@ -673,7 +688,13 @@ export function WorkspacePage(props: {
             label: 'Source Code',
             mountOnFirstShow: true,
             content: (
-              <SourceControlPanel key={workspaceId} inline open onOpenChange={() => {}} />
+              <SourceControlPanel
+                key={workspaceId}
+                inline
+                open
+                onOpenChange={() => {}}
+                diffRequest={diffRequest}
+              />
             ),
             defaultPosition: { referencePanel: 'main', direction: 'within' },
             inactive: true,

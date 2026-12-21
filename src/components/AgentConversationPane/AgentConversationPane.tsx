@@ -17,6 +17,7 @@ import type {
   ConversationItem,
 } from '../../hooks/useConversation'
 import { SourceControlPanel } from '../SourceControl/SourceControlPanel'
+import { requestWorkspaceDiff } from '../../lib/workspaceDiffRequest/workspaceDiffRequest'
 import type { ComposerCommand } from '../ComposerInput/ComposerInput'
 import { generalCommands } from './utils/generalCommands/generalCommands'
 import {
@@ -602,7 +603,10 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           className='min-h-0 flex-1 gap-4 overflow-y-auto px-1 pb-2'
           groups={groups}
           actions={{
-            onOpenChanges: sourceControl.panel.open,
+            onOpenChanges: (path) => {
+              if (path && requestWorkspaceDiff(path)) return
+              sourceControl.panel.open(path)
+            },
             attachments: attachmentsFor,
             onEditMessage: (text, ids) => void editMessage(text, ids),
             onRetryMessage: (text, ids) => void retryMessage(text, ids),

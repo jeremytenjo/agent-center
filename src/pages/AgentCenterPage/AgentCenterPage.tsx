@@ -48,6 +48,7 @@ import type { ComposerCommand } from '../../components/ComposerInput/ComposerInp
 import { FeaturePlanNotice } from '../../components/FeaturePlanNotice/FeaturePlanNotice'
 import { SourceControlPanel } from '../../components/SourceControl/SourceControlPanel'
 import { useSourceControlPanel } from '../../hooks/useSourceControlPanel/useSourceControlPanel'
+import { requestWorkspaceDiff } from '../../lib/workspaceDiffRequest/workspaceDiffRequest'
 import {
   AgentComposer,
   type ComposerQueuedMessage,
@@ -1073,7 +1074,12 @@ export function AgentCenterPage(props: {
       void retryMessage(text, attachmentNames),
     onRegenerate: regenerate,
     onDeleteMessage: deleteMessage,
-    onOpenChanges: sourceControlPanel.open,
+    onOpenChanges: (path?: string) => {
+      // A feature agent's changes live in its own worktree, which the project's
+      // Source Code tab does not show.
+      if (path && !isFeatureConversation && requestWorkspaceDiff(path)) return
+      sourceControlPanel.open(path)
+    },
   }
   const threadBanners = (
     <>

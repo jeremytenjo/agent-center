@@ -124,6 +124,8 @@ export function SourceControlPanel(props: {
   inline?: boolean
   /** A changed file whose diff opens with the panel, such as a row of an agent's changes card. */
   initialPath?: string | null
+  /** Opens a file's diff while the panel stays open; a new `id` reopens the same path. */
+  diffRequest?: { path: string; id: number } | null
 }) {
   const messageId = useId()
   const drawerWidth = useSourceControlWidth()
@@ -265,6 +267,10 @@ export function SourceControlPanel(props: {
   useEffect(() => {
     if (props.open && props.initialPath) void openDiff({ path: props.initialPath })
   }, [props.open, props.initialPath])
+
+  useEffect(() => {
+    if (props.open && props.diffRequest) void openDiff({ path: props.diffRequest.path })
+  }, [props.open, props.diffRequest?.id])
 
   const closeDiff = (path: string): void => {
     setDiffTabs((tabs) => tabs.filter((tab) => tab.path !== path))
