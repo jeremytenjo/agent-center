@@ -45,6 +45,8 @@ export function spawnProjectServer(props: {
         AGENT_CENTER_HOME: props.home,
         AGENT_CENTER_DESKTOP: '1',
         AGENT_CENTER_HOST_TOKEN_FD: '3',
+        // The server stops itself once this app is gone (watchHostLifeline).
+        AGENT_CENTER_HOST_PID: String(process.pid),
       },
       stdio: ['inherit', 'inherit', 'inherit', 'pipe'],
     },

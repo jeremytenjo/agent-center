@@ -173,6 +173,7 @@ const lifecycle = createHostLifecycle({
   projectFiles,
   previewSessions,
   quit,
+  stopBackground: () => backgroundServices.dispose(),
 })
 
 const notifications = createHostNotifications({

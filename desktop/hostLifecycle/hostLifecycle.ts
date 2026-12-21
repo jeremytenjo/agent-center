@@ -37,6 +37,11 @@ export function createHostLifecycle(props: {
   projectFiles: () => ProjectFiles
   previewSessions: Set<Electron.Session>
   quit: QuitState
+  /**
+   * Stops what runs without a window (headless project servers, phone access,
+   * the scheduler). `app.exit` skips `before-quit`, which stops them on a quit.
+   */
+  stopBackground: () => Promise<void>
 }) {
   const { build, home, userData, windows, quit } = props
 
@@ -67,7 +72,12 @@ export function createHostLifecycle(props: {
         ),
       )
         .catch(() => undefined)
-        .then(() => Promise.all(windows.all().map((item) => stopServer(item))))
+        .then(() =>
+          Promise.all([
+            ...windows.all().map((item) => stopServer(item)),
+            props.stopBackground().catch(() => undefined),
+          ]),
+        )
         .finally(() => {
           if (restart.exit === 'restart') {
             app.exit(hostRestartExitCode)

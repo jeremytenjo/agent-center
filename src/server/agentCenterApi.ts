@@ -24,6 +24,7 @@ import type { Connect, Plugin, PreviewServer } from 'vite'
 
 import { createProjectFileWatcher } from './projectFileWatcher/projectFileWatcher'
 import { readHostToken } from './hostToken/readHostToken/readHostToken'
+import { watchHostLifeline } from './hostLifeline/hostLifeline'
 import { HANDOFF_CHANGE_SIGNAL_PATH } from '../modules/handoffs/core'
 import { announceHandoffChangeSignal } from '../modules/handoffs/server'
 import {
@@ -47,6 +48,7 @@ type PreviewApiOptions = {
 }
 
 const publishingHostToken = readHostToken().token
+watchHostLifeline()
 
 export function agentCenterApiPlugin(props: AgentCenterApiOptions): Plugin & {
   startPreview: (options: PreviewApiOptions) => void
