@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  leftConversation,
   readAgentConversationParam,
   withAgentCenterParams,
   writeAgentConversationParam,
@@ -133,4 +134,39 @@ test('withAgentCenterParams never copies the conversation onto Email or Personal
   } finally {
     removeWindow()
   }
+})
+
+test('going back from a conversation on the same page leaves it', () => {
+  assert.equal(
+    leftConversation({
+      oldURL: 'http://localhost/p/a/#/?conversation=c-1',
+      newURL: 'http://localhost/p/a/#/',
+    }),
+    true,
+  )
+  assert.equal(
+    leftConversation({
+      oldURL: 'http://localhost/#/?agentFeature=f&conversation=c-1',
+      newURL: 'http://localhost/#/?agentFeature=f',
+    }),
+    true,
+  )
+})
+
+test('moving to another page or another conversation does not leave the conversation', () => {
+  assert.equal(
+    leftConversation({
+      oldURL: 'http://localhost/#/?conversation=c-1',
+      newURL: 'http://localhost/#/hq',
+    }),
+    false,
+  )
+  assert.equal(
+    leftConversation({
+      oldURL: 'http://localhost/#/?conversation=c-1',
+      newURL: 'http://localhost/#/?conversation=c-2',
+    }),
+    false,
+  )
+  assert.equal(leftConversation({ oldURL: '', newURL: '' }), false)
 })

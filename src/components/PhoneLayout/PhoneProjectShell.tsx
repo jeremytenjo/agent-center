@@ -125,6 +125,8 @@ function useRailChatOpen(): boolean {
     const sync = (): void => setOpen(read())
     window.addEventListener('hashchange', sync)
     window.addEventListener('popstate', sync)
+    // The rail mounts first and may already have put a restored chat in the URL.
+    sync()
     return () => {
       window.removeEventListener('hashchange', sync)
       window.removeEventListener('popstate', sync)

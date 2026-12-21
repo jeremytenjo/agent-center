@@ -181,6 +181,17 @@ describe.each(shells)('$name conversations', (shell) => {
       ).toBeNull()
   })
 
+  test('going back in the browser closes the open conversation', async () => {
+    stubApi()
+    const screen = await shell.render()
+    await screen.getByText('Fix the checkout bug').click()
+    await expect.element(screen.getByText('The checkout total is fixed.')).toBeVisible()
+    history.back()
+    await expect.poll(() => window.location.hash).not.toContain('conversation=')
+    await expect.element(screen.getByText('Weekly release notes')).toBeVisible()
+    expect(screen.getByText('The checkout total is fixed.').query()).toBeNull()
+  })
+
   test('pinning from a row pins the conversation', async () => {
     const api = stubApi()
     const screen = await shell.render()
@@ -213,4 +224,22 @@ test('behind the phone gateway the rail offers what the desktop rail does', asyn
   await expect
     .element(screen.getByRole('link', { name: 'AI provider settings' }))
     .toBeVisible()
+})
+
+test('on a phone, a conversation the rail restores opens full screen', async () => {
+  stubApi()
+  sessionStorage.setItem('ac:agent-selected-conversation', 'c-1')
+  await page.viewport(390, 844)
+  const screen = await render(
+    tree(
+      <PhoneProjectShell section='chat' rail={<AgentSidebar docked />}>
+        <p>Project page</p>
+      </PhoneProjectShell>,
+    ),
+  )
+  await expect.element(screen.getByText('The checkout total is fixed.')).toBeVisible()
+  expect(window.location.hash).toContain('conversation=c-1')
+  await expect
+    .poll(() => screen.getByRole('navigation', { name: 'Main navigation' }).query())
+    .toBeNull()
 })

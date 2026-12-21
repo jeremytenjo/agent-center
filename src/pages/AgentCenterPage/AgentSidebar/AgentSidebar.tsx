@@ -94,15 +94,12 @@ import {
 } from '../../../lib/agentDrafts'
 import { requestComposerFocus } from '../../../lib/composerFocus/composerFocus'
 import {
-  readAgentChatParam,
-  readAgentConversationParam,
-  readStoredAgentConversation,
   writeStoredAgentConversation,
-  readAgentFeatureParam,
   writeAgentCenterParams,
   writeAgentConversationParam,
 } from '../../../lib/agentFeatureUrl'
 import { cn } from '../../../lib/utils'
+import { useRailSelectionUrl } from './useRailSelectionUrl/useRailSelectionUrl'
 import type { AgentModelSettingsView } from '../../../schemas/agentModel.schema'
 import { apiDelete, apiGet, apiPost } from '../../../utils/api'
 import {
@@ -274,13 +271,14 @@ export function AgentSidebar(props: {
     text: string
     files: File[]
   } | null>(null)
-  const [urlFeatureId, setUrlFeatureId] = useState<string | null>(() =>
-    readAgentFeatureParam(),
-  )
-  const [urlAgentId, setUrlAgentId] = useState<string | null>(() => readAgentChatParam())
-  const [selectedConversationId, setSelectedConversationId] = useState<string | null>(
-    () => readAgentConversationParam() ?? readStoredAgentConversation(),
-  )
+  const {
+    urlFeatureId,
+    setUrlFeatureId,
+    urlAgentId,
+    setUrlAgentId,
+    selectedConversationId,
+    setSelectedConversationId,
+  } = useRailSelectionUrl()
   useEffect(() => {
     const workspaceKey = `${props.workspace?.id}:${props.workspace?.branch ?? ''}`
     if (!props.workspace || !features || appliedWorkspace.current === workspaceKey) return
@@ -343,20 +341,6 @@ export function AgentSidebar(props: {
     (path: string) => apiGet<AgentModelSettingsView>({ path }),
     { revalidateOnFocus: true, shouldRetryOnError: false },
   )
-  useEffect(() => {
-    const sync = (): void => {
-      setUrlFeatureId(readAgentFeatureParam())
-      setUrlAgentId(readAgentChatParam())
-      setSelectedConversationId(
-        readAgentConversationParam() ?? readStoredAgentConversation(),
-      )
-    }
-    window.addEventListener('hashchange', sync)
-    return () => window.removeEventListener('hashchange', sync)
-  }, [])
-  useEffect(() => {
-    writeStoredAgentConversation({ conversationId: selectedConversationId })
-  }, [selectedConversationId])
   useEffect(() => {
     if (!features) return
     if (!urlFeatureId) {

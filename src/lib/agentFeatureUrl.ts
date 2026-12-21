@@ -73,6 +73,27 @@ export function restoreLastAgentChat(): void {
   window.history.replaceState(null, '', `${path}?${search.toString()}`)
 }
 
+/**
+ * Whether a hash change left the open conversation: the same page, with its
+ * `conversation` param gone. That is what the browser's back gesture does after
+ * a conversation was opened, so it closes the chat instead of letting the
+ * session's stored selection keep it open.
+ */
+export function leftConversation(props: { oldURL: string; newURL: string }): boolean {
+  const hashOf = (url: string): string => {
+    const index = url.indexOf('#')
+    return index === -1 ? '#/' : url.slice(index)
+  }
+  const before = hashOf(props.oldURL)
+  const after = hashOf(props.newURL)
+  const pathOf = (hash: string): string => hash.split('?')[0] || '#/'
+  return (
+    Boolean(new URLSearchParams(queryFor(before)).get('conversation')?.trim()) &&
+    !new URLSearchParams(queryFor(after)).get('conversation')?.trim() &&
+    pathOf(before) === pathOf(after)
+  )
+}
+
 export function readStoredAgentConversation(): string | null {
   if (typeof window === 'undefined') return null
   try {
