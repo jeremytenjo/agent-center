@@ -34,7 +34,7 @@ test.describe('desktop settings cards', () => {
     await launched?.close()
   })
 
-  test('Permissions asks macOS for access and explains the restart', async () => {
+  test('Computer use lists the macOS access it needs, asks for it and explains the restart', async () => {
     await launched.app.evaluate(({ systemPreferences, desktopCapturer, shell }) => {
       const state = { screen: 'denied', accessibility: false, opened: [] as string[] }
       Object.assign(globalThis, { permissionStub: state })
@@ -51,8 +51,11 @@ test.describe('desktop settings cards', () => {
       }
     })
     await openTab('permissions')
-    const screen = card('Screen Recording')
-    const accessibility = card('Accessibility')
+    const computerUse = card('Computer use')
+    const screen = computerUse.getByRole('listitem', { name: 'Screen Recording' })
+    const accessibility = computerUse.getByRole('listitem', { name: 'Accessibility' })
+    // The access lives in the Computer use card, not in cards of its own.
+    await expect(card('Screen Recording')).toHaveCount(0)
 
     await screen.getByRole('button', { name: 'Grant access' }).click()
     // Screen Recording was already denied, so the settings pane opens.

@@ -36,7 +36,6 @@ import { useProviderSource } from '../AgentSettingsPage/ProviderSourceSettings/P
 import { DebugSettings } from './DebugSettings/DebugSettings'
 import { ComputerUseSetting } from './ComputerUseSetting/ComputerUseSetting'
 import { KeepAwakeSetting } from './KeepAwakeSetting/KeepAwakeSetting'
-import { PermissionsSettings } from './PermissionsSettings/PermissionsSettings'
 import { desktopBridge } from '../../lib/host/host'
 import { gatewayScope } from '../../lib/host/gatewayScope'
 import { useHostCapability } from '../../lib/host/hostCapabilities'
@@ -317,7 +316,6 @@ function AppSettingsContent(props: {
             <TabsContent value='permissions' className='flex flex-col gap-6'>
               <ComputerUseSetting />
               <KeepAwakeSetting />
-              <PermissionsSettings />
             </TabsContent>
             <TabsContent value='project-wheel' className='flex flex-col gap-6'>
               {desktopBridge()?.projectWheelSettings ? (

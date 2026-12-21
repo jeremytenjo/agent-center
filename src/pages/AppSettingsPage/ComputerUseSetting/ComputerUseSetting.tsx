@@ -9,6 +9,7 @@ import {
   type ComputerUseStatus,
 } from '../../../schemas/computerUse.schema'
 import { apiGet, apiPost } from '../../../utils/api'
+import { ComputerUsePermissions } from './ComputerUsePermissions/ComputerUsePermissions'
 
 /**
  * Turns computer use on for every agent conversation, whatever its provider.
@@ -83,20 +84,22 @@ export function ComputerUseSetting() {
         ) : null
       }
     >
-      <div className='flex flex-col gap-1.5 text-sm text-muted-foreground'>
-        <p className='text-pretty'>
-          Lets agents operate desktop apps on this computer, such as clicking menus and
-          typing into dialogs, with every AI provider. Agents get it on their next turn.
-          On macOS it uses the Screen Recording and Accessibility access below.
-        </p>
-        {status && !status.installed ? (
-          <p className='text-pretty'>Computer use is not available on this system.</p>
-        ) : null}
-        {error ? (
-          <p role='alert' className='text-destructive'>
-            {error}
+      <div className='flex flex-col gap-4'>
+        <div className='flex flex-col gap-1.5 text-sm text-muted-foreground'>
+          <p className='text-pretty'>
+            Lets agents operate desktop apps on this computer, such as clicking menus and
+            typing into dialogs, with every AI provider. Agents get it on their next turn.
           </p>
-        ) : null}
+          {status && !status.installed ? (
+            <p className='text-pretty'>Computer use is not available on this system.</p>
+          ) : null}
+          {error ? (
+            <p role='alert' className='text-destructive'>
+              {error}
+            </p>
+          ) : null}
+        </div>
+        {status?.installed ? <ComputerUsePermissions enabled={status.enabled} /> : null}
       </div>
     </Section>
   )
