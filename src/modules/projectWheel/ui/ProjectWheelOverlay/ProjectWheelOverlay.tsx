@@ -323,12 +323,22 @@ export function ProjectWheelOverlay() {
               aria-keyshortcuts={key}
               title={`${action.label} (${key})`}
               onClick={() => runAction(action.id)}
-              className='flex h-[76px] w-28 flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-card/95 text-xs font-medium text-foreground/75 shadow-md transition-colors hover:bg-accent hover:text-foreground focus-visible:bg-accent focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none'
+              className='group relative flex h-[76px] min-w-28 flex-col items-center justify-center gap-1.5 overflow-hidden rounded-xl border border-border bg-card/95 px-4 text-xs font-medium text-foreground/75 shadow-md transition-colors duration-150 hover:border-info/40 hover:text-foreground focus-visible:border-info/40 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none'
             >
-              <span className='flex size-9 items-center justify-center rounded-[10px] bg-muted'>
-                <Icon aria-hidden='true' className='size-4.5 text-muted-foreground' />
+              {/* Gradients don't transition, so the hover fades an overlay in. */}
+              <span
+                aria-hidden='true'
+                className='pointer-events-none absolute inset-0 bg-linear-to-t from-info/25 via-info/10 to-transparent opacity-0 transition-opacity duration-150 ease-out group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none'
+              />
+              <span className='relative flex size-9 items-center justify-center rounded-[10px] bg-muted transition-colors duration-150 group-hover:bg-info/15 group-focus-visible:bg-info/15 motion-reduce:transition-none'>
+                <Icon
+                  aria-hidden='true'
+                  className='size-4.5 text-muted-foreground transition-colors duration-150 group-hover:text-foreground group-focus-visible:text-foreground motion-reduce:transition-none'
+                />
               </span>
-              <span className='text-center'>{action.label}</span>
+              <span className='relative text-center whitespace-nowrap'>
+                {action.label}
+              </span>
             </button>
           )
         })}
