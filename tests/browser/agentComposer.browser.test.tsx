@@ -75,20 +75,16 @@ test('Enter sends the message and Shift+Enter starts a new line', async () => {
   await expect.element(input).toHaveValue('')
 })
 
-test('phone composer captures a photo into its normal attachments', async () => {
+test('phone composer attaches through the one Attach files button, without a camera button', async () => {
   await page.viewport(390, 844)
   try {
-    const { screen, handlers } = await renderComposer()
-    await expect.element(screen.getByRole('button', { name: 'Take photo' })).toBeVisible()
-    const input = screen.getByLabelText('Capture photo').element() as HTMLInputElement
-    expect(input.getAttribute('capture')).toBe('environment')
-    const files = new DataTransfer()
-    files.items.add(new File(['photo'], 'photo.jpg', { type: 'image/jpeg' }))
-    input.files = files.files
-    input.dispatchEvent(new Event('change', { bubbles: true }))
+    const { screen } = await renderComposer()
     await expect
-      .poll(() => vi.mocked(handlers.onAddAttachments).mock.calls[0]?.[0][0].name)
-      .toBe('photo.jpg')
+      .element(screen.getByRole('button', { name: 'Attach files' }))
+      .toBeVisible()
+    await expect
+      .element(screen.getByRole('button', { name: 'Take photo' }))
+      .not.toBeInTheDocument()
   } finally {
     await page.viewport(1280, 800)
   }
