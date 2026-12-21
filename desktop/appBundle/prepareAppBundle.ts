@@ -5,14 +5,16 @@ import path from 'node:path'
 
 import { bundleIconHash, writeBundleIcon } from '../bundleIcon/bundleIcon'
 import { buildIdentity, type AgentCenterBuild } from '../buildIdentity/buildIdentity'
+import { resolveSigningIdentity } from './signingIdentity/signingIdentity'
 
 const require = createRequire(import.meta.url)
 
 /**
  * The Electron executable `npm run desktop` starts. On macOS it is a copy of
  * Electron's app renamed for the build ("Agent Center" or "Agent Center Preview"),
- * with that build's bundle id and icon, and re-signed, cached under
- * node_modules/.cache by identity and icon. Separate bundle ids let macOS show
+ * with that build's bundle id and icon, and re-signed (with a certificate when
+ * one is available, see signingIdentity), cached under node_modules/.cache by
+ * identity, icon and signer. Separate bundle ids let macOS show
  * the builds as separate apps. Elsewhere it is Electron itself.
  */
 export function prepareAppBundle(props: {
@@ -33,14 +35,17 @@ export function prepareAppBundle(props: {
     build: props.build ?? 'everyday',
     home: props.home,
   })
-  // Changes to the identity or icon get a new bundle so running processes
-  // keep the original signed bundle.
+  const signer = resolveSigningIdentity()
+  // Changes to the identity, icon or signer get a new bundle so running
+  // processes keep the original signed bundle.
+  const signerKey =
+    signer.identity === '-' ? '' : `-signed-${signer.identity.slice(0, 8)}`
   const cache = path.join(
     props.home,
     'node_modules',
     '.cache',
     'agent-center-electron',
-    `${require('electron/package.json').version}-${bundleId}-${bundleIconHash({ iconPath, iconComposerPath }).hash}`,
+    `${require('electron/package.json').version}-${bundleId}-${bundleIconHash({ iconPath, iconComposerPath }).hash}${signerKey}`,
   )
   const bundle = path.join(cache, appName + '.app')
   if (!existsSync(bundle)) {
@@ -79,9 +84,12 @@ export function prepareAppBundle(props: {
         plistPath: plist,
         icnsPath: path.join(bundle, 'Contents', 'Resources', 'electron.icns'),
       })
-      execFileSync('/usr/bin/codesign', ['--force', '--deep', '--sign', '-', bundle], {
-        stdio: 'inherit',
-      })
+      if (signer.name) console.log(`Signing ${appName} with "${signer.name}".`)
+      execFileSync(
+        '/usr/bin/codesign',
+        ['--force', '--deep', '--sign', signer.identity, bundle],
+        { stdio: 'inherit' },
+      )
     } catch (error) {
       rmSync(bundle, { recursive: true, force: true })
       throw error
