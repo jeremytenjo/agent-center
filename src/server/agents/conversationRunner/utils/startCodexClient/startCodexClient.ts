@@ -1,3 +1,4 @@
+import { observeCodexTurn } from '../../../codexTurns/codexTurns'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 
@@ -173,6 +174,11 @@ export async function startCodexClient(args: {
     } catch {
       return
     }
+    observeCodexTurn({
+      client,
+      method: message.method,
+      turnId: message.params?.turn?.id,
+    })
     const normalized = translateProviderEvent({
       provider: 'codex',
       input: message,

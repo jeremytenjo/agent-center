@@ -1,4 +1,5 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
+import type { CodexTurnState } from '../codexTurns/codexTurns'
 
 import type { getAgentConversation } from '../../../core/agents/agentConversations/agentConversations'
 import type { AgentModelConfig } from '../../../schemas/agentModel.schema'
@@ -50,7 +51,7 @@ export type PendingApproval = {
 }
 export type PendingQuestion = { id: string; questions: unknown[]; createdAt?: string }
 
-export type CodexClient = {
+export type CodexClient = CodexTurnState & {
   activity?: RuntimeActivity
   child: ChildProcessWithoutNullStreams
   busy: boolean
@@ -66,7 +67,6 @@ export type CodexClient = {
   runtimeRoot: string
   baseline: GitChange[]
   startRevision: string | null
-  call: (method: string, params: unknown) => Promise<any>
   notify: (method: string, params?: unknown) => void
 }
 

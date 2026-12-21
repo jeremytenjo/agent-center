@@ -521,7 +521,7 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
               !previewSetupError &&
               !previewStartError &&
               !devRunning
-                ? 'Dev server stopped'
+                ? 'Dev server not running'
                 : `Project preview is unavailable at ${props.params.url}.`}
             </p>
             <ProcessLogsCard

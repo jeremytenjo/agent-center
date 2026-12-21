@@ -1,3 +1,4 @@
+import { startCodexTurn } from '../../codexTurns/codexTurns'
 import type { StartClient } from '../startClient/startClient'
 import type { AgentRunnerContext } from '../agentRunnerContext/agentRunnerContext'
 import { createRuntimeActivity } from '../../runtimeActivity/runtimeActivity'
@@ -461,13 +462,15 @@ export function createAgentClients(
       if (args.recordUser) activity.recordUserMessage({ id: 'user', text: args.message })
       try {
         await args.storeUser?.(activity.session())
-        const started = await client.call('turn/start', {
-          threadId: args.run.threadId,
-          input,
-          model: args.model.model,
-          ...(args.effort ? { effort: args.effort } : {}),
+        await startCodexTurn({
+          client,
+          params: {
+            threadId: args.run.threadId,
+            input,
+            model: args.model.model,
+            ...(args.effort ? { effort: args.effort } : {}),
+          },
         })
-        if (client.busy) client.turnId = started?.turn?.id
         return { delivered: true }
       } catch (error) {
         activity.finish({ status: 'failed' })

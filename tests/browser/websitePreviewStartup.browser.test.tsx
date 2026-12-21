@@ -18,7 +18,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('a stopped preview waits for an explicit run and shows errors from that run', async () => {
+test('an idle preview waits for an explicit run and shows errors from that run', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string) => {
@@ -62,9 +62,9 @@ test('a stopped preview waits for an explicit run and shows errors from that run
         detail: { workspaceId: 'main', success: false, message },
       }),
     )
-  await expect.element(screen.getByText('Dev server stopped')).toBeVisible()
+  await expect.element(screen.getByText('Dev server not running')).toBeVisible()
   reportFailure('The previous terminal session is no longer running.')
-  await expect.element(screen.getByText('Dev server stopped')).toBeVisible()
+  await expect.element(screen.getByText('Dev server not running')).toBeVisible()
   await expect
     .element(screen.getByText('The previous terminal session is no longer running.'))
     .not.toBeInTheDocument()
@@ -104,7 +104,7 @@ test('a stopped preview waits for an explicit run and shows errors from that run
   }
 })
 
-test('the stopped preview offers every npm script and saves the chosen command as default', async () => {
+test('the idle preview offers every npm script and saves the chosen command as default', async () => {
   let defaultScript = 'dev'
   let failSave = true
   const savedScripts: string[] = []
@@ -163,7 +163,7 @@ test('the stopped preview offers every npm script and saves the chosen command a
       />
     </div>,
   )
-  await expect.element(screen.getByText('Dev server stopped')).toBeVisible()
+  await expect.element(screen.getByText('Dev server not running')).toBeVisible()
   const menu = screen.getByRole('button', { name: 'Choose dev command' })
   await menu.click()
   await expect

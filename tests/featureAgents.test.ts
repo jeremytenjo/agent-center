@@ -63,6 +63,7 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
 `
 
 const fakeApprovalCodex = `#!/usr/bin/env node
+const fs = require('node:fs')
 const readline = require('node:readline')
 let thread = ''
 const history = { id: '', turns: [] }
@@ -78,6 +79,14 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     else if (message.method === 'turn/start') {
       reply({ turn: { id: 'turn-1' } })
       console.log(JSON.stringify({ id: 900, method: 'item/commandExecution/requestApproval', params: { threadId: thread, turnId: 'turn-1', itemId: 'item-1', command: 'rm -rf .build DerivedData', cwd: process.cwd(), reason: 'Check the size of the build folders', startedAtMs: Date.now() } }))
+    } else if (message.method === 'turn/interrupt') {
+      if (message.params.threadId !== thread || message.params.turnId !== 'turn-1') {
+        console.log(JSON.stringify({ id: message.id, error: { message: 'Invalid or missing turnId' } }))
+        return
+      }
+      fs.writeFileSync('turn-interrupt.json', JSON.stringify(message.params))
+      console.log(JSON.stringify({ method: 'turn/completed', params: { turn: { id: 'turn-1', status: 'interrupted' } } }))
+      reply({})
     }
     return
   }
@@ -363,6 +372,25 @@ test('surfaces a codex approval and answers it', async () => {
         return current.approval === null && current.busy === false
       },
     })
+
+    await runner.sendFeature({
+      featureId: fixture.featureId,
+      agentId: agent.id,
+      message: 'Check again',
+    })
+    assert.deepEqual(
+      await runner.stopAgent({ featureId: fixture.featureId, agentId: agent.id }),
+      {
+        stopped: true,
+      },
+    )
+    assert.deepEqual(
+      JSON.parse(await readFile(join(fixture.root, 'turn-interrupt.json'), 'utf8')),
+      {
+        threadId: 'approval-thread',
+        turnId: 'turn-1',
+      },
+    )
   } finally {
     runner.close()
     await fixture.cleanup()

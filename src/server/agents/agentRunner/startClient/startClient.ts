@@ -1,3 +1,4 @@
+import { observeCodexTurn } from '../../codexTurns/codexTurns'
 import type { AgentRunnerContext } from '../agentRunnerContext/agentRunnerContext'
 import { codexSignInRequiredMessage } from '../../../../lib/projectSetup/providerSetupSteps'
 import { prepareRuntimeCapabilities } from '../../agentCapabilities/runtimeCapabilityAdapters/runtimeCapabilityAdapters'
@@ -157,6 +158,11 @@ export function createStartClient(context: AgentRunnerContext) {
       } catch {
         return
       }
+      observeCodexTurn({
+        client,
+        method: message.method,
+        turnId: message.params?.turn?.id,
+      })
       const normalized = translateProviderEvent({
         provider: 'codex',
         input: message,
@@ -215,7 +221,6 @@ export function createStartClient(context: AgentRunnerContext) {
       } else if (message.method === 'turn/completed') {
         client.busy = false
         client.approvals = []
-        client.turnId = undefined
         const turn = message.params?.turn as
           | { status?: string; error?: { message?: string } }
           | undefined

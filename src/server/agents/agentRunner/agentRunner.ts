@@ -68,19 +68,23 @@ export function createAgentRunner(props: {
       // Codex may keep a turn alive while a tool call is stuck. Interrupt it, then
       // stop reporting the conversation as busy and end the app-server process so
       // the stop is real. The thread is persisted and resumes on the next message.
+      const turnId = client.turnId
       client.stopped = true
       client.busy = false
       client.approvals = []
       client.turnId = undefined
+      client.turnStart = undefined
       clients.delete(chatKey)
       try {
-        await Promise.race([
-          client.call('turn/interrupt', { threadId: resolved.agent.threadId }),
-          new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('Codex interrupt timed out.')), 2500),
-          ),
-        ])
-        await new Promise((resolve) => setTimeout(resolve, 300))
+        if (turnId) {
+          await Promise.race([
+            client.call('turn/interrupt', { threadId: resolved.agent.threadId, turnId }),
+            new Promise((_, reject) =>
+              setTimeout(() => reject(new Error('Codex interrupt timed out.')), 2500),
+            ),
+          ])
+          await new Promise((resolve) => setTimeout(resolve, 300))
+        }
       } catch {
         // The process is killed below regardless.
       }

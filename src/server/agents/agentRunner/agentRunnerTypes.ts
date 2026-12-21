@@ -1,3 +1,4 @@
+import type { CodexTurnState } from '../codexTurns/codexTurns'
 import type { AgentRunnerContext } from './agentRunnerContext/agentRunnerContext'
 import type { AgentClients } from './agentClients/agentClients'
 import type { StartClient } from './startClient/startClient'
@@ -30,14 +31,12 @@ type PendingApproval = {
   permissions?: Record<string, unknown>
 }
 
-export type Client = {
+export type Client = CodexTurnState & {
   activity?: RuntimeActivity
   child: ChildProcessWithoutNullStreams
-  call: (method: string, params: unknown) => Promise<any>
   notify: (method: string, params?: unknown) => void
   progress: string
   busy: boolean
-  turnId?: string
   signature: string
   approvals: PendingApproval[]
   stopped?: boolean

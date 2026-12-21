@@ -1,3 +1,4 @@
+import { startCodexTurn } from '../../codexTurns/codexTurns'
 import type { AgentRunnerServices } from '../agentRunnerTypes'
 import { createRuntimeActivity } from '../../runtimeActivity/runtimeActivity'
 import { activityKey } from '../../../../core/activity/projectActivity/projectActivity'
@@ -130,19 +131,21 @@ export function createTaskRunMethods(services: AgentRunnerServices) {
         })
         client.activity.setNativeSession({ id: threadId, resumed: Boolean(run.threadId) })
         client.busy = true
-        const started = await client.call('turn/start', {
-          threadId,
-          model: resolved.model.model,
-          effort: resolved.agent.reasoningEffort,
-          input: [
-            {
-              type: 'text',
-              text: `Implement task ${args.taskId} of feature ${args.featureId}. Follow the repository feature-implementation skill, retrieve the task context, claim the task yourself, and follow its stop policy. Do not approve or verify.`,
-              text_elements: [],
-            },
-          ],
+        await startCodexTurn({
+          client,
+          params: {
+            threadId,
+            model: resolved.model.model,
+            effort: resolved.agent.reasoningEffort,
+            input: [
+              {
+                type: 'text',
+                text: `Implement task ${args.taskId} of feature ${args.featureId}. Follow the repository feature-implementation skill, retrieve the task context, claim the task yourself, and follow its stop policy. Do not approve or verify.`,
+                text_elements: [],
+              },
+            ],
+          },
         })
-        if (client.busy) client.turnId = started?.turn?.id
         await markFeatureAgentStarted({
           root: props.root,
           featureId: args.featureId,

@@ -1,3 +1,4 @@
+import { startCodexTurn } from '../codexTurns/codexTurns'
 import {
   createRuntimeActivity,
   type RuntimeActivity,
@@ -244,22 +245,25 @@ export function createConversationRunner(props: {
       client.progress = ''
       client.activities = []
       client.stopped = false
-      await client.call('turn/start', {
-        threadId: client.threadId,
-        model: args.model.model,
-        effort: args.conversation.effort,
-        input: [
-          {
-            type: 'text',
-            // A resumed thread keeps the instructions it started with, so current
-            // handoff guidance rides along with each message instead.
-            text:
-              args.conversation.threadId && capabilities.guidance
-                ? `${capabilities.guidance}\n\n${args.message}`
-                : args.message,
-            text_elements: [],
-          },
-        ],
+      await startCodexTurn({
+        client,
+        params: {
+          threadId: client.threadId,
+          model: args.model.model,
+          effort: args.conversation.effort,
+          input: [
+            {
+              type: 'text',
+              // A resumed thread keeps the instructions it started with, so current
+              // handoff guidance rides along with each message instead.
+              text:
+                args.conversation.threadId && capabilities.guidance
+                  ? `${capabilities.guidance}\n\n${args.message}`
+                  : args.message,
+              text_elements: [],
+            },
+          ],
+        },
       })
       return { delivered: true }
     } catch (error) {
@@ -626,9 +630,15 @@ export function createConversationRunner(props: {
       if (!client?.busy) throw new Error('This conversation is not running.')
       if (!client.threadId)
         throw new Error('The conversation is still starting; try again in a moment.')
+      const turnStart = client.turnStart
+      if (!client.turnId && turnStart) await turnStart
+      if (!client.busy || !turnStart || client.turnStart !== turnStart)
+        return { stopped: false }
+      const turnId = client.turnId
+      if (!turnId) throw new Error('Codex did not return the ID of the active turn.')
       client.stopped = true
       try {
-        await client.call('turn/interrupt', { threadId: client.threadId })
+        await client.call('turn/interrupt', { threadId: client.threadId, turnId })
       } catch (error) {
         client.stopped = false
         throw error

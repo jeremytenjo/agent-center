@@ -208,6 +208,7 @@ export async function runSupervisor(props: {
   }
   const stopConversation = async (conversationId: string) => {
     const result = await conversations.stop({ conversationId })
+    if (!result.stopped) return result
     const journal = await readJournal({
       root: props.root,
       featureId: '@conversation',

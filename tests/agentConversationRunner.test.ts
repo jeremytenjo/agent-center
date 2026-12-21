@@ -100,7 +100,8 @@ const record = (name, data) => {
   if (!recordDir) return
   fs.writeFileSync(path.join(recordDir, name + '.json'), JSON.stringify(data, null, 2))
 }
-let lastTurn = 'turn-1'
+let turnCount = 0
+let lastTurn
 readline.createInterface({ input: process.stdin }).on('line', (line) => {
   let message
   try { message = JSON.parse(line) } catch { return }
@@ -121,7 +122,12 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     return reply({ thread: { id: message.params.threadId } })
   }
   if (message.method === 'turn/start') {
+    lastTurn = 'turn-' + (++turnCount)
     record('turn-start', { params: message.params })
+    if (message.params.input[0].text === 'Stop while starting.') {
+      setTimeout(() => reply({ turn: { id: lastTurn } }), 250)
+      return
+    }
     reply({ turn: { id: lastTurn } })
     if (process.env.FAKE_CODEX_ACTIVITY === '1') {
       console.log(JSON.stringify({ method: 'item/started', params: { item: { id: 'cmd-1', type: 'commandExecution', command: 'pwd' } } }))
@@ -139,6 +145,10 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     return
   }
   if (message.method === 'turn/interrupt') {
+    if (message.params.threadId !== 'thread-fake' || message.params.turnId !== lastTurn) {
+      console.log(JSON.stringify({ id: message.id, error: { message: 'Invalid or missing turnId' } }))
+      return
+    }
     record('turn-interrupt', { params: message.params })
     console.log(JSON.stringify({ method: 'turn/completed', params: { turn: { id: lastTurn, status: 'interrupted' } } }))
     return reply({})
@@ -629,14 +639,40 @@ test('stops an active Codex turn through turn/interrupt', async () => {
       label: 'the Codex turn to stop',
     })
     const interrupt = await readJson(join(recordDir, 'turn-interrupt.json'))
-    assert.equal(interrupt.params.threadId, 'thread-fake')
+    assert.deepEqual(interrupt.params, { threadId: 'thread-fake', turnId: 'turn-1' })
+
+    // Stop a second turn before its start response arrives. The interrupt must
+    // wait for the new ID instead of reusing the preceding turn's ID.
+    const sending = runner.send({
+      conversationId: conversation.id,
+      message: 'Stop while starting.',
+    })
+    await waitFor({
+      check: async () =>
+        (await readJson(join(recordDir, 'turn-start.json'))).params.input[0].text ===
+        'Stop while starting.',
+      label: 'the second Codex start request',
+    })
+    assert.deepEqual(await runner.stop({ conversationId: conversation.id }), {
+      stopped: true,
+    })
+    await sending
+    await waitFor({
+      check: async () =>
+        !(await runner.inspect({ conversationId: conversation.id })).busy,
+      label: 'the second Codex turn to stop',
+    })
+    assert.deepEqual((await readJson(join(recordDir, 'turn-interrupt.json'))).params, {
+      threadId: 'thread-fake',
+      turnId: 'turn-2',
+    })
     const current = await getAgentConversation({
       root: fixture.root,
       id: conversation.id,
     })
     assert.deepEqual(
       current.messages.map((message) => message.role),
-      ['user'],
+      ['user', 'user'],
     )
     assert.equal(current.workingSince, undefined)
   } finally {
