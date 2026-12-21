@@ -284,6 +284,21 @@ export function formatSenderName(props: { from: string }): { name: string } {
   return { name: trimmed.replace(/^<|>$/g, '') }
 }
 
+/**
+ * A thread row's title: the names of everyone in it except you. A thread
+ * with no one else (a note to yourself) is titled by its latest sender.
+ */
+export function formatThreadTitle(props: {
+  participants?: readonly string[]
+  from: string
+}): { title: string } {
+  const names = (props.participants ?? []).map(
+    (participant) => formatSenderName({ from: participant }).name,
+  )
+  if (names.length === 0) return { title: formatSenderName({ from: props.from }).name }
+  return { title: names.join(', ') }
+}
+
 /** Formats an email Date header cleanly (time if today, short date otherwise). */
 export function formatEmailDate(props: { date: string }): { label: string } {
   if (!props.date) return { label: '' }

@@ -52,6 +52,7 @@ function stubEmailApi() {
             snippet: 'Shared the updated Figma links.',
             from: 'Jordan Kim <jordan@acme.dev>',
             to: 'alex@acme.dev',
+            participants: ['Jordan Kim <jordan@acme.dev>', 'Riley Park <riley@acme.dev>'],
             date: 'Thu, 17 Dec 2026 11:00:00 +0000',
             messageCount: 2,
             unread: false,
@@ -176,6 +177,8 @@ test('EmailClient opens the default connected account inbox, replies, and archiv
 
   await expect.element(screen.getByText('Q4 launch checklist')).toBeVisible()
   await expect.element(screen.getByText('Design review notes')).toBeVisible()
+  // A row is titled by everyone in the thread except you.
+  await expect.element(screen.getByText('Jordan Kim, Riley Park')).toBeVisible()
 
   await screen.getByText('Q4 launch checklist').click()
   await expect

@@ -33,6 +33,8 @@ export const emailThreadSummarySchema = z
     snippet: z.string(),
     from: z.string(),
     to: z.string(),
+    /** Everyone in the thread except the account, most recent first. */
+    participants: z.array(z.string()).optional(),
     date: z.string(),
     messageCount: z.number().int().min(1),
     unread: z.boolean(),

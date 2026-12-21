@@ -124,7 +124,7 @@ test('summarizeListedThreads reads only threads whose historyId changed', async 
   assert.deepEqual(fetched, ['a'], 'the cache is scoped per account')
 })
 
-const message = (props: { from: string; to: string; sent?: boolean }) => ({
+const message = (props: { from: string; to: string; cc?: string; sent?: boolean }) => ({
   id: props.from,
   threadId: 't',
   labelIds: props.sent ? ['SENT'] : ['INBOX'],
@@ -132,39 +132,50 @@ const message = (props: { from: string; to: string; sent?: boolean }) => ({
     headers: [
       { name: 'From', value: props.from },
       { name: 'To', value: props.to },
+      ...(props.cc ? [{ name: 'Cc', value: props.cc }] : []),
       { name: 'Subject', value: 'Gift Letter' },
     ],
   },
 })
 
-const summarize = async (messages: ReturnType<typeof message>[]) => {
+const summarize = async (
+  messages: ReturnType<typeof message>[],
+  selfEmails: string[] = [],
+) => {
   const [summary] = await summarizeListedThreads({
     accountKey: 'me',
     listed: [{ id: 't', historyId: '1' }],
     cache: new Map(),
     fetchThread: async () => ({ id: 't', historyId: '1', messages }),
+    selfEmails,
   })
   return summary
 }
 
-test('a thread row shows the last person other than you who wrote', async () => {
-  const me = 'Jeremy <me@x.com>'
-  const mom = 'Jenny <jenny@x.com>'
+const me = 'Jeremy <me@x.com>'
+const mom = 'Jenny <jenny@x.com>'
+
+test('a thread lists everyone but you, most recent first, and keeps the latest sender', async () => {
   const summary = await summarize([
     message({ from: me, to: mom, sent: true }),
-    message({ from: mom, to: me }),
-    message({ from: me, to: mom, sent: true }),
+    message({ from: mom, to: 'me@x.com', cc: 'Dad <dad@x.com>' }),
+    message({ from: me, to: `${mom}, "Tenjo, Hayle" <hayle@x.com>`, sent: true }),
   ])
-  assert.equal(summary?.from, mom)
+  // The photo follows the latest sender, you included.
+  assert.equal(summary?.from, me)
+  assert.deepEqual(summary?.participants, [
+    mom,
+    '"Tenjo, Hayle" <hayle@x.com>',
+    'Dad <dad@x.com>',
+  ])
 })
 
-test('a thread only you wrote in shows who you wrote to', async () => {
-  const summary = await summarize([
-    message({
-      from: 'Jeremy <me@x.com>',
-      to: '"Newton, Jenny" <jenny@x.com>, b@x.com',
-      sent: true,
-    }),
-  ])
-  assert.equal(summary?.from, '"Newton, Jenny" <jenny@x.com>')
+test("the account's own address is left out even before you have sent", async () => {
+  const summary = await summarize(
+    [message({ from: mom, to: 'Jeremy <ME@x.com>, jenny@x.com' })],
+    ['me@x.com'],
+  )
+  assert.equal(summary?.from, mom)
+  // The named form wins over a bare address for the same person.
+  assert.deepEqual(summary?.participants, [mom])
 })

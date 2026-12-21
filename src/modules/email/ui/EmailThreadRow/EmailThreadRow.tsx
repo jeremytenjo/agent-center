@@ -13,7 +13,11 @@ import { cn } from '../../../../lib/utils'
 import type { EmailThreadSummary } from '../../../../schemas/email.schema'
 import { EmailContactAvatar } from '../EmailContactAvatar/EmailContactAvatar'
 import { useEmailShell } from '../emailData/emailData'
-import { formatEmailDate, formatSenderName } from '../utils/emailApi/emailApi'
+import {
+  formatEmailDate,
+  formatSenderName,
+  formatThreadTitle,
+} from '../utils/emailApi/emailApi'
 import { extractEmailAddress } from '../utils/messageFormatting/messageFormatting'
 
 /** Wraps each search term in a mark so the reason a result matched is visible. */
@@ -122,7 +126,12 @@ export function EmailThreadRow(props: {
 }) {
   const shell = useEmailShell()
   const { thread, terms } = props
+  // The photo is the latest sender's; the title names everyone but you.
   const sender = formatSenderName({ from: thread.from }).name
+  const { title } = formatThreadTitle({
+    participants: thread.participants,
+    from: thread.from,
+  })
   const senderEmail = extractEmailAddress({ raw: thread.from }).email
   const hasPhoto = Boolean(senderEmail && props.contactPhotoEmails?.has(senderEmail))
   const date = formatEmailDate({ date: thread.date }).label
@@ -155,7 +164,7 @@ export function EmailThreadRow(props: {
               thread.unread ? 'font-semibold text-foreground' : 'font-medium',
             )}
           >
-            <Highlight text={sender} terms={terms} />
+            <Highlight text={title} terms={terms} />
           </span>
           {thread.starred ? (
             <StarIcon

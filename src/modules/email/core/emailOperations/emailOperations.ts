@@ -115,6 +115,8 @@ export async function summarizeListedThreads(props: {
   cache: ThreadSummaryCache
   fetchThread: (id: string) => Promise<GmailApiThread>
   concurrency?: number
+  /** The account's own addresses, left out of each thread's participants. */
+  selfEmails?: readonly string[]
 }): Promise<EmailThreadSummary[]> {
   return mapWithConcurrency({
     items: props.listed,
@@ -129,7 +131,7 @@ export async function summarizeListedThreads(props: {
         return cached.summary
       }
       const thread = await props.fetchThread(item.id)
-      const { summary } = toThreadSummary({ thread })
+      const { summary } = toThreadSummary({ thread, selfEmails: props.selfEmails })
       const historyId = thread.historyId ?? item.historyId
       if (historyId) {
         props.cache.delete(key)
@@ -203,31 +205,54 @@ async function toEmailMessage(props: {
   }
 }
 
-/** The first address of a header that may list several (`To: a, "B, C" <b@x>`). */
-function firstAddress(value: string): string {
-  return value.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/)[0]?.trim() ?? ''
+/** Splits an address header that may list several (`To: a, "B, C" <b@x>`). */
+function splitAddresses(value: string): string[] {
+  return value
+    .split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/)
+    .map((item) => item.trim())
+    .filter(Boolean)
 }
+
+const addressKey = (value: string): string =>
+  (/<([^>]+)>/.exec(value)?.[1] ?? value).trim().toLowerCase()
 
 /**
- * Who a thread row shows: the last person other than you who wrote in it, as
- * in a messaging app. A thread only you wrote in shows who you wrote to.
+ * Everyone in a thread except you, most recent first: the senders and
+ * recipients of every message. You are the account's own address and whoever
+ * sent the messages Gmail labels SENT.
  */
-function threadCounterpart(props: { messages: GmailApiMessage[] }): string {
-  const messages = props.messages
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    const message = messages[index]
-    if (message?.labelIds?.includes('SENT')) continue
-    const from = header(message?.payload?.headers, 'From')
-    if (from) return from
+function threadParticipants(props: {
+  messages: GmailApiMessage[]
+  selfEmails: readonly string[]
+}): string[] {
+  const self = new Set(props.selfEmails.map((item) => item.toLowerCase()))
+  for (const message of props.messages) {
+    if (!message.labelIds?.includes('SENT')) continue
+    const from = header(message.payload?.headers, 'From')
+    if (from) self.add(addressKey(from))
   }
-  const latest = messages[messages.length - 1]
-  return (
-    firstAddress(header(latest?.payload?.headers, 'To')) ||
-    header(latest?.payload?.headers, 'From')
-  )
+  const seen = new Map<string, string>()
+  for (const message of [...props.messages].reverse()) {
+    const headers = message.payload?.headers
+    for (const name of ['From', 'To', 'Cc']) {
+      for (const address of splitAddresses(header(headers, name))) {
+        const key = addressKey(address)
+        if (!key || self.has(key)) continue
+        const known = seen.get(key)
+        // Keep the form that carries a display name.
+        if (known === undefined || (!known.includes('<') && address.includes('<'))) {
+          seen.set(key, address)
+        }
+      }
+    }
+  }
+  return [...seen.values()]
 }
 
-function toThreadSummary(props: { thread: GmailApiThread }): {
+function toThreadSummary(props: {
+  thread: GmailApiThread
+  selfEmails?: readonly string[]
+}): {
   summary: EmailThreadSummary
 } {
   const messages = props.thread.messages ?? []
@@ -243,7 +268,8 @@ function toThreadSummary(props: { thread: GmailApiThread }): {
         header(headers, 'Subject') ||
         '(no subject)',
       snippet: latest?.snippet ?? props.thread.snippet ?? '',
-      from: threadCounterpart({ messages }) || header(headers, 'From'),
+      from: header(latest?.payload?.headers, 'From') || header(headers, 'From'),
+      participants: threadParticipants({ messages, selfEmails: props.selfEmails ?? [] }),
       to: header(latest?.payload?.headers, 'To') || header(headers, 'To'),
       date: header(latest?.payload?.headers, 'Date') || header(headers, 'Date'),
       messageCount: Math.max(messages.length, 1),
@@ -421,12 +447,13 @@ export async function listEmailThreads(props: {
     accountKey: account.id,
     listed: ids,
     cache: threadSummaryCache,
+    selfEmails: account.email ? [account.email] : [],
     fetchThread: (id) =>
       gmailCall<GmailApiThread>({
         account,
         oauth: {
           method: 'GET',
-          path: `/threads/${encodeURIComponent(id)}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Date`,
+          path: `/threads/${encodeURIComponent(id)}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Cc&metadataHeaders=Subject&metadataHeaders=Date`,
         },
         gws: [
           'gmail',
@@ -438,7 +465,7 @@ export async function listEmailThreads(props: {
             userId: 'me',
             id,
             format: 'metadata',
-            metadataHeaders: ['From', 'To', 'Subject', 'Date'],
+            metadataHeaders: ['From', 'To', 'Cc', 'Subject', 'Date'],
           }),
         ],
         gog: ['gmail', 'thread', id, '--json'],
