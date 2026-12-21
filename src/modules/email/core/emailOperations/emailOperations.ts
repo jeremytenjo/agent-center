@@ -14,6 +14,7 @@ import {
   type EmailStoredAccount,
 } from '../../../personalConnections/core'
 import { buildRawEmail } from '../buildRawEmail/buildRawEmail'
+import { decodeHtmlEntities } from '../decodeHtmlEntities/decodeHtmlEntities'
 import { uploadGmailMime } from '../uploadGmailMime/uploadGmailMime'
 import { findEmailAccount } from '../emailAccounts/emailAccounts'
 import {
@@ -150,13 +151,6 @@ export async function summarizeListedThreads(props: {
 const header = (headers: GmailHeader[] | undefined, name: string): string =>
   headers?.find((item) => item.name?.toLowerCase() === name.toLowerCase())?.value ?? ''
 
-const encodeBase64Url = (value: string): string =>
-  Buffer.from(value, 'utf8')
-    .toString('base64')
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '')
-
 async function toEmailMessage(props: {
   message: GmailApiMessage
   account?: EmailStoredAccount
@@ -194,7 +188,7 @@ async function toEmailMessage(props: {
       ...(cc ? { cc } : {}),
       subject: header(headers, 'Subject') || '(no subject)',
       date: header(headers, 'Date'),
-      snippet: raw.snippet ?? '',
+      snippet: decodeHtmlEntities(raw.snippet ?? ''),
       body: extracted.body,
       ...(extracted.html ? { html: extracted.html } : {}),
       ...(messageIdHeader ? { messageIdHeader } : {}),
@@ -267,7 +261,7 @@ function toThreadSummary(props: {
         header(first?.payload?.headers, 'Subject') ||
         header(headers, 'Subject') ||
         '(no subject)',
-      snippet: latest?.snippet ?? props.thread.snippet ?? '',
+      snippet: decodeHtmlEntities(latest?.snippet ?? props.thread.snippet ?? ''),
       from: header(latest?.payload?.headers, 'From') || header(headers, 'From'),
       participants: threadParticipants({ messages, selfEmails: props.selfEmails ?? [] }),
       to: header(latest?.payload?.headers, 'To') || header(headers, 'To'),
