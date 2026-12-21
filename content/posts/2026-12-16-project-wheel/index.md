@@ -5,7 +5,7 @@ status: published
 id: e39ab7da-7c64-4660-8681-867d360d8468
 schemaVersion: 1
 createdAt: 2026-12-17T00:16:36.000Z
-updatedAt: 2026-12-17T23:52:28.000Z
+updatedAt: 2026-12-21T16:13:11.640Z
 description: A radial project switcher you can open from any app with Shift+Space.
 tags:
   - agent-center
@@ -23,7 +23,6 @@ publications:
     url: https://www.jeremytenjo.com/blog/project-wheel
     verification: verified
 ---
-
 Built a radial project switcher for Agent Center called the Project Wheel.
 
 Hit Shift+Space anywhere on your Mac and all your projects pop up in a ring. You can see which ones have agents actively cooking (green), which ones are waiting on a merge review (amber), and which ones are quiet (grey).
