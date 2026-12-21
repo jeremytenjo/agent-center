@@ -210,9 +210,18 @@ test('EmailClient opens the default connected account inbox, replies, and archiv
   expect(sentDoc).toContain('Release notes checked.')
   expect(sentDoc).not.toContain('Earlier thread')
   expect(sentDoc).toContain('background: #ffffff')
-  expect(sentCard?.parentElement?.previousElementSibling?.textContent).toContain(
-    'Alex Rivera',
+  expect(sentCard?.previousElementSibling?.textContent).toContain('Alex Rivera')
+
+  // A plain-text sent message gets the same card: white canvas, sender and time above.
+  const plainSent = [
+    ...screen.container.querySelectorAll('[data-direction="outgoing"]'),
+  ].find((element) => element.textContent?.includes('How are we looking for tomorrow?'))
+  expect(plainSent?.className).toContain('w-full')
+  expect(plainSent?.querySelector('.bg-white')?.textContent).toContain(
+    'How are we looking for tomorrow?',
   )
+  expect(plainSent?.previousElementSibling?.textContent).toContain('Alex Rivera')
+  expect(plainSent?.previousElementSibling?.textContent).toMatch(/Dec 18|\d:\d\d/)
 
   // Reply directly from the pinned text-message input bar
   await screen

@@ -17,7 +17,7 @@ export type EmailMessageBodyProps = {
   fallback?: string
   className?: string
   title?: string
-  /** Always render HTML on the light email canvas, as the full-width cards do. */
+  /** Always render on the light email canvas, plain text included, as the message cards do. */
   light?: boolean
 }
 
@@ -265,7 +265,17 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
   }
 
   if (!sanitizedHtml) {
-    return <PlainTextWithLinks text={effectiveText} className={props.className} />
+    return (
+      <PlainTextWithLinks
+        text={effectiveText}
+        className={cn(
+          // The light canvas matches the HTML email document's padding and type.
+          props.light &&
+            'rounded-lg bg-white p-3.5 text-[14px] leading-[1.55] text-zinc-900 ring-1 ring-border/40 [&_a]:text-blue-600',
+          props.className,
+        )}
+      />
+    )
   }
 
   return (

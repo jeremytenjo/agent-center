@@ -68,12 +68,7 @@ function useThumbnail(props: {
   return { url, failed }
 }
 
-function AttachmentChip(props: {
-  file: Attachment
-  outgoing: boolean
-  touch: boolean
-  onOpen: () => void
-}) {
+function AttachmentChip(props: { file: Attachment; touch: boolean; onOpen: () => void }) {
   return (
     <button
       type='button'
@@ -82,9 +77,7 @@ function AttachmentChip(props: {
       className={cn(
         'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
         props.touch && 'min-h-9 touch-manipulation px-3',
-        props.outgoing
-          ? 'bg-info-foreground/15 text-info-foreground hover:bg-info-foreground/25'
-          : 'bg-background/70 text-foreground hover:bg-background',
+        'bg-background/70 text-foreground hover:bg-background',
       )}
     >
       <PaperclipIcon className='size-3 shrink-0' />
@@ -104,21 +97,13 @@ function AttachmentThumbnail(props: {
   messageId: string
   index: number
   file: Attachment
-  outgoing: boolean
   touch: boolean
   onOpen: () => void
 }) {
   const { url, failed } = useThumbnail(props)
   const [broken, setBroken] = useState(false)
   if (failed || broken)
-    return (
-      <AttachmentChip
-        file={props.file}
-        outgoing={props.outgoing}
-        touch={props.touch}
-        onOpen={props.onOpen}
-      />
-    )
+    return <AttachmentChip file={props.file} touch={props.touch} onOpen={props.onOpen} />
   return (
     <button
       type='button'
@@ -161,7 +146,6 @@ export function EmailAttachments(props: {
   threadId: string
   messageId: string
   attachments: Attachment[]
-  outgoing: boolean
   /** Phone-sized tap targets. */
   touch?: boolean
   onOpen: (index: number) => void
@@ -187,7 +171,6 @@ export function EmailAttachments(props: {
               messageId={props.messageId}
               index={index}
               file={file}
-              outgoing={props.outgoing}
               touch={touch}
               onOpen={() => props.onOpen(index)}
             />
@@ -200,7 +183,6 @@ export function EmailAttachments(props: {
             <AttachmentChip
               key={`${file.filename}-${index}`}
               file={file}
-              outgoing={props.outgoing}
               touch={touch}
               onOpen={() => props.onOpen(index)}
             />
