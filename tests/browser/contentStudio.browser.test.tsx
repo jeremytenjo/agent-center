@@ -691,6 +691,104 @@ test('the posts homepage toggles between a table and a board with publishing-own
   localStorage.removeItem('agent-center:content-studio:posts-layout')
 })
 
+test('the posts calendar shows published posts and scheduled sends on their days', async () => {
+  localStorage.removeItem('agent-center:content-studio:posts-layout')
+  const now = new Date()
+  const published = new Date(now.getFullYear(), now.getMonth(), 2, 9, 30)
+  const scheduled = new Date(now.getFullYear(), now.getMonth(), 27, 14)
+  const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 5, 11)
+  const rows = [
+    {
+      ...postRow({ id: 'live', title: 'Live post', status: 'published' }),
+      publications: [
+        { destination: 'x', status: 'published', publishedAt: published.toISOString() },
+      ],
+    },
+    postRow({ id: 'queued', title: 'Queued post', status: 'scheduled' }),
+    postRow({ id: 'drafted', title: 'Drafted post', status: 'draft' }),
+  ]
+  const opened: string[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, request?: RequestInit) => {
+      const body = JSON.parse(String(request?.body))
+      if (String(url).includes('/api/content/publishing'))
+        return Response.json({
+          ...studioCatalog,
+          accounts: [],
+          destinations: [{ id: 'x', label: 'X' }],
+          jobs: [
+            {
+              projectId: 'project-one',
+              contentId: 'queued',
+              title: 'Queued post',
+              destination: 'x',
+              status: 'scheduled',
+              scheduledAt: scheduled.toISOString(),
+              dueAt: scheduled.getTime(),
+            },
+            {
+              projectId: 'project-one',
+              contentId: 'queued',
+              title: 'Queued post',
+              destination: 'x',
+              status: 'scheduled',
+              scheduledAt: nextMonth.toISOString(),
+              dueAt: nextMonth.getTime(),
+            },
+          ],
+        })
+      if (body.operation === 'projects') return Response.json(studioCatalog)
+      if (body.operation === 'list')
+        return Response.json({ ...studioCatalog, entries: rows })
+      if (body.operation === 'post.conversations')
+        return Response.json({ conversations: {} })
+      if (body.operation === 'load') {
+        opened.push(body.id)
+        const row = rows.find((item) => item.id === body.id)!
+        return Response.json({ entry: postEntry(row) })
+      }
+      return Response.json({})
+    }),
+  )
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+      <ContentStudio workspaceId='main' />
+    </SWRConfig>,
+  )
+  await screen.getByRole('tab', { name: 'Calendar' }).click()
+  expect(localStorage.getItem('agent-center:content-studio:posts-layout')).toBe(
+    'calendar',
+  )
+  const month = screen.getByRole('grid', { name: 'Month' })
+  const day = (date: Date) =>
+    month.getByRole('gridcell', {
+      name: new Intl.DateTimeFormat(undefined, { dateStyle: 'full' }).format(date),
+    })
+  await expect
+    .element(day(published).getByRole('button', { name: /^Live post, published/ }))
+    .toBeVisible()
+  await expect
+    .element(
+      day(scheduled).getByRole('button', { name: /^Queued post, scheduled .* on X$/ }),
+    )
+    .toBeVisible()
+  // Drafts have no date on the calendar.
+  expect(month.getByRole('button', { name: /Drafted post/ }).elements()).toHaveLength(0)
+  expect(month.getByRole('button', { name: /Queued post/ }).elements()).toHaveLength(1)
+
+  await screen.getByRole('button', { name: 'Next month' }).click()
+  await expect
+    .element(day(nextMonth).getByRole('button', { name: /^Queued post, scheduled/ }))
+    .toBeVisible()
+  await screen.getByRole('button', { name: 'Today' }).click()
+  await day(published)
+    .getByRole('button', { name: /^Live post/ })
+    .click()
+  await expect.poll(() => opened).toContain('live')
+  localStorage.removeItem('agent-center:content-studio:posts-layout')
+})
+
 test('Content Studio Settings holds sources, writing settings and publishing accounts', async () => {
   vi.stubGlobal(
     'fetch',

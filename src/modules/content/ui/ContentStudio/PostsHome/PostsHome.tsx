@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 import {
   BinocularsIcon,
+  CalendarDaysIcon,
   FileTextIcon,
   KanbanSquareIcon,
   ListFilterIcon,
@@ -33,18 +34,22 @@ import {
 import { Tabs } from '../../../../../components/ui/tabs'
 import { EmptyState } from '../../../../../components/ui/Ui'
 import { handleSearchNavigation } from '../../../../../utils/searchNavigation/searchNavigation'
-import { contentApi, type StudioList } from '../studioApi'
+import { contentApi, type ContentReference, type StudioList } from '../studioApi'
 import { StudioError, StudioSelect, StudioText } from '../StudioControls'
 import { StudioDraftRecovery } from '../StudioDraftRecovery/StudioDraftRecovery'
 import type { GenerationTarget } from '../ContentGeneration'
 import type { OpenStudioEntry } from '../OpportunityDetail/OpportunityDetail'
 import { PostsBoard } from './PostsBoard'
-import { PostsTable, type PostRow } from './PostsTable'
+import { PostsCalendar } from './PostsCalendar'
+import { calendarEvents } from './utils/calendarEvents/calendarEvents'
+import { publishingApi, type PublishingCatalog } from '../Publishing/publishingApi'
+import { PostsTable } from './PostsTable'
 import type { PostChats } from './PostChatMarker'
 import { postStatus, postStatuses } from './utils/postStatus/postStatus'
 import { movePost } from './utils/movePost/movePost'
 
-type PostsLayout = 'table' | 'board'
+type PostsLayout = 'table' | 'board' | 'calendar'
+const layouts: readonly PostsLayout[] = ['table', 'board', 'calendar']
 const layoutKey = 'agent-center:content-studio:posts-layout'
 const pageSize = 30
 const boardLimit = 200
@@ -58,9 +63,14 @@ const initialFilters = {
   sort: 'updated',
 }
 
+function isLayout(value: string | null): value is PostsLayout {
+  return layouts.includes(value as PostsLayout)
+}
+
 function storedLayout(): PostsLayout {
   try {
-    return window.localStorage.getItem(layoutKey) === 'board' ? 'board' : 'table'
+    const value = window.localStorage.getItem(layoutKey)
+    return isLayout(value) ? value : 'table'
   } catch {
     return 'table'
   }
@@ -69,7 +79,7 @@ function storedLayout(): PostsLayout {
 export function PostsHome(props: {
   active: boolean
   projectId?: string
-  onOpen: (row: PostRow & { id: string }) => void
+  onOpen: (reference: ContentReference) => void
   onCreate: () => void
   onOpenSettings: () => void
   onOpenOpportunities: () => void
@@ -82,7 +92,9 @@ export function PostsHome(props: {
   const [searchFilters, setSearchFilters] = useState(initialFilters)
   const [offset, setOffset] = useState(0)
   const [moveError, setMoveError] = useState<unknown>()
-  const board = layout === 'board'
+  // The board and calendar show every post they can, in every status.
+  const board = layout === 'board' || layout === 'calendar'
+  const calendar = layout === 'calendar'
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setSearchFilters(filters)
@@ -106,7 +118,7 @@ export function PostsHome(props: {
             tag: searchFilters.tag.trim() || undefined,
             type: searchFilters.type.trim() || undefined,
             context: searchFilters.context.trim() || undefined,
-            // The board shows every status as a column.
+            // The board shows every status as a column; the calendar every post with a date.
             status:
               board || searchFilters.status === 'all' ? undefined : searchFilters.status,
             sort: searchFilters.sort,
@@ -132,8 +144,19 @@ export function PostsHome(props: {
       }),
     { refreshInterval: 10_000, revalidateOnFocus: false },
   )
+  // Scheduled sends live in the publishing queue, not the post files.
+  const publishing = useSWR<PublishingCatalog>(
+    props.active && props.projectId && calendar
+      ? ['publishing-calendar', props.projectId]
+      : null,
+    () =>
+      publishingApi({
+        body: { operation: 'catalog', projectId: props.projectId },
+      }),
+    { refreshInterval: 10_000, revalidateOnFocus: false },
+  )
   const changeLayout = (value: string) => {
-    const next: PostsLayout = value === 'board' ? 'board' : 'table'
+    const next: PostsLayout = isLayout(value) ? value : 'table'
     setLayout(next)
     try {
       window.localStorage.setItem(layoutKey, next)
@@ -190,6 +213,10 @@ export function PostsHome(props: {
                 <PanelTabTrigger value='board' className='px-2.5'>
                   <KanbanSquareIcon data-icon='inline-start' />
                   Board
+                </PanelTabTrigger>
+                <PanelTabTrigger value='calendar' className='px-2.5'>
+                  <CalendarDaysIcon data-icon='inline-start' />
+                  Calendar
                 </PanelTabTrigger>
               </PanelTabList>
             </Tabs>
@@ -285,10 +312,15 @@ export function PostsHome(props: {
             </FieldGroup>
           </CollapsibleContent>
         </Collapsible>
-        <StudioError error={list.error ?? moveError} />
+        <StudioError error={list.error ?? publishing.error ?? moveError} />
         {list.isLoading &&
           !list.data &&
-          (board ? (
+          (calendar ? (
+            <Skeleton
+              aria-label='Loading posts'
+              className='h-[36rem] w-full rounded-xl'
+            />
+          ) : board ? (
             <div
               className='flex min-h-0 gap-3 overflow-x-auto pb-2'
               aria-label='Loading posts'
@@ -360,6 +392,29 @@ export function PostsHome(props: {
                 : 'Create a post or start one from an opportunity.'
             }
           />
+        ) : calendar ? (
+          list.data && (
+            <PostsCalendar
+              events={
+                calendarEvents({
+                  rows,
+                  // With a search or filter on, only the posts it matched.
+                  jobs: (publishing.data?.jobs ?? []).filter(
+                    (job) =>
+                      !hasListFilters ||
+                      rows.some(
+                        (row) =>
+                          row.projectId === job.projectId && row.id === job.contentId,
+                      ),
+                  ),
+                }).events
+              }
+              destinationLabel={(id) =>
+                publishing.data?.destinations.find((item) => item.id === id)?.label ?? id
+              }
+              onOpen={props.onOpen}
+            />
+          )
         ) : board ? (
           list.data && (
             <PostsBoard
@@ -394,8 +449,8 @@ export function PostsHome(props: {
         )}
         {board && list.data?.nextOffset !== undefined && (
           <p className='text-xs text-muted-foreground'>
-            The board shows the {boardLimit} most recent posts. Use search or filters to
-            find older ones.
+            The {calendar ? 'calendar' : 'board'} shows the {boardLimit} most recent
+            posts. Use search or filters to find older ones.
           </p>
         )}
         {!board && (offset > 0 || list.data?.nextOffset !== undefined) && (

@@ -39,6 +39,8 @@ export type StudioList = {
     publications: {
       destination: string
       status: ContentMetadata['publications'][number]['status']
+      scheduledAt?: string
+      publishedAt?: string
     }[]
   }[]
   nextOffset?: number

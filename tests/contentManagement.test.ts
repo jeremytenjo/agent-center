@@ -211,6 +211,20 @@ test('editorial evidence, destination state, archive and optimistic concurrent w
   })
   assert.equal(published.entry?.metadata.description, undefined)
   assert.equal(published.entry?.metadata.publications[1]?.status, 'draft')
+  // The list carries publication times so the calendar can place the post.
+  await reconcileContent({ project })
+  const listed = queryContentIndex({ projects: [project] }).entries.find(
+    (item) => item.id === post.id,
+  )
+  assert.deepEqual(
+    [...(listed?.publications ?? [])].sort((a, b) =>
+      a.destination.localeCompare(b.destination),
+    ),
+    [
+      { destination: 'Blog', status: 'published', publishedAt: FIXED_TIME },
+      { destination: 'Newsletter', status: 'draft' },
+    ],
+  )
   // Changelog content was removed; only posts can be created.
   await assert.rejects(
     mutateContent({
