@@ -203,6 +203,30 @@ async function toEmailMessage(props: {
   }
 }
 
+/** The first address of a header that may list several (`To: a, "B, C" <b@x>`). */
+function firstAddress(value: string): string {
+  return value.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/)[0]?.trim() ?? ''
+}
+
+/**
+ * Who a thread row shows: the last person other than you who wrote in it, as
+ * in a messaging app. A thread only you wrote in shows who you wrote to.
+ */
+function threadCounterpart(props: { messages: GmailApiMessage[] }): string {
+  const messages = props.messages
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    if (message?.labelIds?.includes('SENT')) continue
+    const from = header(message?.payload?.headers, 'From')
+    if (from) return from
+  }
+  const latest = messages[messages.length - 1]
+  return (
+    firstAddress(header(latest?.payload?.headers, 'To')) ||
+    header(latest?.payload?.headers, 'From')
+  )
+}
+
 function toThreadSummary(props: { thread: GmailApiThread }): {
   summary: EmailThreadSummary
 } {
@@ -219,7 +243,7 @@ function toThreadSummary(props: { thread: GmailApiThread }): {
         header(headers, 'Subject') ||
         '(no subject)',
       snippet: latest?.snippet ?? props.thread.snippet ?? '',
-      from: header(latest?.payload?.headers, 'From') || header(headers, 'From'),
+      from: threadCounterpart({ messages }) || header(headers, 'From'),
       to: header(latest?.payload?.headers, 'To') || header(headers, 'To'),
       date: header(latest?.payload?.headers, 'Date') || header(headers, 'Date'),
       messageCount: Math.max(messages.length, 1),

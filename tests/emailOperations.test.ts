@@ -123,3 +123,48 @@ test('summarizeListedThreads reads only threads whose historyId changed', async 
   })
   assert.deepEqual(fetched, ['a'], 'the cache is scoped per account')
 })
+
+const message = (props: { from: string; to: string; sent?: boolean }) => ({
+  id: props.from,
+  threadId: 't',
+  labelIds: props.sent ? ['SENT'] : ['INBOX'],
+  payload: {
+    headers: [
+      { name: 'From', value: props.from },
+      { name: 'To', value: props.to },
+      { name: 'Subject', value: 'Gift Letter' },
+    ],
+  },
+})
+
+const summarize = async (messages: ReturnType<typeof message>[]) => {
+  const [summary] = await summarizeListedThreads({
+    accountKey: 'me',
+    listed: [{ id: 't', historyId: '1' }],
+    cache: new Map(),
+    fetchThread: async () => ({ id: 't', historyId: '1', messages }),
+  })
+  return summary
+}
+
+test('a thread row shows the last person other than you who wrote', async () => {
+  const me = 'Jeremy <me@x.com>'
+  const mom = 'Jenny <jenny@x.com>'
+  const summary = await summarize([
+    message({ from: me, to: mom, sent: true }),
+    message({ from: mom, to: me }),
+    message({ from: me, to: mom, sent: true }),
+  ])
+  assert.equal(summary?.from, mom)
+})
+
+test('a thread only you wrote in shows who you wrote to', async () => {
+  const summary = await summarize([
+    message({
+      from: 'Jeremy <me@x.com>',
+      to: '"Newton, Jenny" <jenny@x.com>, b@x.com',
+      sent: true,
+    }),
+  ])
+  assert.equal(summary?.from, '"Newton, Jenny" <jenny@x.com>')
+})
