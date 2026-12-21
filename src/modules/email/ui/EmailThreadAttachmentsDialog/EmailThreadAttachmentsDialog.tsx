@@ -25,6 +25,7 @@ import {
   nativeFileShareAvailable,
   shareNativeFile,
 } from '../../../../lib/nativeFileShare/nativeFileShare'
+import { usePhoneLayout } from '../../../../lib/host/usePhoneLayout'
 import type { EmailMessage } from '../../../../schemas/email.schema'
 import type { OpenedEmailAttachment } from '../EmailMessageStream/EmailMessageStream'
 import {
@@ -74,13 +75,18 @@ function AttachmentRow(props: {
   })
   const shareable = file ? canShareFile({ file }) : nativeFileShareAvailable()
   const action = shareable ? 'Share' : 'Download'
+  // Outside the phone layout a file can be saved as well as shared.
+  const alsoDownload = shareable && !usePhoneLayout()
+  const download = () => {
+    if (file && url) downloadFile({ file, url })
+  }
   const activate = async () => {
     if (!file || sharing) return
     setShareError(null)
     setSharing(true)
     try {
       if (shareable) await shareNativeFile({ file })
-      else if (url) downloadFile({ file, url })
+      else download()
     } catch (reason) {
       if ((reason as { name?: string } | null)?.name !== 'AbortError')
         setShareError('Could not share this file. Try again.')
@@ -124,23 +130,38 @@ function AttachmentRow(props: {
           Retry
         </Button>
       ) : (
-        <Button
-          type='button'
-          variant='outline'
-          size='sm'
-          disabled={!file || sharing}
-          aria-label={`${action} ${attachment.filename}`}
-          onClick={() => void activate()}
-        >
-          {!file || sharing ? (
-            <Loader2Icon className='motion-safe:animate-spin' />
-          ) : shareable ? (
-            <Share2Icon />
-          ) : (
-            <DownloadIcon />
-          )}
-          {action}
-        </Button>
+        <div className='flex shrink-0 gap-2'>
+          {alsoDownload ? (
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              disabled={!file || !url}
+              aria-label={`Download ${attachment.filename}`}
+              onClick={download}
+            >
+              <DownloadIcon />
+              Download
+            </Button>
+          ) : null}
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            disabled={!file || sharing}
+            aria-label={`${action} ${attachment.filename}`}
+            onClick={() => void activate()}
+          >
+            {!file || sharing ? (
+              <Loader2Icon className='motion-safe:animate-spin' />
+            ) : shareable ? (
+              <Share2Icon />
+            ) : (
+              <DownloadIcon />
+            )}
+            {action}
+          </Button>
+        </div>
       )}
     </li>
   )

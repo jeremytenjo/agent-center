@@ -234,7 +234,9 @@ function DesktopEmailClient(props: EmailClientProps) {
         </div>
       ) : (
         <DesktopInbox
-          key={activeAccount.id}
+          // Siblings need distinct keys: sharing the account id with the compose
+          // dialog left the previous account's inbox mounted after a switch.
+          key={`inbox:${activeAccount.id}`}
           account={activeAccount}
           contactPhotoEmails={contactPhotoEmails}
           {...(props.initialThreadId ? { initialThreadId: props.initialThreadId } : {})}
@@ -308,7 +310,7 @@ function DesktopEmailClient(props: EmailClientProps) {
 
       {activeAccount && (
         <EmailComposeDialog
-          key={activeAccount.id}
+          key={`compose:${activeAccount.id}`}
           open={composeOpen}
           onOpenChange={setComposeOpen}
           accountId={activeAccount.id}

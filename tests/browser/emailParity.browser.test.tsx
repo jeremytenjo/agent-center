@@ -64,12 +64,22 @@ function stubApi(props: { unread?: boolean; attachments?: boolean } = {}) {
               mode: 'oauth',
               connectedAt: '2026-12-18T10:00:00.000Z',
             },
+            {
+              id: 'home',
+              label: 'Home',
+              email: 'alex@example.net',
+              mode: 'oauth',
+              connectedAt: '2026-12-18T11:00:00.000Z',
+            },
           ],
           detectedClis: [],
         })
       if (path === '/api/email/threads')
         return Response.json({
-          threads: [{ ...summary, unread: props.unread ?? summary.unread }],
+          threads:
+            url.searchParams.get('accountId') === 'home'
+              ? [{ ...summary, id: 'thread-home', subject: 'Climbing on Saturday' }]
+              : [{ ...summary, unread: props.unread ?? summary.unread }],
         })
       if (path === '/api/email/threads/thread-1')
         return Response.json({
@@ -219,6 +229,20 @@ const shells: Shell[] = [
 ]
 
 describe.each(shells)('$name email', (shell) => {
+  test('switching accounts shows one inbox, for the chosen account', async () => {
+    stubApi()
+    const screen = await shell.renderInbox()
+    await expect.element(screen.getByText('Lease renewal 2027')).toBeVisible()
+    await screen.getByRole('button', { name: 'Work', exact: true }).click()
+    await screen.getByRole('menuitem', { name: 'Home' }).click()
+    await expect.element(screen.getByText('Climbing on Saturday')).toBeVisible()
+    await expect.element(screen.getByRole('menu')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'All email accounts' }).all()).toHaveLength(
+      1,
+    )
+    await expect.element(screen.getByText('Lease renewal 2027')).not.toBeInTheDocument()
+  })
+
   test('hides the attachments button for a conversation without files', async () => {
     stubApi()
     const screen = await shell.openThread()
@@ -265,6 +289,29 @@ describe.each(shells)('$name email', (shell) => {
       expect(
         api.calls.some((call) => call.path.endsWith('/message-2/attachments/0')),
       ).toBe(true)
+      // The desktop also saves a file; a phone saves through the share sheet.
+      const leaseDownload = dialog.getByRole('button', { name: 'Download lease.pdf' })
+      if (shell.name === 'desktop') {
+        await expect.element(leaseDownload).toBeEnabled()
+        const saved: string[] = []
+        const onClick = (event: MouseEvent) => {
+          const anchor = event.target
+          if (anchor instanceof HTMLAnchorElement && anchor.download) {
+            saved.push(anchor.download)
+            event.preventDefault()
+          }
+        }
+        document.addEventListener('click', onClick, true)
+        try {
+          await leaseDownload.click()
+        } finally {
+          document.removeEventListener('click', onClick, true)
+        }
+        expect(saved).toEqual(['lease.pdf'])
+        expect(share).toHaveBeenCalledTimes(2)
+      } else {
+        await expect.element(leaseDownload).not.toBeInTheDocument()
+      }
       await userEvent.keyboard('{Escape}')
       await expect.element(dialog).not.toBeInTheDocument()
       await expect
