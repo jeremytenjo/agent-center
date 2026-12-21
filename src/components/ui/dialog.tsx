@@ -1,12 +1,23 @@
 import * as React from 'react'
 import { cn } from 'cn'
+import { AnimatePresence, motion } from 'motion/react'
+import { useSurfaceMotion, useSurfaceOpen } from './motionSurface'
 import { XIcon } from 'lucide-react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 
 import { Button } from '@agent-center/components/ui/button'
 
+const DialogOpenContext = React.createContext(false)
+const MotionDialogOverlay = motion.create(DialogPrimitive.Overlay)
+const MotionDialogContent = motion.create(DialogPrimitive.Content)
+
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot='dialog' {...props} />
+  const state = useSurfaceOpen(props)
+  return (
+    <DialogOpenContext.Provider value={state.open}>
+      <DialogPrimitive.Root data-slot='dialog' {...props} {...state} />
+    </DialogOpenContext.Provider>
+  )
 }
 
 function DialogTrigger({
@@ -16,7 +27,12 @@ function DialogTrigger({
 }
 
 function DialogPortal({ ...props }: React.ComponentProps<typeof DialogPrimitive.Portal>) {
-  return <DialogPrimitive.Portal data-slot='dialog-portal' {...props} />
+  const open = React.useContext(DialogOpenContext)
+  return (
+    <AnimatePresence>
+      {open || props.forceMount ? <DialogPrimitive.Portal {...props} forceMount /> : null}
+    </AnimatePresence>
+  )
 }
 
 function DialogClose({ ...props }: React.ComponentProps<typeof DialogPrimitive.Close>) {
@@ -26,15 +42,17 @@ function DialogClose({ ...props }: React.ComponentProps<typeof DialogPrimitive.C
 function DialogOverlay({
   className,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
+}: React.ComponentProps<typeof MotionDialogOverlay>) {
+  const { animation } = useSurfaceMotion({ fadeOnly: true })
   return (
-    <DialogPrimitive.Overlay
+    <MotionDialogOverlay
       data-slot='dialog-overlay'
       className={cn(
-        'fixed inset-0 isolate z-50 bg-black/10 duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
+        'fixed inset-0 isolate z-50 bg-black/10 supports-backdrop-filter:backdrop-blur-xs',
         className,
       )}
       {...props}
+      {...animation}
     />
   )
 }
@@ -44,19 +62,23 @@ function DialogContent({
   children,
   showCloseButton = true,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & {
+}: Omit<React.ComponentProps<typeof MotionDialogContent>, 'children'> & {
+  children?: React.ReactNode
+} & {
   showCloseButton?: boolean
 }) {
+  const { animation } = useSurfaceMotion()
   return (
     <DialogPortal>
       <DialogOverlay />
-      <DialogPrimitive.Content
+      <MotionDialogContent
         data-slot='dialog-content'
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none sm:max-w-sm',
           className,
         )}
         {...props}
+        {...animation}
       >
         {children}
         {showCloseButton && (
@@ -67,7 +89,7 @@ function DialogContent({
             </Button>
           </DialogPrimitive.Close>
         )}
-      </DialogPrimitive.Content>
+      </MotionDialogContent>
     </DialogPortal>
   )
 }

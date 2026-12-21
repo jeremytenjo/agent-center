@@ -44,14 +44,14 @@ const renderToast = async () => {
 test('the toast follows a swipe and slides out once it passes the threshold', async () => {
   const { onDismiss, toast } = await renderToast()
   await drag(toast, [10, 40, 80, 120, 160])
-  expect(toast.style.transform).toMatch(/translate3d\(\d+px/)
+  expect(new DOMMatrix(getComputedStyle(toast).transform).m41).toBeGreaterThan(0)
   await vi.waitFor(() => expect(onDismiss).toHaveBeenCalledTimes(1))
 })
 
 test('a short swipe springs back without dismissing', async () => {
   const { onDismiss, toast } = await renderToast()
   await drag(toast, [10, 20, 30])
-  await vi.waitFor(() => expect(toast.style.transform).toBe(''))
+  await vi.waitFor(() => expect(getComputedStyle(toast).transform).toBe('none'))
   await new Promise((resolve) => setTimeout(resolve, 250))
   expect(onDismiss).not.toHaveBeenCalled()
 })

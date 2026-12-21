@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { Ref } from 'react'
-import { Popover as PopoverPrimitive } from 'radix-ui'
+import { LayoutGroup, MotionConfig, motion } from 'motion/react'
+import * as PopoverPrimitive from '../ui/popover'
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -56,7 +57,6 @@ export function AgentModelSelect(props: AgentModelSelectProps) {
   const [provider, setProvider] = useState(selectedGroup?.label ?? '')
   const [activeIndex, setActiveIndex] = useState(0)
   const searchRef = useRef<HTMLInputElement>(null)
-  const effortRefs = useRef<Array<HTMLButtonElement | null>>([])
   const effortLevels = selected?.efforts?.length
     ? selected.efforts
     : ['low', 'medium', 'high']
@@ -66,11 +66,6 @@ export function AgentModelSelect(props: AgentModelSelectProps) {
       : selected?.defaultEffort && effortLevels.includes(selected.defaultEffort)
         ? selected.defaultEffort
         : effortLevels[0]
-  const effortIndex = Math.max(0, effortLevels.indexOf(selectedEffort))
-  const [effortIndicator, setEffortIndicator] = useState<{
-    left: number
-    width: number
-  } | null>(null)
   const listId = useId()
 
   const searching = query.trim().length > 0
@@ -97,16 +92,6 @@ export function AgentModelSelect(props: AgentModelSelectProps) {
     if (!open || !activeOptionId) return
     document.getElementById(activeOptionId)?.scrollIntoView({ block: 'nearest' })
   }, [activeOptionId, open])
-
-  useEffect(() => {
-    if (!open) return
-    const frame = window.requestAnimationFrame(() => {
-      const button = effortRefs.current[effortIndex]
-      if (button)
-        setEffortIndicator({ left: button.offsetLeft, width: button.offsetWidth })
-    })
-    return () => window.cancelAnimationFrame(frame)
-  }, [effortIndex, open, props.effort])
 
   if (!selected) return null
 
@@ -215,7 +200,7 @@ export function AgentModelSelect(props: AgentModelSelectProps) {
             event.preventDefault()
             window.requestAnimationFrame(() => searchRef.current?.focus())
           }}
-          className='z-50 w-[min(22.5rem,calc(100vw-2rem))] origin-(--radix-popover-content-transform-origin) overflow-hidden rounded-xl border border-border bg-popover p-0 text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95'
+          className='z-50 w-[min(22.5rem,calc(100vw-2rem))] origin-(--radix-popover-content-transform-origin) overflow-hidden rounded-xl border border-border bg-popover p-0 text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none'
         >
           <div className='flex max-h-[min(21rem,var(--radix-popover-content-available-height))] min-h-0'>
             {searching ? null : (
@@ -356,37 +341,40 @@ export function AgentModelSelect(props: AgentModelSelectProps) {
                 aria-label='Reasoning effort'
                 className='relative flex items-center gap-0.5 rounded-md bg-muted/60 p-0.5'
               >
-                {effortIndicator ? (
-                  <span
-                    aria-hidden='true'
-                    className='absolute top-0.5 bottom-0.5 rounded-lg bg-background shadow-sm transition-[left,width] duration-200 ease-out'
-                    style={{ left: effortIndicator.left, width: effortIndicator.width }}
-                  />
-                ) : null}
-                {effortLevels.map((level, index) => {
-                  const active = selectedEffort === level
-                  const label = effortLabel(level)
-                  return (
-                    <button
-                      key={level}
-                      ref={(element) => {
-                        effortRefs.current[index] = element
-                      }}
-                      type='button'
-                      aria-pressed={active}
-                      disabled={props.disabled}
-                      onClick={() => props.onEffortChange?.(level)}
-                      className={cn(
-                        'relative z-10 rounded-lg px-1.5 py-0.5 text-xs transition-colors disabled:opacity-50',
-                        active
-                          ? 'text-foreground'
-                          : 'text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      {label}
-                    </button>
-                  )
-                })}
+                <MotionConfig reducedMotion='user'>
+                  <LayoutGroup id={listId}>
+                    {effortLevels.map((level) => {
+                      const active = selectedEffort === level
+                      const label = effortLabel(level)
+                      return (
+                        <button
+                          key={level}
+                          type='button'
+                          aria-pressed={active}
+                          disabled={props.disabled}
+                          onClick={() => props.onEffortChange?.(level)}
+                          className={cn(
+                            'relative z-10 rounded-lg px-1.5 py-0.5 text-xs transition-colors disabled:opacity-50',
+                            active
+                              ? 'text-foreground'
+                              : 'text-muted-foreground hover:text-foreground',
+                          )}
+                        >
+                          {active ? (
+                            <motion.span
+                              layoutId='effort-indicator'
+                              initial={false}
+                              transition={{ duration: 0.2, ease: 'easeOut' }}
+                              aria-hidden='true'
+                              className='absolute inset-0 rounded-lg bg-background shadow-sm'
+                            />
+                          ) : null}
+                          <span className='relative'>{label}</span>
+                        </button>
+                      )
+                    })}
+                  </LayoutGroup>
+                </MotionConfig>
               </div>
             </div>
           ) : null}

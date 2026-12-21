@@ -6,6 +6,7 @@
  */
 export function launchScreenHtml(props: {
   logoDataUrl: string
+  motionSource: string
   progressStartedAt?: number
 }): { html: string } {
   const progressStartedAt = Number.isFinite(props.progressStartedAt)
@@ -14,12 +15,7 @@ export function launchScreenHtml(props: {
   const progressSeekScript =
     progressStartedAt === undefined
       ? ''
-      : `<script>
-    (function () {
-      var elapsed = Math.max(0, Date.now() - ${progressStartedAt} + 50) / 1000
-      document.documentElement.style.setProperty('--fill-delay', '-' + elapsed + 's')
-    })()
-  </script>`
+      : `progress.time = Math.min(14, Math.max(0, Date.now() - ${progressStartedAt} + 50) / 1000)`
   return {
     html: `<!doctype html>
 <html lang="en">
@@ -33,13 +29,17 @@ export function launchScreenHtml(props: {
   html { overflow: hidden; }
   body {
     margin: 0;
-    background: linear-gradient(162deg, #1a1a1d 0%, #101012 34%, #080809 62%, #141416 100%);
     color: #f5f5f5;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     -webkit-app-region: drag;
     app-region: drag;
     user-select: none;
     overflow: hidden;
+  }
+  .backdrop {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(162deg, #1a1a1d 0%, #101012 34%, #080809 62%, #141416 100%);
   }
   .atmosphere {
     position: absolute;
@@ -63,14 +63,7 @@ export function launchScreenHtml(props: {
       radial-gradient(ellipse 62% 48% at 0% 0%, rgb(148 148 156 / 22%), transparent 62%),
       radial-gradient(ellipse 64% 52% at 100% 100%, rgb(140 140 148 / 20%), transparent 64%),
       radial-gradient(ellipse 36% 28% at 78% 18%, rgb(70 70 76 / 28%), transparent 70%);
-    animation: drift-veil 29s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
   }
-  .sheet-tl { animation: drift-sheet-tl 26s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate; }
-  .sheet-br { animation: drift-sheet-br 28s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate; }
-  .mist-tl { animation: drift-mist-tl 22s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate; }
-  .mist-br { animation: drift-mist-br 24s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate; }
-  .pool-tl { animation: drift-pool-tl 30s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate; }
-  .pool-br { animation: drift-pool-br 27s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate; }
   .grain {
     position: absolute;
     inset: 0;
@@ -79,13 +72,6 @@ export function launchScreenHtml(props: {
     opacity: 0.05;
     mix-blend-mode: overlay;
   }
-  @keyframes drift-veil { to { transform: translate(1vw, -0.6vh); } }
-  @keyframes drift-sheet-tl { to { transform: translate(1.1vw, -0.7vh); } }
-  @keyframes drift-sheet-br { to { transform: translate(-0.9vw, 0.8vh); } }
-  @keyframes drift-mist-tl { to { transform: translate(1.6vw, -1vh); } }
-  @keyframes drift-mist-br { to { transform: translate(-1.5vw, 1.1vh); } }
-  @keyframes drift-pool-tl { to { transform: translate(1.3vw, 0.5vh); } }
-  @keyframes drift-pool-br { to { transform: translate(-1vw, 0.9vh); } }
   .stage {
     position: relative;
     z-index: 1;
@@ -126,83 +112,29 @@ export function launchScreenHtml(props: {
   }
   .fill {
     height: 100%;
-    width: 46%;
+    width: 8%;
     border-radius: inherit;
     background: linear-gradient(90deg, rgb(255 255 255 / 55%), #fff);
     box-shadow: 0 0 12px rgb(255 255 255 / 75%);
-    animation-name: fill;
-    animation-duration: 14s;
-    animation-timing-function: cubic-bezier(0.08, 0.72, 0.18, 1);
-    animation-delay: var(--fill-delay, 0s);
-    animation-fill-mode: forwards;
   }
   .status {
     margin: 16px 0 0;
     font-size: 13px;
     color: #8d8d92;
   }
-  @keyframes fill { from { width: 8%; } to { width: 92%; } }
-  body.is-exiting { background: transparent; }
-  body.is-exiting::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    pointer-events: none;
-    background: linear-gradient(162deg, #1a1a1d 0%, #101012 34%, #080809 62%, #141416 100%);
-    animation: exit-fade 560ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
-    will-change: opacity;
-  }
-  body.is-exiting .atmosphere {
-    animation: exit-fade 560ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
-  }
-  body.is-exiting .veil,
-  body.is-exiting .sheet-tl,
-  body.is-exiting .sheet-br,
-  body.is-exiting .mist-tl,
-  body.is-exiting .mist-br,
-  body.is-exiting .pool-tl,
-  body.is-exiting .pool-br {
-    animation-play-state: paused;
-  }
   body.is-exiting .grain { display: none; }
-  body.is-exiting h1,
-  body.is-exiting .track,
-  body.is-exiting .status {
-    animation: exit-copy 560ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
-    will-change: opacity;
-  }
   body.is-exiting .mark {
-    animation: enter-orb 560ms linear forwards;
     -webkit-mask-image: radial-gradient(circle, #000 68%, transparent 86%);
     mask-image: radial-gradient(circle, #000 68%, transparent 86%);
   }
-  @keyframes exit-fade { to { opacity: 0; } }
-  @keyframes exit-copy {
-    0%, 22% { opacity: 1; }
-    62%, 100% { opacity: 0; }
-  }
-  @keyframes enter-orb {
-    0% { transform: scale(1); opacity: 1; }
-    16% { transform: scale(0.94); opacity: 1; }
-    44% { transform: scale(1.45); opacity: 0.9; }
-    72% { transform: scale(2.7); opacity: 0.28; }
-    100% { transform: scale(4.2); opacity: 0; }
-  }
   @media (prefers-reduced-motion: reduce) {
-    .fill { animation: none; width: 46%; }
-    .veil, .sheet-tl, .sheet-br, .mist-tl, .mist-br, .pool-tl, .pool-br { animation: none; }
-    body.is-exiting::before,
-    body.is-exiting .atmosphere { animation: exit-fade 280ms ease forwards; }
-    body.is-exiting h1,
-    body.is-exiting .track,
-    body.is-exiting .status { animation: exit-fade 280ms ease forwards; }
-    body.is-exiting .mark { animation: exit-fade 280ms ease forwards; -webkit-mask-image: none; mask-image: none; }
+    .fill { width: 46%; }
+    body.is-exiting .mark { -webkit-mask-image: none; mask-image: none; }
   }
   </style>
-  ${progressSeekScript}
 </head>
 <body>
+  <div class="backdrop" aria-hidden="true"></div>
   <div class="atmosphere" aria-hidden="true">
     <div class="veil"></div>
     <svg class="glass" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
@@ -303,39 +235,73 @@ export function launchScreenHtml(props: {
     <div class="track" role="progressbar" aria-label="Initializing"><div class="fill"></div></div>
     <p class="status">Initializing...</p>
   </main>
+  <script>${props.motionSource.replace(/<\/script/gi, '<\\/script')}</script>
   <script>
-    window.launchExit = function () {
-      return new Promise(function (resolve) {
-        var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        var fill = document.querySelector('.fill')
-        if (fill && !reduce) {
-          var track = fill.parentElement.getBoundingClientRect().width
-          var ratio = track ? fill.getBoundingClientRect().width / track : 0
-          if (!(ratio >= 0)) ratio = 0
-          if (ratio > 1) ratio = 1
-          var held = (Math.round(ratio * 1000) / 10) + '%'
-          var running = fill.getAnimations()
-          for (var i = 0; i < running.length; i++) {
-            if (running[i].commitStyles) running[i].commitStyles()
-          }
-          fill.style.transition = 'none'
-          fill.style.animation = 'none'
-          fill.style.width = held
-          for (var j = 0; j < running.length; j++) running[j].cancel()
-          fill.style.width = held
-        }
-        requestAnimationFrame(function () {
-          requestAnimationFrame(function () {
-            if (fill && !reduce) {
-              fill.style.transition = 'width 280ms cubic-bezier(0.22, 0.8, 0.28, 1)'
-              fill.style.width = '100%'
-            }
-            document.body.classList.add('is-exiting')
-            setTimeout(resolve, reduce ? 280 : 560)
-          })
+    (function () {
+      const { animate } = window.Motion
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const drift = [
+        ['.veil', 29, 'translate(1vw, -0.6vh)'],
+        ['.sheet-tl', 26, 'translate(1.1vw, -0.7vh)'],
+        ['.sheet-br', 28, 'translate(-0.9vw, 0.8vh)'],
+        ['.mist-tl', 22, 'translate(1.6vw, -1vh)'],
+        ['.mist-br', 24, 'translate(-1.5vw, 1.1vh)'],
+        ['.pool-tl', 30, 'translate(1.3vw, 0.5vh)'],
+        ['.pool-br', 27, 'translate(-1vw, 0.9vh)'],
+      ]
+      const atmosphere = reduce ? [] : drift.map(([selector, duration, target]) =>
+        animate(selector, { transform: ['translate(0vw, 0vh)', target] }, {
+          duration, ease: [0.37, 0, 0.63, 1], repeat: Infinity, repeatType: 'reverse',
         })
+      )
+      const fill = document.querySelector('.fill')
+      const progress = reduce ? null : animate(fill, { width: ['8%', '92%'] }, {
+        duration: 14, ease: [0.08, 0.72, 0.18, 1],
       })
-    }
+      if (progress) {
+        ${progressSeekScript}
+      }
+
+      let exiting
+      window.launchExit = function () {
+        if (exiting) return exiting
+        atmosphere.forEach(animation => animation.pause())
+        const animations = []
+        if (progress) {
+          const trackWidth = fill.parentElement.getBoundingClientRect().width
+          const ratio = trackWidth ? fill.getBoundingClientRect().width / trackWidth : 0
+          const held = Math.min(100, Math.max(0, ratio * 100)) + '%'
+          progress.stop()
+          fill.style.width = held
+          animations.push(animate(fill, { width: [held, '100%'] }, {
+            duration: 0.28, ease: [0.22, 0.8, 0.28, 1],
+          }))
+        }
+        document.body.classList.add('is-exiting')
+        const duration = reduce ? 0.28 : 0.56
+        animations.push(animate('.backdrop, .atmosphere', { opacity: [1, 0] }, {
+          duration, ease: [0.4, 0, 0.2, 1],
+        }))
+        if (reduce) {
+          animations.push(animate('h1, .track, .status, .mark', { opacity: [1, 0] }, {
+            duration, ease: 'easeOut',
+          }))
+        } else {
+          animations.push(animate('h1, .track, .status', { opacity: [1, 1, 0, 0] }, {
+            duration, times: [0, 0.22, 0.62, 1], ease: [0.4, 0, 0.2, 1],
+          }))
+          animations.push(animate('.mark', {
+            scale: [1, 0.94, 1.45, 2.7, 4.2], opacity: [1, 1, 0.9, 0.28, 0],
+          }, { duration, times: [0, 0.16, 0.44, 0.72, 1], ease: 'linear' }))
+        }
+        // A hidden or suspended cover must never prevent the app from opening.
+        exiting = Promise.race([
+          Promise.all(animations),
+          new Promise(resolve => setTimeout(resolve, duration * 1000 + 100)),
+        ]).then(() => undefined)
+        return exiting
+      }
+    })()
   </script>
 </body>
 </html>`,

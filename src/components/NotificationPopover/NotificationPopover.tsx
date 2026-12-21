@@ -11,7 +11,7 @@ import {
   MessageSquareIcon,
   Undo2Icon,
 } from 'lucide-react'
-import { Popover as PopoverPrimitive } from 'radix-ui'
+import * as PopoverPrimitive from '../ui/popover'
 import useSWR from 'swr'
 
 import {

@@ -30,7 +30,7 @@ test('the action color fills in with the drag and is complete when a release fir
   touch(row, 'touchmove', 280)
   touch(row, 'touchmove', 262)
   await expect.poll(() => fill().dataset.swipeProgress).toBe('0.50')
-  expect(Number(fill().style.opacity)).toBeCloseTo(0.5)
+  await expect.poll(() => Number(fill().style.opacity)).toBeCloseTo(0.5)
 
   touch(row, 'touchmove', 200)
   await expect.poll(() => fill().dataset.swipeProgress).toBe('1.00')

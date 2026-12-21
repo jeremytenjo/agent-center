@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
 
 import { cn } from '../../lib/utils'
+import { motion, useReducedMotion } from 'motion/react'
 
 const LOCK_DISTANCE_PX = 8
 /** Share of the toast's width past which a release dismisses it. */
@@ -24,6 +25,7 @@ export function SwipeableToast(props: {
   const [offset, setOffset] = useState(0)
   const [dragging, setDragging] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  const reducedMotion = useReducedMotion()
   const width = useRef(1)
   const gesture = useRef<{
     pointerId: number
@@ -96,20 +98,18 @@ export function SwipeableToast(props: {
       return
     }
     const direction = offset < 0 ? -1 : 1
-    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    if (reduceMotion) {
+    if (reducedMotion) {
       props.onDismiss()
       return
     }
     setLeaving(true)
     setOffset(direction * (width.current + 48))
-    window.setTimeout(props.onDismiss, EXIT_MS)
   }
 
   const fade = Math.max(0, 1 - Math.abs(offset) / width.current)
 
   return (
-    <div
+    <motion.div
       role='status'
       aria-live='polite'
       onPointerDown={onPointerDown}
@@ -123,18 +123,21 @@ export function SwipeableToast(props: {
         event.stopPropagation()
       }}
       onClick={props.onClick}
-      style={{
-        transform: offset === 0 ? undefined : `translate3d(${offset}px, 0, 0)`,
-        opacity: offset === 0 ? undefined : fade,
+      initial={false}
+      animate={{ x: offset, opacity: fade }}
+      transition={{
+        duration: dragging || reducedMotion ? 0 : (leaving ? EXIT_MS : 200) / 1000,
+        ease: 'easeOut',
+      }}
+      onAnimationComplete={() => {
+        if (leaving) props.onDismiss()
       }}
       className={cn(
         'pointer-events-auto max-w-[min(440px,calc(100vw-32px))] touch-pan-y rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg select-none',
-        !dragging &&
-          'transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none',
         props.className,
       )}
     >
       {props.children}
-    </div>
+    </motion.div>
   )
 }

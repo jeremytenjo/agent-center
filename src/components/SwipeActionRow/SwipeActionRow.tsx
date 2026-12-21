@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode, type TouchEvent } from 'react'
 
 import { cn } from '../../lib/utils'
+import { motion, useReducedMotion } from 'motion/react'
 
 const LOCK_DISTANCE_PX = 10
 const TRIGGER_OFFSET_PX = 76
@@ -19,6 +20,11 @@ export function SwipeActionRow(props: {
 }) {
   const [offset, setOffset] = useState(0)
   const [dragging, setDragging] = useState(false)
+  const reducedMotion = useReducedMotion()
+  const transition = {
+    duration: dragging || reducedMotion ? 0 : 0.2,
+    ease: 'easeOut' as const,
+  }
   const gesture = useRef<{
     startX: number
     startY: number
@@ -82,30 +88,25 @@ export function SwipeActionRow(props: {
         <span>{props.label}</span>
       </div>
       {/* The action color fills in with the drag and is complete once a release would fire. */}
-      <div
+      <motion.div
         aria-hidden='true'
         data-swipe-progress={progress.toFixed(2)}
-        style={{ opacity: progress }}
-        className={cn(
-          'pointer-events-none absolute inset-0 flex items-center justify-end gap-1.5 rounded-xl bg-primary px-4 text-xs font-medium text-primary-foreground',
-          !dragging &&
-            'transition-opacity duration-200 ease-out motion-reduce:transition-none',
-        )}
+        initial={false}
+        animate={{ opacity: progress }}
+        transition={transition}
+        className='pointer-events-none absolute inset-0 flex items-center justify-end gap-1.5 rounded-xl bg-primary px-4 text-xs font-medium text-primary-foreground'
       >
-        <span
-          style={{ transform: `scale(${0.85 + 0.15 * progress})` }}
-          className={cn(
-            'flex items-center gap-1.5',
-            armed && 'font-semibold',
-            !dragging &&
-              'transition-transform duration-200 ease-out motion-reduce:transition-none',
-          )}
+        <motion.span
+          initial={false}
+          animate={{ scale: 0.85 + 0.15 * progress }}
+          transition={transition}
+          className={cn('flex items-center gap-1.5', armed && 'font-semibold')}
         >
           {props.icon}
           <span>{props.label}</span>
-        </span>
-      </div>
-      <div
+        </motion.span>
+      </motion.div>
+      <motion.div
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={() => finish(true)}
@@ -116,16 +117,13 @@ export function SwipeActionRow(props: {
           event.preventDefault()
           event.stopPropagation()
         }}
-        style={{
-          transform: offset === 0 ? undefined : `translate3d(${offset}px, 0, 0)`,
-        }}
-        className={cn(
-          'relative touch-pan-y rounded-xl bg-background',
-          !dragging && 'transition-transform duration-200 ease-out',
-        )}
+        initial={false}
+        animate={{ x: offset }}
+        transition={transition}
+        className='relative touch-pan-y rounded-xl bg-background'
       >
         {props.children}
-      </div>
+      </motion.div>
     </div>
   )
 }

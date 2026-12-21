@@ -1,5 +1,5 @@
 import { PlusIcon, SettingsIcon } from 'lucide-react'
-import { Popover as PopoverPrimitive } from 'radix-ui'
+import * as PopoverPrimitive from '../../../components/ui/popover'
 import { ProviderTabs } from '../ProviderTabs/ProviderTabs'
 import { Button } from '../../../components/ui/button'
 import { Card } from '../../../components/ui/card'

@@ -1,5 +1,6 @@
 import { WebContentsView } from 'electron'
 import { existsSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import type { AppWindow } from '../appWindows/appWindow'
 import { launchScreenHtml } from '../launchScreenHtml/launchScreenHtml'
@@ -23,9 +24,12 @@ export function launchScreenAddress(props: {
   const logoFile = existsSync(path.join(props.home, 'public', 'agent-center-logo.png'))
     ? path.join(props.home, 'public', 'agent-center-logo.png')
     : path.join(props.home, 'public', 'logo-dark.png')
+  const resolve = createRequire(path.join(props.home, 'package.json')).resolve
+  const motionDirectory = path.dirname(resolve('motion/package.json'))
   return `data:text/html;charset=utf-8,${encodeURIComponent(
     launchScreenHtml({
       logoDataUrl: `data:image/png;base64,${readFileSync(logoFile).toString('base64')}`,
+      motionSource: readFileSync(path.join(motionDirectory, 'dist', 'motion.js'), 'utf8'),
       progressStartedAt: props.progressStartedAt,
     }).html,
   )}`

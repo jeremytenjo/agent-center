@@ -1,5 +1,6 @@
 import { useCallback, useState, type ReactNode, type RefObject } from 'react'
 import { ArrowDownIcon, Loader2Icon } from 'lucide-react'
+import { motion, useReducedMotion } from 'motion/react'
 
 import {
   PULL_TRIGGER_PX,
@@ -37,19 +38,22 @@ export function PullToRefresh(props: {
     enabled: props.enabled,
   })
   const progress = Math.min(1, pull / PULL_TRIGGER_PX)
+  const reducedMotion = useReducedMotion()
 
   return (
     <div ref={attach} className={props.className}>
       {props.enabled ? (
         <>
-          <div
+          <motion.div
             aria-hidden='true'
             data-testid='pull-to-refresh-indicator'
-            style={{ height: pull }}
-            className={cn(
-              'flex items-center justify-center overflow-hidden text-muted-foreground',
-              !dragging && 'motion-safe:transition-[height] motion-safe:duration-200',
-            )}
+            initial={false}
+            animate={{ height: pull }}
+            transition={{
+              duration: dragging || reducedMotion ? 0 : 0.2,
+              ease: 'easeOut',
+            }}
+            className='flex items-center justify-center overflow-hidden text-muted-foreground'
           >
             <span
               style={{ opacity: refreshing ? 1 : progress }}
@@ -58,15 +62,16 @@ export function PullToRefresh(props: {
               {refreshing ? (
                 <Loader2Icon className='size-4 motion-safe:animate-spin' />
               ) : (
-                <ArrowDownIcon
-                  className={cn(
-                    'size-4 motion-safe:transition-transform',
-                    armed && 'rotate-180 text-foreground',
-                  )}
-                />
+                <motion.span
+                  initial={false}
+                  animate={{ rotate: armed ? 180 : 0 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.15 }}
+                >
+                  <ArrowDownIcon className={cn('size-4', armed && 'text-foreground')} />
+                </motion.span>
               )}
             </span>
-          </div>
+          </motion.div>
           <span role='status' className='sr-only'>
             {refreshing ? (props.label ?? 'Refreshing') : ''}
           </span>

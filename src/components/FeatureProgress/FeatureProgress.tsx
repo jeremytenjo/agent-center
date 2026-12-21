@@ -1,5 +1,6 @@
 import type { FeatureTab } from '../../hooks/useHashRoute'
 import { FEATURE_TABS } from '../../hooks/useHashRoute'
+import { Progress } from '../ui/progress'
 
 export type FeatureTabStatus = Record<FeatureTab, { detail: string; complete: boolean }>
 
@@ -34,19 +35,7 @@ export function FeatureProgress(props: {
         </p>
       </div>
 
-      <div
-        className='mt-4 h-1.5 overflow-hidden rounded-full bg-muted'
-        role='progressbar'
-        aria-label='Feature readiness'
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percent}
-      >
-        <div
-          className='h-full rounded-full bg-primary transition-[width] duration-300'
-          style={{ width: `${percent}%` }}
-        />
-      </div>
+      <Progress className='mt-4 h-1.5' aria-label='Feature readiness' value={percent} />
     </section>
   )
 }

@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { CheckIcon, ChevronDownIcon, SearchIcon } from 'lucide-react'
-import { Popover as PopoverPrimitive } from 'radix-ui'
+import * as PopoverPrimitive from './popover'
 import { cn } from 'cn'
 
 import { Separator } from './separator'

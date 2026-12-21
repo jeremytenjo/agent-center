@@ -2,6 +2,7 @@ import { RefreshCwIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { Badge } from '../../../components/ui/Ui'
 import { Button } from '../../../components/ui/button'
+import { Progress } from '../../../components/ui/progress'
 import {
   effectiveUsageWindows,
   formatResetCountdown,
@@ -104,22 +105,12 @@ export function ProviderUsageDisplay(props: { model: AgentModelSummary }) {
                     </span>
                   </span>
                 </div>
-                <div
-                  className='h-2 overflow-hidden rounded-full bg-background/80'
-                  role='progressbar'
+                <Progress
+                  className='h-2 bg-background/80'
                   aria-label={`${label} usage remaining`}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={window.remaining}
-                >
-                  <div
-                    className={cn(
-                      'h-full rounded-full transition-[width]',
-                      low ? 'bg-warning' : 'bg-foreground/75',
-                    )}
-                    style={{ width: `${window.remaining}%` }}
-                  />
-                </div>
+                  value={window.remaining}
+                  indicatorClassName={low ? 'bg-warning' : 'bg-foreground/75'}
+                />
                 {window.resetsAt ? (
                   <span
                     className='text-xs text-foreground/65'

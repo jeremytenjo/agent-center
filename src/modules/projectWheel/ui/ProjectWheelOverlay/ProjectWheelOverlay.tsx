@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { GlobeIcon, MailIcon, SettingsIcon, SparklesIcon } from 'lucide-react'
+import { motion, useReducedMotion } from 'motion/react'
 
-import { cn } from '../../../../lib/utils'
 import {
   ADD_EXISTING_PROJECT_ITEM_ID,
   ADD_PROJECT_ITEM_ID,
@@ -24,7 +24,7 @@ import { ProjectWheel, WHEEL_SIZE } from '../ProjectWheel/ProjectWheel'
 import { projectWheelBridge } from '../projectWheelBridge'
 import { useProjectAccents } from '../useProjectAccents/useProjectAccents'
 
-type Phase = 'hidden' | 'entering' | 'open' | 'closing'
+type Phase = 'hidden' | 'open' | 'closing'
 
 type Action =
   | { type: 'reset' }
@@ -84,6 +84,7 @@ export function ProjectWheelOverlay() {
   const { bridge } = projectWheelBridge()
   const [snapshot, setSnapshot] = useState<ProjectWheelSnapshot>({ projects: [] })
   const [phase, setPhase] = useState<Phase>('hidden')
+  const reducedMotion = useReducedMotion()
   const [center, setCenter] = useState<Point>({ x: 0, y: 0 })
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [holdModifiers, setHoldModifiers] = useState<HoldModifier[]>([])
@@ -127,10 +128,8 @@ export function ProjectWheelOverlay() {
 
   useEffect(() => {
     if (!bridge) return
-    let frame = 0
     const unsubscribe = [
       bridge.onOpen((opening) => {
-        cancelAnimationFrame(frame)
         dispatch({ type: 'reset' })
         setSnapshot(opening.snapshot)
         setHoldModifiers(opening.holdModifiers)
@@ -144,11 +143,7 @@ export function ProjectWheelOverlay() {
             topInset: GLOBAL_ACTION_SPACE,
           }).center,
         )
-        setPhase('entering')
-        // Paint the starting frame first so the opening transition runs.
-        frame = requestAnimationFrame(() => {
-          frame = requestAnimationFrame(() => setPhase('open'))
-        })
+        setPhase('open')
       }),
       bridge.onState(setSnapshot),
       bridge.onCycle((step) =>
@@ -159,12 +154,10 @@ export function ProjectWheelOverlay() {
         }),
       ),
       bridge.onClose(() => {
-        cancelAnimationFrame(frame)
         setPhase((current) => (current === 'hidden' ? current : 'closing'))
       }),
     ]
     return () => {
-      cancelAnimationFrame(frame)
       unsubscribe.forEach((stop) => stop())
     }
   }, [bridge])
@@ -222,16 +215,14 @@ export function ProjectWheelOverlay() {
 
   const visible = phase === 'open'
   return (
-    <div
-      className={cn(
-        'fixed inset-0 bg-background/30',
-        phase === 'open'
-          ? 'opacity-100 transition-opacity duration-150 ease-out'
-          : phase === 'closing'
-            ? 'opacity-0 transition-opacity duration-100 ease-in'
-            : 'opacity-0',
-        'motion-reduce:transition-none',
-      )}
+    <motion.div
+      className='fixed inset-0 bg-background/30'
+      initial={{ opacity: 0 }}
+      animate={{ opacity: visible ? 1 : 0 }}
+      transition={{
+        duration: reducedMotion ? 0 : phase === 'closing' ? 0.1 : 0.15,
+        ease: phase === 'closing' ? 'easeIn' : 'easeOut',
+      }}
       onPointerMove={(event) => {
         const pointer = { x: event.clientX, y: event.clientY }
         const { centers: open } = live.current
@@ -268,19 +259,18 @@ export function ProjectWheelOverlay() {
       {pages.slice(0, depth).map((items, wheel) => {
         const wheelCenter = centers[wheel] ?? center
         return (
-          <div
+          <motion.div
             key={wheel}
-            className={cn(
-              'absolute',
-              wheel > 0
-                ? 'animate-in duration-150 fade-in-0 zoom-in-95 motion-reduce:animate-none'
-                : visible
-                  ? 'scale-100 transition-transform duration-150 ease-out'
-                  : phase === 'closing'
-                    ? 'scale-100'
-                    : 'scale-96',
-              'motion-reduce:scale-100 motion-reduce:transition-none',
-            )}
+            className='absolute'
+            initial={{
+              scale: reducedMotion ? 1 : wheel > 0 ? 0.95 : 0.96,
+              opacity: wheel > 0 ? 0 : 1,
+            }}
+            animate={{
+              scale: reducedMotion || wheel > 0 || phase !== 'hidden' ? 1 : 0.96,
+              opacity: 1,
+            }}
+            transition={{ duration: reducedMotion ? 0 : 0.15, ease: 'easeOut' }}
             style={{
               left: wheelCenter.x - WHEEL_RADIUS,
               top: wheelCenter.y - WHEEL_RADIUS,
@@ -300,7 +290,7 @@ export function ProjectWheelOverlay() {
               onAddProject={() => runAction(ADD_PROJECT_ITEM_ID)}
               onAddExistingProject={() => runAction(ADD_EXISTING_PROJECT_ITEM_ID)}
             />
-          </div>
+          </motion.div>
         )
       })}
       <div
@@ -316,33 +306,39 @@ export function ProjectWheelOverlay() {
           const Icon = GLOBAL_ACTION_ICONS[action.page]
           const key = action.key.slice(-1)
           return (
-            <button
+            <motion.button
               key={action.id}
+              initial='idle'
+              animate='idle'
+              whileHover='highlight'
+              whileFocus='highlight'
               type='button'
               data-wheel-action=''
               aria-keyshortcuts={key}
               title={`${action.label} (${key})`}
               onClick={() => runAction(action.id)}
-              className='group relative flex h-[76px] min-w-28 flex-col items-center justify-center gap-1.5 overflow-hidden rounded-xl border border-border bg-card/95 px-4 text-xs font-medium text-foreground/75 shadow-md transition-colors duration-150 hover:border-info/40 hover:text-foreground focus-visible:border-info/40 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none'
+              className='group relative flex h-[76px] min-w-28 flex-col items-center justify-center gap-1.5 overflow-hidden rounded-xl border border-border bg-card/95 px-4 text-xs font-medium text-foreground/75 shadow-md hover:border-info/40 hover:text-foreground focus-visible:border-info/40 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
             >
               {/* Gradients don't transition, so the hover fades an overlay in. */}
-              <span
+              <motion.span
                 aria-hidden='true'
-                className='pointer-events-none absolute inset-0 bg-linear-to-t from-info/25 via-info/10 to-transparent opacity-0 transition-opacity duration-150 ease-out group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none'
+                className='pointer-events-none absolute inset-0 bg-linear-to-t from-info/25 via-info/10 to-transparent'
+                variants={{ idle: { opacity: 0 }, highlight: { opacity: 1 } }}
+                transition={{ duration: reducedMotion ? 0 : 0.15, ease: 'easeOut' }}
               />
-              <span className='relative flex size-9 items-center justify-center rounded-[10px] bg-muted transition-colors duration-150 group-hover:bg-info/15 group-focus-visible:bg-info/15 motion-reduce:transition-none'>
+              <span className='relative flex size-9 items-center justify-center rounded-[10px] bg-muted group-hover:bg-info/15 group-focus-visible:bg-info/15'>
                 <Icon
                   aria-hidden='true'
-                  className='size-4.5 text-muted-foreground transition-colors duration-150 group-hover:text-foreground group-focus-visible:text-foreground motion-reduce:transition-none'
+                  className='size-4.5 text-muted-foreground group-hover:text-foreground group-focus-visible:text-foreground'
                 />
               </span>
               <span className='relative text-center whitespace-nowrap'>
                 {action.label}
               </span>
-            </button>
+            </motion.button>
           )
         })}
       </div>
-    </div>
+    </motion.div>
   )
 }

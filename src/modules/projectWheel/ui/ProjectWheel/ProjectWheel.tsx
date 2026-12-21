@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { motion, useReducedMotion } from 'motion/react'
 import { EllipsisIcon, FolderGit2Icon, FolderOpenIcon, PlusIcon } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
@@ -155,6 +156,7 @@ export function ProjectWheel(props: {
   onAddProject: () => void
   onAddExistingProject: () => void
 }) {
+  const reducedMotion = useReducedMotion()
   const idPrefix = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const { wedges } = wheelWedges({ count: props.items.length })
   const hubRadius = WHEEL_DIMENSIONS.innerRadius - WHEEL_DIMENSIONS.gap
@@ -213,16 +215,16 @@ export function ProjectWheel(props: {
               strokeWidth={1}
               onClick={() => props.onActivate(wedge.index)}
             />
-            <path
+            <motion.path
               d={wedge.path}
               fillRule='evenodd'
               fill={`url(#${idPrefix}-gradient-${wedge.index})`}
               strokeWidth={1.25}
               style={{ stroke: accent, strokeOpacity: 0.75 }}
-              className={cn(
-                'pointer-events-none transition-opacity duration-150 ease-out motion-reduce:transition-none',
-                selected ? 'opacity-100' : expanded ? 'opacity-50' : 'opacity-0',
-              )}
+              className='pointer-events-none'
+              initial={false}
+              animate={{ opacity: selected ? 1 : expanded ? 0.5 : 0 }}
+              transition={{ duration: reducedMotion ? 0 : 0.15, ease: 'easeOut' }}
             />
             <foreignObject
               x={wedge.contentPoint.x - CONTENT_WIDTH / 2}
@@ -233,14 +235,14 @@ export function ProjectWheel(props: {
             >
               <div className='flex size-full flex-col items-center justify-center gap-1.5'>
                 <ItemIcon item={item} />
-                <span
-                  className={cn(
-                    'max-w-full truncate px-1 text-xs font-medium transition-colors duration-150 motion-reduce:transition-none',
-                    selected ? 'text-foreground' : 'text-foreground/75',
-                  )}
+                <motion.span
+                  className='max-w-full truncate px-1 text-xs font-medium text-foreground'
+                  initial={false}
+                  animate={{ opacity: selected ? 1 : 0.75 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.15 }}
                 >
                   {itemName(item)}
-                </span>
+                </motion.span>
                 <StatusDot item={item} />
               </div>
             </foreignObject>

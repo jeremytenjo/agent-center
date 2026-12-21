@@ -2,11 +2,23 @@ import * as React from 'react'
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui'
 import { CheckIcon, ChevronRightIcon } from 'lucide-react'
 import { cn } from 'cn'
+import { AnimatePresence, motion } from 'motion/react'
+import { useSurfaceMotion, useSurfaceOpen } from './motionSurface'
+
+const MenuOpenContext = React.createContext(false)
+const SubMenuOpenContext = React.createContext(false)
+const MotionMenuContent = motion.create(DropdownMenuPrimitive.Content)
+const MotionSubMenuContent = motion.create(DropdownMenuPrimitive.SubContent)
 
 function DropdownMenu({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot='dropdown-menu' {...props} />
+  const state = useSurfaceOpen(props)
+  return (
+    <MenuOpenContext.Provider value={state.open}>
+      <DropdownMenuPrimitive.Root data-slot='dropdown-menu' {...props} {...state} />
+    </MenuOpenContext.Provider>
+  )
 }
 
 function DropdownMenuTrigger({
@@ -19,19 +31,48 @@ function DropdownMenuContent({
   className,
   sideOffset = 4,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
+}: React.ComponentProps<typeof MotionMenuContent>) {
+  const open = React.useContext(MenuOpenContext)
+  const contentRef = React.useRef<HTMLDivElement>(null)
+  const setContentRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      contentRef.current = node
+      if (typeof props.ref === 'function') return props.ref(node)
+      if (props.ref) props.ref.current = node
+    },
+    [props.ref],
+  )
+  const { animation } = useSurfaceMotion()
   return (
-    <DropdownMenuPrimitive.Portal>
-      <DropdownMenuPrimitive.Content
-        data-slot='dropdown-menu-content'
-        sideOffset={sideOffset}
-        className={cn(
-          'z-50 min-w-[10rem] overflow-hidden rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl',
-          className,
-        )}
-        {...props}
-      />
-    </DropdownMenuPrimitive.Portal>
+    <AnimatePresence>
+      {open || props.forceMount ? (
+        <DropdownMenuPrimitive.Portal forceMount>
+          <MotionMenuContent
+            data-slot='dropdown-menu-content'
+            sideOffset={sideOffset}
+            className={cn(
+              'z-50 origin-(--radix-dropdown-menu-content-transform-origin) min-w-[10rem] overflow-hidden rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl',
+              className,
+            )}
+            {...props}
+            {...animation}
+            ref={setContentRef}
+            onInteractOutside={(event) => {
+              props.onInteractOutside?.(event)
+              // The trigger already toggles the menu. During an exit it can
+              // reopen the same layer, which must not also dismiss itself.
+              const content = contentRef.current
+              const trigger = content?.ownerDocument.getElementById(
+                content.getAttribute('aria-labelledby') ?? '',
+              )
+              if (event.target instanceof Node && trigger?.contains(event.target)) {
+                event.preventDefault()
+              }
+            }}
+          />
+        </DropdownMenuPrimitive.Portal>
+      ) : null}
+    </AnimatePresence>
   )
 }
 
@@ -127,7 +168,12 @@ function DropdownMenuLabel({
 function DropdownMenuSub({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Sub>) {
-  return <DropdownMenuPrimitive.Sub {...props} />
+  const state = useSurfaceOpen(props)
+  return (
+    <SubMenuOpenContext.Provider value={state.open}>
+      <DropdownMenuPrimitive.Sub {...props} {...state} />
+    </SubMenuOpenContext.Provider>
+  )
 }
 
 function DropdownMenuSubTrigger({
@@ -152,17 +198,24 @@ function DropdownMenuSubTrigger({
 function DropdownMenuSubContent({
   className,
   ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
+}: React.ComponentProps<typeof MotionSubMenuContent>) {
+  const open = React.useContext(SubMenuOpenContext)
+  const { animation } = useSurfaceMotion()
   return (
-    <DropdownMenuPrimitive.Portal>
-      <DropdownMenuPrimitive.SubContent
-        className={cn(
-          'z-50 min-w-[10rem] overflow-hidden rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl',
-          className,
-        )}
-        {...props}
-      />
-    </DropdownMenuPrimitive.Portal>
+    <AnimatePresence>
+      {open || props.forceMount ? (
+        <DropdownMenuPrimitive.Portal forceMount>
+          <MotionSubMenuContent
+            className={cn(
+              'z-50 origin-(--radix-dropdown-menu-content-transform-origin) min-w-[10rem] overflow-hidden rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl',
+              className,
+            )}
+            {...props}
+            {...animation}
+          />
+        </DropdownMenuPrimitive.Portal>
+      ) : null}
+    </AnimatePresence>
   )
 }
 

@@ -1,7 +1,7 @@
 import type { AgentModelSettingsView } from '../../../schemas/agentModel.schema'
 import type { AgentModelsModel } from '../useAgentModelsModel/useAgentModelsModel'
 import { PlusIcon } from 'lucide-react'
-import { Popover as PopoverPrimitive } from 'radix-ui'
+import * as PopoverPrimitive from '../../../components/ui/popover'
 import { Button } from '../../../components/ui/button'
 import { groupAgentModels } from '../../../lib/agentModels'
 import { agentTypeStartModel } from '../../../lib/agentTypeStartModel/agentTypeStartModel'
