@@ -486,6 +486,7 @@ export function ConversationMessage(props: {
             </Tooltip>
             {displayText && typeof window !== 'undefined' ? (
               <NativeShareButton
+                appearance='message-action'
                 label='Share message'
                 data={{ text: displayText, url: window.location.href }}
               />
