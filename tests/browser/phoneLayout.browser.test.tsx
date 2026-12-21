@@ -2,6 +2,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
+import { PhoneHeader, PhoneLayout } from '../../src/components/PhoneLayout/PhoneLayout'
+import { phoneScrollUnder } from '../../src/components/PhoneLayout/phoneInsets'
 import {
   PhoneProjectShell,
   phoneProjectSection,
@@ -146,4 +148,41 @@ test('the features route opens the chat; a feature detail is a page of its own',
   expect(
     phoneProjectSection({ name: 'feature', featureId: 'f-1', tab: 'summary' }),
   ).toBeNull()
+})
+
+test('the header and navigation float over a page that scrolls under them', async () => {
+  pairedProject()
+  await page.viewport(390, 844)
+  const content = (scrollUnder: boolean) => {
+    const under = phoneScrollUnder(scrollUnder)
+    return (
+      <PhoneLayout tab='email'>
+        <PhoneHeader title='Email' />
+        <main {...under} className={`min-h-0 flex-1 overflow-y-auto ${under.className}`}>
+          Page
+        </main>
+      </PhoneLayout>
+    )
+  }
+  const screen = await render(content(true))
+  const header = screen.getByRole('banner').element()
+  const nav = screen.getByRole('navigation', { name: 'Main navigation' }).element()
+  const main = screen.getByRole('main').element()
+  const phoneContent = document.querySelector('[data-phone-content]')!
+  await expect
+    .poll(() => getComputedStyle(main).paddingTop)
+    .toBe(`${Math.round(header.getBoundingClientRect().height)}px`)
+  expect(getComputedStyle(main).paddingBottom).toBe(
+    `${Math.round(nav.getBoundingClientRect().height)}px`,
+  )
+  expect(main.getBoundingClientRect().top).toBe(0)
+  expect(getComputedStyle(phoneContent).paddingTop).toBe('0px')
+
+  await screen.rerender(content(false))
+  await expect
+    .poll(() => getComputedStyle(phoneContent).paddingTop)
+    .toBe(`${Math.round(header.getBoundingClientRect().height)}px`)
+  expect(
+    screen.getByRole('main').element().getBoundingClientRect().top,
+  ).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1)
 })

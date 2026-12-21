@@ -86,6 +86,8 @@ export function EmailThreadList(props: {
       <PullToRefresh
         scrollRef={scrollRef}
         enabled={touch && !searching}
+        // On a phone the list fills the screen until a thread opens.
+        phoneScrollUnder={phone && !props.selectedThreadId}
         onRefresh={props.inbox.refresh}
         label='Refreshing emails'
         className='min-h-0 flex-1 overflow-y-auto py-1.5'

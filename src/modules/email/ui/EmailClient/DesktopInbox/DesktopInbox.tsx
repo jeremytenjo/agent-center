@@ -289,8 +289,11 @@ export function DesktopInbox(props: {
         </div>
       )}
       {phone && !selectedId && (inbox.settled || props.status || inbox.actionError) ? (
-        <div className='shrink-0 border-b border-border px-3 py-1.5'>
-          <DesktopEmailNotice inbox={inbox} status={props.status} />
+        // Floats above the navigation bar, since the list scrolls under the header.
+        <div className='fixed inset-x-3 bottom-[calc(var(--phone-bottom-inset,0px)+0.5rem)] z-20 flex justify-center'>
+          <div className='rounded-lg border border-border bg-popover p-1 shadow-lg'>
+            <DesktopEmailNotice inbox={inbox} status={props.status} />
+          </div>
         </div>
       ) : null}
       {phone ? (

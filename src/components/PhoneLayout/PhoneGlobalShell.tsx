@@ -4,12 +4,9 @@ import { ListChecksIcon, MessageSquareIcon } from 'lucide-react'
 import type { AppPage } from '../AppPageHeader/AppPageHeader'
 import { PersonalAssistantSidebar } from '../PersonalAssistantSidebar/PersonalAssistantSidebar'
 import { Skeleton } from '../ui/skeleton'
-import {
-  PhoneHeader,
-  PhoneLayout,
-  PhoneSections,
-  type PhoneMainTab,
-} from './PhoneLayout'
+import { cn } from '../../lib/utils'
+import { phoneScrollUnder } from './phoneInsets'
+import { PhoneHeader, PhoneLayout, PhoneSections, type PhoneMainTab } from './PhoneLayout'
 
 function PhonePageFallback() {
   return (
@@ -75,6 +72,8 @@ export function PhoneGlobalShell(props: {
     return () => window.removeEventListener('hashchange', sync)
   }, [])
   const assistant = props.page === 'personal-assistant'
+  // Email scrolls its own list under the bars; the Assistant has sections above.
+  const scrollUnder = phoneScrollUnder(!assistant && props.page !== 'email')
   const conversation = props.conversationId ? (
     <PersonalAssistantSidebar
       embedded
@@ -119,7 +118,13 @@ export function PhoneGlobalShell(props: {
           </div>
         </div>
       ) : (
-        <main className='flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain'>
+        <main
+          {...scrollUnder}
+          className={cn(
+            'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain',
+            scrollUnder.className,
+          )}
+        >
           <Suspense fallback={<PhonePageFallback />}>{props.children}</Suspense>
         </main>
       )}

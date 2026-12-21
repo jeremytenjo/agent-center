@@ -276,7 +276,10 @@ export function NotificationPopover(props: {
   const phone = props.placement === 'phone'
   const [phoneBoundary, setPhoneBoundary] = useState<Element | null>(null)
   const locatePhoneBoundary = useCallback((element: HTMLSpanElement | null) => {
-    setPhoneBoundary(element?.closest('[data-phone-content]') ?? null)
+    setPhoneBoundary(
+      element?.closest('[data-phone-root]')?.querySelector('[data-phone-visible-area]') ??
+        null,
+    )
   }, [])
   const [open, setOpen] = useState(false)
   const [showArchived, setShowArchived] = useState(false)

@@ -7,6 +7,7 @@ import {
   usePullToRefresh,
 } from '../../hooks/usePullToRefresh/usePullToRefresh'
 import { cn } from '../../lib/utils'
+import { phoneScrollUnder } from '../PhoneLayout/phoneInsets'
 
 /**
  * A scroll container that refreshes its list when pulled down from the top on
@@ -21,10 +22,13 @@ export function PullToRefresh(props: {
   label?: string
   scrollRef?: RefObject<HTMLDivElement | null>
   className?: string
+  /** Runs under the phone header and navigation bar (`phoneScrollUnder`). */
+  phoneScrollUnder?: boolean
   children: ReactNode
 }) {
   const [element, setElement] = useState<HTMLDivElement | null>(null)
   const { scrollRef } = props
+  const scrollUnder = phoneScrollUnder(Boolean(props.phoneScrollUnder))
   const attach = useCallback(
     (node: HTMLDivElement | null) => {
       setElement(node)
@@ -41,7 +45,11 @@ export function PullToRefresh(props: {
   const reducedMotion = useReducedMotion()
 
   return (
-    <div ref={attach} className={props.className}>
+    <div
+      ref={attach}
+      {...scrollUnder}
+      className={cn(props.className, scrollUnder.className)}
+    >
       {props.enabled ? (
         <>
           <motion.div

@@ -1,9 +1,15 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useSWRConfig } from 'swr'
 import { FolderGit2Icon, MailIcon, SettingsIcon, SparklesIcon } from 'lucide-react'
 
 import { NotificationPopover } from '../NotificationPopover/NotificationPopover'
-import { PhoneHeaderSlotProvider, PhoneHeaderSlotTarget } from './PhoneHeaderSlot'
+import {
+  PhoneHeaderSlotProvider,
+  PhoneHeaderSlotTarget,
+  useHeightRef,
+  usePhoneHeaderHeight,
+  usePhoneHeaderRef,
+} from './PhoneHeaderSlot'
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs'
 import { globalPageHref } from '../../lib/host/gatewayScope'
 import { useVisualViewport } from '../../lib/host/useVisualViewport'
@@ -30,12 +36,25 @@ const MAIN_TABS: { tab: PhoneMainTab; label: string; href: string; icon: ReactNo
  * bottom bar. The desktop shells switch to it on phones (`usePhoneLayout`);
  * the pages inside are the same ones the desktop app shows.
  */
-export function PhoneLayout(props: {
+export function PhoneLayout(props: PhoneLayoutProps) {
+  return (
+    <PhoneHeaderSlotProvider>
+      <PhoneFrame {...props} />
+    </PhoneHeaderSlotProvider>
+  )
+}
+
+type PhoneLayoutProps = {
   tab: PhoneMainTab
   /** A conversation fills the screen; its own header leads back. */
   hideNavigation?: boolean
   children: ReactNode
-}) {
+}
+
+/** Translucent, so the page scrolling underneath shows through. */
+const FLOATING_BAR = 'bg-background/60 backdrop-blur-lg backdrop-saturate-150'
+
+function PhoneFrame(props: PhoneLayoutProps) {
   useEffect(() => {
     document.documentElement.classList.add('phone-layout')
     return () => document.documentElement.classList.remove('phone-layout')
@@ -51,59 +70,80 @@ export function PhoneLayout(props: {
   }, [connected, mutate])
   usePhoneWakeLock({ chatOpen: Boolean(props.hideNavigation) })
   const showNav = !props.hideNavigation && !viewport.keyboardOpen
+  const headerHeight = usePhoneHeaderHeight()
+  const [navHeight, setNavHeight] = useState<number | null>(null)
+  const navRef = useHeightRef(setNavHeight)
+  const insets = {
+    // Without a header (a full-screen conversation) the page clears the status bar.
+    '--phone-top-inset':
+      headerHeight === null ? 'env(safe-area-inset-top, 0px)' : `${headerHeight}px`,
+    '--phone-bottom-inset': showNav && navHeight !== null ? `${navHeight}px` : '0px',
+  } as CSSProperties
   return (
-    <PhoneHeaderSlotProvider>
+    <div
+      data-phone-root
+      style={{ ...viewport.style, ...insets }}
+      className={cn(
+        'relative flex h-dvh min-h-0 flex-col overflow-hidden bg-background pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)] text-foreground',
+        props.hideNavigation &&
+          !viewport.keyboardOpen &&
+          'pb-[env(safe-area-inset-bottom,0px)]',
+      )}
+    >
+      {/* The area between the floating bars, where popovers fit. */}
       <div
-        style={viewport.style}
-        className={cn(
-          'flex h-dvh min-h-0 flex-col overflow-hidden bg-background pt-[env(safe-area-inset-top,0px)] pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)] text-foreground',
-          props.hideNavigation &&
-            !viewport.keyboardOpen &&
-            'pb-[env(safe-area-inset-bottom,0px)]',
-        )}
-      >
-        {!connected ? (
-          <div
-            role='status'
-            className='shrink-0 border-b border-border bg-warning/10 px-4 py-2 text-xs text-warning'
-          >
-            Mac unavailable. Showing saved data when available.
-          </div>
-        ) : null}
-        <div data-phone-content className='flex min-h-0 flex-1 flex-col'>
-          {props.children}
+        aria-hidden='true'
+        data-phone-visible-area
+        className='pointer-events-none absolute inset-x-0 top-(--phone-top-inset) bottom-(--phone-bottom-inset)'
+      />
+      {!connected ? (
+        <div
+          role='status'
+          className='absolute inset-x-0 top-(--phone-top-inset) z-30 border-b border-border bg-warning/10 px-4 py-2 text-xs text-warning backdrop-blur-xl'
+        >
+          Mac unavailable. Showing saved data when available.
         </div>
-        {!showNav ? null : (
-          <nav
-            aria-label='Main navigation'
-            className='shrink-0 border-t border-border bg-background px-2 pt-1 pb-[max(env(safe-area-inset-bottom,0px),0.25rem)]'
-          >
-            <ul className='flex gap-1'>
-              {MAIN_TABS.map((item) => {
-                const active = item.tab === props.tab
-                return (
-                  <li key={item.tab} className='flex flex-1'>
-                    <a
-                      href={globalPageHref(item.href)}
-                      aria-current={active ? 'page' : undefined}
-                      className={cn(
-                        'flex h-12 flex-1 touch-manipulation flex-col items-center justify-center gap-1 rounded-lg text-[11px] leading-none font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none [&_svg]:size-5',
-                        active
-                          ? 'text-foreground'
-                          : 'text-muted-foreground hover:text-foreground',
-                      )}
-                    >
-                      {item.icon}
-                      {item.label}
-                    </a>
-                  </li>
-                )
-              })}
-            </ul>
-          </nav>
-        )}
+      ) : null}
+      <div
+        data-phone-content
+        className='flex min-h-0 flex-1 flex-col pt-(--phone-top-inset) pb-(--phone-bottom-inset) has-data-phone-scroll-under:py-0'
+      >
+        {props.children}
       </div>
-    </PhoneHeaderSlotProvider>
+      {!showNav ? null : (
+        <nav
+          ref={navRef}
+          aria-label='Main navigation'
+          className={cn(
+            'absolute inset-x-0 bottom-0 z-30 border-t border-border/60 px-2 pt-1 pb-[max(env(safe-area-inset-bottom,0px),0.25rem)]',
+            FLOATING_BAR,
+          )}
+        >
+          <ul className='flex gap-1'>
+            {MAIN_TABS.map((item) => {
+              const active = item.tab === props.tab
+              return (
+                <li key={item.tab} className='flex flex-1'>
+                  <a
+                    href={globalPageHref(item.href)}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'flex h-12 flex-1 touch-manipulation flex-col items-center justify-center gap-1 rounded-lg text-[11px] leading-none font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 motion-reduce:transition-none [&_svg]:size-5',
+                      active
+                        ? 'text-foreground'
+                        : 'text-muted-foreground hover:text-foreground',
+                    )}
+                  >
+                    {item.icon}
+                    {item.label}
+                  </a>
+                </li>
+              )
+            })}
+          </ul>
+        </nav>
+      )}
+    </div>
   )
 }
 
@@ -112,8 +152,16 @@ export function PhoneLayout(props: {
  * the page's own actions (`PhoneHeaderActions`) and the notifications bell.
  */
 export function PhoneHeader(props: { title: string }) {
+  const ref = usePhoneHeaderRef()
   return (
-    <header className='relative flex shrink-0 items-center justify-between gap-3 px-4 pt-3 pb-1'>
+    <header
+      ref={ref}
+      className={cn(
+        // Floats over the page, below the status bar and the blur iOS draws under it.
+        'absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-3 px-4 pt-[calc(env(safe-area-inset-top,0px)+1.5rem)] pb-2',
+        FLOATING_BAR,
+      )}
+    >
       <h1 className='min-w-0 truncate text-xl font-semibold tracking-tight text-balance'>
         {props.title}
       </h1>
