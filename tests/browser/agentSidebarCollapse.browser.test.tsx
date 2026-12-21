@@ -1,7 +1,7 @@
 import { beforeEach, expect, test } from 'vitest'
 import { render } from 'vitest-browser-react'
 
-import { userEvent } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 
 import { AgentRailRevealHandle } from '../../src/components/AgentRailRevealHandle/AgentRailRevealHandle'
 import { useAgentRailOpen } from '../../src/hooks/useAgentRailOpen/useAgentRailOpen'
@@ -71,4 +71,16 @@ test('the edge handle brings a hidden rail back', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Show the agent sidebar' }))
   await expect.element(screen.getByRole('complementary')).toBeVisible()
   expect(window.localStorage.getItem('ac:agents-rail-open')).toBe('1')
+})
+
+test('a narrow window shrinks the rail without forgetting its saved width', async () => {
+  await page.viewport(1280, 800)
+  window.localStorage.setItem('ac:agent-sidebar-width', '600')
+  const screen = await render(<Rail />)
+  await expect.element(screen.getByRole('complementary')).toHaveStyle({ width: '600px' })
+  await page.viewport(700, 800)
+  await expect.element(screen.getByRole('complementary')).toHaveStyle({ width: '340px' })
+  expect(window.localStorage.getItem('ac:agent-sidebar-width')).toBe('600')
+  await page.viewport(1280, 800)
+  await expect.element(screen.getByRole('complementary')).toHaveStyle({ width: '600px' })
 })

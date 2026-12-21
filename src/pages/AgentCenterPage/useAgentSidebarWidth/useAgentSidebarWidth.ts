@@ -12,8 +12,8 @@ import { agentSidebarWidthKey, clampAgentSidebarWidth } from '../utils/agentCent
 export const agentSidebarCollapseWidth = 200
 
 /**
- * The agents rail's width: restored from local storage, kept within the
- * window, published as `--agent-sidebar-width`, and resized by dragging the
+ * The agents rail's width: the person's chosen width, restored from local
+ * storage and kept within the window without overwriting it, published as `--agent-sidebar-width`, and resized by dragging the
  * edge or with the arrow, Home and End keys. Dragging it well past its minimum
  * width hides the rail and keeps the width it had before the drag.
  */
@@ -22,34 +22,45 @@ export function useAgentSidebarWidth(props: { side?: 'left' | 'right' }): {
   startSidebarResize: (event: ReactPointerEvent<HTMLDivElement>) => void
   resizeSidebarWithKeyboard: (event: ReactKeyboardEvent<HTMLDivElement>) => void
 } {
-  const [sidebarWidth, setSidebarWidth] = useState(() => {
+  // The width the person chose. Only their resizes change it, so a window
+  // that is briefly narrow (a reload, the composer view) never overwrites it.
+  const [preferredWidth, setPreferredWidth] = useState(() => {
     if (typeof window === 'undefined') return 384
     try {
       const stored = Number(window.localStorage.getItem(agentSidebarWidthKey))
-      return clampAgentSidebarWidth(
-        Number.isFinite(stored) && stored > 0
-          ? stored
-          : Math.min(384, window.innerWidth * 0.4),
-      )
+      return Number.isFinite(stored) && stored > 0
+        ? stored
+        : Math.min(384, window.innerWidth * 0.4)
     } catch {
       return 384
     }
   })
+  // Re-renders on window resizes so the clamped width follows the window.
+  const [, setWindowWidth] = useState(() =>
+    typeof window === 'undefined' ? 0 : window.innerWidth,
+  )
+  const sidebarWidth = clampAgentSidebarWidth(preferredWidth)
+  const setSidebarWidth = (update: number | ((current: number) => number)): void => {
+    setPreferredWidth((current) => {
+      const next =
+        typeof update === 'function' ? update(clampAgentSidebarWidth(current)) : update
+      try {
+        window.localStorage.setItem(agentSidebarWidthKey, String(next))
+      } catch {
+        /* optional */
+      }
+      return next
+    })
+  }
 
   useEffect(() => {
     document.documentElement.style.setProperty(
       '--agent-sidebar-width',
       `${sidebarWidth}px`,
     )
-    try {
-      window.localStorage.setItem(agentSidebarWidthKey, String(sidebarWidth))
-    } catch {
-      /* optional */
-    }
   }, [sidebarWidth])
   useEffect(() => {
-    const onResize = (): void =>
-      setSidebarWidth((current) => clampAgentSidebarWidth(current))
+    const onResize = (): void => setWindowWidth(window.innerWidth)
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [])
