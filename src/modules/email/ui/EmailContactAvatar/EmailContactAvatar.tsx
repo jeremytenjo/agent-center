@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 
 import { cn } from '../../../../lib/utils'
 import { apiUrl } from '../../../../utils/api'
@@ -25,6 +25,7 @@ export function EmailContactAvatar(props: {
   /** Shows one letter, for avatars too small for two. */
   singleInitial?: boolean
   className?: string
+  style?: CSSProperties
 }) {
   const size = props.size ?? 'lg'
   const normalizedEmail = props.email.trim().toLowerCase()
@@ -59,6 +60,7 @@ export function EmailContactAvatar(props: {
           : 'bg-secondary text-secondary-foreground',
         props.className,
       )}
+      style={props.style}
     >
       {showPhoto && photoSrc ? (
         <img
