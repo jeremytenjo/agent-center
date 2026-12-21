@@ -1,6 +1,5 @@
 import { type ReactNode } from 'react'
 import {
-  ArchiveIcon,
   CheckIcon,
   LoaderIcon,
   PencilIcon,
@@ -64,12 +63,12 @@ export function ConversationRow(props: {
     <li>
       <SwipeActionRow
         enabled={phone && Boolean(props.onToggleSettled) && !props.settling}
-        label={props.settled ? 'Un-settle' : 'Archive'}
+        label={props.settled ? 'Un-settle' : 'Settle'}
         icon={
           props.settled ? (
             <Undo2Icon className='size-4' />
           ) : (
-            <ArchiveIcon className='size-4' />
+            <CheckIcon className='size-4' />
           )
         }
         onSwipe={() => props.onToggleSettled?.()}
