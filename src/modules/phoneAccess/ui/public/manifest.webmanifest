@@ -28,16 +28,20 @@
   "id": "/",
   "shortcuts": [
     {
+      "name": "Projects",
+      "url": "/personal/#/projects"
+    },
+    {
+      "name": "Assistant",
+      "url": "/personal/#/personal-assistant"
+    },
+    {
       "name": "Email",
       "url": "/personal/#/email"
     },
     {
-      "name": "New Agent",
-      "url": "/personal/#/personal-assistant?new=1"
-    },
-    {
-      "name": "Projects",
-      "url": "/personal/#/projects"
+      "name": "Settings",
+      "url": "/personal/#/settings"
     }
   ],
   "share_target": {
