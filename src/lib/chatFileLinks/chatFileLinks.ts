@@ -8,7 +8,7 @@ export type ChatFileLink = {
 // A path segment never holds whitespace, quotes, angle brackets or backticks,
 // so placeholders such as `<userData>/host` and shell commands stay plain text.
 const SEGMENT = /^[^\s'"`<>|*?]+$/
-// A decoded `file://` URL may hold spaces; it was one token in the text.
+// A decoded URL may hold spaces; it was one token in the text.
 const URL_SEGMENT = /^[^\n'"`<>|*?]+$/
 const LOCATION = /(?::(\d+)(?::(\d+))?|#L(\d+)(?:C(\d+))?(?:-L?\d+)?)$/
 
@@ -24,20 +24,24 @@ export function chatFileLink(props: {
   value: string
   root?: string
   roots?: string[]
+  markdownLink?: boolean
 }): ChatFileLink | null {
   let value = props.value.trim()
   if (!value) return null
   const fromUrl = /^file:\/\//i.test(value)
-  if (fromUrl) {
+  if (fromUrl) value = value.slice('file://'.length)
+  else if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return null
+  const encoded = fromUrl || props.markdownLink
+  if (encoded) {
     try {
-      value = decodeURIComponent(value.slice('file://'.length))
+      value = decodeURIComponent(value)
     } catch {
       return null
     }
-  } else if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return null
+  }
   const location = value.match(LOCATION)
   if (location) value = value.slice(0, location.index)
-  if (!(fromUrl ? URL_SEGMENT : SEGMENT).test(value) || !value.includes('/')) return null
+  if (!(encoded ? URL_SEGMENT : SEGMENT).test(value) || !value.includes('/')) return null
   const name = value.split('/').pop() ?? ''
   if (!/\.[A-Za-z0-9]{1,10}$/.test(name)) return null
   let path = value.replace(/^\.\//, '')

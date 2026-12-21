@@ -227,7 +227,7 @@ export const MessageText = memo(function MessageText(props: {
           a: ({ href, children }) => {
             const fileLink =
               href && !/^https?:/i.test(href)
-                ? chatFileLink({ value: href, root, roots })
+                ? chatFileLink({ value: href, root, roots, markdownLink: true })
                 : null
             const isFileUrl = Boolean(href && /^file:\/\//i.test(href))
             return (

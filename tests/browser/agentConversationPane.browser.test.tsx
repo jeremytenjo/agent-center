@@ -4,6 +4,7 @@ import { userEvent } from 'vitest/browser'
 import { SWRConfig } from 'swr'
 
 import { AgentConversationPane } from '../../src/components/AgentConversationPane/AgentConversationPane'
+import { MessageText } from '../../src/components/ConversationMessage/ConversationMessage'
 import { enqueueConversationMessage } from '../../src/hooks/useConversationQueue/useConversationQueue'
 import {
   aiProviderRequiredMessage,
@@ -12,6 +13,36 @@ import {
 } from '../../src/lib/projectSetup/providerSetupSteps'
 
 afterEach(() => vi.unstubAllGlobals())
+
+test('clicking a PDF link with spaces opens the decoded workspace path', async () => {
+  const root = '/Users/me/Dev/app'
+  const path = 'jobs/deliverables/Resume - Software Engineer.pdf'
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) =>
+      Response.json(
+        url === '/api/project/workspaces'
+          ? { workspaces: [{ path: root, main: true }] }
+          : {},
+      ),
+    ),
+  )
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <MessageText text={`[PDF](<${root}/${path}>)`} featureId='' agentId={null} />
+    </SWRConfig>,
+  )
+  const link = screen.getByRole('link', { name: 'PDF' })
+  await expect.element(link).toHaveAttribute('title', `Open ${path} in the browser panel`)
+  const openFile = vi.fn()
+  window.addEventListener('workspace-open-file', openFile, { once: true })
+  try {
+    await link.click()
+    expect(openFile).toHaveBeenCalledWith(expect.objectContaining({ detail: { path } }))
+  } finally {
+    window.removeEventListener('workspace-open-file', openFile)
+  }
+})
 
 test.each([
   {

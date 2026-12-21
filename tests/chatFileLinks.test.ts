@@ -54,6 +54,32 @@ test('resolves absolute paths and file URLs inside the workspace root', () => {
   )
 })
 
+test('decodes Markdown link targets once, including absolute PDF paths with spaces', () => {
+  assert.deepEqual(
+    chatFileLink({
+      value: `${root}/jobs/deliverables/Resume%20-%20Software%20Engineer.pdf`,
+      root,
+      markdownLink: true,
+    }),
+    { path: 'jobs/deliverables/Resume - Software Engineer.pdf' },
+  )
+  assert.deepEqual(
+    chatFileLink({ value: 'docs/100%25%20complete.md#L12', markdownLink: true }),
+    { path: 'docs/100% complete.md', line: 12 },
+  )
+  assert.deepEqual(chatFileLink({ value: 'docs/a%20b.md' }), { path: 'docs/a%20b.md' })
+  assert.deepEqual(chatFileLink({ value: 'docs/a%2520b.md', markdownLink: true }), {
+    path: 'docs/a%20b.md',
+  })
+  for (const value of [
+    'docs/%ZZ.md',
+    'docs/%2e%2e/secret.md',
+    'docs/%2egit/config.lock',
+  ]) {
+    assert.equal(chatFileLink({ value, root, markdownLink: true }), null, value)
+  }
+})
+
 test('rejects paths outside the workspace and text that is not a file path', () => {
   for (const value of [
     '/Users/me/Dev/other/renders/video.mp4',
