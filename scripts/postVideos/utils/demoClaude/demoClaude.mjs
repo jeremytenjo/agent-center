@@ -4,6 +4,9 @@
 // replies from DEMO_CLAUDE_REPLIES: a JSON array of { match, reply, title }.
 // The first entry whose `match` the message contains answers it; the naming
 // call ("Name this conversation ...") answers with that entry's `title`.
+// An entry may also stream its reply as `chunks` (one assistant message each)
+// and end the turn with a provider `error`, as a rate limit does: the error
+// text, then a failed result.
 import { createInterface } from 'node:readline'
 
 const args = process.argv.slice(2)
@@ -29,17 +32,40 @@ const answer = (input) => {
   const entry = replies.find((candidate) => input.includes(candidate.match))
   if (naming)
     return entry?.title ?? input.split('\n').at(-1).split(' ').slice(0, 4).join(' ')
-  return entry?.reply ?? 'Done.'
+  return entry ?? { reply: 'Done.' }
 }
 
 const turn = async (input) => {
-  const reply = answer(input)
+  const entry = answer(input)
+  if (typeof entry === 'string') {
+    emit({ type: 'result', subtype: 'success', is_error: false, result: entry })
+    return
+  }
+  const chunks = entry.chunks ?? [entry.reply]
+  const text = (value) => ({
+    type: 'assistant',
+    message: { content: [{ type: 'text', text: value }] },
+  })
   if (flag('--output-format') !== 'json') {
     emit({ type: 'system', subtype: 'init' })
-    await sleep(Number(process.env.DEMO_CLAUDE_DELAY_MS ?? 900))
-    emit({ type: 'assistant', message: { content: [{ type: 'text', text: reply }] } })
+    for (const chunk of chunks) {
+      await sleep(Number(process.env.DEMO_CLAUDE_DELAY_MS ?? 900))
+      emit(text(chunk))
+    }
+    if (entry.error) {
+      await sleep(Number(process.env.DEMO_CLAUDE_DELAY_MS ?? 900))
+      emit(text(entry.error))
+    }
   }
-  emit({ type: 'result', subtype: 'success', is_error: false, result: reply })
+  if (entry.error)
+    emit({ type: 'result', subtype: 'success', is_error: true, result: entry.error })
+  else
+    emit({
+      type: 'result',
+      subtype: 'success',
+      is_error: false,
+      result: chunks.join('\n\n'),
+    })
 }
 
 let queue = Promise.resolve()

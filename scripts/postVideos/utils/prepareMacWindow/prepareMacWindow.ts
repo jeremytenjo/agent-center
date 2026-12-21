@@ -33,7 +33,9 @@ export async function prepareMacWindow(props: {
   const windowId = window.mediaSourceId.split(':')[1]
   const file = join(props.workDirectory, 'window.png')
   execFileSync('mkdir', ['-p', props.workDirectory])
-  execFileSync('screencapture', ['-x', '-o', `-l${windowId}`, file])
+  if (process.env.POST_VIDEO_WINDOW_FRAME)
+    execFileSync('cp', [process.env.POST_VIDEO_WINDOW_FRAME, file])
+  else execFileSync('screencapture', ['-x', '-o', `-l${windowId}`, file])
   return {
     windowShot: {
       file,

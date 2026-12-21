@@ -4,7 +4,14 @@ import { freePort } from '../../../../e2e/fixtures/freePort/freePort'
 import { connectClaude } from '../../../../e2e/fixtures/connectClaude/connectClaude'
 import { launchApp } from '../../../../e2e/fixtures/launchApp/launchApp'
 
-export type DemoReply = { match: string; reply: string; title?: string }
+export type DemoReply = {
+  match: string
+  title?: string
+} & (
+  | { reply: string }
+  /** A reply streamed in parts, optionally ending in a provider error. */
+  | { chunks: string[]; error?: string }
+)
 
 /**
  * Launches the real desktop app on a temporary project, as the e2e specs do,
