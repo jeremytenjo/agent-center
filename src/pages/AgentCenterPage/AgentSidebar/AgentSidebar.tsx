@@ -1913,7 +1913,11 @@ export function AgentSidebar(props: {
         onConfirm={() => void deleteConversation()}
       />
       {settleToast ? (
-        <SettleToast title={settleToast.target.title} onUndo={() => void undoSettle()} />
+        <SettleToast
+          title={settleToast.target.title}
+          onUndo={() => void undoSettle()}
+          onDismiss={() => setSettleToast(null)}
+        />
       ) : null}
     </aside>
   )

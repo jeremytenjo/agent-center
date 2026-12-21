@@ -25,6 +25,7 @@ import useSWR from 'swr'
 import type { ReactNode } from 'react'
 import { CircleAlertIcon, CircleCheckIcon } from 'lucide-react'
 import { Button } from '../../components/ui/button'
+import { SwipeableToast } from '../../components/SwipeableToast/SwipeableToast'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -129,13 +130,9 @@ export function AgentCenterPage(props: {
   }, [delivery])
   const deliveryToast = delivery ? (
     <div className='pointer-events-none fixed right-4 bottom-4 z-[60] flex justify-end'>
-      <div
-        role='status'
-        aria-live='polite'
-        className='pointer-events-auto max-w-[min(440px,calc(100vw-32px))] rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg'
-      >
+      <SwipeableToast onDismiss={() => setDelivery('')}>
         <span className='whitespace-pre-line break-words'>{delivery}</span>
-      </div>
+      </SwipeableToast>
     </div>
   ) : null
   const [sending, setSending] = useState(false)
@@ -1235,11 +1232,10 @@ export function AgentCenterPage(props: {
         {deliveryToast}
         {sourceControlToast ? (
           <div className='pointer-events-none fixed right-4 bottom-4 z-[60] flex justify-end'>
-            <div
-              role='status'
-              aria-live='polite'
-              className='pointer-events-auto flex max-w-[min(440px,calc(100vw-32px))] cursor-pointer items-start gap-2 rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg'
+            <SwipeableToast
+              className='flex cursor-pointer items-start gap-2'
               onClick={() => setSourceControlToast(null)}
+              onDismiss={() => setSourceControlToast(null)}
             >
               {sourceControlToast.ok ? (
                 <CircleCheckIcon
@@ -1265,7 +1261,7 @@ export function AgentCenterPage(props: {
                   </span>
                 ) : null}
               </div>
-            </div>
+            </SwipeableToast>
           </div>
         ) : null}
         <SourceControlPanel
@@ -1505,11 +1501,10 @@ export function AgentCenterPage(props: {
       {deliveryToast}
       {sourceControlToast ? (
         <div className='pointer-events-none fixed right-4 bottom-4 z-[60] flex justify-end'>
-          <div
-            role='status'
-            aria-live='polite'
-            className='pointer-events-auto flex max-w-[min(440px,calc(100vw-32px))] cursor-pointer items-start gap-2 rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg'
+          <SwipeableToast
+            className='flex cursor-pointer items-start gap-2'
             onClick={() => setSourceControlToast(null)}
+            onDismiss={() => setSourceControlToast(null)}
           >
             {sourceControlToast.ok ? (
               <CircleCheckIcon
@@ -1535,7 +1530,7 @@ export function AgentCenterPage(props: {
                 </span>
               ) : null}
             </div>
-          </div>
+          </SwipeableToast>
         </div>
       ) : null}
       <SourceControlPanel

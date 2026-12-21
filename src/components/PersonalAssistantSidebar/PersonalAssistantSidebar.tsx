@@ -553,7 +553,11 @@ export function PersonalAssistantSidebar(props: {
       )}
 
       {settleToast ? (
-        <SettleToast title={settleToast.title} onUndo={() => void undoSettle()} />
+        <SettleToast
+          title={settleToast.title}
+          onUndo={() => void undoSettle()}
+          onDismiss={() => setSettleToast(null)}
+        />
       ) : null}
       <DeleteConversationDialog
         open={pendingDelete !== null}

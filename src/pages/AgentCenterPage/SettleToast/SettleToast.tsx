@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom'
+import { SwipeableToast } from '../../../components/SwipeableToast/SwipeableToast'
 import { Button } from '../../../components/ui/button'
 import { usePhoneLayout } from '../../../lib/host/usePhoneLayout'
 import { cn } from '../../../lib/utils'
@@ -14,7 +15,11 @@ export function settleKey(props: { target: SettleTarget }): string {
     : `agent:${props.target.feature.id}:${props.target.agentId}`
 }
 
-export function SettleToast(props: { title: string; onUndo: () => void }) {
+export function SettleToast(props: {
+  title: string
+  onUndo: () => void
+  onDismiss: () => void
+}) {
   // On a phone the toast sits above the tab bar, centered.
   const phone = usePhoneLayout()
   if (typeof document === 'undefined') return null
@@ -27,11 +32,7 @@ export function SettleToast(props: { title: string; onUndo: () => void }) {
           : 'bottom-4 justify-end',
       )}
     >
-      <div
-        role='status'
-        aria-live='polite'
-        className='pointer-events-auto flex max-w-[min(440px,calc(100vw-32px))] items-center gap-3 rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-lg'
-      >
+      <SwipeableToast onDismiss={props.onDismiss} className='flex items-center gap-3'>
         <span className='min-w-0 truncate'>“{props.title}” settled</span>
         <Button
           type='button'
@@ -42,7 +43,7 @@ export function SettleToast(props: { title: string; onUndo: () => void }) {
         >
           Undo
         </Button>
-      </div>
+      </SwipeableToast>
     </div>,
     document.body,
   )
