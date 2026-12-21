@@ -146,3 +146,81 @@ test('the wake lock is requested in chat and released when the chat closes', asy
     Reflect.deleteProperty(navigator, 'wakeLock')
   }
 })
+
+const assistantConversation = {
+  id: 'pa-1',
+  typeId: 'personal-assistant',
+  typeName: 'Personal Assistant',
+  typeBuiltIn: true,
+  title: 'Daily standup',
+  modelId: 'claude-opus-5-5',
+  effort: 'medium',
+  workspaceId: 'main',
+  messageCount: 1,
+  lastActivityAt: '2026-12-20T10:00:00.000Z',
+  createdAt: '2026-12-20T09:00:00.000Z',
+  updatedAt: '2026-12-20T10:00:00.000Z',
+}
+
+test.each([
+  { name: 'phone', width: 390, height: 844, backToList: true },
+  { name: 'desktop', width: 1280, height: 800, backToList: false },
+])(
+  'settling the open assistant conversation on $name returns to the list: $backToList',
+  async (props) => {
+    await page.viewport(props.width, props.height)
+    const posted: { path: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string, init?: RequestInit) => {
+        const path = new URL(String(input), window.location.origin).pathname
+        if (init?.method === 'POST')
+          posted.push({
+            path,
+            body: init.body ? JSON.parse(String(init.body)) : undefined,
+          })
+        if (path === '/api/agents/sidebar')
+          return Response.json({
+            agentConversations: { groups: [{ conversations: [assistantConversation] }] },
+          })
+        if (path === '/api/agent-conversations/pa-1')
+          return Response.json({
+            conversation: { ...assistantConversation, messages: [] },
+          })
+        if (path === '/api/agent-models') return Response.json({ models: [] })
+        return Response.json({})
+      }),
+    )
+    const cleared = vi.fn()
+    const screen = await render(
+      <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+        <PersonalAssistantSidebar
+          embedded
+          conversationId='pa-1'
+          onClearConversation={cleared}
+        />
+      </SWRConfig>,
+    )
+    await screen.getByRole('button', { name: 'Settle conversation' }).click()
+    await expect.poll(() => posted.some((call) => call.path.includes('pa-1'))).toBe(true)
+    if (props.backToList) {
+      await expect
+        .element(screen.getByRole('button', { name: /^Back to agents/ }))
+        .not.toBeInTheDocument()
+      expect(cleared).toHaveBeenCalled()
+    } else {
+      await expect
+        .element(screen.getByRole('button', { name: /^Back to agents/ }))
+        .toBeVisible()
+      expect(cleared).not.toHaveBeenCalled()
+    }
+    // Every settle is offered back, as on the project rail.
+    const undo = screen.getByRole('button', { name: 'Undo' })
+    await expect.element(undo).toBeVisible()
+    await undo.click()
+    await expect
+      .poll(() => posted.some((call) => JSON.stringify(call.body).includes('unarchive')))
+      .toBe(true)
+    await expect.element(undo).not.toBeInTheDocument()
+  },
+)

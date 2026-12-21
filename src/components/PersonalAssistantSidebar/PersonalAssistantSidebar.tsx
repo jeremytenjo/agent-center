@@ -15,6 +15,7 @@ import { NativeShareButton } from '../NativeShareButton/NativeShareButton'
 import { PinnedConversationSections } from '../ConversationSection/ConversationSection'
 import { DeleteConversationDialog } from '../DeleteConversationDialog/DeleteConversationDialog'
 import { SettleConversationButton } from '../SettleConversationButton/SettleConversationButton'
+import { SettleToast } from '../../pages/AgentCenterPage/SettleToast/SettleToast'
 import {
   AgentTypeFilterMenu,
   SettledConversationList,
@@ -39,6 +40,7 @@ import { PERSONAL_ASSISTANT_TYPE_ID } from '../../schemas/agentType.schema'
 import { useOptimisticSettle } from '../../hooks/useOptimisticSettle/useOptimisticSettle'
 import { apiDelete, apiGet, apiPost } from '../../utils/api'
 import { useHostCapability } from '../../lib/host/hostCapabilities'
+import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
 import { applyOptimisticArchivedAt } from '../../utils/optimisticSettle/optimisticSettle'
 
 type SidebarResponse = {
@@ -60,6 +62,7 @@ export function PersonalAssistantSidebar(props: {
   emptyBody?: string
   embedded?: boolean
 }) {
+  const phoneLayout = usePhoneLayout()
   const phonePersonal = Boolean(props.embedded && gatewayScope()?.kind === 'personal')
   const shared = usePhoneShareImport({ enabled: phonePersonal })
   const shareConversation = useRef<string | null>(null)
@@ -167,6 +170,46 @@ export function PersonalAssistantSidebar(props: {
     await send()
   }
 
+  const backToList = (): void => {
+    setSelectedId(null)
+    props.onClearConversation?.()
+  }
+
+  // The last settle, offered back for a few seconds as on the project rail.
+  const [settleToast, setSettleToast] = useState<{
+    id: string
+    title: string
+    reopen: boolean
+  } | null>(null)
+  useEffect(() => {
+    if (!settleToast) return
+    const timer = window.setTimeout(() => setSettleToast(null), 8000)
+    return () => window.clearTimeout(timer)
+  }, [settleToast])
+  const toggleSettled = (conversation: ListedAgentConversation, reopen = false): void => {
+    if (conversation.archivedAt) {
+      setSettleToast((toast) => (toast?.id === conversation.id ? null : toast))
+      void inboxAction(conversation.id, 'unarchive')
+      return
+    }
+    setSettleToast({
+      id: conversation.id,
+      title: conversation.title ?? 'Untitled conversation',
+      reopen,
+    })
+    void inboxAction(conversation.id, 'archive')
+  }
+  const undoSettle = async (): Promise<void> => {
+    if (!settleToast) return
+    const { id, reopen } = settleToast
+    setSettleToast(null)
+    await inboxAction(id, 'unarchive')
+    if (reopen) {
+      setSelectedId(id)
+      props.onSelectConversation?.(id)
+    }
+  }
+
   const openChat = (conversation: ListedAgentConversation): void => {
     setSelectedId(conversation.id)
     props.onSelectConversation?.(conversation.id)
@@ -270,12 +313,7 @@ export function PersonalAssistantSidebar(props: {
         onTogglePin={() =>
           void inboxAction(conversation.id, conversation.pinnedAt ? 'unpin' : 'pin')
         }
-        onToggleSettled={() =>
-          void inboxAction(
-            conversation.id,
-            conversation.archivedAt ? 'unarchive' : 'archive',
-          )
-        }
+        onToggleSettled={() => toggleSettled(conversation)}
         onDelete={canDelete ? () => setPendingDelete(conversation) : undefined}
       />
     )
@@ -304,10 +342,7 @@ export function PersonalAssistantSidebar(props: {
               size='sm'
               className='-ml-2 min-w-0 flex-1 shrink justify-start gap-1.5 px-2 text-left'
               title='Back to agents'
-              onClick={() => {
-                setSelectedId(null)
-                props.onClearConversation?.()
-              }}
+              onClick={backToList}
             >
               <ArrowLeftIcon aria-hidden='true' className='size-4 shrink-0' />
               <span className='sr-only'>Back to agents: </span>
@@ -318,6 +353,7 @@ export function PersonalAssistantSidebar(props: {
             <div className='flex shrink-0 items-center gap-1'>
               {typeof window !== 'undefined' ? (
                 <NativeShareButton
+                  appearance='outline'
                   label='Share conversation link'
                   data={{ url: window.location.href }}
                 />
@@ -333,12 +369,13 @@ export function PersonalAssistantSidebar(props: {
                   <SettleConversationButton
                     settled={Boolean(selectedConversation.archivedAt)}
                     settling={settling.has(selectedConversation.id)}
-                    onClick={() =>
-                      void inboxAction(
-                        selectedConversation.id,
-                        selectedConversation.archivedAt ? 'unarchive' : 'archive',
-                      )
-                    }
+                    onClick={() => {
+                      // On a phone the conversation fills the screen, so settling it
+                      // returns to the list, as settling does in the project rail.
+                      const leave = !selectedConversation.archivedAt && phoneLayout
+                      if (leave) backToList()
+                      toggleSettled(selectedConversation, leave)
+                    }}
                   />
                 </>
               )}
@@ -505,6 +542,9 @@ export function PersonalAssistantSidebar(props: {
         />
       )}
 
+      {settleToast ? (
+        <SettleToast title={settleToast.title} onUndo={() => void undoSettle()} />
+      ) : null}
       <DeleteConversationDialog
         open={pendingDelete !== null}
         title={pendingDelete?.title}
