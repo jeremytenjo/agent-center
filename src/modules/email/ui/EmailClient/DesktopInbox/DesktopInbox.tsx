@@ -19,6 +19,10 @@ import { EmailThreadList } from '../../EmailThreadList/EmailThreadList'
 import { EmailThreadView } from '../../EmailThreadView/EmailThreadView'
 import { useEmailListWidth } from './useEmailListWidth/useEmailListWidth'
 import {
+  PhoneEmailSearch,
+  PhoneInboxActions,
+} from './PhoneInboxActions/PhoneInboxActions'
+import {
   SETTLE_VERB,
   useEmailInbox,
   type EmailInbox,
@@ -214,6 +218,11 @@ export function DesktopInbox(props: {
     [props.onThreadChange],
   )
 
+  const changeFolder = (next: EmailFolder): void => {
+    setFolder(next)
+    selectThread(null)
+  }
+
   const phone = usePhoneLayout()
   /** On a phone the thread fills the screen, so settling it returns to the list. */
   const nextAfter = (id: string): string | null => {
@@ -262,8 +271,32 @@ export function DesktopInbox(props: {
         }
       >
         {props.accountBar}
-        <DesktopEmailNotice inbox={inbox} status={props.status} />
+        {phone ? (
+          <PhoneInboxActions
+            folder={folder}
+            onFolderChange={changeFolder}
+            onSearch={() => setSearchOpen(true)}
+            onCompose={props.onCompose}
+          />
+        ) : (
+          <DesktopEmailNotice inbox={inbox} status={props.status} />
+        )}
       </div>
+      {phone && !selectedId && (inbox.settled || props.status || inbox.actionError) ? (
+        <div className='shrink-0 border-b border-border px-3 py-1.5'>
+          <DesktopEmailNotice inbox={inbox} status={props.status} />
+        </div>
+      ) : null}
+      {phone ? (
+        <PhoneEmailSearch
+          open={searchOpen && !selectedId}
+          onOpenChange={setSearchOpen}
+          search={search}
+          accountId={accountId}
+          contactPhotoEmails={props.contactPhotoEmails}
+          onOpenThread={open}
+        />
+      ) : null}
       <div className='flex min-h-0 flex-1 overflow-hidden'>
         <div
           style={{ '--email-list-width': `${listWidth}px` } as CSSProperties}
@@ -279,10 +312,7 @@ export function DesktopInbox(props: {
             contactPhotoEmails={props.contactPhotoEmails}
             inbox={inbox}
             folder={folder}
-            onFolderChange={(next) => {
-              setFolder(next)
-              selectThread(null)
-            }}
+            onFolderChange={changeFolder}
             search={search}
             searchOpen={searchOpen}
             onSearchOpenChange={setSearchOpen}

@@ -169,6 +169,9 @@ type Shell = {
   /** After archiving from the thread, shows where the shell offers Undo. */
   afterLeavingThread: (screen: Screen) => Promise<void>
   openSearch: (screen: Screen) => Promise<void>
+  /** Shows the folder choices, wherever the shell puts them. */
+  openFolders: (screen: Screen) => Promise<void>
+  folder: (screen: Screen, name: string) => ReturnType<Screen['getByRole']>
   searchbox: (screen: Screen) => ReturnType<Screen['getByRole']>
 }
 
@@ -205,6 +208,9 @@ const shells: Shell[] = [
     },
     afterLeavingThread: async () => undefined,
     openSearch: async () => undefined,
+    openFolders: async () => undefined,
+    folder: (screen, name) =>
+      screen.getByRole('group', { name: 'Email folders' }).getByRole('button', { name }),
     searchbox: (screen) => screen.getByRole('searchbox', { name: 'Search mail' }),
   },
   {
@@ -230,7 +236,13 @@ const shells: Shell[] = [
       await screen.getByRole('menuitem', { name: label }).click()
     },
     afterLeavingThread: async () => undefined,
-    openSearch: async () => undefined,
+    openSearch: async (screen) => {
+      await screen.getByRole('button', { name: 'Search mail' }).click()
+    },
+    openFolders: async (screen) => {
+      await screen.getByRole('button', { name: 'Filter emails' }).click()
+    },
+    folder: (screen, name) => screen.getByRole('menuitemradio', { name }),
     searchbox: (screen) => screen.getByRole('searchbox', { name: 'Search mail' }),
   },
 ]
@@ -345,6 +357,7 @@ describe.each(shells)('$name email', (shell) => {
   test('opens a search result with the keyboard and returns focus to the search field', async () => {
     stubApi()
     const screen = await shell.renderInbox()
+    await shell.openSearch(screen)
     const input = shell.searchbox(screen)
     await userEvent.type(input, 'lease')
     const ask = screen.getByRole('button', { name: /Ask the agent/ })
@@ -397,10 +410,10 @@ describe.each(shells)('$name email', (shell) => {
     const api = stubApi()
     const screen = await shell.renderInbox()
     await expect.element(screen.getByText('Lease renewal 2027')).toBeVisible()
-    const folders = screen.getByRole('group', { name: 'Email folders' })
+    await shell.openFolders(screen)
     for (const name of ['Inbox', 'Unread', 'Starred', 'Sent', 'All'])
-      await expect.element(folders.getByRole('button', { name })).toBeVisible()
-    await folders.getByRole('button', { name: 'Starred' }).click()
+      await expect.element(shell.folder(screen, name)).toBeVisible()
+    await shell.folder(screen, 'Starred').click()
     await vi.waitFor(() =>
       expect(
         api.calls.some(
