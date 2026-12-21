@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react'
 import useSWRSubscription from 'swr/subscription'
 import {
   scopedProjectPath,
@@ -12,6 +19,11 @@ import {
   SourceControlWorkspace,
   type SourceControlWorkspacePanel,
 } from './SourceControlWorkspace'
+import {
+  sourceControlMaxWidth,
+  sourceControlMinWidth,
+  useSourceControlWidth,
+} from './useSourceControlWidth/useSourceControlWidth'
 import type { ProjectMedia } from '../../lib/projectMedia/projectMedia'
 import type { GitRemoteLink } from '../../lib/gitRemote/gitRemote'
 import {
@@ -114,6 +126,7 @@ export function SourceControlPanel(props: {
   initialPath?: string | null
 }) {
   const messageId = useId()
+  const drawerWidth = useSourceControlWidth()
   const [status, setStatus] = useState<SourceControlStatus | null>(null)
   const [message, setMessage] = useState('')
   const [feedback, setFeedback] = useState<Feedback | null>(null)
@@ -707,8 +720,24 @@ export function SourceControlPanel(props: {
           <DialogContent
             showCloseButton={false}
             data-source-control
-            className='top-0 left-auto right-0 h-dvh w-full max-w-xl translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 rounded-none rounded-l-xl p-0 sm:max-w-xl'
+            style={
+              { '--source-control-width': `${drawerWidth.width}px` } as CSSProperties
+            }
+            className='top-0 left-auto right-0 h-dvh w-full max-w-full translate-x-0 translate-y-0 grid-rows-[auto_minmax(0,1fr)] gap-0 rounded-none rounded-l-xl p-0 sm:w-(--source-control-width) sm:max-w-none'
           >
+            <div
+              role='separator'
+              aria-orientation='vertical'
+              aria-label='Resize source control'
+              aria-valuemin={sourceControlMinWidth}
+              aria-valuemax={sourceControlMaxWidth()}
+              aria-valuenow={drawerWidth.width}
+              tabIndex={0}
+              title='Drag to resize'
+              onPointerDown={drawerWidth.startResize}
+              onKeyDown={drawerWidth.resizeWithKeyboard}
+              className='absolute inset-y-0 left-0 z-20 hidden w-1.5 cursor-col-resize touch-none rounded-l-xl bg-transparent transition-colors hover:bg-primary/30 focus-visible:bg-primary/40 focus-visible:outline-none sm:block'
+            />
             {content}
           </DialogContent>
         </Dialog>
