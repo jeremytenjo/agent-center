@@ -3,6 +3,8 @@ type PreviewTerminalRun = {
   title: string
   command: string
   script: string
+  /** Another script whose terminal stops too: the one this run replaces. */
+  replaceScript?: string
 }
 const pending = new Map<string, PreviewTerminalRun>()
 const listeners = new Set<() => void>()

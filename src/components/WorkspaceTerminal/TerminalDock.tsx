@@ -198,6 +198,7 @@ export function TerminalDock() {
       preview?: boolean
       forceNew?: boolean
       previewStart?: boolean
+      replaceScript?: string
     }) => {
       if (!dock.current || !ready.current) {
         pendingRuns.current.push(props)
@@ -212,7 +213,8 @@ export function TerminalDock() {
           if (
             !params.preview &&
             panel.id !== PREVIEW_PANEL_ID &&
-            !(props.script && params.script === props.script)
+            !(props.script && params.script === props.script) &&
+            !(props.replaceScript && params.script === props.replaceScript)
           )
             return
           stopNpmScriptRun(panel.id, workspaceId)

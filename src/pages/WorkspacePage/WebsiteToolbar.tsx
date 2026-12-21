@@ -1,3 +1,4 @@
+import { requestNewTab } from '../../lib/browserNewTab/browserNewTab'
 import {
   useEffect,
   useId,
@@ -358,8 +359,7 @@ export function WebsiteToolbar(props: {
     if (!bridge) return
     return bridge.onPreviewMenuAction?.((action) => {
       if (action.id !== props.previewId) return
-      if (action.action === 'new-tab')
-        window.dispatchEvent(new Event('workspace-add-website'))
+      if (action.action === 'new-tab') requestNewTab({ previewId: props.previewId })
       else if (action.action === 'find') setFindOpen(true)
       else if (action.action === 'device-emulation') toggleEmulation()
       else if (action.action === 'clear-storage') setClearOpen(true)

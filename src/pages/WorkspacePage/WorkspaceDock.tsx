@@ -28,6 +28,7 @@ import {
   previewIdFor,
 } from './workspaceDockContext'
 import { WebsitePanel, type WebsiteParams, WebsiteTab } from './WebsitePanel/WebsitePanel'
+import { newTabGroup, tabToClose } from '../../lib/browserNewTab/browserNewTab'
 import { FilePanel, FileTab } from './FilePanel/FilePanel'
 import { desktopBridge } from '../../lib/host/host'
 
@@ -351,8 +352,18 @@ export function WorkspaceDock(props: {
         }),
       )
     }
-    const addWebsite = () => {
-      if (active.current) addWebsiteTab({})
+    const addWebsite = (event: Event) => {
+      if (!active.current) return
+      addWebsiteTab(
+        newTabGroup({
+          dock: dock.current,
+          event,
+          previewPrefix: previewIdFor({
+            workspaceId: props.workspaceId ?? 'main',
+            panelId: '',
+          }),
+        }),
+      )
     }
     const openBrowserUrl = (event: Event) => {
       if (!active.current || !dock.current || !layoutReady.current) return
@@ -402,9 +413,16 @@ export function WorkspaceDock(props: {
       event.stopPropagation()
       reopenClosedTab()
     }
-    const closeActiveTab = () => {
+    const closeActiveTab = (event: Event) => {
       if (!active.current) return
-      const panel = dock.current?.activePanel
+      const { panel } = tabToClose({
+        dock: dock.current,
+        event,
+        previewPrefix: previewIdFor({
+          workspaceId: props.workspaceId ?? 'main',
+          panelId: '',
+        }),
+      })
       if (!panel) return
       const params = (panel.params ?? {}) as WebsiteParams
       if (params.project || params.pinned) return

@@ -36,6 +36,7 @@ import {
   previewIdFor,
 } from '../WorkspacePage/workspaceDockContext'
 import { desktopBridge } from '../../lib/host/host'
+import { newTabGroup, tabToClose } from '../../lib/browserNewTab/browserNewTab'
 
 const GLOBAL_WORKSPACE_ID = 'global'
 const GLOBAL_PREVIEW_PREFIX = `workspace-${GLOBAL_WORKSPACE_ID}-`
@@ -210,8 +211,12 @@ export function GlobalBrowserPage(props?: { embedded?: boolean }) {
     panel.api.setActive()
   }
 
-  const closeActiveTab = (): void => {
-    const panel = dock.current?.activePanel
+  const closeActiveTab = (event?: Event): void => {
+    const { panel } = tabToClose({
+      dock: dock.current,
+      event,
+      previewPrefix: GLOBAL_PREVIEW_PREFIX,
+    })
     if (!panel) return
     const params = (panel.params ?? {}) as WebsiteParams
     if (params.pinned) return
@@ -304,13 +309,19 @@ export function GlobalBrowserPage(props?: { embedded?: boolean }) {
     })
     const unsubscribeNewTab = embedded
       ? undefined
-      : bridge?.onPreviewNewTabRequest?.(() => {
-          addWebsiteTab({})
+      : bridge?.onPreviewNewTabRequest?.((request) => {
+          addWebsiteTab(
+            newTabGroup({
+              dock: dock.current,
+              event: new CustomEvent('', { detail: { previewId: request?.id } }),
+              previewPrefix: GLOBAL_PREVIEW_PREFIX,
+            }),
+          )
         })
     const unsubscribeCloseTab = embedded
       ? undefined
-      : bridge?.onPreviewCloseTabRequest?.(() => {
-          closeActiveTab()
+      : bridge?.onPreviewCloseTabRequest?.((request) => {
+          closeActiveTab(new CustomEvent('', { detail: { previewId: request?.id } }))
         })
     const unsubscribeReopenTab = embedded
       ? undefined
@@ -375,7 +386,10 @@ export function GlobalBrowserPage(props?: { embedded?: boolean }) {
         }),
       )
     }
-    const addWebsite = (): void => addWebsiteTab({})
+    const addWebsite = (event: Event): void =>
+      addWebsiteTab(
+        newTabGroup({ dock: dock.current, event, previewPrefix: GLOBAL_PREVIEW_PREFIX }),
+      )
     const openBrowserUrl = (event: Event): void => {
       if (!dock.current || !layoutReady.current) return
       const detail = (event as CustomEvent<{ url?: unknown }>).detail
@@ -403,7 +417,9 @@ export function GlobalBrowserPage(props?: { embedded?: boolean }) {
       if (!event.shiftKey && key === 't') {
         event.preventDefault()
         event.stopPropagation()
-        addWebsiteTab({})
+        addWebsiteTab(
+          newTabGroup({ dock: dock.current, previewPrefix: GLOBAL_PREVIEW_PREFIX }),
+        )
         return
       }
       if (!event.shiftKey && key === 'w') {

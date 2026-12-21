@@ -25,6 +25,7 @@ import { cn } from '../../lib/utils'
 import { Skeleton } from '../ui/skeleton'
 import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
 import { desktopBridge } from '../../lib/host/host'
+import { requestCloseTab, requestNewTab } from '../../lib/browserNewTab/browserNewTab'
 
 type PanelOptions = Parameters<DockviewApi['addPanel']>[0]
 export type DockableWorkspacePanel = {
@@ -153,7 +154,7 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
   configRef.current = props
   useDockviewTabNavigation({ api: apiRef, container: workspaceRef })
   const closeRequestAt = useRef(0)
-  const closeActiveTab = useCallback(() => {
+  const closeActiveTab = useCallback((request?: { previewId?: string }) => {
     const now = Date.now()
     if (now - closeRequestAt.current < 80) return
     closeRequestAt.current = now
@@ -167,8 +168,7 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
       window.dispatchEvent(new Event('source-control-close-active-tab'))
       return
     }
-    if (active === 'main')
-      window.dispatchEvent(new Event('workspace-close-active-website-tab'))
+    if (active === 'main') requestCloseTab({ previewId: request?.previewId })
     else if (active === 'terminal')
       window.dispatchEvent(new Event('workspace-close-active-terminal-tab'))
   }, [])
@@ -404,19 +404,20 @@ export default function DockableWorkspace(props: DockableWorkspaceProps) {
   useEffect(() => {
     const bridge = desktopBridge()
     if (!bridge) return
-    const unsubscribeNewTab = bridge.onPreviewNewTabRequest?.(() => {
+    const unsubscribeNewTab = bridge.onPreviewNewTabRequest?.((request) => {
       if (apiRef.current?.activePanel?.id !== 'main') return
-      window.dispatchEvent(new Event('workspace-add-website'))
+      // The preview id says which split the shortcut came from.
+      requestNewTab({ previewId: request?.id })
     })
-    const unsubscribeCloseTab = bridge.onPreviewCloseTabRequest?.(() => {
+    const unsubscribeCloseTab = bridge.onPreviewCloseTabRequest?.((request) => {
       if (apiRef.current?.activePanel?.id !== 'main') return
-      closeActiveTab()
+      closeActiveTab({ previewId: request?.id })
     })
     const unsubscribeReopenTab = bridge.onPreviewReopenTab?.(() => {
       if (apiRef.current?.activePanel?.id !== 'main') return
       window.dispatchEvent(new Event('workspace-reopen-closed-tab'))
     })
-    const unsubscribeCloseActive = bridge.onCloseActiveTab?.(closeActiveTab)
+    const unsubscribeCloseActive = bridge.onCloseActiveTab?.(() => closeActiveTab())
     return () => {
       unsubscribeNewTab?.()
       unsubscribeCloseTab?.()
