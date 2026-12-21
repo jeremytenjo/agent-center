@@ -22,13 +22,31 @@ import {
   terminalScreenName,
 } from '../src/server/terminalPlugin/screenSessions/screenSessions'
 
-test('persisting terminal layout keeps script identity without mutating live commands', () => {
+test('persisting terminal layout keeps script identity without persisting one-shot startup state', () => {
   const live = {
-    panels: { dev: { params: { command: 'npm run dev', script: 'dev' } } },
+    panels: {
+      dev: {
+        params: {
+          command: 'npm run dev',
+          script: 'dev',
+          preview: true,
+          previewStart: true,
+        },
+      },
+    },
   }
   const snapshot = prepareTerminalLayout({ layout: live }).layout
-  assert.deepEqual(snapshot.panels?.dev?.params, { script: 'dev' })
+  assert.deepEqual(snapshot.panels?.dev?.params, { script: 'dev', preview: true })
   assert.equal(live.panels.dev.params.command, 'npm run dev')
+  assert.equal(live.panels.dev.params.previewStart, true)
+  assert.deepEqual(
+    prepareTerminalLayout({
+      layout: {
+        panels: { dev: { params: { script: 'dev', preview: true, previewStart: true } } },
+      },
+    }).layout.panels?.dev?.params,
+    { script: 'dev', preview: true },
+  )
 })
 
 test('identifies the foreground command of the matching terminal session', () => {

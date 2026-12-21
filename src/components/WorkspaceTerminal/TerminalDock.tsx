@@ -363,7 +363,8 @@ export function TerminalDock() {
       if (layout) {
         try {
           event.api.fromJSON(
-            layout.layout as unknown as Parameters<DockviewApi['fromJSON']>[0],
+            prepareTerminalLayout({ layout: layout.layout })
+              .layout as unknown as Parameters<DockviewApi['fromJSON']>[0],
           )
         } catch {
           event.api.clear()

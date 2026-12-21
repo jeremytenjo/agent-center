@@ -314,6 +314,8 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     setPreviewStartError(null)
   }, [status])
   useEffect(() => {
+    // Restored terminals can report errors even when no dev command was requested.
+    if (!manualPreviewStarting) return
     const onResult = (event: Event) => {
       const detail = (
         event as CustomEvent<{
@@ -332,7 +334,7 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     }
     window.addEventListener('workspace-preview-dev-result', onResult)
     return () => window.removeEventListener('workspace-preview-dev-result', onResult)
-  }, [workspaceKey])
+  }, [workspaceKey, manualPreviewStarting])
   useEffect(() => {
     if (!manualPreviewStarting || status === 'running') return
     const timer = window.setTimeout(() => {
@@ -495,7 +497,15 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
           </>
         ) : (
           <>
-            <p>Project preview is unavailable at {props.params.url}.</p>
+            <p>
+              {!isWorktree &&
+              previewCommand &&
+              !previewSetupError &&
+              !previewStartError &&
+              !devRunning
+                ? 'Dev server stopped'
+                : `Project preview is unavailable at ${props.params.url}.`}
+            </p>
             <ProcessLogsCard
               label='Development server status'
               steps={[
