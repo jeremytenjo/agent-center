@@ -53,11 +53,7 @@ import {
   safeFavicon,
   subscribeBrowserHistory,
 } from '../../../lib/browserHistory'
-import {
-  resolvePreviewScript,
-  shouldStartPreview,
-  type PreviewStatus,
-} from '../utils/previewScript'
+import { resolvePreviewScript, type PreviewStatus } from '../utils/previewScript'
 import { probePreviewUrl } from '../utils/probePreviewUrl/probePreviewUrl'
 import { includeMainPreviewFavorite } from '../utils/mainPreviewFavorite'
 import {
@@ -261,7 +257,6 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     scripts: PreviewScriptOption[]
     current: string | null
   } | null>(null)
-  const autoStartRequested = useRef(false)
   const devRunning =
     workspaceHasNpmScriptRun(workspaceKey) ||
     activities.some(
@@ -366,37 +361,6 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
     }
   }, [props.params.project, props.params.url, workspaceId, activeWorkspaceId, attempt])
   useEffect(() => {
-    if (
-      !props.params.project ||
-      workspaceId !== MAIN_WORKSPACE_ID ||
-      activeWorkspaceId !== workspaceId ||
-      previewSetupError ||
-      !previewCommand ||
-      !previewScript ||
-      !shouldStartPreview({ status, devRunning }) ||
-      autoStartRequested.current
-    )
-      return
-    autoStartRequested.current = true
-    setPreviewStartError(null)
-    setManualPreviewStarting(true)
-    requestPreviewTerminalRun({
-      workspaceId,
-      title: previewCommand,
-      command: previewCommand,
-      script: previewScript,
-    })
-  }, [
-    previewSetupError,
-    previewCommand,
-    previewScript,
-    props.params.project,
-    workspaceId,
-    activeWorkspaceId,
-    devRunning,
-    status,
-  ])
-  useEffect(() => {
     const subscription = props.api.onDidVisibilityChange((event) =>
       setVisible(event.isVisible),
     )
@@ -473,10 +437,6 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   ])
   useEffect(() => {
     if (status !== 'running') return
-    // Auto start is for opening a project whose server is down. Once the
-    // preview has served, a stopped server stays stopped until the person
-    // runs the dev command or retries.
-    autoStartRequested.current = true
     setManualPreviewStarting(false)
     setPreviewStartError(null)
   }, [status])
@@ -574,7 +534,6 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
       return
     }
     if (!previewSetupError && previewCommand) {
-      autoStartRequested.current = true
       setPreviewStartError(null)
       setManualPreviewStarting(true)
       requestPreviewTerminalRun({
@@ -586,7 +545,6 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
       setAttempt((value) => value + 1)
       return
     }
-    autoStartRequested.current = false
     setManualPreviewStarting(false)
     setPreviewStartError(null)
     setAttempt((value) => value + 1)
@@ -700,8 +658,7 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
                       scripts={previewScriptFix.scripts}
                       current={previewScriptFix.current}
                       onSaved={() => {
-                        // Reload the config; the auto-start effect then runs the script.
-                        autoStartRequested.current = false
+                        // Reload the config; the person then runs the dev command.
                         setManualPreviewStarting(false)
                         setPreviewStartError(null)
                         setAttempt((value) => value + 1)
@@ -754,8 +711,6 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
         conflict={conflict}
         onMove={async (port) => {
           await moveMainPreviewPort(port)
-          // The new address starts the project's own preview when it is free.
-          autoStartRequested.current = false
           setConflict(null)
         }}
         onOpenAnyway={() => setOpenedAnyway(props.params.url)}

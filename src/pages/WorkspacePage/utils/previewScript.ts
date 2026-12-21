@@ -69,16 +69,3 @@ export function resolvePreviewScript(props: {
 }
 
 export type PreviewStatus = 'checking' | 'running' | 'unavailable'
-
-/**
- * The project preview is only started when nothing already serves its URL. A
- * second dev server loses the port to the running one (Expo then asks whether to
- * move to another port while the preview stays pointed at the first server), so
- * an already serving project reuses that process instead.
- */
-export function shouldStartPreview(props: {
-  status: PreviewStatus
-  devRunning: boolean
-}): boolean {
-  return props.status === 'unavailable' && !props.devRunning
-}

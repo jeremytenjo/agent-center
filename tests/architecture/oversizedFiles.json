@@ -12,7 +12,6 @@
   "src/pages/FeatureDetailPage/FeatureDetailPage.tsx": 948,
   "src/pages/FeatureDetailPage/tabs/DecisionsTab.tsx": 1002,
   "src/pages/FeatureDetailPage/tabs/SummaryTab.tsx": 869,
-  "src/pages/WorkspacePage/WebsitePanel/WebsitePanel.tsx": 841,
   "src/pages/WorkspacePage/WebsiteToolbar.tsx": 830,
   "src/server/agents/agentRunner/agentRunner.ts": 2433,
   "src/server/agents/conversationRunner/conversationRunner.ts": 1092,
