@@ -154,8 +154,19 @@ async function fetchOauthDirectory(props: {
     if (data.nextPageToken) await loadOther(data.nextPageToken, page + 1)
   }
 
-  await Promise.all([loadConnections(), loadOther()])
+  // The account's own profile photo; best effort, since contacts are the point.
+  const loadSelf = async (): Promise<PeoplePhotoPerson[]> =>
+    oauthPeopleGet<PeoplePhotoPerson>({
+      accessToken,
+      path: '/people/me?personFields=emailAddresses,photos',
+    }).then(
+      ({ data }) => [data],
+      () => [],
+    )
+
+  const [self] = await Promise.all([loadSelf(), loadConnections(), loadOther()])
   const photos = new Map<string, string>()
+  extractContactPhotos({ people: self, target: photos })
   extractContactPhotos({ people: saved, target: photos })
   extractContactPhotos({ people: other, target: photos })
   return { photos }
@@ -178,7 +189,15 @@ async function gwsPeopleList<T>(props: {
 async function fetchGwsDirectory(props: {
   account: EmailStoredAccount
 }): Promise<{ photos: Map<string, string> }> {
-  const [saved, other] = await Promise.all([
+  const [self, saved, other] = await Promise.all([
+    gwsPeopleList<PeoplePhotoPerson>({
+      account: props.account,
+      resource: ['people', 'get'],
+      params: { resourceName: 'people/me', personFields: 'emailAddresses,photos' },
+    }).then(
+      ({ data }) => [data],
+      () => [],
+    ),
     gwsPeopleList<PeopleConnectionsResponse>({
       account: props.account,
       resource: ['people', 'connections', 'list'],
@@ -198,6 +217,7 @@ async function fetchGwsDirectory(props: {
     }),
   ])
   const photos = new Map<string, string>()
+  extractContactPhotos({ people: self, target: photos })
   extractContactPhotos({ people: saved.data.connections ?? [], target: photos })
   extractContactPhotos({ people: other.data.otherContacts ?? [], target: photos })
   return { photos }

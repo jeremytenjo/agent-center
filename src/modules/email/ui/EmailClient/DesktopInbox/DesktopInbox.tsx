@@ -8,6 +8,7 @@ import {
 } from 'react'
 import { MessageSquareIcon, Undo2Icon } from 'lucide-react'
 
+import { PhoneHeaderActions } from '../../../../../components/PhoneLayout/PhoneHeaderSlot'
 import { Button } from '../../../../../components/ui/button'
 import { usePhoneLayout } from '../../../../../lib/host/usePhoneLayout'
 import type {
@@ -170,7 +171,7 @@ export function DesktopInbox(props: {
   initialThreadId?: string
   onThreadChange?: (threadId: string | null) => void
   onCompose: () => void
-  /** The account switcher, on the left of the bar above the panes. */
+  /** The account switcher: left of the bar above the panes, or in the phone header. */
   accountBar: ReactNode
   status: string | null
   onStatus: (message: string) => void
@@ -263,25 +264,30 @@ export function DesktopInbox(props: {
 
   return (
     <>
-      <div
-        className={
-          selectedId
-            ? 'hidden h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3 @[720px]:flex'
-            : 'flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3'
-        }
-      >
-        {props.accountBar}
-        {phone ? (
-          <PhoneInboxActions
-            folder={folder}
-            onFolderChange={changeFolder}
-            onSearch={() => setSearchOpen(true)}
-            onCompose={props.onCompose}
-          />
-        ) : (
+      {phone ? (
+        selectedId ? null : (
+          <PhoneHeaderActions>
+            <PhoneInboxActions
+              folder={folder}
+              onFolderChange={changeFolder}
+              onSearch={() => setSearchOpen(true)}
+              onCompose={props.onCompose}
+            />
+            {props.accountBar}
+          </PhoneHeaderActions>
+        )
+      ) : (
+        <div
+          className={
+            selectedId
+              ? 'hidden h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3 @[720px]:flex'
+              : 'flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3'
+          }
+        >
+          {props.accountBar}
           <DesktopEmailNotice inbox={inbox} status={props.status} />
-        )}
-      </div>
+        </div>
+      )}
       {phone && !selectedId && (inbox.settled || props.status || inbox.actionError) ? (
         <div className='shrink-0 border-b border-border px-3 py-1.5'>
           <DesktopEmailNotice inbox={inbox} status={props.status} />

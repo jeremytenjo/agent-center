@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowLeftIcon, ChevronDownIcon, MailIcon, PlusIcon } from 'lucide-react'
 
 import {
   AlertDialog,
@@ -11,14 +10,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../../../../components/ui/alert-dialog'
-import { Button } from '../../../../components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '../../../../components/ui/dropdown-menu'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { useHostCapability } from '../../../../lib/host/hostCapabilities'
 import { usePhoneLayout } from '../../../../lib/host/usePhoneLayout'
@@ -51,6 +42,10 @@ import {
   emailContactPhotosPath,
 } from '../utils/emailApi/emailApi'
 import { DesktopInbox } from './DesktopInbox/DesktopInbox'
+import {
+  DesktopEmailAccountBar,
+  PhoneEmailAccountMenu,
+} from './EmailAccountBar/EmailAccountBar'
 
 const DESKTOP_EMAIL_SCOPE = 'desktop-email'
 
@@ -140,6 +135,8 @@ function DesktopEmailClient(props: EmailClientProps) {
     [contactPhotos.data],
   )
 
+  const phone = usePhoneLayout()
+  const AccountBar = phone ? PhoneEmailAccountMenu : DesktopEmailAccountBar
   const flashStatus = useCallback((message: string) => setStatusMessage(message), [])
   useEffect(() => {
     if (!statusMessage) return
@@ -250,50 +247,14 @@ function DesktopEmailClient(props: EmailClientProps) {
           status={statusMessage}
           onStatus={flashStatus}
           accountBar={
-            <div className='flex min-w-0 items-center gap-1.5'>
-              <Button
-                size='sm'
-                variant='ghost'
-                onClick={() => selectAccount(null)}
-                aria-label='All email accounts'
-              >
-                <ArrowLeftIcon data-icon='inline-start' />
-                Accounts
-              </Button>
-              <span aria-hidden='true' className='h-4 w-px bg-border' />
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    size='sm'
-                    variant='ghost'
-                    className='max-w-xs gap-1.5 font-medium'
-                  >
-                    <MailIcon className='size-3.5 shrink-0 text-muted-foreground' />
-                    <span className='truncate'>{activeAccount.label}</span>
-                    <ChevronDownIcon className='size-3.5 shrink-0 text-muted-foreground' />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align='start' className='w-64'>
-                  {accounts.accounts.map((account) => (
-                    <DropdownMenuItem
-                      key={account.id}
-                      onSelect={() => selectAccount(account.id)}
-                    >
-                      <span className='truncate'>{account.label}</span>
-                    </DropdownMenuItem>
-                  ))}
-                  {canManageAccounts ? (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem onSelect={() => setConnectOpen(true)}>
-                        <PlusIcon className='mr-1.5 size-3.5' />
-                        Connect another email
-                      </DropdownMenuItem>
-                    </>
-                  ) : null}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
+            <AccountBar
+              accounts={accounts.accounts}
+              activeAccount={activeAccount}
+              canManage={canManageAccounts}
+              onSelect={selectAccount}
+              onConnect={() => setConnectOpen(true)}
+              contactPhotoEmails={contactPhotoEmails}
+            />
           }
         />
       )}

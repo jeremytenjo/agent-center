@@ -169,6 +169,8 @@ type Shell = {
   /** After archiving from the thread, shows where the shell offers Undo. */
   afterLeavingThread: (screen: Screen) => Promise<void>
   openSearch: (screen: Screen) => Promise<void>
+  /** Switches to another account with the shell's account switcher. */
+  switchAccount: (screen: Screen, name: string) => Promise<void>
   /** Shows the folder choices, wherever the shell puts them. */
   openFolders: (screen: Screen) => Promise<void>
   folder: (screen: Screen, name: string) => ReturnType<Screen['getByRole']>
@@ -208,6 +210,10 @@ const shells: Shell[] = [
     },
     afterLeavingThread: async () => undefined,
     openSearch: async () => undefined,
+    switchAccount: async (screen, name) => {
+      await screen.getByRole('button', { name: 'Work', exact: true }).click()
+      await screen.getByRole('menuitem', { name }).click()
+    },
     openFolders: async () => undefined,
     folder: (screen, name) =>
       screen.getByRole('group', { name: 'Email folders' }).getByRole('button', { name }),
@@ -239,6 +245,10 @@ const shells: Shell[] = [
     openSearch: async (screen) => {
       await screen.getByRole('button', { name: 'Search mail' }).click()
     },
+    switchAccount: async (screen, name) => {
+      await screen.getByRole('button', { name: 'Email account: Work' }).click()
+      await screen.getByRole('menuitemradio', { name: new RegExp(`^${name}`) }).click()
+    },
     openFolders: async (screen) => {
       await screen.getByRole('button', { name: 'Filter emails' }).click()
     },
@@ -252,13 +262,17 @@ describe.each(shells)('$name email', (shell) => {
     stubApi()
     const screen = await shell.renderInbox()
     await expect.element(screen.getByText('Lease renewal 2027')).toBeVisible()
-    await screen.getByRole('button', { name: 'Work', exact: true }).click()
-    await screen.getByRole('menuitem', { name: 'Home' }).click()
+    await shell.switchAccount(screen, 'Home')
     await expect.element(screen.getByText('Climbing on Saturday')).toBeVisible()
     await expect.element(screen.getByRole('menu')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'All email accounts' }).all()).toHaveLength(
-      1,
-    )
+    if (shell.name === 'desktop')
+      expect(
+        screen.getByRole('button', { name: 'All email accounts' }).all(),
+      ).toHaveLength(1)
+    else
+      expect(
+        screen.getByRole('button', { name: 'Email account: Home' }).all(),
+      ).toHaveLength(1)
     await expect.element(screen.getByText('Lease renewal 2027')).not.toBeInTheDocument()
   })
 
