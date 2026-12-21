@@ -16,6 +16,7 @@ import { refreshDockMenu } from './buildDockMenu/refreshDockMenu'
 import {
   buildIdentity,
   buildStateDirectory,
+  ownsProjectWheel,
   resolveBuild,
 } from './buildIdentity/buildIdentity'
 import { createDatabaseUpdateAgentLauncher } from './databaseUpdateAgent/databaseUpdateAgent'
@@ -240,6 +241,7 @@ const projectWheel = createProjectWheel<AppWindow>({
         : {}),
     }),
   reportError,
+  ownsShortcut: ownsProjectWheel({ build }),
 })
 const backgroundServices = createBackgroundServices({
   build,

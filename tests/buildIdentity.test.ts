@@ -5,6 +5,7 @@ import test from 'node:test'
 import {
   buildIdentity,
   buildStateDirectory,
+  ownsProjectWheel,
   resolveBuild,
 } from '../desktop/buildIdentity/buildIdentity'
 
@@ -58,4 +59,10 @@ test('both builds have their icon artwork in the repository', async () => {
       identity.iconComposerPath,
     )
   }
+})
+
+test('only Agent Center takes the Project Wheel, so the wheel never opens items in Preview', () => {
+  assert.equal(ownsProjectWheel({ build: 'everyday', env: {} }), true)
+  assert.equal(ownsProjectWheel({ build: 'dev', env: {} }), false)
+  assert.equal(ownsProjectWheel({ build: 'dev', env: { AGENT_CENTER_TEST: '1' } }), true)
 })

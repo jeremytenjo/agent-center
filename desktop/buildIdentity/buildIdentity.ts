@@ -58,3 +58,17 @@ export function buildStateDirectory(props: {
       props.build === 'dev' ? path.join(props.userData, 'builds', 'dev') : props.userData,
   }
 }
+
+/**
+ * Whether this build takes the Project Wheel's global shortcut. Only Agent
+ * Center does, so the wheel always opens items there and never in Preview.
+ * Test runs launch the checkout and keep the wheel so they can drive it.
+ */
+export function ownsProjectWheel(props: {
+  build: AgentCenterBuild
+  env?: NodeJS.ProcessEnv
+}): boolean {
+  return (
+    props.build === 'everyday' || (props.env ?? process.env).AGENT_CENTER_TEST === '1'
+  )
+}

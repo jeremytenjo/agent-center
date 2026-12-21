@@ -62,6 +62,11 @@ export function createProjectWheel<T extends { window: BrowserWindow }>(props: {
   /** Adds or removes the login item; reports whether this build supports it. */
   openAtLogin: (enabled: boolean) => ProjectWheelStatus['login']
   reportError: (error: unknown) => void
+  /**
+   * Whether this build takes the global shortcut. Only Agent Center does, so the
+   * wheel always opens items there and never in Preview.
+   */
+  ownsShortcut: boolean
 }) {
   const page = projectWheelPage(props.buildDirectory)
   const preload = path.join(props.buildDirectory, 'projectWheelPreload.cjs')
@@ -148,7 +153,15 @@ export function createProjectWheel<T extends { window: BrowserWindow }>(props: {
   const shortcut = createProjectWheelShortcut({ globalShortcut, onPress: show })
 
   const apply = (settings: ProjectWheelStatus['settings']): ProjectWheelStatus => {
-    const { registration } = shortcut.apply(settings)
+    const { registration } = props.ownsShortcut
+      ? shortcut.apply(settings)
+      : {
+          registration: {
+            registered: false,
+            error:
+              'The Project Wheel runs in Agent Center, so it opens items there. Preview leaves the shortcut to it.',
+          },
+        }
     holdModifiers = acceleratorHoldModifiers({
       accelerator: settings.shortcut,
       platform: process.platform,
