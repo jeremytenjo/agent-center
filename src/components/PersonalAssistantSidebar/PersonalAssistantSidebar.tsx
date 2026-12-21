@@ -42,6 +42,7 @@ import { apiDelete, apiGet, apiPost } from '../../utils/api'
 import { useHostCapability } from '../../lib/host/hostCapabilities'
 import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
 import { applyOptimisticArchivedAt } from '../../utils/optimisticSettle/optimisticSettle'
+import { isEmailConversationId } from '../../schemas/email.schema'
 
 type SidebarResponse = {
   agentConversations?: {
@@ -313,7 +314,12 @@ export function PersonalAssistantSidebar(props: {
         onTogglePin={() =>
           void inboxAction(conversation.id, conversation.pinnedAt ? 'unpin' : 'pin')
         }
-        onToggleSettled={() => toggleSettled(conversation)}
+        onToggleSettled={
+          // A conversation attached to an email stays with its thread; it is never settled.
+          isEmailConversationId(conversation.id) && !conversation.archivedAt
+            ? undefined
+            : () => toggleSettled(conversation)
+        }
         onDelete={canDelete ? () => setPendingDelete(conversation) : undefined}
       />
     )
@@ -366,17 +372,21 @@ export function PersonalAssistantSidebar(props: {
                     onRename={() => undefined}
                     onDelete={() => setPendingDelete(selectedConversation)}
                   />
-                  <SettleConversationButton
-                    settled={Boolean(selectedConversation.archivedAt)}
-                    settling={settling.has(selectedConversation.id)}
-                    onClick={() => {
-                      // On a phone the conversation fills the screen, so settling it
-                      // returns to the list, as settling does in the project rail.
-                      const leave = !selectedConversation.archivedAt && phoneLayout
-                      if (leave) backToList()
-                      toggleSettled(selectedConversation, leave)
-                    }}
-                  />
+                  {/* An email conversation can't be settled; one settled earlier can still be un-settled. */}
+                  {(!isEmailConversationId(selectedConversation.id) ||
+                    Boolean(selectedConversation.archivedAt)) && (
+                    <SettleConversationButton
+                      settled={Boolean(selectedConversation.archivedAt)}
+                      settling={settling.has(selectedConversation.id)}
+                      onClick={() => {
+                        // On a phone the conversation fills the screen, so settling it
+                        // returns to the list, as settling does in the project rail.
+                        const leave = !selectedConversation.archivedAt && phoneLayout
+                        if (leave) backToList()
+                        toggleSettled(selectedConversation, leave)
+                      }}
+                    />
+                  )}
                 </>
               )}
             </div>

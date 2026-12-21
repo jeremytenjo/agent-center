@@ -229,3 +229,10 @@ export const emailSettingsViewSchema = z
   })
   .strict()
 export type EmailSettingsView = z.infer<typeof emailSettingsViewSchema>
+
+/** Id prefix of the agent conversation attached to an email thread (`email-<hash>`). */
+export const EMAIL_CONVERSATION_ID_PREFIX = 'email-'
+
+/** True for the agent conversation the email client attaches to a thread. */
+export const isEmailConversationId = (id: string): boolean =>
+  /^email-[0-9a-f]{16}$/.test(id)

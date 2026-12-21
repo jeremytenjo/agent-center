@@ -7,6 +7,7 @@ import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCent
 import { PERSONAL_ASSISTANT_TYPE_ID } from '../../../../schemas/agentType.schema'
 import {
   connectEmailCliSchema,
+  EMAIL_CONVERSATION_ID_PREFIX,
   emailAgentSearchInputSchema,
   emailFolderSchema,
   emailThreadActionSchema,
@@ -98,7 +99,7 @@ const emailContactPhotoQuerySchema = z
   .strict()
 
 const emailConversationId = (props: { accountId: string; threadId: string }): string =>
-  `email-${createHash('sha256')
+  `${EMAIL_CONVERSATION_ID_PREFIX}${createHash('sha256')
     .update(`${props.accountId}:${props.threadId}`)
     .digest('hex')
     .slice(0, 16)}`
