@@ -34,6 +34,7 @@ import { prepareRuntimeCapabilities } from '../agentCapabilities/runtimeCapabili
 import { createRuntimeTurnHandlers } from '../turnEngine/runtimeTurnHandlers/runtimeTurnHandlers'
 import { spawnDshTurn } from '../turnEngine/spawnDshTurn/spawnDshTurn'
 import { startClaudeTurn } from '../turnEngine/startClaudeTurn/startClaudeTurn'
+import { finalTurnError } from '../turnEngine/finalTurnError/finalTurnError'
 import { writeDshPatch } from '../turnEngine/writeDshPatch/writeDshPatch'
 import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
 import {
@@ -570,13 +571,7 @@ export function createConversationRunner(props: {
           !args.activity.session().nativeSessionId
         )
           args.activity.setNativeSession({ id: sessionId, resumed: true })
-        const error =
-          event.reason?.kind === 'error'
-            ? (event.reason.error?.message ?? `${runtimeLabel} failed.`)
-            : event.reason?.kind &&
-                !['completed', 'interrupted'].includes(event.reason.kind)
-              ? `${runtimeLabel} finished with ${event.reason.kind}.`
-              : undefined
+        const error = finalTurnError({ event, runtimeLabel })
         void finishDsh(job, {
           conversationId: args.conversation.id,
           text: event.text ?? '',

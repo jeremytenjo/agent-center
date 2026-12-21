@@ -45,6 +45,7 @@ import {
 } from '../turnEngine/runtimeTurnHandlers/runtimeTurnHandlers'
 import { spawnDshTurn } from '../turnEngine/spawnDshTurn/spawnDshTurn'
 import { startClaudeTurn } from '../turnEngine/startClaudeTurn/startClaudeTurn'
+import { finalTurnError } from '../turnEngine/finalTurnError/finalTurnError'
 import { writeDshPatch } from '../turnEngine/writeDshPatch/writeDshPatch'
 import { randomUUID } from 'node:crypto'
 import { realpathSync } from 'node:fs'
@@ -891,23 +892,13 @@ export function createAgentRunner(props: {
           !activity.session().nativeSessionId
         )
           activity.setNativeSession({ id: sessionId, resumed: true })
-        const error =
-          event.reason?.kind === 'error'
-            ? (event.reason.error?.message ?? `${runtimeLabel} failed.`)
-            : event.reason?.kind &&
-                !['completed', 'interrupted'].includes(event.reason.kind)
-              ? `${runtimeLabel} finished with ${event.reason.kind}.`
-              : undefined
+        const error = finalTurnError({ event, runtimeLabel })
         void finish({
           text: event.text ?? '',
           terminal: normalized.flatMap((item) =>
             item.kind === 'turn' && item.status !== 'running' ? [item.status] : [],
           )[0],
-          error:
-            error ??
-            (event.text?.trim() || event.reason?.kind === 'interrupted'
-              ? undefined
-              : `${runtimeLabel} finished without a response. The request may have partially completed; check its work before retrying.`),
+          error,
         })
       }
     }
