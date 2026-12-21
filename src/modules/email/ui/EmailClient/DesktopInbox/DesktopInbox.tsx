@@ -9,6 +9,7 @@ import {
 import { MessageSquareIcon, Undo2Icon } from 'lucide-react'
 
 import { Button } from '../../../../../components/ui/button'
+import { usePhoneLayout } from '../../../../../lib/host/usePhoneLayout'
 import type {
   EmailAccount,
   EmailFolder,
@@ -213,7 +214,10 @@ export function DesktopInbox(props: {
     [props.onThreadChange],
   )
 
+  const phone = usePhoneLayout()
+  /** On a phone the thread fills the screen, so settling it returns to the list. */
   const nextAfter = (id: string): string | null => {
+    if (phone) return null
     const index = threads.findIndex((item) => item.id === id)
     if (index < 0) return null
     return (threads[index + 1] ?? threads[index - 1])?.id ?? null

@@ -41,7 +41,9 @@ const summary = {
 
 type Call = { method: string; path: string; search: URLSearchParams; body: unknown }
 
-function stubApi(props: { unread?: boolean; attachments?: boolean } = {}) {
+function stubApi(
+  props: { unread?: boolean; attachments?: boolean; secondThread?: boolean } = {},
+) {
   const calls: Call[] = []
   vi.stubGlobal(
     'fetch',
@@ -79,7 +81,12 @@ function stubApi(props: { unread?: boolean; attachments?: boolean } = {}) {
           threads:
             url.searchParams.get('accountId') === 'home'
               ? [{ ...summary, id: 'thread-home', subject: 'Climbing on Saturday' }]
-              : [{ ...summary, unread: props.unread ?? summary.unread }],
+              : [
+                  { ...summary, unread: props.unread ?? summary.unread },
+                  ...(props.secondThread
+                    ? [{ ...summary, id: 'thread-2', subject: 'Board meeting notes' }]
+                    : []),
+                ],
         })
       if (path === '/api/email/threads/thread-1')
         return Response.json({
@@ -460,6 +467,25 @@ describe.each(shells)('$name email', (shell) => {
     await shell.afterLeavingThread(screen)
     await screen.getByRole('button', { name: 'Undo' }).click()
     await vi.waitFor(() => expect(api.posted('unarchive')).toBeTruthy())
+  })
+
+  test('archiving an open thread opens the next on desktop and returns to the list on a phone', async () => {
+    stubApi({ secondThread: true })
+    const screen = await shell.openThread()
+    await expect
+      .element(screen.getByText('Please sign the attached lease by April 1.'))
+      .toBeVisible()
+    await shell.threadAction(screen, 'Archive')
+    if (shell.name === 'desktop')
+      await expect
+        .element(screen.getByRole('region', { name: 'Email thread' }))
+        .toBeInTheDocument()
+    else {
+      await expect
+        .element(screen.getByRole('region', { name: 'Email thread' }))
+        .not.toBeInTheDocument()
+      await expect.element(screen.getByText('Board meeting notes')).toBeVisible()
+    }
   })
 
   test('deleting a thread offers Undo, which takes it out of Trash', async () => {
