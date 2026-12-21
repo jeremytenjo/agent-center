@@ -14,7 +14,7 @@ tags:
   - mobile
 media:
   - path: cleaner-phone-email-inbox.mp4
-    alt: Phone inbox demo showing the account menu, switching synthetic accounts, and refreshing.
+    alt: Agent Center's phone inbox with fictional accounts, showing the account menu and opening a thread.
 ---
 
 On a phone screen, inline toolbars eat up your inbox before you even see the first message. I cleaned up the Email tab in Agent Center's phone PWA so your threads start right under the header.

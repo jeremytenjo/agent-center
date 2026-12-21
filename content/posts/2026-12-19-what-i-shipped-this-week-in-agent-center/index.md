@@ -13,7 +13,7 @@ tags:
   - devlog
 media:
   - path: weekly-agent-center.mp4
-    alt: A weekly recap showing scheduled Jobs, project HQ, email conversations, shared browser profiles, and the phone inbox.
+    alt: A tour of Agent Center with fictional data, showing scheduled Jobs, an email conversation, a project HQ page, and browser profiles.
 ---
 
 Big week on Agent Center — I pushed over a hundred commits across the desktop app and the phone PWA.

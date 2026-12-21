@@ -14,7 +14,7 @@ tags:
   - email
 media:
   - path: agent-center-phone-demo.mp4
-    alt: Demo of Agent Center on a phone, showing project navigation, an email thread handed to the assistant, swipe to settle and Undo, and foreground-aware notifications.
+    alt: Agent Center on a phone with fictional data, showing project navigation, an email thread handed to the assistant, and swiping a conversation to settle it.
 ---
 
 When you step away from your desk while agents are running, you still want a fast way to check in without pulling out your laptop. I upgraded Agent Center's paired phone app so you can triage agent chats and email from your phone.
