@@ -1,137 +1,56 @@
 import { queueActivity } from '../../activity/activityQueue/activityQueue'
 import { projectGitMergeEvidence } from '../../activity/gitActivity/gitEvidence/gitEvidence'
-import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
-
-import { z } from 'zod'
-
-import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import { runGitSync, type GitResult } from '../../git/runGit/runGit'
 import { archiveFeature } from '../../features/archiveFeature/archiveFeature'
-import type { FeatureState } from '../../../schemas/state.schema'
-import { featureIdSchema } from '../../../schemas/ids'
 import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { discoverFeatures } from '../../features/discoverFeatures/discoverFeatures'
-import { loadFeatureBundle } from '../../features/loadFeatureBundle/loadFeatureBundle'
 import { inspectMergeGate } from '../../features/mergeGate/mergeGate'
-import {
-  appendFeatureAgentMessages,
-  createFeatureAgent,
-  readFeatureAgents,
-  setActiveFeatureAgent,
-} from '../featureAgents/featureAgents'
+import { appendFeatureAgentMessages } from '../featureAgents/featureAgents'
 import {
   notificationIdForKey,
-  setNotificationsArchived,
   upsertNotifications,
   withLocalStoreLock,
 } from '../notifications/notifications'
 import { readBoundFeature } from '../../runtime/boundFeature/boundFeature'
-
-/**
- * A merge review is the durable bridge between a verified revision set and an
- * explicitly approved local merge. The record survives restarts, keeps the
- * approval bound to the exact plan and revisions the user saw, and is the only
- * source the merge action trusts.
- */
-const storeSchemaVersion = 1
-
-const reviewRevisionSchema = z
-  .object({
-    taskId: z.string().min(1).max(40),
-    revision: z.string().regex(/^[0-9a-f]{40,64}$/),
-  })
-  .strict()
-
-const reviewApprovalSchema = z
-  .object({
-    approvedBy: z.string().trim().min(1).max(120),
-    approvedAt: z.string(),
-    planVersion: z.string().min(1),
-    revisionKey: z.string().min(1),
-  })
-  .strict()
-
-export const mergeReviewStatusSchema = z.enum([
-  'awaiting-approval',
-  'approved',
-  'merged',
-  'blocked',
-  'superseded',
-])
-
-export const mergeReviewSchema = z
-  .object({
-    id: z.string().min(1).max(80),
-    featureId: featureIdSchema,
-    featureTitle: z.string().min(1).max(200),
-    targetBranch: z.string().min(1).max(200),
-    planVersion: z.string().min(1).max(120),
-    revisionKey: z.string().min(1).max(120),
-    revisions: z.array(reviewRevisionSchema),
-    agentId: z.string().min(1).max(64),
-    notificationId: z.string().min(1).max(80),
-    status: mergeReviewStatusSchema,
-    summary: z.string().min(1).max(8000),
-    createdAt: z.string(),
-    updatedAt: z.string(),
-    approval: reviewApprovalSchema.optional(),
-    mergedAt: z.string().optional(),
-    mergedRevision: z
-      .string()
-      .regex(/^[0-9a-f]{40,64}$/)
-      .optional(),
-    mergeOperation: z
-      .object({
-        previousTargetRevision: z.string().regex(/^[0-9a-f]{40,64}$/),
-        strategy: z.literal('fast-forward'),
-      })
-      .strict()
-      .optional(),
-    blockedReason: z.string().max(2000).optional(),
-  })
-  .strict()
-
-const mergeReviewStoreSchema = z
-  .object({
-    schemaVersion: z.literal(storeSchemaVersion),
-    reviews: z.array(mergeReviewSchema),
-  })
-  .strict()
-
-export type MergeReviewStatus = z.infer<typeof mergeReviewStatusSchema>
-export type MergeReview = z.infer<typeof mergeReviewSchema>
-export type MergeReviewStore = z.infer<typeof mergeReviewStoreSchema>
-
-export type MergeReviewSyncResult = {
-  created: MergeReview[]
-  reviews: MergeReview[]
-}
-
-export type MergeReviewActionResult = {
-  status: 'approved' | 'merged' | 'blocked'
-  review: MergeReview
-  reason?: string
-}
-
-const targetBranch = 'main'
+import {
+  reviewContext,
+  notificationKeyFor,
+  summaryFor,
+  mergeReviewMarker,
+  reviewIdFor,
+} from './reviewContext/reviewContext'
+import {
+  listMergeReviews,
+  readMergeReviewStore,
+  writeReviewStore,
+  storeSchemaVersion,
+  targetBranch,
+  type MergeReview,
+  type MergeReviewSyncResult,
+  type MergeReviewActionResult,
+} from './mergeReviewStore/mergeReviewStore'
+import {
+  archiveReviewNotifications,
+  ensureReviewAgent,
+} from './reviewConversations/reviewConversations'
+export {
+  mergeReviewStatusSchema,
+  mergeReviewSchema,
+  readMergeReviewStore,
+  listMergeReviews,
+  mergeReviewForAgent,
+} from './mergeReviewStore/mergeReviewStore'
+export type {
+  MergeReviewStatus,
+  MergeReview,
+  MergeReviewStore,
+  MergeReviewSyncResult,
+  MergeReviewActionResult,
+} from './mergeReviewStore/mergeReviewStore'
+export { mergeReviewMarker } from './reviewContext/reviewContext'
 const reviewLockName = 'merge-reviews'
 
-const localDirectory = (props: { root: string }): string =>
-  join(props.root, '.agent-center')
-const reviewStoreFile = (props: { root: string }): string =>
-  join(localDirectory(props), 'merge-reviews.json')
-
 const nowIso = (): string => new Date().toISOString()
-
-const emptyStore = (): MergeReviewStore => ({
-  schemaVersion: storeSchemaVersion,
-  reviews: [],
-})
-
-const byNewest = (left: MergeReview, right: MergeReview): number =>
-  right.createdAt.localeCompare(left.createdAt) || right.id.localeCompare(left.id)
 
 function git(props: { root: string; args: string[] }): GitResult {
   return runGitSync({
@@ -139,108 +58,6 @@ function git(props: { root: string; args: string[] }): GitResult {
     maxBuffer: 1024 * 1024,
     env: { GIT_OPTIONAL_LOCKS: '0' },
   })
-}
-
-const revisionKeyFor = (props: {
-  revisions: { taskId: string; revision: string }[]
-}): string => {
-  const value = props.revisions
-    .map((revision) => `${revision.taskId}:${revision.revision}`)
-    .sort()
-    .join('\n')
-  return createHash('sha1').update(value).digest('hex').slice(0, 16)
-}
-
-export const mergeReviewMarker = (props: {
-  planVersion: string
-  revisionKey: string
-}): string => `[merge-review:${props.planVersion}:${props.revisionKey}]`
-
-const reviewIdFor = (props: {
-  featureId: string
-  planVersion: string
-  revisionKey: string
-}): string =>
-  `review-${createHash('sha1').update(`${props.featureId}:${props.planVersion}:${props.revisionKey}`).digest('hex').slice(0, 16)}`
-
-const notificationKeyFor = (props: {
-  featureId: string
-  planVersion: string
-  revisionKey: string
-}): string => `merge-review:${props.featureId}:${props.planVersion}:${props.revisionKey}`
-
-const verifiedRevisionsFor = (props: {
-  feature: FeatureDefinition
-  state: FeatureState
-  planVersion: string
-}):
-  | { revisions: { taskId: string; revision: string }[]; revisionKey: string }
-  | undefined => {
-  if (props.feature.tasks.length === 0) return undefined
-  const revisions = props.feature.tasks.map((task) => {
-    const current = props.state.tasks[task.id]
-    if (
-      !current ||
-      current.status !== 'verified' ||
-      current.planVersion !== props.planVersion
-    )
-      return undefined
-    if (!current.verifiedRevision || !/^[0-9a-f]{40,64}$/.test(current.verifiedRevision))
-      return undefined
-    return { taskId: task.id, revision: current.verifiedRevision }
-  })
-  if (revisions.some((revision) => revision === undefined)) return undefined
-  const complete = revisions as { taskId: string; revision: string }[]
-  return { revisions: complete, revisionKey: revisionKeyFor({ revisions: complete }) }
-}
-
-export async function readMergeReviewStore(props: {
-  root: string
-}): Promise<MergeReviewStore> {
-  const file = reviewStoreFile({ root: props.root })
-  const raw = await readFile(file, 'utf8').catch((error: unknown) => {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-    throw error
-  })
-  if (raw === null) return emptyStore()
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw)
-  } catch (error) {
-    throw new AgentCenterError({
-      code: ERROR_CODES.internal,
-      message: `Merge reviews at ${file} are not valid JSON. Fix or remove .agent-center/merge-reviews.json before retrying.`,
-      details: { file, cause: (error as Error).message },
-    })
-  }
-  const result = mergeReviewStoreSchema.safeParse(parsed)
-  if (!result.success) {
-    throw new AgentCenterError({
-      code: ERROR_CODES.internal,
-      message: `Merge reviews at ${file} are invalid: ${result.error.issues
-        .slice(0, 8)
-        .map((issue) => `${issue.path.map(String).join('.')}: ${issue.message}`)
-        .join('; ')}`,
-      details: { file },
-    })
-  }
-  return result.data
-}
-
-async function writeReviewStore(props: {
-  root: string
-  store: MergeReviewStore
-}): Promise<void> {
-  const directory = localDirectory({ root: props.root })
-  await mkdir(directory, { recursive: true, mode: 0o700 })
-  const target = reviewStoreFile({ root: props.root })
-  const temporary = `${target}.${process.pid}.${randomUUID()}.tmp`
-  await writeFile(
-    temporary,
-    `${JSON.stringify(mergeReviewStoreSchema.parse(props.store), null, 2)}\n`,
-    { mode: 0o600 },
-  )
-  await rename(temporary, target)
 }
 
 async function captureReviewGitEvidence(props: { root: string; review: MergeReview }) {
@@ -251,63 +68,6 @@ async function captureReviewGitEvidence(props: { root: string; review: MergeRevi
       gitEvidence: projectGitMergeEvidence({ reviews: [props.review] }).evidence,
     }),
   }).captured
-}
-
-export async function listMergeReviews(props: {
-  root: string
-  featureId?: string
-}): Promise<MergeReview[]> {
-  const store = await readMergeReviewStore({ root: props.root })
-  return store.reviews
-    .filter((review) => !props.featureId || review.featureId === props.featureId)
-    .sort(byNewest)
-}
-
-export function mergeReviewForAgent(props: {
-  reviews: MergeReview[]
-  featureId: string
-  agentId: string
-}): MergeReview | undefined {
-  return props.reviews
-    .filter(
-      (review) =>
-        review.featureId === props.featureId &&
-        review.agentId === props.agentId &&
-        review.status !== 'superseded',
-    )
-    .sort(byNewest)[0]
-}
-
-const summaryFor = (props: {
-  feature: FeatureDefinition
-  state: FeatureState
-  planVersion: string
-  revisions: { taskId: string; revision: string }[]
-  gateReason: string
-}): string => {
-  const lines = props.revisions.map((revision) => {
-    const task = props.feature.tasks.find((candidate) => candidate.id === revision.taskId)
-    const taskState = props.state.tasks[revision.taskId]
-    const note = taskState?.completionNote?.replace(/\s+/g, ' ').trim()
-    const verifiedBy = taskState?.verifiedBy?.trim()
-    const detail = [
-      `- ${revision.taskId} ${task?.title ?? ''}`.trim(),
-      `  revision ${revision.revision}`,
-      verifiedBy ? `  verified by ${verifiedBy}` : '',
-      note ? `  note: ${note.slice(0, 400)}` : '',
-    ].filter(Boolean)
-    return detail.join('\n')
-  })
-  return [
-    `Verified work in ${props.feature.title} is ready to merge into local main.`,
-    '',
-    `Plan: ${props.planVersion}`,
-    `Verified revisions:\n${lines.join('\n')}`,
-    '',
-    props.gateReason,
-    '',
-    'No merge has happened yet. Approve this merge to update local main. The approval is bound to these exact revisions, and the merge rechecks the plan, revisions, and repository state immediately before it changes anything.',
-  ].join('\n')
 }
 
 const supersedeOthers = (props: {
@@ -326,99 +86,6 @@ const supersedeOthers = (props: {
     return next
   })
   return { reviews, superseded }
-}
-
-const archiveReviewNotifications = async (props: {
-  root: string
-  reviews: MergeReview[]
-}): Promise<void> => {
-  await Promise.all(
-    props.reviews.map((review) =>
-      setNotificationsArchived({
-        root: props.root,
-        scope: { kind: 'feature', featureId: review.featureId },
-        ids: [review.notificationId],
-        archived: true,
-      }),
-    ),
-  )
-}
-
-const ensureReviewAgent = async (props: {
-  root: string
-  bundle: Awaited<ReturnType<typeof loadFeatureBundle>>
-  marker: string
-  summary: string
-}): Promise<string> => {
-  const existingAgents = readFeatureAgents({ state: props.bundle.state })
-  const existing = existingAgents.agents.find(
-    (agent) => !agent.archivedAt && agent.goal?.includes(props.marker),
-  )
-  if (existing) return existing.id
-  const name = `Merge review · ${props.bundle.feature.title}`.slice(0, 80)
-  const goal = `${props.marker} Review the verified revisions of ${props.bundle.feature.title} and report the merge outcome.`
-  const created = await createFeatureAgent({
-    root: props.root,
-    featureId: props.bundle.feature.id,
-    input: { name, goal },
-  })
-  const agent =
-    created.agents.find((candidate) => candidate.goal?.includes(props.marker)) ??
-    created.agents.at(-1)
-  if (!agent)
-    throw new AgentCenterError({
-      code: ERROR_CODES.internal,
-      message: 'The merge review agent could not be created.',
-    })
-  // Creating a review agent must not steal the conversation the user was in.
-  if (existingAgents.activeAgentId && existingAgents.activeAgentId !== agent.id) {
-    await setActiveFeatureAgent({
-      root: props.root,
-      featureId: props.bundle.feature.id,
-      agentId: existingAgents.activeAgentId,
-    }).catch(() => undefined)
-  }
-  await appendFeatureAgentMessages({
-    root: props.root,
-    featureId: props.bundle.feature.id,
-    agentId: agent.id,
-    messages: [{ role: 'agent', text: props.summary }],
-  }).catch(() => undefined)
-  return agent.id
-}
-
-type FeatureReviewContext = {
-  bundle: Awaited<ReturnType<typeof loadFeatureBundle>>
-  revisions: { taskId: string; revision: string }[]
-  revisionKey: string
-  gate: Awaited<ReturnType<typeof inspectMergeGate>>
-}
-
-const reviewContext = async (props: {
-  root: string
-  featureId: string
-}): Promise<
-  | FeatureReviewContext
-  | {
-      bundle: FeatureReviewContext['bundle']
-      gate: Awaited<ReturnType<typeof inspectMergeGate>>
-      revisions?: undefined
-      revisionKey?: undefined
-    }
-> => {
-  const bundle = await loadFeatureBundle({ root: props.root, featureId: props.featureId })
-  const gate = await inspectMergeGate({
-    root: props.root,
-    feature: bundle.feature,
-    state: bundle.state,
-    planVersion: bundle.planVersion,
-  })
-  const current = verifiedRevisionsFor({
-    feature: bundle.feature,
-    state: bundle.state,
-    planVersion: bundle.planVersion,
-  })
-  return current ? { bundle, gate, ...current } : { bundle, gate }
 }
 
 /**

@@ -2,7 +2,6 @@ import type {
   BrowserControlView,
   BrowserControlWebContents,
   BrowserControlWindow,
-  BrowserTabInfo,
 } from '../browserControlTypes'
 import {
   buildAccessibilitySnapshot,
@@ -26,6 +25,17 @@ import {
   resolveBackendNodeId,
   resolveElementPoint,
 } from './utils/resolveElement/resolveElement'
+import {
+  openTabs,
+  listScopedTabs,
+  resolveTab,
+} from './utils/scopedBrowserTabs/scopedBrowserTabs'
+import {
+  clickElement,
+  typeInto,
+  READ_CHECKED,
+  SELECT_OPTIONS,
+} from './utils/domInput/domInput'
 
 /** Calls that only look at a tab. Every other tab call acts on it and is refused once when the user changed the tab. */
 const LOOK_ACTIONS = new Set([
@@ -122,81 +132,6 @@ function readPngSize(props: { png: Buffer }): { width: number; height: number } 
   return { width: props.png.readUInt32BE(16), height: props.png.readUInt32BE(20) }
 }
 
-function openTabs(props: {
-  target: BrowserControlWindow
-}): [string, BrowserControlView][] {
-  return [...props.target.views.entries()].filter(
-    ([, view]) => !view.webContents.isDestroyed(),
-  )
-}
-
-function isShown(props: { view: BrowserControlView }): boolean {
-  const bounds = props.view.getBounds()
-  return props.view.getVisible() && bounds.width > 0 && bounds.height > 0
-}
-
-function listScopedTabs(props: {
-  target: BrowserControlWindow
-  scope: AgentTabScope
-  agentId: string
-}): { tabs: BrowserTabInfo[]; otherAgentTabs: number } {
-  const entries = openTabs({ target: props.target })
-  const { tabId: current } = props.scope.pick({
-    agentId: props.agentId,
-    tabs: entries.map(([id, view]) => ({ id, visible: isShown({ view }) })),
-  })
-  const tabs: BrowserTabInfo[] = []
-  let otherAgentTabs = 0
-  entries.forEach(([id, view]) => {
-    const access = props.scope.access({ agentId: props.agentId, tabId: id })
-    if (access === 'other-agent') {
-      otherAgentTabs += 1
-      return
-    }
-    tabs.push({
-      id,
-      url: view.webContents.getURL(),
-      title: view.webContents.getTitle(),
-      visible: view.getVisible(),
-      bounds: view.getBounds(),
-      access,
-      current: id === current,
-    })
-  })
-  return { tabs, otherAgentTabs }
-}
-
-function resolveTab(props: {
-  target: BrowserControlWindow
-  scope: AgentTabScope
-  agentId: string
-  tabId?: string
-}): { tabId: string; view: BrowserControlView } {
-  if (props.tabId) {
-    const requested = props.target.views.get(props.tabId)
-    if (!requested || requested.webContents.isDestroyed())
-      throw new Error(`Browser tab "${props.tabId}" is not open.`)
-    if (
-      props.scope.access({ agentId: props.agentId, tabId: props.tabId }) === 'other-agent'
-    )
-      throw new Error(
-        `Browser tab "${props.tabId}" belongs to another agent. Open your own tab with browser_tabs (action "open").`,
-      )
-    return { tabId: props.tabId, view: requested }
-  }
-  const entries = openTabs({ target: props.target })
-  const { tabId } = props.scope.pick({
-    agentId: props.agentId,
-    tabs: entries.map(([id, view]) => ({ id, visible: isShown({ view }) })),
-  })
-  const view = tabId ? props.target.views.get(tabId) : undefined
-  if (!tabId || !view)
-    throw new Error(
-      'No Browser panel tab is available to you. Open one with browser_tabs (action "open"), or ask the user to open the Browser panel in the workspace.',
-    )
-  return { tabId, view }
-}
-
 async function readElement(props: {
   tab: TabDebugger
   payload: Record<string, unknown>
@@ -210,87 +145,6 @@ async function readElement(props: {
       ? { selector: readString({ value: props.payload.selector }) }
       : {}),
   })
-}
-
-/** Selects an editable element's content so typed text replaces it; empties it when there is nothing to type. */
-const SELECT_CONTENT = `function () {
-  this.focus();
-  if (this instanceof HTMLInputElement || this instanceof HTMLTextAreaElement) {
-    try { this.select(); return 'selected'; } catch (error) {}
-    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(this), 'value')?.set;
-    if (setter) setter.call(this, ''); else this.value = '';
-    this.dispatchEvent(new Event('input', { bubbles: true }));
-    return 'cleared';
-  }
-  if (this.isContentEditable) {
-    const range = document.createRange();
-    range.selectNodeContents(this);
-    const selection = window.getSelection();
-    selection.removeAllRanges();
-    selection.addRange(range);
-    return 'selected';
-  }
-  return 'focused';
-}`
-
-const FOCUS_ELEMENT = `function () { this.focus(); return true; }`
-
-const READ_CHECKED = `function () {
-  if ('checked' in this) return Boolean(this.checked);
-  return this.getAttribute('aria-checked') === 'true';
-}`
-
-const SELECT_OPTIONS = `function (values) {
-  if (!(this instanceof HTMLSelectElement)) throw new Error('The element is not a <select>. Click it and pick the option instead.');
-  const picked = [];
-  Array.from(this.options).forEach((option) => {
-    const matches = values.some((value) => value === option.value || value === option.label || value === option.textContent.trim());
-    if (this.multiple) option.selected = matches;
-    else if (matches && !picked.length) option.selected = true;
-    if (matches && (this.multiple || picked.length === 0)) picked.push(option.value);
-  });
-  if (!picked.length) throw new Error('No option matches: ' + values.join(', '));
-  this.dispatchEvent(new Event('input', { bubbles: true }));
-  this.dispatchEvent(new Event('change', { bubbles: true }));
-  return picked;
-}`
-
-async function typeInto(props: {
-  tab: TabDebugger
-  element: { backendNodeId: number; label: string }
-  text: string
-  clear: boolean
-}): Promise<void> {
-  const state = await callOnNode({
-    tab: props.tab,
-    backendNodeId: props.element.backendNodeId,
-    label: props.element.label,
-    functionDeclaration: props.clear ? SELECT_CONTENT : FOCUS_ELEMENT,
-  })
-  if (props.text) await insertText({ tab: props.tab, text: props.text })
-  else if (props.clear && state === 'selected')
-    await pressKey({ tab: props.tab, key: 'Backspace' })
-}
-
-async function clickElement(props: {
-  tab: TabDebugger
-  element: { backendNodeId: number; label: string }
-  button: MouseButton
-  clickCount: number
-}): Promise<{ x: number; y: number }> {
-  const point = await resolveElementPoint({
-    tab: props.tab,
-    backendNodeId: props.element.backendNodeId,
-    label: props.element.label,
-  })
-  await clickAt({
-    tab: props.tab,
-    x: point.x,
-    y: point.y,
-    button: props.button,
-    clickCount: props.clickCount,
-  })
-  return point
 }
 
 async function evaluate(props: {

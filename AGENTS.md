@@ -45,6 +45,14 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the featur
 - Feature modules that are not part of the planning core live under `src/modules/<name>/{core,server,ui,cli}`. Code outside a module imports it only through its layer entry points (`core/index.ts`, `server/index.ts`, `ui/index.ts`, `cli/index.ts`, plus `core/databaseSchemas.ts` for the database registry); a module's core never imports its server, UI or CLI. Content, publishing and writing are the `content` module. Content Studio exists only as a per-project tab; do not reintroduce an app-level Content Studio page or a cross-project scope. Posts are the only content category; changelog content was removed.
 - `src/components/`, `src/pages/`, and `src/hooks/` contain the standalone UI. Fetch through `src/utils/api` (or `useApiResource`) and pass a Zod `schema` when one exists for the response.
 
+## Modularity and file growth
+
+- Check the line counts of source files you expect to modify before implementing a change. Prefer focused files of 400 lines or fewer. The 800-line ceiling in `tests/architecture.test.ts` is a hard limit.
+- Treat 600 lines as a signal to review a file's responsibilities before adding substantial behavior. Extract a cohesive responsibility as part of the same change when a file is approaching the limit. A small bug fix may stay local when extraction would add unrelated work.
+- Split by responsibility. Keep pages and components focused on rendering and composition, extract domain-specific state and actions into hooks, and keep core operations and runtime services in their own modules. New modules must have clear names and narrow dependencies. Avoid splitting solely by line count, adding generic utility files, or passing an entire page's state to a component that needs only a few values.
+- Include necessary extraction files in the implementation plan when the feature workflow is in use. Preserve existing entry points and behavior while moving code, and keep the extraction and its callers together in the same change.
+- Before finishing, check the line counts of changed and new source files and run the architecture checks. Resolve any violations by extracting responsibilities. Never increase the line limit or add entries to the oversized-file allowlist to accommodate new work.
+
 ## Feature definitions
 
 - Definitions are declarative object literals passed to `defineFeature`, `defineTask`, `defineRubric`, `defineEvaluation`, `defineProductionEvaluation`, or `defineDecision`.

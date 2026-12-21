@@ -1,10 +1,7 @@
-import { useCallback, useEffect, useState } from 'react'
 import { cn } from 'cn'
 import { CheckIcon, ChevronDownIcon } from 'lucide-react'
 
 import type { FeatureDetailView } from '../../../core/presentation/buildFeatureViews/buildFeatureViews'
-import { apiGet, apiPost } from '../../../utils/api'
-import { useReviewerIdentity } from '../../../hooks/useReviewerIdentity'
 import { Badge, Section } from '../../../components/ui/Ui'
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
@@ -40,162 +37,49 @@ import {
   TableHeader,
   TableRow,
 } from '../../../components/ui/table'
+import {
+  BulletList,
+  approvalLabel,
+} from './SummaryTab/utils/summaryDetails/summaryDetails'
 
-function summarizePlanDiff(diff: string): {
-  files: string[]
-  additions: number
-  deletions: number
-} {
-  const files: string[] = []
-  let additions = 0
-  let deletions = 0
-  diff.split('\n').forEach((line) => {
-    if (line.startsWith('diff --git ')) {
-      const match = line.match(/^diff --git a\/(.+?) b\/(.+)$/)
-      if (match?.[2]) files.push(match[2])
-      return
-    }
-    if (line.startsWith('+') && !line.startsWith('+++')) additions += 1
-    if (line.startsWith('-') && !line.startsWith('---')) deletions += 1
-  })
-  return { files, additions, deletions }
-}
+import { useSummaryReview } from './SummaryTab/useSummaryReview/useSummaryReview'
 
-function approvalLabel(detail: FeatureDetailView): string {
-  if (detail.summary.approval.approved) return 'Human approved'
-  if (detail.summary.approval.stale) return 'Approval stale'
-  return 'Approval pending'
-}
-
-function BulletList(props: { items: string[]; empty?: string }) {
-  if (props.items.length === 0) {
-    return (
-      <p className='text-sm text-muted-foreground'>{props.empty ?? 'None recorded.'}</p>
-    )
-  }
-  return (
-    <ul className='flex flex-col gap-2'>
-      {props.items.map((item) => (
-        <li
-          key={item}
-          className='rounded-lg border border-border bg-muted/20 px-3 py-2 text-sm'
-        >
-          {item}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-export function SummaryTab(props: {
+export type SummaryTabProps = {
   detail: FeatureDetailView
   onRefresh: () => void
   onOpenTasks: (query?: string) => void
-}) {
-  const detail = props.detail
-  const feature = detail.feature
-  const { reviewer: defaultReviewer } = useReviewerIdentity()
-  const [reviewer, setReviewer] = useState('')
-  const effectiveReviewer = reviewer || defaultReviewer
-  const [note, setNote] = useState('')
-  const [acknowledged, setAcknowledged] = useState<string[]>([])
-  const [submitting, setSubmitting] = useState(false)
-  const [approvalError, setApprovalError] = useState<string | null>(null)
-  const [approvalOpen, setApprovalOpen] = useState(!detail.summary.approval.approved)
-  const [detailsOpen, setDetailsOpen] = useState(false)
-  const [diffOpen, setDiffOpen] = useState(false)
-  const [planDiff, setPlanDiff] = useState<{
-    diff: string
-    baseCommit: string | null
-  } | null>(null)
-  const [diffLoading, setDiffLoading] = useState(false)
-  const [diffError, setDiffError] = useState<string | null>(null)
-  const canApprove =
-    !submitting &&
-    effectiveReviewer.trim().length > 0 &&
-    detail.validation.criticalUnvalidatedAssumptionIds.every((id) =>
-      acknowledged.includes(id),
-    )
+}
 
-  const openPlanDiff = useCallback(
-    async (openDialog = false): Promise<void> => {
-      if (openDialog) setDiffOpen(true)
-      setDiffLoading(true)
-      setDiffError(null)
-      setPlanDiff(null)
-      try {
-        setPlanDiff(
-          await apiGet<{ diff: string; baseCommit: string | null }>({
-            path: `/api/features/${encodeURIComponent(feature.id)}/plan-diff`,
-          }),
-        )
-      } catch (error) {
-        setDiffError(error instanceof Error ? error.message : String(error))
-      } finally {
-        setDiffLoading(false)
-      }
-    },
-    [feature.id],
-  )
+export function SummaryTab(props: SummaryTabProps) {
+  const summaryReview = useSummaryReview(props)
+  const {
+    setDetailsOpen,
+    detail,
+    planDiff,
+    openPlanDiff,
+    feature,
+    detailsOpen,
+    taskByCriterion,
+    approvalOpen,
+    setApprovalOpen,
+    approvalReady,
+    diffLoading,
+    canApprove,
+    submitApproval,
+    submitting,
+    diffSummary,
+    approvalError,
+    acknowledged,
+    acknowledge,
+    effectiveReviewer,
+    setReviewer,
+    note,
+    setNote,
+    diffOpen,
+    setDiffOpen,
+    diffError,
+  } = summaryReview
 
-  useEffect(() => {
-    const openDetails = (): void => {
-      setDetailsOpen(true)
-      if (detail.summary.approval.stale) void openPlanDiff()
-    }
-    window.addEventListener('ac:open-details', openDetails)
-    return () => window.removeEventListener('ac:open-details', openDetails)
-  }, [detail.summary.approval.stale, openPlanDiff])
-
-  const taskByCriterion = new Map<string, string[]>()
-  for (const task of feature.tasks) {
-    for (const criterion of task.acceptanceCriteria) {
-      taskByCriterion.set(criterion, [...(taskByCriterion.get(criterion) ?? []), task.id])
-    }
-  }
-
-  const acknowledge = (id: string): void => {
-    setAcknowledged((current) =>
-      current.includes(id)
-        ? current.filter((candidate) => candidate !== id)
-        : [...current, id],
-    )
-  }
-
-  const submitApproval = async (): Promise<void> => {
-    setSubmitting(true)
-    setApprovalError(null)
-    try {
-      await apiPost({
-        path: `/api/features/${encodeURIComponent(feature.id)}/approve`,
-        body: {
-          confirmHuman: true,
-          approvedBy: effectiveReviewer,
-          note: note || undefined,
-          acknowledgedAssumptionIds: acknowledged,
-          approveRubrics: true,
-          checklist: {
-            problemUnderstood: true,
-            usersIdentified: true,
-            outcomeClear: true,
-            worthBuilding: true,
-          },
-        },
-      })
-      setReviewer('')
-      setNote('')
-      setApprovalOpen(false)
-      props.onRefresh()
-    } catch (error) {
-      setApprovalError(error instanceof Error ? error.message : String(error))
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  const diffSummary = planDiff ? summarizePlanDiff(planDiff.diff) : null
-  const approvalReady =
-    detail.summary.approval.approved && detail.validation.errors.length === 0
   return (
     <div className='flex flex-col gap-4'>
       <Section

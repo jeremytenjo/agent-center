@@ -1,5 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react'
-import useSWR from 'swr'
+import { Suspense, lazy } from 'react'
 import {
   BotIcon,
   CheckIcon,
@@ -43,15 +42,13 @@ import { Field, FieldDescription, FieldLabel } from '../../components/ui/field'
 import { Input } from '../../components/ui/input'
 import { SectionApprovalBar } from '../../components/SectionApprovalBar/SectionApprovalBar'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs'
-import type { FeatureDetailView } from '../../core/presentation/buildFeatureViews/buildFeatureViews'
-import { useApiResource } from '../../hooks/useApiResource'
-import { apiDelete, apiGet, apiPost } from '../../utils/api'
-import { FEATURE_TABS, type FeatureTab } from '../../hooks/useHashRoute'
+import { apiDelete, apiPost } from '../../utils/api'
+import type { FeatureTab } from '../../hooks/useHashRoute'
+import { featureTabView } from './featureTabView/featureTabView'
 import { writeAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { DecisionsTab } from './tabs/DecisionsTab'
 import { EvalsTab } from './tabs/EvalsTab'
 import { ImplementTab } from './tabs/ImplementTab'
-import { useStartImplementation } from './useStartImplementation/useStartImplementation'
 import { RubricsTab } from './tabs/RubricsTab'
 import { SummaryTab } from './tabs/SummaryTab'
 import {
@@ -59,7 +56,6 @@ import {
   TabLoadingSkeleton,
 } from './FeatureDetailSkeleton/FeatureDetailSkeleton'
 import { changedSectionDescriptions, findingExplanation } from './utils/featureDetailText'
-
 const FlowTab = lazy(() =>
   import('./tabs/FlowTab').then((module) => ({ default: module.FlowTab })),
 )
@@ -72,29 +68,9 @@ const TasksTab = lazy(() =>
   import('./tabs/TasksTab').then((module) => ({ default: module.TasksTab })),
 )
 
-type FeatureResponse = { feature: FeatureDetailView }
-type RemovalPreview = {
-  revision: string
-  branches: {
-    name: string
-    unmergedCommits: string[] | null
-    changedFiles: string[] | null
-  }[]
-  worktrees: { path: string; branch: string | null; changes: string[] }[]
-}
+import { useFeatureDetail } from './useFeatureDetail/useFeatureDetail'
 
-type AgentSummary = {
-  id: string
-  startedAt?: string
-  threadId?: string
-  worktreeBranch?: string
-  lastActivityAt?: string
-  lastAgentActivityAt?: string
-}
-
-type FeatureAgentsResponse = { agents: AgentSummary[] }
-
-export function FeatureDetailPage(props: {
+export type FeatureDetailPageProps = {
   featureId: string
   tab: FeatureTab
   taskFilter?: 'ready' | 'blocked'
@@ -110,51 +86,37 @@ export function FeatureDetailPage(props: {
   onOpenTasks: (query?: string) => void
   onReviewTaskChange: (taskId: string) => void
   onHistory: (tab: FeatureTab) => void
-}) {
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const [removeOpen, setRemoveOpen] = useState(false)
-  const [removing, setRemoving] = useState(false)
-  const [removeError, setRemoveError] = useState<string | null>(null)
+}
+
+export function FeatureDetailPage(props: FeatureDetailPageProps) {
+  const featureDetail = useFeatureDetail(props)
   const {
-    data: removalPreview,
-    error: previewError,
-    isLoading: previewLoading,
-    isValidating: previewRefreshing,
-    mutate: refreshRemoval,
-  } = useSWR<RemovalPreview>(
-    removeOpen
-      ? `/api/features/${encodeURIComponent(props.featureId)}/removal-preview`
-      : null,
-    (path: string) => apiGet<RemovalPreview>({ path }),
-    { revalidateOnMount: true, revalidateOnFocus: false },
-  )
-  const [renameOpen, setRenameOpen] = useState(false)
-  const [renameValue, setRenameValue] = useState('')
-  const [renameBusy, setRenameBusy] = useState(false)
-  const [renameError, setRenameError] = useState<string | null>(null)
-  const implementation = useStartImplementation({ featureId: props.featureId })
-  const resource = useApiResource<FeatureResponse>({
-    path: `/api/features/${encodeURIComponent(props.featureId)}`,
-    refreshKey: props.refreshKey,
-    events: {
-      types: ['features-changed', 'project-file-changed'],
-      featureId: props.featureId,
-    },
-  })
-  const { data: agentsView, mutate: mutateAgents } = useSWR<FeatureAgentsResponse>(
-    `/api/features/${encodeURIComponent(props.featureId)}/chat-agents`,
-    (path: string) => apiGet<FeatureAgentsResponse>({ path }),
-  )
-
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: 'instant' })
-  }, [props.featureId])
-
-  useEffect(() => {
-    if (resource.data?.feature.summary.status === 'draft' && props.tab === 'implement') {
-      props.onTabChange('decisions')
-    }
-  }, [props, resource.data])
+    resource,
+    agentsView,
+    removalPreview,
+    setRemoving,
+    setRemoveError,
+    setRemoveOpen,
+    refreshRemoval,
+    setRenameValue,
+    setRenameError,
+    setRenameOpen,
+    implementation,
+    mutateAgents,
+    settingsOpen,
+    setSettingsOpen,
+    renameOpen,
+    renameValue,
+    renameBusy,
+    renameError,
+    setRenameBusy,
+    removeOpen,
+    previewLoading,
+    previewError,
+    removeError,
+    removing,
+    previewRefreshing,
+  } = featureDetail
 
   if (resource.loading && !resource.data) return <FeatureDetailSkeleton tab={props.tab} />
   if (resource.error && !resource.data)
@@ -182,8 +144,6 @@ export function FeatureDetailPage(props: {
     detail.feature.tasks.length > 0
 
   const feature = detail.feature
-  const isDraft = detail.summary.status === 'draft'
-  const visibleTabs = FEATURE_TABS.filter((tab) => !(isDraft && tab.id === 'implement'))
   const reviewApproval = (): void => {
     props.onTabChange('summary')
     window.setTimeout(() => {
@@ -213,152 +173,17 @@ export function FeatureDetailPage(props: {
     }
   }
 
-  const rubricComplete =
-    detail.rubrics.length === 0 || detail.rubrics.every((rubric) => rubric.approved)
-  const proposedDecisions = detail.decisions.filter(
-    (decision) => decision.effectiveStatus === 'proposed',
-  )
-  const decisionComplete = proposedDecisions.length === 0
-  const pendingRubrics = detail.rubrics.filter((rubric) => !rubric.approved)
-  const tasksComplete =
-    detail.progress.total > 0 && detail.progress.verified === detail.progress.total
-  const tabStatus: Record<FeatureTab, { detail: string; complete: boolean }> = {
-    summary: {
-      detail: detail.sectionApprovals.some(
-        (approval) =>
-          approval.section === 'summary' && approval.planVersion === detail.planVersion,
-      )
-        ? 'Approved'
-        : 'Approval pending',
-      complete: detail.sectionApprovals.some(
-        (approval) =>
-          approval.section === 'summary' && approval.planVersion === detail.planVersion,
-      ),
-    },
-    flow: {
-      detail: `${feature.flows.length} flow${feature.flows.length === 1 ? '' : 's'}`,
-      complete: detail.sectionApprovals.some(
-        (approval) =>
-          approval.section === 'flow' && approval.planVersion === detail.planVersion,
-      ),
-    },
-    architecture: {
-      detail: `${detail.repository?.plannedFiles.length ?? 0} files`,
-      complete: detail.sectionApprovals.some(
-        (approval) =>
-          approval.section === 'architecture' &&
-          approval.planVersion === detail.planVersion,
-      ),
-    },
-    tasks: {
-      detail: `${detail.progress.total} task${detail.progress.total === 1 ? '' : 's'}`,
-      complete: detail.sectionApprovals.some(
-        (approval) =>
-          approval.section === 'tasks' && approval.planVersion === detail.planVersion,
-      ),
-    },
-    implement: {
-      detail:
-        detail.progress.total === 0
-          ? 'No tasks'
-          : `${detail.progress.verified}/${detail.progress.total} verified`,
-      complete: tasksComplete,
-    },
-    rubrics: {
-      detail:
-        detail.rubrics.length === 0
-          ? 'No rubrics'
-          : `${detail.rubrics.filter((rubric) => rubric.approved).length}/${detail.rubrics.length} approved`,
-      complete: rubricComplete,
-    },
-    evals: {
-      detail:
-        detail.evaluations.length + detail.productionEvaluations.length === 0
-          ? 'No evaluations'
-          : `${detail.evaluations.length + detail.productionEvaluations.length} planned`,
-      complete: detail.sectionApprovals.some(
-        (approval) =>
-          approval.section === 'evals' && approval.planVersion === detail.planVersion,
-      ),
-    },
-    decisions: {
-      detail:
-        detail.decisions.length === 0
-          ? 'No decisions'
-          : proposedDecisions.length === 0
-            ? 'All approved'
-            : `${proposedDecisions.length} proposed`,
-      complete: decisionComplete,
-    },
-  }
-  const completedSections = visibleTabs.filter((tab) => tabStatus[tab.id].complete).length
-
-  const footer: Record<
-    FeatureTab,
-    {
-      section?: 'summary' | 'flow' | 'architecture' | 'tasks' | 'evals'
-      label?: string
-      prompt: string
-      status?: string
-      previous?: FeatureTab
-      next?: FeatureTab
-    }
-  > = {
-    summary: {
-      section: 'summary',
-      label: 'Summary',
-      prompt: 'Confirm the summary is correct for this plan.',
-      next: 'flow',
-    },
-    flow: {
-      section: 'flow',
-      label: 'Flow',
-      prompt: 'Confirm the flow is correct for this plan.',
-      previous: 'summary',
-      next: 'architecture',
-    },
-    architecture: {
-      section: 'architecture',
-      label: 'Architecture',
-      prompt: 'Confirm the planned architecture is correct for this plan.',
-      previous: 'flow',
-      next: 'tasks',
-    },
-    tasks: {
-      section: 'tasks',
-      label: 'Tasks',
-      prompt: 'Confirm the task plan is correct for this plan.',
-      previous: 'architecture',
-      next: 'rubrics',
-    },
-    rubrics: {
-      prompt: rubricComplete ? '' : 'Review each rubric and record its human approval.',
-      status: tabStatus.rubrics.detail,
-      previous: 'tasks',
-      next: 'evals',
-    },
-    evals: {
-      section: 'evals',
-      label: 'Evals',
-      prompt: 'Approve the evaluation definitions for this plan.',
-      previous: 'rubrics',
-      next: 'decisions',
-    },
-    decisions: {
-      prompt: decisionComplete
-        ? ''
-        : 'Approve each proposed decision before implementation.',
-      status: tabStatus.decisions.detail,
-      previous: 'evals',
-      ...(isDraft ? {} : { next: 'implement' as const }),
-    },
-    implement: {
-      prompt: 'Verify each task to complete the feature.',
-      status: tabStatus.implement.detail,
-      previous: 'decisions',
-    },
-  }
-  const activeFooter = footer[props.tab]
+  const {
+    rubricComplete,
+    proposedDecisions,
+    decisionComplete,
+    pendingRubrics,
+    tabStatus,
+    completedSections,
+    activeFooter,
+    visibleTabs,
+    isDraft,
+  } = featureTabView({ detail, tab: props.tab })
 
   return (
     <div className='flex flex-col gap-6 pb-24'>
