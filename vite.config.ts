@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readdir, readFile } from 'node:fs/promises'
-import { createHash } from 'node:crypto'
 
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
