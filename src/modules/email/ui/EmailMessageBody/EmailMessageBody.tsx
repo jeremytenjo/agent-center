@@ -17,6 +17,8 @@ export type EmailMessageBodyProps = {
   fallback?: string
   className?: string
   title?: string
+  /** Always render HTML on the light email canvas, as the full-width cards do. */
+  light?: boolean
 }
 
 const URL_SPLIT_REGEX = /(https?:\/\/[^\s<>()]+|mailto:[^\s<>()]+)/gi
@@ -100,8 +102,11 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
   const bodyBackground = sanitized.bodyBackground
 
   const rich = useMemo(
-    () => (sanitizedHtml ? isRichEmailHtml({ html: sanitizedHtml }).rich : false),
-    [sanitizedHtml],
+    () =>
+      sanitizedHtml
+        ? Boolean(props.light) || isRichEmailHtml({ html: sanitizedHtml }).rich
+        : false,
+    [sanitizedHtml, props.light],
   )
 
   useEffect(() => {

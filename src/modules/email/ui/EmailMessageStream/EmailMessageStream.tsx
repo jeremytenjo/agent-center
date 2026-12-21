@@ -159,7 +159,9 @@ export function EmailMessageStream(props: {
 
               const rawBody = message.body || message.snippet || '(empty message)'
               const hasHtml = Boolean(message.html || message.rawMime)
-              const fullWidthHtml = hasHtml && !outgoing
+              // HTML mail reads as a full-width card with its sender above it, sent or received.
+              const fullWidthHtml = hasHtml
+              const bubbleOutgoing = outgoing && !fullWidthHtml
               const { mainText, quotedText } = splitQuotedBody({ body: rawBody })
               const quoteOpen = expandedQuotes.has(message.id)
               // A reply's HTML carries the whole thread below it; show only the
@@ -273,6 +275,7 @@ export function EmailMessageStream(props: {
                         rawMime={message.rawMime}
                         text={mainText}
                         fallback='(empty message)'
+                        light={fullWidthHtml}
                         title={`Email from ${senderName}`}
                       />
 
@@ -283,7 +286,7 @@ export function EmailMessageStream(props: {
                             onClick={() => toggleQuote(message.id)}
                             className={cn(
                               'inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium transition-opacity hover:opacity-100',
-                              outgoing
+                              bubbleOutgoing
                                 ? 'bg-info-foreground/15 text-info-foreground/90'
                                 : 'bg-background/60 text-muted-foreground',
                             )}
@@ -304,7 +307,9 @@ export function EmailMessageStream(props: {
                             <div
                               className={cn(
                                 'whitespace-pre-wrap break-words border-l-2 pl-2.5 text-xs leading-relaxed opacity-85',
-                                outgoing ? 'border-info-foreground/40' : 'border-border',
+                                bubbleOutgoing
+                                  ? 'border-info-foreground/40'
+                                  : 'border-border',
                               )}
                             >
                               {quotedText}
@@ -319,7 +324,7 @@ export function EmailMessageStream(props: {
                           threadId={props.threadId}
                           messageId={message.id}
                           attachments={message.attachments}
-                          outgoing={outgoing}
+                          outgoing={bubbleOutgoing}
                           touch={touch}
                           onOpen={(index) => {
                             const file = message.attachments[index]
@@ -355,7 +360,7 @@ export function EmailMessageStream(props: {
                     <p
                       className={cn(
                         'mt-1 text-[11px] text-muted-foreground',
-                        outgoing
+                        bubbleOutgoing
                           ? 'pr-1 text-right'
                           : fullWidthHtml
                             ? 'pl-1 text-left'

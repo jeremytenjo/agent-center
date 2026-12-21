@@ -88,6 +88,19 @@ function stubEmailApi() {
             labelIds: ['INBOX', 'UNREAD'],
             attachments: [{ filename: 'notes.txt', mimeType: 'text/plain', size: 12 }],
           },
+          {
+            id: 'msg-2',
+            threadId: 'thread-1',
+            from: 'Alex Rivera <alex@acme.dev>',
+            to: 'sam@acme.dev',
+            subject: 'Q4 launch checklist',
+            date: 'Fri, 18 Dec 2026 15:00:00 +0000',
+            snippet: 'Release notes checked.',
+            body: 'Release notes checked.',
+            html: '<div dir="ltr">Release notes checked.</div><blockquote type="cite">Earlier thread</blockquote>',
+            labelIds: ['SENT'],
+            attachments: [],
+          },
         ],
       })
     }
@@ -174,7 +187,7 @@ test('EmailClient opens the default connected account inbox, replies, and archiv
     .toBeVisible()
   await expect.element(screen.getByText('How are we looking for tomorrow?')).toBeVisible()
   await expect
-    .element(screen.getByRole('button', { name: 'Show quoted text' }))
+    .element(screen.getByRole('button', { name: 'Show quoted text' }).first())
     .toBeVisible()
 
   // Verify outgoing vs incoming chat bubble directions
@@ -182,6 +195,21 @@ test('EmailClient opens the default connected account inbox, replies, and archiv
   const incomingBubble = screen.container.querySelector('[data-direction="incoming"]')
   expect(outgoingBubble?.textContent).toContain('How are we looking for tomorrow?')
   expect(incomingBubble?.textContent).toContain('Everything is ready for tomorrow.')
+
+  // A sent HTML email is a full-width card under its sender's name, like a
+  // received one, with the quoted thread folded away.
+  const sentCard = [
+    ...screen.container.querySelectorAll('[data-direction="outgoing"]'),
+  ].find((element) => element.querySelector('iframe'))
+  expect(sentCard?.className).toContain('w-full')
+  expect(sentCard?.className).not.toContain('bg-info')
+  const sentDoc = sentCard?.querySelector('iframe')?.getAttribute('srcdoc') ?? ''
+  expect(sentDoc).toContain('Release notes checked.')
+  expect(sentDoc).not.toContain('Earlier thread')
+  expect(sentDoc).toContain('background: #ffffff')
+  expect(sentCard?.parentElement?.previousElementSibling?.textContent).toContain(
+    'Alex Rivera',
+  )
 
   // Reply directly from the pinned text-message input bar
   await screen
