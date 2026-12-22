@@ -53,44 +53,29 @@ export function EmailMessageStream(props: {
   }, [props.threadId])
 
   const contentRef = useRef<HTMLDivElement | null>(null)
-  // Whether the stream keeps the latest message in view: its start at the top,
-  // or the end of the thread when it is shorter than the screen.
-  const anchoredRef = useRef(true)
+  // Whether the reader is at the latest message; the stream keeps them there.
+  const pinnedRef = useRef(true)
   const lastInputRef = useRef(-Infinity)
   const markInput = (): void => {
     lastInputRef.current = performance.now()
   }
-  const showLatest = (): void => {
-    const stream = streamRef.current
-    const latest = contentRef.current?.querySelector<HTMLElement>('[data-latest-message]')
-    if (!stream) return
-    if (!latest) {
-      stream.scrollTop = stream.scrollHeight
-      return
-    }
-    const top =
-      latest.getBoundingClientRect().top -
-      stream.getBoundingClientRect().top +
-      stream.scrollTop -
-      parseFloat(getComputedStyle(stream).paddingTop)
-    // The browser stops at the end when the message is shorter than the screen.
-    stream.scrollTop = top
-  }
 
   useEffect(() => {
-    anchoredRef.current = true
-    showLatest()
+    pinnedRef.current = true
+    const stream = streamRef.current
+    if (stream) stream.scrollTop = stream.scrollHeight
   }, [props.threadId, props.messages.length])
 
   // Message bodies render in iframes that grow as they load, and the phone's
-  // floating bars pad the stream once measured: keep the latest message placed.
+  // floating bars pad the stream once measured: follow both to the bottom.
   useEffect(() => {
     const stream = streamRef.current
     const content = contentRef.current
     if (!stream || !content || typeof ResizeObserver === 'undefined') return undefined
-    const observer = new ResizeObserver(() => {
-      if (anchoredRef.current) showLatest()
-    })
+    const follow = (): void => {
+      if (pinnedRef.current) stream.scrollTop = stream.scrollHeight
+    }
+    const observer = new ResizeObserver(follow)
     observer.observe(stream)
     observer.observe(content)
     return () => observer.disconnect()
@@ -114,10 +99,13 @@ export function EmailMessageStream(props: {
       onWheel={markInput}
       onTouchMove={markInput}
       onKeyDown={markInput}
-      // Bodies that resize scroll the stream too; only the reader's own scroll
-      // lets go of the latest message.
-      onScroll={() => {
-        if (performance.now() - lastInputRef.current < 1000) anchoredRef.current = false
+      onScroll={(event) => {
+        const stream = event.currentTarget
+        const atBottom = stream.scrollHeight - stream.scrollTop - stream.clientHeight < 48
+        // A body that shrinks scrolls the stream too; only the reader leaves the bottom.
+        if (atBottom) pinnedRef.current = true
+        else if (performance.now() - lastInputRef.current < 1000)
+          pinnedRef.current = false
       }}
       className={cn(
         'min-h-0 flex-1 overflow-y-auto overscroll-y-contain',
@@ -188,9 +176,6 @@ export function EmailMessageStream(props: {
               return (
                 <div
                   key={message.id}
-                  data-latest-message={
-                    index === props.messages.length - 1 ? '' : undefined
-                  }
                   className={cn(
                     'flex flex-col',
                     !sameGroupAsPrevious && index > 0 && 'mt-2.5',
