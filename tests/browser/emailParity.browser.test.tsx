@@ -696,3 +696,47 @@ test('a thread stays at its latest message while bodies grow, unless the reader 
   await new Promise((resolve) => setTimeout(resolve, 100))
   expect(stream.scrollTop).toBe(0)
 })
+
+test('a long latest message opens at its start, not at the end of the thread', async () => {
+  stubApi()
+  const message = (id: string, body: string) => ({
+    id,
+    threadId: 'thread-1',
+    from: summary.from,
+    to: summary.to,
+    subject: summary.subject,
+    date: summary.date,
+    snippet: summary.snippet,
+    body,
+    labelIds: ['INBOX'],
+    attachments: [],
+  })
+  const longBody = Array.from({ length: 80 }, (_, line) => `Line ${line + 1}`).join('\n')
+  const screen = await render(
+    tree(
+      'stream-latest-start',
+      <div style={{ height: 300, display: 'flex', flexDirection: 'column' }}>
+        <EmailMessageStream
+          accountId='work'
+          threadId='thread-1'
+          messages={[message('m1', 'Earlier message'), message('m2', longBody)]}
+          loading={false}
+          error={null}
+          onOpenAttachment={() => {}}
+        />
+      </div>,
+    ),
+  )
+  await expect.element(screen.getByText('Line 80', { exact: false })).toBeInTheDocument()
+  const stream = screen.container.querySelector<HTMLElement>('.overflow-y-auto')!
+  const latest = stream.querySelector<HTMLElement>('[data-latest-message]')!
+  const offset = () =>
+    latest.getBoundingClientRect().top -
+    stream.getBoundingClientRect().top -
+    parseFloat(getComputedStyle(stream).paddingTop)
+  await expect.poll(() => Math.abs(offset())).toBeLessThan(2)
+  expect(stream.scrollTop).toBeGreaterThan(0)
+  expect(stream.scrollHeight - stream.scrollTop - stream.clientHeight).toBeGreaterThan(
+    100,
+  )
+})
