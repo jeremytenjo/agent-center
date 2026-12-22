@@ -5,7 +5,7 @@ status: scheduled
 id: 1eb08c39-33f4-41f8-8078-b159e2a45009
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-22T01:34:54.066Z
+updatedAt: 2026-12-22T02:17:21.168Z
 description: Added a global Browser page, a resizable right sidebar for Email,
   Browser and the assistant inside projects, and drag-to-hide for the Agents
   rail.
@@ -20,7 +20,6 @@ media:
       right sidebar beside the project, the sidebar is resized, and the Agents
       rail is dragged closed and brought back.
 ---
-
 I was bouncing between Chrome, Gmail and Agent Center all day. Now email and a browser can sit right next to the project I'm working on.
 
 ![Email open beside a project](email-beside-a-project.mp4)

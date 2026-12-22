@@ -5,7 +5,7 @@ status: scheduled
 id: 27a745bc-7686-4609-b768-62d969adaf90
 schemaVersion: 1
 createdAt: 2026-12-19T02:16:37.351Z
-updatedAt: 2026-12-22T01:34:53.633Z
+updatedAt: 2026-12-22T02:21:24.472Z
 description: 193 commits turning Agent Center into a workspace I live in all
   day, across my Mac and my phone.
 tags:
@@ -17,7 +17,6 @@ media:
     alt: A tour of Agent Center with fictional data, showing scheduled Jobs, an
       email conversation, a project HQ page, and browser profiles.
 ---
-
 193 commits this week, most of them aimed at one goal: spending my whole day in Agent Center instead of only checking on agents there.
 
 ![A tour of this week's Agent Center changes](weekly-agent-center.mp4)

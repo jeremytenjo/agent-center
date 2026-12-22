@@ -5,7 +5,7 @@ status: 'scheduled'
 id: '05771bf3-fcee-46bb-a068-9d2ecd9c3e26'
 schemaVersion: 1
 createdAt: '2026-12-20T21:20:48.548Z'
-updatedAt: 2026-12-22T01:34:54.035Z
+updatedAt: 2026-12-22T02:17:33.679Z
 description: 'Consolidated project servers, agent processes, jobs, logs and app
   updates under Debug settings.'
 tags:
@@ -19,7 +19,6 @@ media:
       recovery controls. The projects and server status are staged, fictional
       data.'
 ---
-
 When something in Agent Center gets stuck, the first question is always what's actually running. Settings → Debug now answers that in one place, next to the controls to fix it.
 
 ![Inspecting another project's servers in Debug settings](debug-projects.mp4)
