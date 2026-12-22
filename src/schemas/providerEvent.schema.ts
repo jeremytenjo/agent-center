@@ -67,3 +67,39 @@ export type ProviderActivity =
   | (Extract<ProviderEvent, { kind: 'plan' }> & { id: string })
   /** A complete narration block the agent wrote between tool calls. */
   | { kind: 'update'; id: string; text: string }
+
+/**
+ * Codex reports a file change's kind as a string in older protocols and as
+ * `{ type, move_path }` in newer ones. Reduce either to a display label.
+ */
+export function fileChangeKindLabel(kind: unknown): string | undefined {
+  if (typeof kind === 'string') return kind || undefined
+  if (kind && typeof kind === 'object' && 'type' in kind) {
+    const type = (kind as { type?: unknown }).type
+    return typeof type === 'string' && type ? type : undefined
+  }
+  return undefined
+}
+
+/** Normalize provider file changes to the `changes` shape of an activity event. */
+export function normalizeFileChanges(
+  changes: unknown[],
+): NonNullable<Extract<ProviderEvent, { kind: 'activity' }>['changes']> {
+  return changes.flatMap((change) => {
+    if (!change || typeof change !== 'object') return []
+    const { path, kind, diff } = change as {
+      path?: unknown
+      kind?: unknown
+      diff?: unknown
+    }
+    if (typeof path !== 'string') return []
+    const label = fileChangeKindLabel(kind)
+    return [
+      {
+        path,
+        ...(label ? { kind: label } : {}),
+        ...(typeof diff === 'string' ? { diff } : {}),
+      },
+    ]
+  })
+}

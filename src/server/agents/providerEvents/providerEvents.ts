@@ -1,6 +1,7 @@
 import type { AgentModelConfig } from '../../../schemas/agentModel.schema'
 import {
   agentPlanItemSchema,
+  normalizeFileChanges,
   type AgentPlanItem,
   type ProviderActivity,
   type ProviderEvent,
@@ -198,7 +199,9 @@ export function translateProviderEvent(props: {
           ...(item.error !== undefined ? { error: item.error } : {}),
           ...(item.command ? { command: item.command } : {}),
           ...(item.cwd ? { cwd: item.cwd } : {}),
-          ...(Array.isArray(item.changes) ? { changes: item.changes } : {}),
+          ...(Array.isArray(item.changes)
+            ? { changes: normalizeFileChanges(item.changes) }
+            : {}),
           ...(item.query ? { query: item.query } : {}),
         },
       ],
@@ -326,16 +329,16 @@ export function partialResponseText(props: {
  * Builds the messages to record when a turn ends in an error, preserving any
  * assistant response already streamed before the failure.
  */
-export function failedTurnMessages<T extends { role: 'agent' | 'error'; text: string }>(
-  props: {
-    activities: ProviderActivity[]
-    text?: string
-    error: string
-    errorMessage: T
-    /** Skip preserving partial text when the failure replaces the whole turn (e.g. setup sign-in). */
-    omitPartial?: boolean
-  },
-): { messages: ({ role: 'agent'; text: string } | T)[] } {
+export function failedTurnMessages<
+  T extends { role: 'agent' | 'error'; text: string },
+>(props: {
+  activities: ProviderActivity[]
+  text?: string
+  error: string
+  errorMessage: T
+  /** Skip preserving partial text when the failure replaces the whole turn (e.g. setup sign-in). */
+  omitPartial?: boolean
+}): { messages: ({ role: 'agent'; text: string } | T)[] } {
   const partial = props.omitPartial
     ? ''
     : partialResponseText({

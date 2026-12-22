@@ -48,3 +48,12 @@ test('a change without a diff still counts as a file', () => {
   assert.equal(summary.additions, 0)
   assert.equal(summary.deletions, 0)
 })
+
+test('summarizes stored Codex changes whose kind is an object', () => {
+  const summary = summarizeFileChanges([
+    {
+      changes: [{ path: 'a.ts', kind: { type: 'update', move_path: null }, diff: '+x' }],
+    },
+  ])
+  assert.equal(summary.files[0]?.kind, 'update')
+})

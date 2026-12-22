@@ -30,6 +30,7 @@ import type {
   ConversationQuestion,
 } from '../../hooks/useConversation'
 import type { AgentConversationCta } from '../../schemas/agentType.schema'
+import { fileChangeKindLabel } from '../../schemas/providerEvent.schema'
 import type { OptimisticChatMessage } from '../../hooks/useOptimisticMessages/useOptimisticMessages'
 
 export type ConversationGroup =
@@ -206,17 +207,21 @@ export function ConversationActivity(props: {
             </>
           ) : null}
           {activity === 'fileChange'
-            ? (item.changes ?? []).map((change) => (
-                <div key={change.path} className='flex flex-col gap-1'>
-                  <p className='font-mono text-[11px] break-all text-foreground'>
-                    {change.path}
-                    {change.kind ? (
-                      <span className='ml-2 text-muted-foreground'>{change.kind}</span>
-                    ) : null}
-                  </p>
-                  {change.diff ? <DiffLines diff={change.diff} /> : null}
-                </div>
-              ))
+            ? (item.changes ?? []).map((change) => {
+                // Stored Codex changes may carry `kind` as `{ type, move_path }`.
+                const kind = fileChangeKindLabel(change.kind)
+                return (
+                  <div key={change.path} className='flex flex-col gap-1'>
+                    <p className='font-mono text-[11px] break-all text-foreground'>
+                      {change.path}
+                      {kind ? (
+                        <span className='ml-2 text-muted-foreground'>{kind}</span>
+                      ) : null}
+                    </p>
+                    {change.diff ? <DiffLines diff={change.diff} /> : null}
+                  </div>
+                )
+              })
             : null}
           {activity === 'mcpToolCall' ? (
             <>

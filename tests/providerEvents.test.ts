@@ -328,3 +328,27 @@ test('partialResponseText preserves streamed updates on failure and skips repeat
     ],
   )
 })
+
+test('Codex file changes with object kinds become string labels', () => {
+  const { events } = translateProviderEvent({
+    provider: 'codex',
+    input: {
+      method: 'item/completed',
+      params: {
+        item: {
+          id: 'fc-1',
+          type: 'fileChange',
+          changes: [
+            { path: 'a.ts', kind: { type: 'update', move_path: null }, diff: '+x' },
+            { path: 'b.ts', kind: 'add' },
+          ],
+        },
+      },
+    },
+  })
+  assert.deepEqual((events[0] as { changes?: unknown }).changes, [
+    { path: 'a.ts', kind: 'update', diff: '+x' },
+    { path: 'b.ts', kind: 'add' },
+  ])
+  assert.equal(providerEventSchema.safeParse(events[0]).success, true)
+})

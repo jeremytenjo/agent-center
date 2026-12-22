@@ -1,3 +1,5 @@
+import { fileChangeKindLabel } from '../../schemas/providerEvent.schema'
+
 export type FileChange = {
   path: string
   kind?: string
@@ -31,7 +33,7 @@ export const countDiffLines = (
  * A path edited more than once keeps its first position and accumulates counts.
  */
 export function summarizeFileChanges(
-  items: { changes?: { path: string; kind?: string; diff?: string }[] }[],
+  items: { changes?: { path: string; kind?: unknown; diff?: string }[] }[],
 ): FileChangeSummary {
   const files: FileChange[] = []
   const byPath = new Map<string, FileChange>()
@@ -39,17 +41,19 @@ export function summarizeFileChanges(
     for (const change of item.changes ?? []) {
       if (!change.path) continue
       const counts = countDiffLines(change.diff)
+      // Stored Codex changes may carry `kind` as `{ type, move_path }`.
+      const kind = fileChangeKindLabel(change.kind)
       const existing = byPath.get(change.path)
       if (existing) {
         existing.additions += counts.additions
         existing.deletions += counts.deletions
         if (change.diff) existing.diff = change.diff
-        if (change.kind) existing.kind = change.kind
+        if (kind) existing.kind = kind
         continue
       }
       const file: FileChange = {
         path: change.path,
-        ...(change.kind ? { kind: change.kind } : {}),
+        ...(kind ? { kind } : {}),
         ...(change.diff ? { diff: change.diff } : {}),
         ...counts,
       }
