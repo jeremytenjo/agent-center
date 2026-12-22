@@ -1,4 +1,3 @@
-import { Suspense, lazy } from 'react'
 import {
   BotIcon,
   CheckIcon,
@@ -6,68 +5,20 @@ import {
   HistoryIcon,
   PencilIcon,
   PlayIcon,
-  SettingsIcon,
-  Trash2Icon,
 } from 'lucide-react'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogMedia,
-  AlertDialogTitle,
-} from '../../components/ui/alert-dialog'
-import {
-  Alert,
-  AlertAction,
-  AlertDescription,
-  AlertTitle,
-} from '../../components/ui/alert'
 import { Button } from '../../components/ui/button'
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from '../../components/ui/dialog'
 import { Badge, ErrorState, StatusBadge } from '../../components/ui/Ui'
-import { Field, FieldDescription, FieldLabel } from '../../components/ui/field'
-import { Input } from '../../components/ui/input'
 import { SectionApprovalBar } from '../../components/SectionApprovalBar/SectionApprovalBar'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs'
-import { apiDelete, apiPost } from '../../utils/api'
 import type { FeatureTab } from '../../hooks/useHashRoute'
 import { featureTabView } from './featureTabView/featureTabView'
 import { writeAgentCenterParams } from '../../lib/agentFeatureUrl'
-import { DecisionsTab } from './tabs/DecisionsTab'
-import { EvalsTab } from './tabs/EvalsTab'
-import { ImplementTab } from './tabs/ImplementTab'
-import { RubricsTab } from './tabs/RubricsTab'
-import { SummaryTab } from './tabs/SummaryTab'
-import {
-  FeatureDetailSkeleton,
-  TabLoadingSkeleton,
-} from './FeatureDetailSkeleton/FeatureDetailSkeleton'
-import { changedSectionDescriptions, findingExplanation } from './utils/featureDetailText'
-const FlowTab = lazy(() =>
-  import('./tabs/FlowTab').then((module) => ({ default: module.FlowTab })),
-)
-const ArchitectureTab = lazy(() =>
-  import('./tabs/ArchitectureTab').then((module) => ({
-    default: module.ArchitectureTab,
-  })),
-)
-const TasksTab = lazy(() =>
-  import('./tabs/TasksTab').then((module) => ({ default: module.TasksTab })),
-)
-
+import { FeatureDetailSkeleton } from './FeatureDetailSkeleton/FeatureDetailSkeleton'
+import { FeaturePlanAlerts } from './FeaturePlanAlerts/FeaturePlanAlerts'
+import { FeatureSettingsDialog } from './FeatureSettingsDialog/FeatureSettingsDialog'
+import { FeatureTabContent } from './FeatureTabContent/FeatureTabContent'
+import { RemoveFeatureDialog } from './RemoveFeatureDialog/RemoveFeatureDialog'
+import { RenameFeatureDialog } from './RenameFeatureDialog/RenameFeatureDialog'
 import { useFeatureDetail } from './useFeatureDetail/useFeatureDetail'
 
 export type FeatureDetailPageProps = {
@@ -89,34 +40,18 @@ export type FeatureDetailPageProps = {
 }
 
 export function FeatureDetailPage(props: FeatureDetailPageProps) {
-  const featureDetail = useFeatureDetail(props)
   const {
     resource,
     agentsView,
-    removalPreview,
-    setRemoving,
-    setRemoveError,
-    setRemoveOpen,
-    refreshRemoval,
-    setRenameValue,
-    setRenameError,
-    setRenameOpen,
-    implementation,
     mutateAgents,
+    implementation,
     settingsOpen,
     setSettingsOpen,
-    renameOpen,
-    renameValue,
-    renameBusy,
-    renameError,
-    setRenameBusy,
     removeOpen,
-    previewLoading,
-    previewError,
-    removeError,
-    removing,
-    previewRefreshing,
-  } = featureDetail
+    setRemoveOpen,
+    renameOpen,
+    setRenameOpen,
+  } = useFeatureDetail(props)
 
   if (resource.loading && !resource.data) return <FeatureDetailSkeleton tab={props.tab} />
   if (resource.error && !resource.data)
@@ -152,25 +87,6 @@ export function FeatureDetailPage(props: FeatureDetailPageProps) {
         document.getElementById('human-approval')?.scrollIntoView({ block: 'start' })
       }, 150)
     }, 100)
-  }
-  const blockingErrors = detail.validation.errors
-  const removeFeature = async (): Promise<void> => {
-    if (!removalPreview) return
-    setRemoving(true)
-    setRemoveError(null)
-    try {
-      await apiDelete<{ removedFeatureId: string }>({
-        path: `/api/features/${encodeURIComponent(feature.id)}`,
-        body: { confirm: true, featureId: feature.id, revision: removalPreview.revision },
-      })
-      setRemoveOpen(false)
-      props.onRemoved()
-    } catch (error) {
-      setRemoveError(error instanceof Error ? error.message : String(error))
-      void refreshRemoval()
-    } finally {
-      setRemoving(false)
-    }
   }
 
   const {
@@ -210,11 +126,7 @@ export function FeatureDetailPage(props: FeatureDetailPageProps) {
               className='mt-1 shrink-0'
               aria-label='Rename feature'
               title='Rename feature'
-              onClick={() => {
-                setRenameValue(feature.title)
-                setRenameError(null)
-                setRenameOpen(true)
-              }}
+              onClick={() => setRenameOpen(true)}
             >
               <PencilIcon aria-hidden='true' />
             </Button>
@@ -281,359 +193,46 @@ export function FeatureDetailPage(props: FeatureDetailPageProps) {
             <HistoryIcon data-icon='inline-start' />
             History
           </Button>
-          <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-            <DialogTrigger asChild>
-              <Button variant='outline' size='sm'>
-                <SettingsIcon data-icon='inline-start' />
-                Settings
-              </Button>
-            </DialogTrigger>
-            <DialogContent className='sm:max-w-md'>
-              <DialogHeader>
-                <DialogTitle>Feature settings</DialogTitle>
-                <DialogDescription>
-                  Inspect feature metadata, or remove the feature and its local state.
-                </DialogDescription>
-              </DialogHeader>
-
-              <dl className='grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-2 border border-border bg-muted/20 p-3 text-xs'>
-                <dt className='text-muted-foreground'>Feature</dt>
-                <dd className='truncate font-mono'>{feature.id}</dd>
-                <dt className='text-muted-foreground'>Status</dt>
-                <dd>
-                  <StatusBadge status={detail.summary.status} />
-                </dd>
-                <dt className='text-muted-foreground'>Plan</dt>
-                <dd className='truncate font-mono'>{detail.planVersion}</dd>
-                <dt className='text-muted-foreground'>State revision</dt>
-                <dd className='font-mono'>{detail.stateRevision}</dd>
-                <dt className='text-muted-foreground'>Owners</dt>
-                <dd>{detail.summary.owners.join(', ') || '—'}</dd>
-              </dl>
-
-              <div className='border border-destructive/30 p-3'>
-                <h3 className='text-sm font-medium text-destructive'>Danger zone</h3>
-                <p className='mt-1 text-xs text-muted-foreground'>
-                  Removing the feature deletes its definitions, local execution state,
-                  branches, and worktrees. This cannot be undone from Agent Center.
-                </p>
-                <Button
-                  variant='outline'
-                  size='sm'
-                  className='mt-3 text-destructive hover:bg-destructive/10 hover:text-destructive'
-                  onClick={() => {
-                    setSettingsOpen(false)
-                    setRemoveOpen(true)
-                  }}
-                >
-                  <Trash2Icon data-icon='inline-start' />
-                  Remove feature
-                </Button>
-              </div>
-
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button variant='outline'>Close</Button>
-                </DialogClose>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-
-          <Dialog
+          <FeatureSettingsDialog
+            open={settingsOpen}
+            onOpenChange={setSettingsOpen}
+            detail={detail}
+            onRemove={() => {
+              setSettingsOpen(false)
+              setRemoveOpen(true)
+            }}
+          />
+          <RenameFeatureDialog
             open={renameOpen}
-            onOpenChange={(open) => {
-              setRenameOpen(open)
-              if (!open) setRenameError(null)
+            onOpenChange={setRenameOpen}
+            featureId={feature.id}
+            currentTitle={feature.title}
+            onRenamed={() => {
+              props.onRefresh()
+              resource.refresh()
             }}
-          >
-            <DialogContent className='sm:max-w-md'>
-              <DialogHeader>
-                <DialogTitle>Rename feature</DialogTitle>
-                <DialogDescription>
-                  The name is stored in the feature definition. Renaming changes the plan
-                  version, so any current approval becomes stale and must be renewed.
-                </DialogDescription>
-              </DialogHeader>
-              <Field>
-                <FieldLabel htmlFor='rename-feature-title'>Feature name</FieldLabel>
-                <Input
-                  id='rename-feature-title'
-                  value={renameValue}
-                  onChange={(event) => setRenameValue(event.target.value)}
-                  maxLength={160}
-                  autoFocus
-                  disabled={renameBusy}
-                />
-                <FieldDescription>
-                  Use the name the plan now describes, not the provisional name from the
-                  brief.
-                </FieldDescription>
-              </Field>
-              {renameError ? (
-                <Alert variant='destructive'>
-                  <AlertTitle>Rename failed</AlertTitle>
-                  <AlertDescription>{renameError}</AlertDescription>
-                </Alert>
-              ) : null}
-              <DialogFooter>
-                <Button
-                  type='button'
-                  variant='ghost'
-                  disabled={renameBusy}
-                  onClick={() => setRenameOpen(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type='button'
-                  disabled={
-                    renameBusy ||
-                    !renameValue.trim() ||
-                    renameValue.trim() === feature.title
-                  }
-                  onClick={() => {
-                    const title = renameValue.trim()
-                    setRenameBusy(true)
-                    setRenameError(null)
-                    void apiPost({
-                      path: `/api/features/${encodeURIComponent(feature.id)}/title`,
-                      body: { title },
-                    })
-                      .then(() => {
-                        setRenameOpen(false)
-                        props.onRefresh()
-                        resource.refresh()
-                      })
-                      .catch((cause: unknown) => {
-                        setRenameError(
-                          cause instanceof Error ? cause.message : String(cause),
-                        )
-                      })
-                      .finally(() => setRenameBusy(false))
-                  }}
-                >
-                  {renameBusy ? 'Saving…' : 'Save name'}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
-
-          <AlertDialog
+          />
+          <RemoveFeatureDialog
             open={removeOpen}
-            onOpenChange={(open) => {
-              setRemoveOpen(open)
-              if (!open) {
-                setRemoveError(null)
-                setSettingsOpen(true)
-              }
+            featureId={feature.id}
+            featureTitle={feature.title}
+            onCancel={() => {
+              setRemoveOpen(false)
+              setSettingsOpen(true)
             }}
-          >
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogMedia className='text-destructive'>
-                  <Trash2Icon />
-                </AlertDialogMedia>
-                <AlertDialogTitle>Remove {feature.title}?</AlertDialogTitle>
-                <AlertDialogDescription>
-                  This permanently deletes{' '}
-                  <span className='font-mono'>features/{feature.id}</span>, its local
-                  state, the listed branches and worktrees, and all uncommitted work in
-                  those worktrees. Commits listed below exist on these branches but not on
-                  local main. They may become inaccessible after deletion.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              {previewLoading ? (
-                <p role='status'>Checking branches and worktrees…</p>
-              ) : previewError ? (
-                <p role='alert' className='text-sm text-destructive'>
-                  {previewError instanceof Error
-                    ? previewError.message
-                    : String(previewError)}
-                </p>
-              ) : removalPreview ? (
-                <div className='flex max-h-64 flex-col gap-3 overflow-auto text-sm'>
-                  <div>
-                    <strong>Branches</strong>
-                    {removalPreview.branches.length === 0 ? (
-                      <p className='text-muted-foreground'>No local feature branches.</p>
-                    ) : (
-                      <ul className='flex flex-col gap-2'>
-                        {removalPreview.branches.map((branch) => (
-                          <li key={branch.name}>
-                            <span className='break-all font-mono'>{branch.name}</span>
-                            {branch.unmergedCommits === null ? (
-                              <p className='text-destructive'>
-                                Local main is unavailable; unmerged commits cannot be
-                                determined.
-                              </p>
-                            ) : branch.unmergedCommits.length ? (
-                              <>
-                                <p>Unmerged commits:</p>
-                                <ul className='pl-4 text-muted-foreground'>
-                                  {branch.unmergedCommits.map((commit) => (
-                                    <li key={commit}>{commit}</li>
-                                  ))}
-                                </ul>
-                                <p>Changed files:</p>
-                                <ul className='pl-4 text-muted-foreground'>
-                                  {branch.changedFiles?.map((file) => (
-                                    <li key={file} className='break-all font-mono'>
-                                      {file}
-                                    </li>
-                                  ))}
-                                </ul>
-                              </>
-                            ) : (
-                              <p className='text-muted-foreground'>
-                                No commits unique to this branch relative to local main.
-                              </p>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                  <div>
-                    <strong>Worktrees</strong>
-                    {removalPreview.worktrees.length === 0 ? (
-                      <p className='text-muted-foreground'>No feature worktrees.</p>
-                    ) : (
-                      <ul className='flex flex-col gap-2'>
-                        {removalPreview.worktrees.map((worktree) => (
-                          <li key={worktree.path}>
-                            <span className='break-all font-mono'>{worktree.path}</span>
-                            {worktree.changes.length ? (
-                              <ul className='pl-4 text-muted-foreground'>
-                                {worktree.changes.map((change, index) => (
-                                  <li
-                                    key={`${index}-${change}`}
-                                    className='break-all font-mono'
-                                  >
-                                    {change}
-                                  </li>
-                                ))}
-                              </ul>
-                            ) : (
-                              <p className='text-muted-foreground'>
-                                No tracked or untracked changes.
-                              </p>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                  <p className='text-muted-foreground'>
-                    Ignored files in these worktrees will also be deleted. Changes already
-                    on local main are retained.
-                  </p>
-                </div>
-              ) : null}
-              {removeError ? (
-                <p className='text-sm text-destructive' role='alert'>
-                  {removeError}
-                </p>
-              ) : null}
-              <AlertDialogFooter>
-                <AlertDialogCancel disabled={removing}>Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  variant='destructive'
-                  disabled={
-                    removing ||
-                    previewLoading ||
-                    previewRefreshing ||
-                    Boolean(previewError) ||
-                    !removalPreview
-                  }
-                  onClick={(event) => {
-                    event.preventDefault()
-                    void removeFeature()
-                  }}
-                >
-                  {removing ? 'Removing…' : 'Remove feature'}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+            onRemoved={() => {
+              setRemoveOpen(false)
+              props.onRemoved()
+            }}
+          />
         </div>
       </header>
 
-      {detail.summary.approval.stale || blockingErrors.length > 0 ? (
-        <div className='flex flex-col gap-3'>
-          {detail.summary.approval.stale ? (
-            <Alert variant='destructive'>
-              <AlertTitle>Plan changed after approval</AlertTitle>
-              <AlertDescription>
-                <p>
-                  The current plan <span className='font-mono'>{detail.planVersion}</span>{' '}
-                  is not approved. Approving it accepts the current planning record,
-                  including:
-                </p>
-                {detail.summary.approval.changedSections.length > 0 ? (
-                  <ul className='mt-2 list-disc pl-4'>
-                    {detail.summary.approval.changedSections.map((section) => (
-                      <li key={section}>
-                        <strong>{section}</strong>
-                        {changedSectionDescriptions[section]
-                          ? ` — ${changedSectionDescriptions[section]}`
-                          : ''}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className='mt-2'>
-                    The plan content changed since the last approval. Review the whole
-                    plan.
-                  </p>
-                )}
-                <p className='mt-2'>
-                  Approval does not approve the existing T-02 or T-03 implementation by
-                  itself. Those tasks were claimed under an older plan and must be
-                  reworked or re-claimed under the current plan before review.
-                </p>
-              </AlertDescription>
-              <AlertAction>
-                <Button variant='outline' size='sm' onClick={reviewApproval}>
-                  Review approval
-                </Button>
-              </AlertAction>
-            </Alert>
-          ) : null}
-          {blockingErrors.length > 0 ? (
-            <Alert variant='destructive'>
-              <AlertTitle>
-                {blockingErrors.length} issue{blockingErrors.length === 1 ? '' : 's'}{' '}
-                blocking verification
-              </AlertTitle>
-              <AlertDescription>
-                <ul className='flex list-disc flex-col gap-2 pl-4'>
-                  {blockingErrors.slice(0, 3).map((error) => (
-                    <li key={`${error.code}-${error.entityId ?? error.message}`}>
-                      <div>{findingExplanation(error)}</div>
-                      <div className='mt-0.5 font-mono text-[11px] opacity-80'>
-                        {error.code}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-                <p className='mt-2'>
-                  Next: approve the current plan, then rework or re-claim the affected
-                  tasks and re-run verification against the new plan version.
-                </p>
-              </AlertDescription>
-              <AlertAction>
-                <Button
-                  variant='outline'
-                  size='sm'
-                  onClick={() => props.onTabChange('summary')}
-                >
-                  Review in Summary
-                </Button>
-              </AlertAction>
-            </Alert>
-          ) : null}
-        </div>
-      ) : null}
+      <FeaturePlanAlerts
+        detail={detail}
+        onReviewApproval={reviewApproval}
+        onReviewSummary={() => props.onTabChange('summary')}
+      />
 
       {resource.error ? (
         <div className='rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning'>
@@ -669,59 +268,18 @@ export function FeatureDetailPage(props: FeatureDetailPageProps) {
           </div>
         </div>
         <TabsContent value={props.tab} className='mt-6'>
-          <Suspense fallback={<TabLoadingSkeleton tab={props.tab} />}>
-            {props.tab === 'summary' ? (
-              <SummaryTab
-                detail={detail}
-                onRefresh={resource.refresh}
-                onOpenTasks={props.onOpenTasks}
-              />
-            ) : null}
-            {props.tab === 'flow' ? <FlowTab detail={detail} /> : null}
-            {props.tab === 'architecture' ? (
-              <ArchitectureTab detail={detail} onRefresh={resource.refresh} />
-            ) : null}
-            {props.tab === 'tasks' ? (
-              <TasksTab
-                detail={detail}
-                filter={props.taskFilter}
-                taskId={props.taskId}
-                onClearFilter={() => props.onOpenTasks()}
-                onRefresh={resource.refresh}
-                onAgents={props.onAgents}
-              />
-            ) : null}
-            {props.tab === 'rubrics' ? (
-              <RubricsTab
-                detail={detail}
-                onRefresh={resource.refresh}
-                onNext={() => props.onTabChange('evals')}
-              />
-            ) : null}
-            {props.tab === 'evals' ? (
-              <EvalsTab detail={detail} onRefresh={resource.refresh} />
-            ) : null}
-            {props.tab === 'decisions' ? (
-              <DecisionsTab
-                detail={detail}
-                onRefresh={resource.refresh}
-                onNext={() => {
-                  if (!isDraft) props.onTabChange('implement')
-                }}
-              />
-            ) : null}
-            {props.tab === 'implement' && !isDraft ? (
-              <ImplementTab
-                detail={detail}
-                taskId={props.taskId}
-                onTaskChange={props.onReviewTaskChange}
-                onOpenTask={(taskId) =>
-                  props.onOpenTasks(`task=${encodeURIComponent(taskId)}`)
-                }
-                onOpenEvaluations={() => props.onTabChange('evals')}
-              />
-            ) : null}
-          </Suspense>
+          <FeatureTabContent
+            tab={props.tab}
+            detail={detail}
+            isDraft={isDraft}
+            taskFilter={props.taskFilter}
+            taskId={props.taskId}
+            onRefresh={resource.refresh}
+            onTabChange={props.onTabChange}
+            onOpenTasks={props.onOpenTasks}
+            onReviewTaskChange={props.onReviewTaskChange}
+            onAgents={props.onAgents}
+          />
         </TabsContent>
       </Tabs>
 

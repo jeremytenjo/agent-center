@@ -8,7 +8,6 @@ import {
 } from 'react'
 import type { Ref } from 'react'
 import useSWR from 'swr'
-import { ArrowLeftIcon } from 'lucide-react'
 import { useHostCapability } from '../../lib/host/hostCapabilities'
 
 import type {
@@ -24,18 +23,12 @@ import {
   agentPlanFromItems,
   groupConversationItems,
 } from '../ConversationThread/ConversationThread'
-import { AgentComposer, type ComposerQueuedMessage } from '../AgentComposer/AgentComposer'
+import { AgentComposer } from '../AgentComposer/AgentComposer'
 import { AgentQuestionCard } from '../AgentInteractionCards/AgentInteractionCards'
-import {
-  conversationQueueKey,
-  useConversationQueue,
-} from '../../hooks/useConversationQueue/useConversationQueue'
 import {
   useOptimisticMessages,
   type OptimisticChatMessage,
 } from '../../hooks/useOptimisticMessages/useOptimisticMessages'
-import { EmptyState, ErrorState } from '../ui/Ui'
-import { Button } from '../ui/button'
 import { ConversationWaitingNotice } from './ConversationWaitingNotice/ConversationWaitingNotice'
 import { ScrollToBottomButton } from '../ScrollToBottomButton/ScrollToBottomButton'
 import { useStickToBottom } from '../../hooks/useStickToBottom/useStickToBottom'
@@ -47,22 +40,13 @@ import type {
 } from '../../schemas/agentType.schema'
 import { useAgentRequestAnswers } from './utils/useAgentRequestAnswers/useAgentRequestAnswers'
 import { apiGet, apiPost, apiUrl } from '../../utils/api'
-import { nextEffortFor } from './utils/conversationEffort/conversationEffort'
 import { loadConversationAttachments } from './utils/loadConversationAttachments/loadConversationAttachments'
 import { useConversationSourceControl } from './utils/useConversationSourceControl/useConversationSourceControl'
 import { useConversationInspection } from './utils/useConversationInspection/useConversationInspection'
-import {
-  agentDraftKey,
-  readAgentDraft,
-  writeAgentDraft,
-  clearAgentDraft,
-} from '../../lib/agentDrafts'
-import { useDraftAttachments } from '../../hooks/useDraftAttachments/useDraftAttachments'
-import {
-  attachmentLimitError,
-  attachmentsFit,
-  encodeAttachments,
-} from '../../lib/chatAttachments/chatAttachments'
+import { useConversationDraft } from './utils/useConversationDraft/useConversationDraft'
+import { useConversationSendQueue } from './utils/useConversationSendQueue/useConversationSendQueue'
+import { encodeAttachments } from '../../lib/chatAttachments/chatAttachments'
+import { composerAttachmentHandlers } from '../../lib/chatAttachments/composerAttachmentHandlers/composerAttachmentHandlers'
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { composerFocusEvent } from '../../lib/composerFocus/composerFocus'
 import { useSetupProviderCta } from '../../hooks/useSetupProviderCta/useSetupProviderCta'
@@ -71,6 +55,12 @@ import { conversationMessageItems } from '../../lib/conversationMessageItems/con
 import { InitiativeAuthorizationCard } from '../InitiativeAuthorizationCard/InitiativeAuthorizationCard'
 import { MANAGER_AGENT_TYPE_ID } from '../../schemas/agentType.schema'
 import { aiProviderRequiredMessage } from '../../lib/projectSetup/providerSetupSteps'
+import { ConversationAlerts } from './ConversationAlerts/ConversationAlerts'
+import { ConversationLoadError } from './ConversationLoadError/ConversationLoadError'
+import { useConversationPending } from './utils/useConversationPending/useConversationPending'
+import { useMarkConversationRead } from './utils/useMarkConversationRead/useMarkConversationRead'
+import { useConversationModel } from './utils/useConversationModel/useConversationModel'
+import { composerCommandPrompt } from './utils/composerCommandPrompt/composerCommandPrompt'
 
 export type AgentConversationPaneProps = {
   conversationId: string
@@ -115,9 +105,14 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     props.scope === 'global'
       ? `${path}${path.includes('?') ? '&' : '?'}scope=global`
       : path
+  /** A path under this conversation's API route, such as `/messages`. */
+  const conversationPath = (suffix = ''): string =>
+    scoped(
+      `/api/agent-conversations/${encodeURIComponent(props.conversationId)}${suffix}`,
+    )
   const [pendingSince, setPendingSince] = useState<string | null>(null)
   const inspection = useConversationInspection<ConversationInspection>({
-    path: scoped(`/api/agent-conversations/${encodeURIComponent(props.conversationId)}`),
+    path: conversationPath(),
     pending: pendingSince !== null,
   })
   const requests = useAgentRequestAnswers({
@@ -140,48 +135,32 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     isSetupConversation: isProjectSetup,
   })
   const busy = Boolean(inspection.data?.busy)
-  const onSettled = useRef(props.onSettled)
-  onSettled.current = props.onSettled
-  const [draft, setDraft] = useState(() =>
-    readAgentDraft('conversation', props.conversationId),
-  )
-  const {
-    attachments,
-    setAttachments,
-    ready: attachmentsReady,
-    error: draftStorageError,
-  } = useDraftAttachments({
-    draftKey: agentDraftKey('conversation', props.conversationId),
-  })
-  const [modelId, setModelId] = useState('')
-  const [effort, setEffort] = useState('')
+  const composerDraft = useConversationDraft({ conversationId: props.conversationId })
+  const draft = composerDraft.text
+  const { attachments, setAttachments, attachmentsReady } = composerDraft
   const [sending, setSending] = useState(false)
   const sendingRef = useRef(false)
-  const pendingTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [stopping, setStopping] = useState(false)
   const typedAnswerRef = useRef<((text: string) => boolean) | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const sourceControl = useConversationSourceControl({ onError: setActionError })
-  const [hiddenIds, setHiddenIds] = useState<string[]>([])
-  const [queueOpen, setQueueOpen] = useState(true)
-  const queuePaused = useRef(false)
-  const {
-    messages: queuedMessages,
-    setMessages: setQueuedMessages,
-    ready: queueReady,
-    error: queueError,
-  } = useConversationQueue({
-    queueKey: conversationQueueKey({ conversationId: props.conversationId }).key,
+  const model = useConversationModel({
+    conversation,
+    settings: modelSettings.data,
+    modelPath: conversationPath('/model'),
+    refresh: () => inspection.mutate(),
+    onError: setActionError,
   })
+  const attachmentHandlers = composerAttachmentHandlers({
+    attachments,
+    setAttachments,
+    onError: setActionError,
+  }).handlers
+  const [hiddenIds, setHiddenIds] = useState<string[]>([])
+  const queuePaused = useRef(false)
   const composerRef = useRef<HTMLTextAreaElement | null>(null)
   const modelTriggerRef = useRef<HTMLButtonElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
-
-  useEffect(() => {
-    if (!conversation) return
-    setModelId(conversation.modelId)
-    setEffort(conversation.effort)
-  }, [conversation?.id, conversation?.modelId, conversation?.effort])
 
   const optimistic = useOptimisticMessages({
     recorded: (conversation?.messages ?? [])
@@ -217,34 +196,21 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         id: file.id,
         name: file.name,
         src: apiUrl(
-          scoped(
-            `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/attachments/${encodeURIComponent(file.id)}?preview=1`,
-          ),
+          conversationPath(`/attachments/${encodeURIComponent(file.id)}?preview=1`),
         ),
       }))
     },
     [conversation?.messages, props.conversationId],
   )
-  // Mark the conversation read while it is actually on screen, including the
-  // reply that arrives after the user opened it.
-  const wasBusy = useRef(false)
-  useEffect(() => {
-    if (!conversation) return
-    const busy = Boolean(inspection.data?.busy)
-    const finishedWhileOpen = wasBusy.current && !busy
-    wasBusy.current = busy
-    if (finishedWhileOpen) onSettled.current?.()
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
-    if (!conversation.unread && !finishedWhileOpen) return
-    void apiPost({
-      path: scoped(
-        `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/inbox`,
-      ),
-      body: { action: 'read' },
-    })
-      .then(() => inspection.mutate())
-      .catch(() => undefined)
-  }, [conversation?.unread, inspection.data?.busy, props.conversationId])
+  useMarkConversationRead({
+    loaded: Boolean(conversation),
+    unread: conversation?.unread,
+    busy,
+    conversationId: props.conversationId,
+    inboxPath: conversationPath('/inbox'),
+    refresh: () => inspection.mutate(),
+    onSettled: props.onSettled,
+  })
 
   useEffect(() => {
     const focus = (): void => composerRef.current?.focus()
@@ -258,34 +224,12 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     resetKey: props.conversationId,
   })
 
-  // The server reports `busy` only after the run starts. Show the work state as
-  // soon as the user sends so the gap never looks like a dropped message.
-  const beginPending = (): void => {
-    setPendingSince(new Date().toISOString())
-    if (pendingTimer.current) clearTimeout(pendingTimer.current)
-    pendingTimer.current = setTimeout(() => setPendingSince(null), 30_000)
-  }
-  const clearPending = (): void => {
-    if (pendingTimer.current) clearTimeout(pendingTimer.current)
-    pendingTimer.current = null
-    setPendingSince(null)
-  }
-  useEffect(() => {
-    if (!busy) return
-    clearPending()
-  }, [busy])
-  useEffect(() => {
-    if (!pendingSince) return
-    const last = conversation?.messages.at(-1)
-    if (!last || last.role === 'user') return
-    if (last.createdAt >= pendingSince) clearPending()
-  }, [conversation?.messages, pendingSince])
-  useEffect(
-    () => () => {
-      if (pendingTimer.current) clearTimeout(pendingTimer.current)
-    },
-    [],
-  )
+  const pending = useConversationPending({
+    pendingSince,
+    setPendingSince,
+    busy,
+    messages: conversation?.messages,
+  })
 
   const send = async (override?: { text: string; files: File[] }): Promise<boolean> => {
     const text = (override?.text ?? draft).trim()
@@ -293,21 +237,17 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     if ((!text && !files.length) || sendingRef.current || busy) return false
     sendingRef.current = true
     scroll.follow()
-    beginPending()
+    pending.begin()
     const optimisticId = optimistic.append({ text, files })
     if (!override) {
-      setDraft('')
-      clearAgentDraft('conversation', props.conversationId)
-      setAttachments([])
+      composerDraft.clear()
     }
     setSending(true)
     setActionError(null)
     try {
       const encoded = await encodeAttachments({ files })
       await apiPost({
-        path: scoped(
-          `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/messages`,
-        ),
+        path: conversationPath('/messages'),
         body: { message: text, attachments: encoded.attachments },
       })
       await inspection.mutate()
@@ -316,13 +256,22 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
       // The failed bubble shows the reason with Retry; a second alert repeats it.
       optimistic.markFailed(optimisticId, messageOf(error))
       queuePaused.current = true
-      clearPending()
+      pending.clear()
       return false
     } finally {
       sendingRef.current = false
       setSending(false)
     }
   }
+
+  const queue = useConversationSendQueue({
+    conversationId: props.conversationId,
+    loadedId: conversation?.id,
+    busy,
+    sending,
+    paused: queuePaused,
+    send,
+  })
 
   const canSend =
     Boolean(conversation) && !busy && !sending && !inspection.data?.ownershipUncertain
@@ -340,8 +289,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   const submitMessage = (): void => {
     // While a question or setup step is open, typed text it can answer goes there.
     if (draft.trim() && typedAnswerRef.current?.(draft.trim()) === true) {
-      setDraft('')
-      clearAgentDraft('conversation', props.conversationId)
+      composerDraft.clearText()
       return
     }
     if (!busy && !sending) {
@@ -349,39 +297,10 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
       void send()
       return
     }
-    if (!queueReady || (!draft.trim() && !attachments.length)) return
-    setQueuedMessages((current) => [
-      ...current,
-      {
-        id: `queued-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-        text: draft.trim(),
-        files: attachments,
-      },
-    ])
-    setDraft('')
-    clearAgentDraft('conversation', props.conversationId)
-    setAttachments([])
-    setQueueOpen(true)
-    queuePaused.current = false
+    if (!queue.ready || (!draft.trim() && !attachments.length)) return
+    queue.enqueue({ text: draft.trim(), files: attachments })
+    composerDraft.clear()
   }
-  // A queued message leaves the queue as it is sent; a send that fails puts it back.
-  const sendQueued = async (message: ComposerQueuedMessage): Promise<void> => {
-    setQueuedMessages((current) => current.filter((item) => item.id !== message.id))
-    if (!(await send({ text: message.text, files: message.files })))
-      setQueuedMessages((current) => [message, ...current])
-  }
-  useEffect(() => {
-    if (
-      !queueReady ||
-      !conversation ||
-      busy ||
-      sending ||
-      queuePaused.current ||
-      queuedMessages.length === 0
-    )
-      return
-    void sendQueued(queuedMessages[0])
-  }, [queueReady, busy, sending, conversation?.id, queuedMessages.length])
 
   const loadAttachments = async (ids: string[]): Promise<File[]> =>
     (
@@ -395,8 +314,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
   const editMessage = async (text: string, ids: string[] = []): Promise<void> => {
     try {
       const files = await loadAttachments(ids)
-      setDraft(text)
-      writeAgentDraft('conversation', props.conversationId, text)
+      composerDraft.write(text)
       setAttachments(files)
       setActionError(null)
     } catch (error) {
@@ -440,34 +358,20 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     else if (command === 'settings') {
       openProjectSettings()
     } else if (command === 'clear') {
-      setDraft('')
-      clearAgentDraft('conversation', props.conversationId)
-      setAttachments([])
+      composerDraft.clear()
     } else {
-      const text =
-        command === 'review'
-          ? 'Review the current changes. Report correctness issues, risks, missing tests, and concrete fixes.'
-          : command === 'plan'
-            ? 'Break this work into a step-by-step implementation plan with file-level changes, risks, and verification steps.'
-            : command === 'summarize'
-              ? 'Summarize the current state: what is done, open decisions, blockers, and the next actions.'
-              : ''
-      if (text) {
-        setDraft(text)
-        writeAgentDraft('conversation', props.conversationId, text)
-      }
+      const text = composerCommandPrompt({ command }).prompt
+      if (text) composerDraft.write(text)
     }
   }
   const stop = async (): Promise<void> => {
     queuePaused.current = true
-    clearPending()
+    pending.clear()
     setStopping(true)
     setActionError(null)
     try {
       await apiPost({
-        path: scoped(
-          `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/stop`,
-        ),
+        path: conversationPath('/stop'),
         body: {},
       })
       await inspection.mutate()
@@ -478,68 +382,13 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
     }
   }
 
-  const changeSettings = async (next: {
-    modelId?: string
-    effort?: string
-  }): Promise<void> => {
-    if (!conversation) return
-    const previousModelId = modelId
-    const previousEffort = effort
-    const requestedModelId = next.modelId ?? modelId
-    const requestedEffort = next.modelId
-      ? nextEffortFor({
-          settings: modelSettings.data,
-          modelId: requestedModelId,
-          current: effort,
-        })
-      : (next.effort ?? effort)
-    setModelId(requestedModelId)
-    setEffort(requestedEffort)
-    setActionError(null)
-    try {
-      await apiPost({
-        path: scoped(
-          `/api/agent-conversations/${encodeURIComponent(props.conversationId)}/model`,
-        ),
-        body: { modelId: requestedModelId, effort: requestedEffort },
-      })
-      await inspection.mutate()
-    } catch (error) {
-      setModelId(previousModelId)
-      setEffort(previousEffort)
-      setActionError(messageOf(error))
-    }
-  }
-
   if (inspection.error && !conversation) {
     return (
-      <div className='flex min-h-0 flex-1 flex-col gap-3'>
-        {props.onBack ? (
-          <Button
-            type='button'
-            variant='ghost'
-            size='sm'
-            className='w-fit px-1.5'
-            onClick={props.onBack}
-          >
-            <ArrowLeftIcon aria-hidden='true' data-icon='inline-start' />
-            Agent conversations
-          </Button>
-        ) : null}
-        {/not found|no longer exists|could not be found|does not exist/i.test(
-          messageOf(inspection.error),
-        ) ? (
-          <EmptyState
-            title='Conversation not found'
-            body='This agent conversation is no longer available. Start a new one from an agent type.'
-          />
-        ) : (
-          <ErrorState
-            message={messageOf(inspection.error)}
-            onRetry={() => void inspection.mutate()}
-          />
-        )}
-      </div>
+      <ConversationLoadError
+        message={messageOf(inspection.error)}
+        onRetry={() => void inspection.mutate()}
+        onBack={props.onBack}
+      />
     )
   }
 
@@ -561,40 +410,12 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
 
   return (
     <div className='flex min-h-0 flex-1 flex-col gap-3'>
-      {lastError && !lastErrorRecorded ? (
-        <p
-          role='alert'
-          className='shrink-0 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive'
-        >
-          {lastError}
-        </p>
-      ) : null}
-      {showRuntimeError ? (
-        <div
-          role='alert'
-          className='flex shrink-0 flex-col items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive'
-        >
-          <p>{runtimeError}</p>
-          <Button type='button' size='sm' variant='outline' onClick={openProjectSettings}>
-            Open model settings
-          </Button>
-        </div>
-      ) : null}
-      {queueError ? (
-        <p role='alert' className='shrink-0 text-xs text-destructive'>
-          {queueError}
-        </p>
-      ) : null}
-      {draftStorageError ? (
-        <p role='alert' className='shrink-0 text-xs text-destructive'>
-          {draftStorageError}
-        </p>
-      ) : null}
-      {actionError ? (
-        <p role='alert' className='shrink-0 text-xs text-destructive'>
-          {actionError}
-        </p>
-      ) : null}
+      <ConversationAlerts
+        lastError={lastError && !lastErrorRecorded ? lastError : null}
+        runtimeError={showRuntimeError ? runtimeError : null}
+        onOpenSettings={openProjectSettings}
+        errors={[queue.error, composerDraft.storageError, actionError]}
+      />
 
       <div className='relative flex min-h-0 flex-1 flex-col'>
         <ConversationThread
@@ -692,73 +513,28 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         <AgentComposer
           variant='compact'
           value={draft}
-          onChange={(value) => {
-            setDraft(value)
-            writeAgentDraft('conversation', props.conversationId, value)
-          }}
+          onChange={composerDraft.write}
           onCommand={runCommand}
           attachments={attachments}
           availableCommands={generalCommands}
-          onAddAttachments={(files) => {
-            if (!attachmentsFit({ files: [...attachments, ...files] })) {
-              setActionError(attachmentLimitError)
-              return
-            }
-            setActionError(null)
-            setAttachments((current) => [...current, ...files])
-          }}
-          onRemoveAttachment={(index) =>
-            setAttachments((current) =>
-              current.filter((_, itemIndex) => itemIndex !== index),
-            )
-          }
-          onReplaceAttachment={(index, file) => {
-            const next = attachments.map((item, itemIndex) =>
-              itemIndex === index ? file : item,
-            )
-            if (!attachmentsFit({ files: next })) {
-              setActionError(attachmentLimitError)
-              return
-            }
-            setActionError(null)
-            setAttachments(next)
-          }}
+          onAddAttachments={attachmentHandlers.onAddAttachments}
+          onRemoveAttachment={attachmentHandlers.onRemoveAttachment}
+          onReplaceAttachment={attachmentHandlers.onReplaceAttachment}
           model={
             modelSettings.data
               ? {
                   settings: modelSettings.data,
-                  modelId,
-                  effort,
+                  modelId: model.modelId,
+                  effort: model.effort,
                   disabled: busy || !canChangeModel,
                   triggerRef: modelTriggerRef,
-                  onChange: (nextModelId) =>
-                    void changeSettings({ modelId: nextModelId }),
+                  onChange: (nextModelId) => void model.change({ modelId: nextModelId }),
                   onEffortChange: (nextEffort) =>
-                    void changeSettings({ effort: nextEffort }),
+                    void model.change({ effort: nextEffort }),
                 }
               : null
           }
-          queued={{
-            messages: queuedMessages,
-            open: queueOpen,
-            disabled: busy || sending,
-            onToggle: () => setQueueOpen((open) => !open),
-            onUpdate: (id, text) =>
-              setQueuedMessages((current) =>
-                current.map((item) => (item.id === id ? { ...item, text } : item)),
-              ),
-            onDelete: (id) =>
-              setQueuedMessages((current) => current.filter((item) => item.id !== id)),
-            onSend: (message) => void sendQueued(message),
-            onSendAll: () => {
-              queuePaused.current = false
-              if (!busy && !sending && queuedMessages[0])
-                void sendQueued(queuedMessages[0])
-            },
-            onSteer: () => {
-              queuePaused.current = false
-            },
-          }}
+          queued={queue.composer}
           sourceControl={{
             visible: sourceControl.available,
             busy: sourceControl.busy,
@@ -771,7 +547,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           onSend={submitMessage}
           sendDisabled={
             !(inspection.data?.question && draft.trim()) &&
-            (!queueReady ||
+            (!queue.ready ||
               !attachmentsReady ||
               (!draft.trim() && attachments.length === 0) ||
               Boolean(inspection.data?.ownershipUncertain))

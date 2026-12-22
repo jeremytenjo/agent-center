@@ -43,10 +43,7 @@ import { capitalizeName } from '../../lib/formatName'
 import { cn } from '../../lib/utils'
 import { writeAgentDraft } from '../../lib/agentDrafts'
 import { enqueueConversationMessage } from '../../hooks/useConversationQueue/useConversationQueue'
-import {
-  attachmentLimitError,
-  attachmentsFit,
-} from '../../lib/chatAttachments/chatAttachments'
+import { composerAttachmentHandlers } from '../../lib/chatAttachments/composerAttachmentHandlers/composerAttachmentHandlers'
 
 export type NewAgentComposerProps = {
   onStarted: (props: { conversationId: string }) => void
@@ -122,6 +119,11 @@ export function NewAgentComposer(props: NewAgentComposerProps) {
   const [attachments, setAttachments] = useState<File[]>([])
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const attachmentHandlers = composerAttachmentHandlers({
+    attachments,
+    setAttachments,
+    onError: setError,
+  }).handlers
   const sendingRef = useRef(false)
 
   const send = async (): Promise<void> => {
@@ -259,26 +261,9 @@ export function NewAgentComposer(props: NewAgentComposerProps) {
         }}
         availableCommands={['clear']}
         attachments={attachments}
-        onAddAttachments={(files) => {
-          if (!attachmentsFit({ files: [...attachments, ...files] })) {
-            setError(attachmentLimitError)
-            return
-          }
-          setError(null)
-          setAttachments((current) => [...current, ...files])
-        }}
-        onRemoveAttachment={(index) =>
-          setAttachments((current) => current.filter((_, i) => i !== index))
-        }
-        onReplaceAttachment={(index, file) => {
-          const next = attachments.map((item, i) => (i === index ? file : item))
-          if (!attachmentsFit({ files: next })) {
-            setError(attachmentLimitError)
-            return
-          }
-          setError(null)
-          setAttachments(next)
-        }}
+        onAddAttachments={attachmentHandlers.onAddAttachments}
+        onRemoveAttachment={attachmentHandlers.onRemoveAttachment}
+        onReplaceAttachment={attachmentHandlers.onReplaceAttachment}
         leadingControls={typeMenu}
         model={
           settings && start

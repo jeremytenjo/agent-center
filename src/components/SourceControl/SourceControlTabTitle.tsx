@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import useSWRSubscription from 'swr/subscription'
 import { CodeIcon } from 'lucide-react'
+import { PanelTitle } from '../PanelTitle/PanelTitle'
 
 import { Badge } from '../ui/Ui'
 import { useTabAccessibleName } from '../DockableWorkspace/tabAccessibleName/tabAccessibleName'
@@ -60,9 +61,7 @@ export function SourceControlTabTitle() {
   useTabAccessibleName({ name: changed > 0 ? `Source Code ${changedText}` : null })
 
   return (
-    <span className='inline-flex items-center gap-2'>
-      <CodeIcon aria-hidden='true' className='size-3.5' />
-      Source Code
+    <PanelTitle icon={CodeIcon} label='Source Code'>
       {changed > 0 ? (
         <Badge
           tone='warn'
@@ -72,6 +71,6 @@ export function SourceControlTabTitle() {
           {` ${changed}`}
         </Badge>
       ) : null}
-    </span>
+    </PanelTitle>
   )
 }

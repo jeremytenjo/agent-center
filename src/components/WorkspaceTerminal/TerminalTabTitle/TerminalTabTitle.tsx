@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { TerminalIcon } from 'lucide-react'
+import { PanelTitle } from '../../PanelTitle/PanelTitle'
 
 import { Badge } from '../../ui/Ui'
 import { useTabAccessibleName } from '../../DockableWorkspace/tabAccessibleName/tabAccessibleName'
@@ -22,9 +23,7 @@ export function TerminalTabTitle() {
   const runningText = `${running} terminal${running === 1 ? '' : 's'} running a long process`
   useTabAccessibleName({ name: running > 0 ? `Terminal ${runningText}` : null })
   return (
-    <span className='inline-flex items-center gap-2'>
-      <TerminalIcon aria-hidden='true' className='size-3.5' />
-      Terminal
+    <PanelTitle icon={TerminalIcon} label='Terminal'>
       {running > 0 ? (
         <Badge
           tone='good'
@@ -34,6 +33,6 @@ export function TerminalTabTitle() {
           {` ${running}`}
         </Badge>
       ) : null}
-    </span>
+    </PanelTitle>
   )
 }

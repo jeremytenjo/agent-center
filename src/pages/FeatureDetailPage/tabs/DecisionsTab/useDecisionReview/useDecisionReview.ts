@@ -3,6 +3,19 @@ import { apiPost } from '../../../../../utils/api'
 import { useReviewerIdentity } from '../../../../../hooks/useReviewerIdentity'
 import type { DecisionsTabProps } from '../../DecisionsTab'
 
+export type DecisionDraftFormValues = {
+  title: string
+  context: string
+  decision: string
+  rationale: string
+  tradeoffs: string
+  affectedRequirementIds: string
+  affectedTaskIds: string
+  supersedes: string
+}
+
+export type DecisionReview = ReturnType<typeof useDecisionReview>
+
 export function useDecisionReview(props: DecisionsTabProps) {
   const { detail, onNext, onRefresh } = props
   const { reviewer: defaultReviewer } = useReviewerIdentity()
@@ -19,7 +32,7 @@ export function useDecisionReview(props: DecisionsTabProps) {
   const [draftBusy, setDraftBusy] = useState<string | null>(null)
   const [draftError, setDraftError] = useState<string | null>(null)
   const [agentNotice, setAgentNotice] = useState<string | null>(null)
-  const [draftForm, setDraftForm] = useState({
+  const [draftForm, setDraftForm] = useState<DecisionDraftFormValues>({
     title: '',
     context: '',
     decision: '',

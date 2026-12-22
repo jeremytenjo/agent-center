@@ -1,4 +1,5 @@
 import { ArrowRightLeftIcon } from 'lucide-react'
+import { PanelTitle } from '../../PanelTitle/PanelTitle'
 
 import { useHandoffOverview } from '../../../hooks/useHandoffs/useHandoffs'
 import { openHandoffsPanel } from '../../../lib/handoffsPanel/handoffsPanel'
@@ -16,9 +17,7 @@ export function HandoffsTabTitle() {
   const attentionText = `${attention} need${attention === 1 ? 's' : ''} your attention`
   useTabAccessibleName({ name: attention > 0 ? `Handoffs ${attentionText}` : null })
   return (
-    <span className='inline-flex items-center gap-2'>
-      <ArrowRightLeftIcon aria-hidden='true' className='size-3.5' />
-      Handoffs
+    <PanelTitle icon={ArrowRightLeftIcon} label='Handoffs'>
       {attention > 0 ? (
         // The tab's name carries the count; a control inside a tab would be
         // nested interaction. The panel's Attention filter is the keyboard path.
@@ -37,6 +36,6 @@ export function HandoffsTabTitle() {
           {` ${attention}`}
         </span>
       ) : null}
-    </span>
+    </PanelTitle>
   )
 }
