@@ -3,7 +3,7 @@ import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
 import { ProviderModelsList } from '../../src/pages/AgentModelsPage/ProviderModelsList/ProviderModelsList'
 import { AgentModelsPage } from '../../src/pages/AgentModelsPage/AgentModelsPage'
-import { AgentModelSelect } from '../../src/components/AgentModelSelect/AgentModelSelect'
+import { AgentModelSelect } from '../../src/modules/providers/ui/AgentModelSelect/AgentModelSelect'
 import type {
   AgentModelSettingsView,
   AgentModelSummary,

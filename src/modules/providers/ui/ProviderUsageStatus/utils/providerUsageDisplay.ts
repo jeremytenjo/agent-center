@@ -1,8 +1,8 @@
-import type { ProviderUsage } from '../../../core/agents/providerUsage/providerUsage'
+import type { ProviderUsage } from '@agent-center/core/agents/providerUsage/providerUsage'
 import type {
   AgentModelSettingsView,
   AgentModelSummary,
-} from '../../../schemas/agentModel.schema'
+} from '@agent-center/schemas/agentModel.schema'
 
 export function selectUsageProviders(props: { settings: AgentModelSettingsView }): {
   models: AgentModelSummary[]

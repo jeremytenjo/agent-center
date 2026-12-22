@@ -11,3 +11,7 @@ export {
   revalidateProviderUsage,
   useProviderUsage,
 } from './useProviderUsage/useProviderUsage'
+export {
+  ProviderScopeProvider,
+  useProviderScope,
+} from './useProviderScope/useProviderScope'

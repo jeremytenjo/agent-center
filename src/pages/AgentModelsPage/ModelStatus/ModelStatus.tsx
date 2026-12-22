@@ -8,7 +8,7 @@ import {
   formatResetCountdown,
   usageWindowLabel,
   visibleUsageWindows,
-} from '../../../components/ProviderUsageStatus/utils/providerUsageDisplay'
+} from '@agent-center/modules/providers/ui'
 import type { AgentModelSummary } from '../../../schemas/agentModel.schema'
 import { useNow } from '@agent-center/utils/lib/useNow/useNow'
 import { useProviderUsage } from '@agent-center/modules/providers/lib'

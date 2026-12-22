@@ -1,7 +1,10 @@
 import { useLayoutEffect, useState } from 'react'
 import { SWRConfig, mutate } from 'swr'
 
-import { ProviderScopeProvider } from '../../components/ProviderScope/ProviderScope'
+import {
+  ProviderScopeProvider,
+  setActiveProviderScope,
+} from '@agent-center/modules/providers/lib'
 import { useGlobalHeaderActionsTarget } from '../../components/GlobalShell/GlobalShell'
 import { PageHeaderTabs } from '../../components/PageHeader/PageHeader'
 import { Card, CardContent, CardFooter, CardHeader } from '../../components/ui/card'
@@ -19,7 +22,6 @@ import type {
   DebugSection,
 } from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
 import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
-import { setActiveProviderScope } from '@agent-center/modules/providers/lib'
 import { ContentStudioSettings } from '../../modules/content/ui'
 import { EmailSettings } from '../../modules/email/ui'
 import { ProjectWheelSettings } from '../../modules/projectWheel/ui'

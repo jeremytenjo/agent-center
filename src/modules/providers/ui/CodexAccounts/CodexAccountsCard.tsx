@@ -1,20 +1,20 @@
 import { useState } from 'react'
 import useSWR from 'swr'
 
-import { Button } from '../ui/button'
+import { Button } from '@agent-center/components/ui/button'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '../ui/dialog'
+} from '@agent-center/components/ui/dialog'
 import { apiGet } from '@agent-center/utils/api/api/api'
 import {
   CodexAccountChooser,
   codexAccountSource,
 } from './CodexAccountChooser/CodexAccountChooser'
-import { useProviderScope } from '../ProviderScope/ProviderScope'
+import { useProviderScope } from '../../lib/useProviderScope/useProviderScope'
 
 type CodexAccount = {
   id: string

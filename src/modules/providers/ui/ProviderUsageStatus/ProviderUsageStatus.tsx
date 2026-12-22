@@ -4,7 +4,7 @@ import { SettingsIcon } from 'lucide-react'
 import type {
   AgentModelSettingsView,
   AgentModelSummary,
-} from '../../schemas/agentModel.schema'
+} from '@agent-center/schemas/agentModel.schema'
 import { apiGet } from '@agent-center/utils/api/api/api'
 import { agentCenterSettingsLink } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { useNow } from '@agent-center/utils/lib/useNow/useNow'

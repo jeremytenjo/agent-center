@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronRightIcon } from 'lucide-react'
 import { Popover as PopoverPrimitive } from 'radix-ui'
-import { ProviderLogo } from '../../../components/ProviderLogo/ProviderLogo'
+import { ProviderLogo } from '@agent-center/modules/providers/ui'
 import type { SetupProviderChoice } from '../../../components/ProjectSetup/SetupProviderConnect/SetupProviderConnect'
 import type { AgentModelSummary } from '../../../schemas/agentModel.schema'
 import { type DiscoveredModel, type ModelGroup } from '../agentModelsForm'

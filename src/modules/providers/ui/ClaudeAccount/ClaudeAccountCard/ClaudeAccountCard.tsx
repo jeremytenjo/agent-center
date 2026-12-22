@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import useSWR from 'swr'
 
-import { Button } from '../../ui/button'
+import { Button } from '@agent-center/components/ui/button'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '../../ui/dialog'
+} from '@agent-center/components/ui/dialog'
 import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
 import {
   ClaudeAccountChooser,
@@ -16,7 +16,7 @@ import {
   type ClaudeAccountChoice,
   type ClaudeAccountsResponse,
 } from '../ClaudeAccountChooser/ClaudeAccountChooser'
-import { useProviderScope } from '../../ProviderScope/ProviderScope'
+import { useProviderScope } from '../../../lib/useProviderScope/useProviderScope'
 
 /**
  * The Claude account a connected project uses: one status line and one action.

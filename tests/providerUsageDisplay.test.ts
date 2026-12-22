@@ -8,7 +8,7 @@ import {
   hasConfiguredProvider,
   selectUsageProviders,
   visibleUsageWindows,
-} from '../src/components/ProviderUsageStatus/utils/providerUsageDisplay'
+} from '../src/modules/providers/ui/ProviderUsageStatus/utils/providerUsageDisplay'
 import { defaultAgentModelSettings } from '../src/modules/providers/core/agentModels/agentModels'
 import type { AgentModelSettingsView } from '../src/schemas/agentModel.schema'
 

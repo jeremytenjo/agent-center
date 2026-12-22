@@ -8,10 +8,12 @@ import {
   PlusIcon,
 } from 'lucide-react'
 import { PinStateIcon } from '../ui/PinStateIcon'
-import { ProviderUsageStatus } from '../ProviderUsageStatus/ProviderUsageStatus'
-import { HostUpdateControls } from '@agent-center/modules/hostUpdate/ui'
-import { HostUpdateButton } from '@agent-center/modules/hostUpdate/ui'
-import { BuildBadge } from '@agent-center/modules/hostUpdate/ui'
+import { ProviderUsageStatus } from '@agent-center/modules/providers/ui'
+import {
+  HostUpdateControls,
+  HostUpdateButton,
+  BuildBadge,
+} from '@agent-center/modules/hostUpdate/ui'
 import useSWR from 'swr'
 
 import { useHashRoute } from '@agent-center/utils/navigation/useHashRoute/useHashRoute'

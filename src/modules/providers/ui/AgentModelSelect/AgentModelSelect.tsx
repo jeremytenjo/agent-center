@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type Ref } from 'react'
 import { LayoutGroup, MotionConfig, motion } from 'motion/react'
-import * as PopoverPrimitive from '../ui/popover'
+import * as PopoverPrimitive from '@agent-center/components/ui/popover'
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 
 import { ProviderLogo } from '../ProviderLogo/ProviderLogo'
-import type { AgentModelSummary } from '../../schemas/agentModel.schema'
+import type { AgentModelSummary } from '@agent-center/schemas/agentModel.schema'
 import { groupAgentModels, resolveAgentModel } from '@agent-center/modules/providers/core'
 import { cn } from 'cn'
 import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'

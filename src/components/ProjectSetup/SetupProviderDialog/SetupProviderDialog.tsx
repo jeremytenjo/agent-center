@@ -13,8 +13,7 @@ import {
   ProviderSetupSteps,
   providerConnectDescription,
 } from '../ProviderSetupSteps/ProviderSetupSteps'
-import { useProviderScope } from '../../ProviderScope/ProviderScope'
-import { useProviderOwner } from '@agent-center/modules/providers/lib'
+import { useProviderScope, useProviderOwner } from '@agent-center/modules/providers/lib'
 import type { QuestionAnswerRecord } from '../../../schemas/agentType.schema'
 
 const titles: Record<SetupProviderChoice, string> = {

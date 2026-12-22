@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { SWRConfig } from 'swr'
 import test from 'node:test'
 
-import { ProviderUsageStatus } from '../src/components/ProviderUsageStatus/ProviderUsageStatus'
+import { ProviderUsageStatus } from '../src/modules/providers/ui/ProviderUsageStatus/ProviderUsageStatus'
 import type {
   AgentModelSettingsView,
   AgentModelSummary,

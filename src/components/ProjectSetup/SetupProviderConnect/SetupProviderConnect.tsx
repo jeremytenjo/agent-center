@@ -3,14 +3,14 @@ import { useState } from 'react'
 import {
   ClaudeAccountChooser,
   type ClaudeAccountChoice,
-} from '../../ClaudeAccount/ClaudeAccountChooser/ClaudeAccountChooser'
-import { CodexAccountChooser } from '../../CodexAccounts/CodexAccountChooser/CodexAccountChooser'
+  CodexAccountChooser,
+} from '@agent-center/modules/providers/ui'
 import { Alert, AlertDescription } from '../../ui/alert'
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
 import { apiPost } from '@agent-center/utils/api/api/api'
 import type { AgentModelSettingsView } from '../../../schemas/agentModel.schema'
-import { useProviderScope } from '../../ProviderScope/ProviderScope'
+import { useProviderScope } from '@agent-center/modules/providers/lib'
 
 export type SetupProviderChoice = 'openai' | 'deepseek' | 'claude' | 'antigravity'
 

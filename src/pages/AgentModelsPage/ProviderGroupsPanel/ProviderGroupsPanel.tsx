@@ -12,9 +12,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../../components/ui/select'
-import { ProviderLogo } from '../../../components/ProviderLogo/ProviderLogo'
-import { CodexAccountsCard } from '../../../components/CodexAccounts/CodexAccountsCard'
-import { ClaudeAccountCard } from '../../../components/ClaudeAccount/ClaudeAccountCard/ClaudeAccountCard'
+import {
+  ProviderLogo,
+  CodexAccountsCard,
+  ClaudeAccountCard,
+} from '@agent-center/modules/providers/ui'
 import { revalidateProviderUsage } from '@agent-center/modules/providers/lib'
 import { effortDisplay } from '../agentModelsForm'
 import { ModelStatus, ProviderUsageDisplay } from '../ModelStatus/ModelStatus'

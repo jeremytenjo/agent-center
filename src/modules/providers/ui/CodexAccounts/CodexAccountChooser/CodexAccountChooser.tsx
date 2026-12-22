@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 import { CheckIcon, LogInIcon } from 'lucide-react'
 
-import { Badge } from '../../ui/badge'
-import { Button } from '../../ui/button'
-import { Skeleton } from '../../ui/skeleton'
+import { Badge } from '@agent-center/components/ui/badge'
+import { Button } from '@agent-center/components/ui/button'
+import { Skeleton } from '@agent-center/components/ui/skeleton'
 import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
-import { useProviderScope } from '../../ProviderScope/ProviderScope'
+import { useProviderScope } from '../../../lib/useProviderScope/useProviderScope'
 
 type CodexAccount = {
   id: string

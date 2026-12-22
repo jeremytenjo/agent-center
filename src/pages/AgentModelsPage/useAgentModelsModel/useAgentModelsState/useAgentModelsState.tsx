@@ -8,7 +8,7 @@ import type {
 } from '../../../../schemas/agentModel.schema'
 import type { AgentType } from '../../../../schemas/agentType.schema'
 import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
-import { useProviderScope } from '../../../../components/ProviderScope/ProviderScope'
+import { useProviderScope } from '@agent-center/modules/providers/lib'
 import { useProviderSource } from '../../../AgentSettingsPage/ProviderSourceSettings/ProviderSourceSettings'
 import {
   type AvailableModelsResponse,

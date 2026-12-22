@@ -5,7 +5,7 @@ import {
   ProviderSetupSteps,
   providerLabel,
 } from '../../../components/ProjectSetup/ProviderSetupSteps/ProviderSetupSteps'
-import { ProviderScopeProvider } from '../../../components/ProviderScope/ProviderScope'
+import { ProviderScopeProvider } from '@agent-center/modules/providers/lib'
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
 import {

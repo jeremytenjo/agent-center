@@ -1,7 +1,7 @@
 import useSWR from 'swr'
 import { useHostCapability } from '../../../../utils/host/host/hostCapabilities'
 
-import { useProviderScope } from '../../../../components/ProviderScope/ProviderScope'
+import { useProviderScope } from '../useProviderScope/useProviderScope'
 import { apiGet } from '../../../../utils/api/api/api'
 
 /**
