@@ -16,7 +16,7 @@ import {
   summaryHeading,
   updateLogPanel,
 } from '../src/components/HostUpdateLogSidebar/HostUpdateLogSidebar'
-import type { HostView } from '../src/components/PreviewWorkspace/NativePreview'
+import type { HostView } from '../src/utils/host/desktopBridgeTypes/desktopBridgeTypes'
 
 const temp = async () => realpath(await mkdtemp(join(tmpdir(), 'ac-update-log-')))
 

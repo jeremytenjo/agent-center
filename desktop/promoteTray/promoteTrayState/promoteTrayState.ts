@@ -1,4 +1,4 @@
-import type { HostView } from '../../../src/components/PreviewWorkspace/NativePreview'
+import type { HostView } from '../../../src/utils/host/desktopBridgeTypes/desktopBridgeTypes'
 import { titleBarUpdate } from '../../../src/utils/host/titleBarUpdate/titleBarUpdate'
 
 /**

@@ -37,7 +37,7 @@ route({
 
 1. Add the route to its module's table. If it is a new module, return the table and add it to the `registerIpcRoutes` call in `main.ts`.
 2. Add the method to `desktop/preload.ts` (or `desktop/projectWheel/projectWheelPreload.ts` for the overlay).
-3. Add its type to the `agentCenterDesktop` bridge in `src/components/PreviewWorkspace/NativePreview.tsx`. Pages read the bridge only through `desktopBridge()` from `src/utils/host/host/host`, which is undefined in a browser, so the same components run on the web (`tests/architecture.test.ts` checks it).
+3. Add its type to the `agentCenterDesktop` bridge in `src/utils/host/desktopBridgeTypes/desktopBridgeTypes.ts`. Pages read the bridge only through `desktopBridge()` from `src/utils/host/host/host`, which is undefined in a browser, so the same components run on the web (`tests/architecture.test.ts` checks it).
 4. Add a Playwright spec under `e2e/` that drives the feature from the UI.
 
 `tests/desktopIpcContract.test.ts` fails when a preload calls a channel without a route of the matching mode.

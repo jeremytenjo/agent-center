@@ -3,7 +3,7 @@ import test from 'node:test'
 
 import { promoteIconBitmap } from '../desktop/promoteTray/promoteIcon/promoteIcon'
 import { promoteTrayState } from '../desktop/promoteTray/promoteTrayState/promoteTrayState'
-import type { HostView } from '../src/components/PreviewWorkspace/NativePreview'
+import type { HostView } from '../src/utils/host/desktopBridgeTypes/desktopBridgeTypes'
 
 const view = (
   change: Partial<Extract<HostView, { available: true }>> = {},

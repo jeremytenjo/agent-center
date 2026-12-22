@@ -20,7 +20,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu'
-import type { HostView } from '../PreviewWorkspace/NativePreview'
+import type { HostView } from '@agent-center/utils/host/desktopBridgeTypes/desktopBridgeTypes'
 import { useHostView } from '@agent-center/modules/hostUpdate/lib'
 import { desktopBridge } from '@agent-center/utils/host/host/host'
 

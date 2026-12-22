@@ -7,7 +7,7 @@ import type {
   HostUpdateLog,
   HostUpdateSummary,
   HostView,
-} from '../PreviewWorkspace/NativePreview'
+} from '@agent-center/utils/host/desktopBridgeTypes/desktopBridgeTypes'
 import { useHostView } from '@agent-center/modules/hostUpdate/lib'
 
 export type UpdateLogPanel =

@@ -1,4 +1,4 @@
-import type { HostView } from '../../../components/PreviewWorkspace/NativePreview'
+import type { HostView } from '../desktopBridgeTypes/desktopBridgeTypes'
 
 export type TitleBarUpdate =
   | { visible: false }

@@ -19,7 +19,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import type { PreviewState } from '../../../components/PreviewWorkspace/NativePreview'
+import type { PreviewState } from '@agent-center/utils/host/desktopBridgeTypes/desktopBridgeTypes'
 import { isSearchSuggestionQuery } from '@agent-center/modules/browser/core'
 import { apiGet } from '@agent-center/utils/api/api/api'
 import { browserAddress } from '../utils/websiteAddress'

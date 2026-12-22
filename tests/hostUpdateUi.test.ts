@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import { hostUpdateSummary } from '../src/components/HostUpdateControls/HostUpdateControls'
-import type { HostView } from '../src/components/PreviewWorkspace/NativePreview'
+import type { HostView } from '../src/utils/host/desktopBridgeTypes/desktopBridgeTypes'
 import { databaseUpdateNotice } from '../src/components/DatabaseUpdateNotice/DatabaseUpdateNotice'
 
 const snapshot = (commit: string) => ({
