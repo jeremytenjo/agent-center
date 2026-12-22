@@ -1,18 +1,21 @@
 ---
 title: Shared logins across projects
 type: development-update
-status: draft
+status: scheduled
 id: d01205ec-f72e-4aaa-93af-20bc51bd0471
 schemaVersion: 1
 createdAt: 2026-12-19T02:16:14.801Z
-updatedAt: 2026-12-22T00:47:19.000Z
-description: Browser profiles that carry your logins across every project's built-in browser.
+updatedAt: 2026-12-22T01:34:53.817Z
+description: Browser profiles that carry your logins across every project's
+  built-in browser.
 tags:
   - agent-center
   - browser-profiles
 media:
   - path: shared-browser-profiles.mp4
-    alt: Agent Center's browser settings in a demo project with fictional data, creating a Work profile and switching the project from the shared Default profile to it.
+    alt: Agent Center's browser settings in a demo project with fictional data,
+      creating a Work profile and switching the project from the shared Default
+      profile to it.
 ---
 
 Signing into the same Google account and dashboards in every project's built-in browser gets old fast. Now your logins follow you across projects.

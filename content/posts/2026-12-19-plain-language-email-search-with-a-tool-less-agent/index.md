@@ -1,13 +1,14 @@
 ---
 title: Letting an agent search my email safely
 type: development-update
-status: draft
+status: scheduled
 id: 662b3a85-30eb-4e87-b270-28d2174970d3
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-22T00:47:19.000Z
-description: Email search in Agent Center can now take a plain-language question,
-  answered by an agent with no tools that treats every email as untrusted.
+updatedAt: 2026-12-22T01:34:53.749Z
+description: Email search in Agent Center can now take a plain-language
+  question, answered by an agent with no tools that treats every email as
+  untrusted.
 tags:
   - agent-center
   - email
@@ -15,7 +16,9 @@ tags:
   - security
 media:
   - path: ask-about-a-receipt.mp4
-    alt: 'On a phone, asking the email agent how much was paid for hosting, then opening the matching receipt. The mailbox, receipt and agent answer are fictional and staged.'
+    alt: 'On a phone, asking the email agent how much was paid for hosting, then
+      opening the matching receipt. The mailbox, receipt and agent answer are
+      fictional and staged.'
 ---
 
 I wanted to ask my inbox "how much did I pay for hosting?" instead of guessing at subject lines. But letting a model read email means letting strangers write part of its prompt.

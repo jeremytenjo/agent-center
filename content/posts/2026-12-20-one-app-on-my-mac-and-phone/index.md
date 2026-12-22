@@ -1,19 +1,22 @@
 ---
 title: 'One app on my Mac and phone'
 type: 'development-update'
-status: 'draft'
+status: 'scheduled'
 id: '43548952-bdaf-438e-bca3-87a59077164a'
 schemaVersion: 1
 createdAt: '2026-12-20T21:20:48.548Z'
-updatedAt: 2026-12-22T00:47:19.000Z
-description: 'The phone now runs the same Agent Center app as my Mac, in a one-screen-at-a-time layout.'
+updatedAt: 2026-12-22T01:34:53.772Z
+description: 'The phone now runs the same Agent Center app as my Mac, in a
+  one-screen-at-a-time layout.'
 tags:
   - agent-center
   - mobile
   - architecture
 media:
   - path: agent-center-phone-demo.mp4
-    alt: Agent Center on a phone with fictional data, showing project navigation, an email thread handed to the assistant, and swiping a conversation to settle it.
+    alt: Agent Center on a phone with fictional data, showing project navigation, an
+      email thread handed to the assistant, and swiping a conversation to settle
+      it.
 ---
 
 When agents are running and I step away from my desk, I want to check in from my phone without it feeling like a second, worse app. So the phone now runs the same Agent Center app as my Mac.

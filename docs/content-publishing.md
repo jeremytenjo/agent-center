@@ -2,7 +2,7 @@
 
 Publishing is part of each post. Open a post from the **Posts** homepage and expand **Publishing** in its inspector. It shows the post's status at each destination and its publishing jobs, and it prepares a new publication: choose the destination and account, select attachments and prepare the preview. Each destination has its own authorization and publication record. Connect and check accounts in **Content Studio Settings → Publishing Accounts**. The existing generation actions can prepare an adaptation for another strategy.
 
-Publishing owns the **Scheduled** and **Published** editorial statuses. A post with a published destination becomes `published`. A post with a pending job (scheduled, ready, preparing or publishing) becomes `scheduled`. When neither applies, for example after a scheduled job is cancelled or every live publication is deleted, it returns to `approved`. People move posts between the other statuses themselves; from Scheduled or Published a post can only be archived.
+Publishing owns the **Scheduled** and **Published** editorial statuses. A post with a published destination becomes `published`. A post with a pending job (scheduled, ready, preparing or publishing) becomes `scheduled`. When neither applies, for example after a scheduled job is cancelled or every live publication is deleted, it returns to `approved`. Confirming a publication or schedule in the desktop dialog approves the post, so a draft or a post in review moves to Approved first and then to Scheduled or Published. People move posts between the other statuses themselves; from Scheduled or Published a post can only be archived.
 
 ## Destination capabilities
 

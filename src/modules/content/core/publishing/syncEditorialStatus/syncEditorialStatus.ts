@@ -30,6 +30,30 @@ export function publishingEditorialStatus(props: {
   return { status: 'approved' }
 }
 
+/**
+ * Confirming a publication or schedule in the desktop dialog approves the
+ * post: a draft or a post in review becomes approved, so the status sync can
+ * then show it as scheduled or published.
+ */
+export async function approveConfirmedPost(props: {
+  project: ActivityProject
+  contentId: string
+}): Promise<{ approved: boolean }> {
+  const { entry } = await loadContent({ project: props.project, id: props.contentId })
+  if (!['draft', 'in-review'].includes(entry.metadata.status) || !entry.token)
+    return { approved: false }
+  await mutateContent({
+    project: props.project,
+    request: {
+      action: 'update',
+      id: entry.id,
+      expected: entry.token,
+      fields: { status: 'approved' },
+    },
+  })
+  return { approved: true }
+}
+
 /** The content id of a publishing job in this checkout, when the job exists. */
 export function publishingJobContentId(props: {
   project: ActivityProject

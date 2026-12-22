@@ -1,11 +1,11 @@
 ---
 title: Keeping Agent Center running on macOS
 type: development-update
-status: draft
+status: scheduled
 id: 927539ef-b832-443e-a18b-d2f5da7118a7
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-22T00:47:19.000Z
+updatedAt: 2026-12-22T01:34:53.797Z
 description: Agent Center now stays alive in the menu bar on ⌘Q, opens hidden at
   login by default, and includes a pmset-verified Keep Mac awake switch.
 tags:
@@ -14,7 +14,9 @@ tags:
   - electron
 media:
   - path: keep-awake.mp4
-    alt: 'Turning on Keep Mac awake in Agent Center''s Permissions settings, which validates the power assertion with pmset, in a temporary demo project with fictional data.'
+    alt: 'Turning on Keep Mac awake in Agent Center''s Permissions settings, which
+      validates the power assertion with pmset, in a temporary demo project with
+      fictional data.'
 ---
 
 If you run background agents, scheduled jobs, or a global launcher on your Mac, accidentally hitting `⌘Q` shouldn't kill everything mid-run. So Agent Center now behaves like a proper menu bar app.

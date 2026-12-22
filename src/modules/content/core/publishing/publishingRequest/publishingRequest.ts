@@ -22,6 +22,7 @@ import {
 } from '../portfolioSchedule/portfolioSchedule'
 import { readBoundFeature } from '../../../../../core/runtime/boundFeature/boundFeature'
 import {
+  approveConfirmedPost,
   publishingJobContentId,
   syncEditorialStatus,
 } from '../syncEditorialStatus/syncEditorialStatus'
@@ -96,8 +97,14 @@ export async function publishingRequest(props: {
       : contentId
         ? [contentId]
         : []
-  for (const id of contentIds)
+  const approves = ['authorize', 'authorize-all', 'authorize-batch'].includes(
+    request.operation,
+  )
+  for (const id of contentIds) {
+    if (approves)
+      await approveConfirmedPost({ project, contentId: id }).catch(() => undefined)
     await syncEditorialStatus({ project, contentId: id }).catch(() => undefined)
+  }
   return result
 }
 

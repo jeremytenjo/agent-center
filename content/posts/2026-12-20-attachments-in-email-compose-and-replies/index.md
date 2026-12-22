@@ -1,11 +1,11 @@
 ---
 title: Email attachments
 type: 'development-update'
-status: 'draft'
+status: 'scheduled'
 id: 'bfa77349-8c9e-4c10-ad64-d00b11c7b65d'
 schemaVersion: 1
 createdAt: '2026-12-20T21:20:48.548Z'
-updatedAt: 2026-12-22T00:47:19.000Z
+updatedAt: 2026-12-22T01:34:53.702Z
 description: 'New emails and replies in Agent Center can now carry file attachments.'
 tags:
   - agent-center
@@ -13,7 +13,8 @@ tags:
   - attachments
 media:
   - path: email-attachments.mp4
-    alt: 'Attaching two files to a new email, removing one, then attaching a checklist to a reply. The mailbox, people and files are fictional.'
+    alt: 'Attaching two files to a new email, removing one, then attaching a
+      checklist to a reply. The mailbox, people and files are fictional.'
 ---
 
 Every time someone asked me to send a file, I had to leave Agent Center and open Gmail. Now new emails and replies can carry attachments.

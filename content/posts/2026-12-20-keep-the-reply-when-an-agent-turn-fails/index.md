@@ -1,11 +1,11 @@
 ---
 title: Keeping replies when agents fail
 type: 'development-update'
-status: 'draft'
+status: 'scheduled'
 id: 'bc81fa3d-fc2a-4af5-8704-547836522ba6'
 schemaVersion: 1
 createdAt: '2026-12-20T21:20:48.548Z'
-updatedAt: 2026-12-22T00:47:19.000Z
+updatedAt: 2026-12-22T01:34:53.727Z
 description: 'Agent Center keeps the text an agent already wrote when its turn
   ends in an error.'
 tags:
@@ -14,7 +14,9 @@ tags:
   - reliability
 media:
   - path: keep-the-reply.mp4
-    alt: 'An agent conversation in Agent Center with fictional data. The agent writes part of a reply before its turn fails, and the partial reply is still there after leaving the conversation and coming back.'
+    alt: 'An agent conversation in Agent Center with fictional data. The agent
+      writes part of a reply before its turn fails, and the partial reply is
+      still there after leaving the conversation and coming back.'
 ---
 
 You watch an agent write something useful, then the provider errors out and the whole reply disappears. That used to happen in Agent Center. Now the text survives.

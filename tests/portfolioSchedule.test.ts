@@ -33,7 +33,8 @@ async function fixture(props: { t: TestContext }) {
     request: {
       action: 'create',
       category: 'posts',
-      fields: { title: 'Faster builds', status: 'approved', type: 'article' },
+      // A draft: confirming its schedule approves it.
+      fields: { title: 'Faster builds', status: 'draft', type: 'article' },
       body: 'Builds are twice as fast.\n',
     },
   })
@@ -46,7 +47,7 @@ async function fixture(props: { t: TestContext }) {
   return { root, project, contentId: created.entry.id, accountId: account.id, site }
 }
 
-test('a batch schedules a portfolio publish without a preview and marks the post scheduled', async (t) => {
+test('a batch schedules a portfolio publish without a preview and moves the draft to scheduled', async (t) => {
   const result = await fixture({ t })
   const request = {
     operation: 'authorize-batch',

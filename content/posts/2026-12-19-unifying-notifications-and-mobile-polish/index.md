@@ -1,12 +1,14 @@
 ---
 title: Better alerts on Mac and phone
 type: development-update
-status: draft
+status: scheduled
 id: de6103bc-9dc6-44d3-952f-72ebcceca112
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-22T00:47:19.000Z
-description: One notification inbox on Mac and phone, with unread email, read state that badges actually respect, and no pings while you're already using it.
+updatedAt: 2026-12-22T01:34:53.959Z
+description: One notification inbox on Mac and phone, with unread email, read
+  state that badges actually respect, and no pings while you're already using
+  it.
 tags:
   - agent-center
   - notifications
@@ -14,7 +16,9 @@ tags:
   - pwa
 media:
   - path: notification-actions.mp4
-    alt: 'Opening an email notification marks it read, then Read all clears the unread count and Archive all asks for confirmation. The account, emails and project are fictional.'
+    alt: 'Opening an email notification marks it read, then Read all clears the
+      unread count and Archive all asks for confirmation. The account, emails
+      and project are fictional.'
 ---
 
 A notification badge is useless when it counts everything you haven't archived. So I rebuilt how alerts work in Agent Center, on the Mac and on the phone.
