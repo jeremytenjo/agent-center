@@ -179,3 +179,60 @@ test("the account's own address is left out even before you have sent", async ()
   // The named form wins over a bare address for the same person.
   assert.deepEqual(summary?.participants, [mom])
 })
+
+test('the inbox drops an archived conversation you replied to but keeps an unanswered one you started', async () => {
+  const labelled = (id: string, labels: string[][]) => ({
+    id,
+    historyId: '1',
+    messages: labels.map((labelIds, index) => ({
+      id: `${id}-${index}`,
+      threadId: id,
+      labelIds,
+      payload: { headers: [{ name: 'Subject', value: id }] },
+    })),
+  })
+  const threads: Record<string, ReturnType<typeof labelled>> = {
+    archived: labelled('archived', [
+      ['CATEGORY_PERSONAL'],
+      ['SENT'],
+      ['CATEGORY_PERSONAL'],
+    ]),
+    started: labelled('started', [['SENT']]),
+    answered: labelled('answered', [['SENT'], ['INBOX', 'UNREAD']]),
+  }
+  const listed = Object.keys(threads).map((id) => ({ id, historyId: '1' }))
+  const fetchThread = async (id: string) => threads[id]!
+  const cache: ThreadSummaryCache = new Map()
+
+  const inbox = await summarizeListedThreads({
+    accountKey: 'me',
+    listed,
+    cache,
+    fetchThread,
+    inboxOnly: true,
+  })
+  assert.deepEqual(
+    inbox.map((item) => item.id),
+    ['started', 'answered'],
+  )
+
+  const cachedInbox = await summarizeListedThreads({
+    accountKey: 'me',
+    listed,
+    cache,
+    fetchThread: async () => assert.fail('served from cache'),
+    inboxOnly: true,
+  })
+  assert.deepEqual(
+    cachedInbox.map((item) => item.id),
+    ['started', 'answered'],
+  )
+
+  const sent = await summarizeListedThreads({
+    accountKey: 'me',
+    listed,
+    cache,
+    fetchThread,
+  })
+  assert.equal(sent.length, 3)
+})

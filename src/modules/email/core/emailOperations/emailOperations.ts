@@ -30,7 +30,7 @@ export type ListedGmailThread = { id: string; historyId?: string }
 /** Thread summaries keyed by account and thread, valid while the thread's `historyId` is unchanged. */
 export type ThreadSummaryCache = Map<
   string,
-  { historyId: string; summary: EmailThreadSummary }
+  { historyId: string; summary: EmailThreadSummary; inInbox: boolean }
 >
 
 const threadSummaryCache: ThreadSummaryCache = new Map()
@@ -68,8 +68,14 @@ export async function summarizeListedThreads(props: {
   concurrency?: number
   /** The account's own addresses, left out of each thread's participants. */
   selfEmails?: readonly string[]
+  /**
+   * Drops threads that are no longer in the inbox. The inbox query also
+   * matches sent mail, so an archived conversation you replied to would
+   * otherwise come back.
+   */
+  inboxOnly?: boolean
 }): Promise<EmailThreadSummary[]> {
-  return mapWithConcurrency({
+  const entries = await mapWithConcurrency({
     items: props.listed,
     limit: props.concurrency ?? THREAD_READ_CONCURRENCY,
     run: async (item) => {
@@ -79,23 +85,29 @@ export async function summarizeListedThreads(props: {
         // Refresh recency so the eviction below drops the least recently used.
         props.cache.delete(key)
         props.cache.set(key, cached)
-        return cached.summary
+        return cached
       }
       const thread = await props.fetchThread(item.id)
-      const { summary } = toThreadSummary({ thread, selfEmails: props.selfEmails })
+      const { summary, inInbox } = toThreadSummary({
+        thread,
+        selfEmails: props.selfEmails,
+      })
       const historyId = thread.historyId ?? item.historyId
       if (historyId) {
         props.cache.delete(key)
-        props.cache.set(key, { historyId, summary })
+        props.cache.set(key, { historyId, summary, inInbox })
         while (props.cache.size > THREAD_SUMMARY_CACHE_LIMIT) {
           const oldest = props.cache.keys().next().value
           if (oldest === undefined) break
           props.cache.delete(oldest)
         }
       }
-      return summary
+      return { summary, inInbox }
     },
   })
+  return entries
+    .filter((entry) => !props.inboxOnly || entry.inInbox)
+    .map((entry) => entry.summary)
 }
 
 /** Builds a Gmail search query from a folder selection and optional search string. */
@@ -168,6 +180,7 @@ export async function listEmailThreads(props: {
     listed: ids,
     cache: threadSummaryCache,
     selfEmails: account.email ? [account.email] : [],
+    inboxOnly: (props.folder ?? 'inbox') === 'inbox',
     fetchThread: (id) =>
       gmailCall<GmailApiThread>({
         account,

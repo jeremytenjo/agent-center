@@ -128,13 +128,22 @@ export function toThreadSummary(props: {
   selfEmails?: readonly string[]
 }): {
   summary: EmailThreadSummary
+  /**
+   * Whether the thread belongs in the inbox: Gmail has it there, or you
+   * started it and nobody answered yet. An archived conversation is out.
+   */
+  inInbox: boolean
 } {
   const messages = props.thread.messages ?? []
   const latest = messages[messages.length - 1]
   const first = messages[0]
   const headers = latest?.payload?.headers ?? first?.payload?.headers
   const allLabels = new Set(messages.flatMap((item) => item.labelIds ?? []))
+  const inInbox =
+    allLabels.has('INBOX') ||
+    (messages.length > 0 && messages.every((item) => item.labelIds?.includes('SENT')))
   return {
+    inInbox,
     summary: {
       id: props.thread.id,
       subject:
