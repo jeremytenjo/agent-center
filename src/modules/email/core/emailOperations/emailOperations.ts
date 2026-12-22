@@ -35,6 +35,19 @@ export type ThreadSummaryCache = Map<
 
 const threadSummaryCache: ThreadSummaryCache = new Map()
 
+/**
+ * Drops a thread's cached summary after a change made here. Gmail's search
+ * index can still report the old `historyId` for a moment, which would serve
+ * the summary from before the change, so an archived thread came back.
+ */
+export function forgetThreadSummary(props: {
+  accountKey: string
+  threadId: string
+  cache?: ThreadSummaryCache
+}): void {
+  ;(props.cache ?? threadSummaryCache).delete(`${props.accountKey}:${props.threadId}`)
+}
+
 /** Runs `run` over `items` with at most `limit` calls in flight, keeping input order. */
 export async function mapWithConcurrency<T, R>(props: {
   items: readonly T[]
@@ -333,6 +346,7 @@ async function setThreadInbox(props: {
       JSON.stringify(body),
     ],
   })
+  forgetThreadSummary({ accountKey: account.id, threadId: props.threadId })
 }
 
 /** Archives a thread by removing the INBOX label. */
@@ -401,6 +415,7 @@ async function setThreadTrashed(props: {
       JSON.stringify({ userId: 'me', id: props.threadId }),
     ],
   })
+  forgetThreadSummary({ accountKey: account.id, threadId: props.threadId })
 }
 
 /** Updates UNREAD and/or STARRED labels on a thread. */
@@ -444,6 +459,7 @@ export async function modifyEmailThreadLabels(props: {
       JSON.stringify(body),
     ],
   })
+  forgetThreadSummary({ accountKey: account.id, threadId: props.threadId })
   return { updated: true }
 }
 

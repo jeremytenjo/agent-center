@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  forgetThreadSummary,
   gmailRetryDelayMs,
   isGmailRateLimited,
   mapWithConcurrency,
@@ -235,4 +236,35 @@ test('the inbox drops an archived conversation you replied to but keeps an unans
     fetchThread,
   })
   assert.equal(sent.length, 3)
+})
+
+test('a forgotten thread is read again even when the list reports its old historyId', async () => {
+  const cache: ThreadSummaryCache = new Map()
+  let labels = ['INBOX', 'CATEGORY_PERSONAL']
+  let reads = 0
+  const fetchThread = async (id: string) => {
+    reads += 1
+    return {
+      id,
+      historyId: '1',
+      messages: [
+        { id: 'm1', threadId: id, labelIds: labels, payload: { headers: [] } },
+        { id: 'm2', threadId: id, labelIds: ['SENT'], payload: { headers: [] } },
+      ],
+    }
+  }
+  const listInbox = () =>
+    summarizeListedThreads({
+      accountKey: 'me',
+      listed: [{ id: 't', historyId: '1' }],
+      cache,
+      fetchThread,
+      inboxOnly: true,
+    })
+
+  assert.equal((await listInbox()).length, 1)
+  labels = ['CATEGORY_PERSONAL']
+  forgetThreadSummary({ accountKey: 'me', threadId: 't', cache })
+  assert.deepEqual(await listInbox(), [])
+  assert.equal(reads, 2)
 })
