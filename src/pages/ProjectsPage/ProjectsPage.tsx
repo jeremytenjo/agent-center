@@ -18,6 +18,7 @@ import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 import { desktopBridge } from '../../lib/host/host'
 import { listHostProjects, type HostProject } from '../../lib/host/hostProjects'
 import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
+import { phonePageScroller } from '../../components/PhoneLayout/phoneInsets'
 
 type Project = HostProject
 
@@ -158,7 +159,12 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
   }
 
   return (
-    <div className='flex min-h-0 flex-1 flex-col overflow-y-auto bg-background text-foreground'>
+    <div
+      className={cn(
+        'flex flex-col bg-background text-foreground',
+        phonePageScroller(phone),
+      )}
+    >
       {manages ? (
         <GlobalHeaderActions>
           <Button variant='outline' onClick={() => void addExisting()} disabled={busy}>

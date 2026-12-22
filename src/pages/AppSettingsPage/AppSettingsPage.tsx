@@ -40,6 +40,8 @@ import { desktopBridge } from '../../lib/host/host'
 import { gatewayScope } from '../../lib/host/gatewayScope'
 import { useHostCapability } from '../../lib/host/hostCapabilities'
 import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
+import { cn } from '../../lib/utils'
+import { phonePageScroller } from '../../components/PhoneLayout/phoneInsets'
 
 const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [
   { id: 'ai-providers', label: 'AI Providers' },
@@ -138,7 +140,12 @@ function AppSettingsContent(props: {
   const Content = phone ? 'div' : 'main'
   const phoneAccess = tab === 'phone-access'
   return (
-    <div className='@container flex min-h-0 flex-1 flex-col overflow-y-auto bg-background text-foreground'>
+    <div
+      className={cn(
+        '@container flex flex-col bg-background text-foreground',
+        phonePageScroller(phone),
+      )}
+    >
       <Content>
         <Tabs
           value={tab}

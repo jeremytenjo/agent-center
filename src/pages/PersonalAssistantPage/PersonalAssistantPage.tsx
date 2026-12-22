@@ -1,5 +1,8 @@
 import type { PersonalAssistantTab } from '../../hooks/useHashRoute'
 import { JobsPanel } from '../../modules/jobs/ui'
+import { phonePageScroller } from '../../components/PhoneLayout/phoneInsets'
+import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
+import { cn } from '../../lib/utils'
 
 /**
  * Global Personal Assistant page accessed from the Homepage: renders the Jobs
@@ -12,6 +15,7 @@ export function PersonalAssistantPage(props: {
   onNavigate?: (to: string) => void
   onOpenConversation?: (conversationId: string) => void
 }) {
+  const phone = usePhoneLayout()
   const openChat = (conversationId: string): void => {
     if (props.onOpenConversation) {
       props.onOpenConversation(conversationId)
@@ -23,7 +27,7 @@ export function PersonalAssistantPage(props: {
   }
 
   return (
-    <div className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
+    <div className={cn('flex flex-col', phonePageScroller(phone))}>
       <JobsPanel onOpenConversation={openChat} />
     </div>
   )

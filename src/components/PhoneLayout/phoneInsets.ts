@@ -20,6 +20,15 @@ export function phoneScrollUnder(on: boolean): {
 }
 
 /**
+ * Classes for a page's own scroller. On a phone the page hands scrolling to
+ * the shell's scroller, which runs under the floating bars, so it grows to its
+ * content instead.
+ */
+export function phonePageScroller(phone: boolean): string {
+  return phone ? 'shrink-0' : 'min-h-0 flex-1 overflow-y-auto'
+}
+
+/**
  * A list column (a heading and search above a scrolling list) that becomes the
  * page's one scroller on a phone, so the whole column runs under the bars.
  * `column` goes on the column, `list` on the list that scrolls on desktop.
@@ -35,9 +44,9 @@ export function phoneListColumn(on: boolean): {
           className:
             'overflow-y-auto overscroll-contain pt-[calc(var(--phone-top-inset)+0.75rem)] pb-[calc(var(--phone-bottom-inset)+0.75rem)] scroll-pt-(--phone-top-inset) scroll-pb-(--phone-bottom-inset)',
         },
-        list: 'shrink-0',
+        list: phonePageScroller(true),
       }
-    : { column: { className: '' }, list: 'min-h-0 flex-1 overflow-y-auto' }
+    : { column: { className: '' }, list: phonePageScroller(false) }
 }
 
 /** Translucent bar styling, so the page scrolling underneath shows through. */

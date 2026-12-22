@@ -3,7 +3,11 @@ import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
 import { PhoneHeader, PhoneLayout } from '../../src/components/PhoneLayout/PhoneLayout'
-import { phoneScrollUnder } from '../../src/components/PhoneLayout/phoneInsets'
+import {
+  phonePageScroller,
+  phoneScrollUnder,
+} from '../../src/components/PhoneLayout/phoneInsets'
+import { PhoneGlobalShell } from '../../src/components/PhoneLayout/PhoneGlobalShell'
 import {
   PhoneProjectShell,
   phoneProjectSection,
@@ -203,6 +207,28 @@ test('the header and navigation float over a page that scrolls under them', asyn
   expect(
     screen.getByRole('main').element().getBoundingClientRect().top,
   ).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1)
+})
+
+test('a page with its own scroller hands it to the shell, which scrolls under the header', async () => {
+  pairedProject()
+  await page.viewport(390, 844)
+  window.history.replaceState(null, '', '/personal/')
+  const screen = await render(
+    <PhoneGlobalShell page='settings'>
+      <div className={`flex flex-col ${phonePageScroller(true)}`}>
+        <div style={{ height: 2000 }}>Settings content</div>
+      </div>
+    </PhoneGlobalShell>,
+  )
+  await expect.element(screen.getByText('Settings content')).toBeInTheDocument()
+  const main = screen.getByRole('main').element()
+  const header = screen.getByRole('banner').element()
+  expect(main.scrollHeight).toBeGreaterThan(main.clientHeight)
+  main.scrollTop = 200
+  // The content now runs behind the translucent header.
+  expect(
+    screen.getByText('Settings content').element().getBoundingClientRect().top,
+  ).toBeLessThan(header.getBoundingClientRect().bottom)
 })
 
 test('hiding the bottom bar keeps a header the page renders', async () => {
