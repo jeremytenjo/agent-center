@@ -38,6 +38,8 @@ export type ListedAgentConversation = {
   workspaceId?: string
   workspaceBranch?: string
   messageCount: number
+  /** Messages waiting to send until the shared checkout is free. */
+  queuedCount?: number
   workingSince?: string
   lastError?: string
   lastActivityAt?: string

@@ -154,6 +154,7 @@ export function useAgentSidebarRows(previous: ReturnType<typeof useAgentSidebarA
         draft={drafts.get(key)}
         pinned={Boolean(conversation.pinnedAt)}
         unread={Boolean(conversation.unread)}
+        waiting={Boolean(conversation.queuedCount)}
         settled={Boolean(conversation.archivedAt)}
         settling={settling.has(`conversation:${conversation.id}`)}
         onOpen={() => {

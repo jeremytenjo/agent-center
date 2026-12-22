@@ -138,3 +138,19 @@ test('a running row draws an animated border instead of a pulsing status dot', (
   const idle = renderToStaticMarkup(createElement(ConversationRow, base))
   assert.doesNotMatch(idle, /spin_3s/)
 })
+
+test('an idle, read row shows no dot', () => {
+  const html = renderToStaticMarkup(createElement(ConversationRow, base))
+  assert.doesNotMatch(html, /rounded-full/)
+})
+
+test('a row waiting to send shows a yellow dot, even when unread', () => {
+  const html = renderToStaticMarkup(
+    createElement(ConversationRow, { ...base, waiting: true, unread: true }),
+  )
+  assert.equal(html.match(/rounded-full/g)?.length, 1)
+  assert.match(html, /bg-warning/)
+  assert.doesNotMatch(html, /bg-primary/)
+  assert.match(html, /title="Waiting to send"/)
+  assert.match(html, /<span class="sr-only">Waiting to send<\/span>/)
+})

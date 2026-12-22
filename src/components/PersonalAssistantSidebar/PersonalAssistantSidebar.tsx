@@ -309,6 +309,7 @@ export function PersonalAssistantSidebar(props: {
         error={conversation.workingSince ? null : conversation.lastError}
         pinned={Boolean(conversation.pinnedAt)}
         unread={Boolean(conversation.unread)}
+        waiting={Boolean(conversation.queuedCount)}
         settled={Boolean(conversation.archivedAt)}
         settling={settling.has(conversation.id)}
         onOpen={() => openChat(conversation)}

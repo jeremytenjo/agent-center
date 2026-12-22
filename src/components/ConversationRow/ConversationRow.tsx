@@ -15,11 +15,12 @@ import { PinStateIcon } from '../ui/PinStateIcon'
 
 export type ConversationRowStatus = 'working' | 'failed' | 'finished' | 'idle'
 
-const statusDot: Record<ConversationRowStatus, string> = {
+// An idle, read conversation shows no dot.
+const statusDot: Record<ConversationRowStatus, string | null> = {
   working: 'bg-info',
   failed: 'bg-destructive',
   finished: 'bg-success',
-  idle: 'bg-muted-foreground/40',
+  idle: null,
 }
 
 /**
@@ -59,6 +60,8 @@ export function ConversationRow(props: {
   messageMatch?: string | null
   pinned?: boolean
   unread?: boolean
+  /** A message is held until the shared checkout is free. */
+  waiting?: boolean
   settled?: boolean
   /** A settle or un-settle request is in flight. */
   settling?: boolean
@@ -79,6 +82,13 @@ export function ConversationRow(props: {
   const unreadDot =
     props.unread && (props.status === 'idle' || props.status === 'finished')
   const working = props.status === 'working'
+  // Waiting to send outranks the resting states: it is what happens next.
+  const dotClass = props.waiting
+    ? 'bg-warning'
+    : unreadDot
+      ? 'bg-primary'
+      : statusDot[props.status]
+  const dotTitle = props.waiting ? 'Waiting to send' : unreadDot ? 'Unread' : undefined
   return (
     <li>
       <SwipeActionRow
@@ -113,17 +123,20 @@ export function ConversationRow(props: {
             <span className='flex w-full min-w-0 items-center gap-1.5'>
               {working ? (
                 <span className='sr-only'>Running</span>
-              ) : (
+              ) : dotClass ? (
                 <span
                   className={cn(
                     'size-1.5 shrink-0 rounded-full',
                     // Unread lights the resting dot; failed keeps its colour.
-                    unreadDot ? 'bg-primary' : statusDot[props.status],
+                    dotClass,
                   )}
-                  title={unreadDot ? 'Unread' : undefined}
+                  title={dotTitle}
                   aria-hidden='true'
                 />
-              )}
+              ) : null}
+              {!working && props.waiting ? (
+                <span className='sr-only'>Waiting to send</span>
+              ) : null}
               {props.unread ? <span className='sr-only'>Unread</span> : null}
               <span className='truncate text-sm font-medium text-foreground'>
                 {props.title}

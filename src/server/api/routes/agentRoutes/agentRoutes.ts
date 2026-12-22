@@ -26,6 +26,7 @@ import {
 } from '../../../../core/agents/agentConversations/agentConversations'
 import { listAgentTypes } from '../../../../core/agents/agentTypes/agentTypes'
 import { type AgentType } from '../../../../schemas/agentType.schema'
+import { readWorkspaceQueue } from '../../../agents/runtimeRecovery/utils/workspaceCoordination/workspaceCoordination'
 import { readBody, sendJson } from '../../http/http'
 import type { Route } from '../../routeContext/routeContext'
 
@@ -192,10 +193,26 @@ export const agentRoutes: Route[] = [
     path: ['/api/agents', '/api/agents/sidebar'],
     handle: async ({ response, url, options, runner, conversationSummaries }) => {
       const sidebar = url.pathname.endsWith('/sidebar')
-      const [{ entries }, { summaries, errors: conversationErrors }] = await Promise.all([
+      const [
+        { entries },
+        { summaries: storedSummaries, errors: conversationErrors },
+        { entries: queuedTurns },
+      ] = await Promise.all([
         listFeatureEntries({ root: options.root }),
         conversationSummaries.list(),
+        readWorkspaceQueue({ root: options.root }),
       ])
+      // Messages held until the shared checkout is free, so the row can show it.
+      const queuedCounts = new Map<string, number>()
+      for (const turn of queuedTurns)
+        queuedCounts.set(
+          turn.conversationId,
+          (queuedCounts.get(turn.conversationId) ?? 0) + 1,
+        )
+      const summaries = storedSummaries.map((summary) => {
+        const queuedCount = queuedCounts.get(summary.id)
+        return queuedCount ? { ...summary, queuedCount } : summary
+      })
       const bundles = entries.map(({ summary, bundle }) => ({
         feature: summary,
         bundle,

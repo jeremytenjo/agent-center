@@ -82,6 +82,7 @@ export type AgentConversationSummary = {
   workspaceBranch?: string
   subject?: AgentConversation['subject']
   messageCount: number
+  queuedCount?: number
   workingSince?: string
   lastError?: string
   lastActivityAt?: string
