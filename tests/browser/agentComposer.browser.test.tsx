@@ -137,3 +137,24 @@ test('pasting an image attaches it to the message', async () => {
   // The message can now be sent with only the image.
   await expect.element(screen.getByRole('button', { name: 'Send message' })).toBeEnabled()
 })
+
+test('dropping a file onto the composer attaches it and highlights the drop target', async () => {
+  const { screen, input, handlers } = await renderComposer()
+  const form = input.element().closest('form')!
+  const data = new DataTransfer()
+  data.items.add(new File(['hello'], 'notes.txt', { type: 'text/plain' }))
+  const fire = (type: string): boolean =>
+    form.dispatchEvent(
+      new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }),
+    )
+  fire('dragenter')
+  await expect.poll(() => form.dataset.dragging).toBe('true')
+  // Accepting dragover is what lets the browser drop here instead of opening the file.
+  expect(fire('dragover')).toBe(false)
+  expect(fire('drop')).toBe(false)
+  await expect.poll(() => vi.mocked(handlers.onAddAttachments).mock.calls.length).toBe(1)
+  const [files] = vi.mocked(handlers.onAddAttachments).mock.calls[0]!
+  expect(files[0]?.name).toBe('notes.txt')
+  await expect.poll(() => form.dataset.dragging).toBeUndefined()
+  await expect.element(screen.getByRole('button', { name: 'Send message' })).toBeEnabled()
+})

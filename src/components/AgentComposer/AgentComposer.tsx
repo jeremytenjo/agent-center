@@ -29,6 +29,7 @@ import { cn } from '../../lib/utils'
 import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { useHostCapability } from '../../lib/host/hostCapabilities'
 import { changedFilesLabel } from '../../lib/sourceControl/sourceControl'
+import { useFileDrop } from './useFileDrop'
 
 export type ComposerQueuedMessage = { id: string; text: string; files: File[] }
 
@@ -303,6 +304,10 @@ export function AgentComposer(props: AgentComposerProps) {
     event.preventDefault()
     addFiles(pasted)
   }
+  const drop = useFileDrop({
+    disabled: Boolean(props.composerDisabled || props.attachmentsDisabled),
+    onFiles: addFiles,
+  })
   const submit = (): void => {
     if (props.sendDisabled) return
     props.onSend()
@@ -340,6 +345,7 @@ export function AgentComposer(props: AgentComposerProps) {
           submit()
         }}
         onPaste={pasteAttachments}
+        {...drop.handlers}
         onKeyDownCapture={(event) => {
           if (
             event.key === 'Escape' &&
@@ -359,9 +365,10 @@ export function AgentComposer(props: AgentComposerProps) {
             props.queued.onSteer()
           }
         }}
+        data-dragging={drop.dragging ? 'true' : undefined}
         className={cn(
-          'flex flex-col gap-2 rounded-2xl border bg-card p-2',
-          isFull ? 'border-input' : 'border-input',
+          'flex flex-col gap-2 rounded-2xl border border-input bg-card p-2 transition-colors motion-reduce:transition-none',
+          drop.dragging && 'border-ring bg-muted/50',
         )}
       >
         {!props.attachmentsDisabled ? (
