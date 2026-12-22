@@ -43,7 +43,7 @@ import {
   createWorkspaceCoordinator,
   readWorkspaceQueue,
 } from '../src/server/agents/runtimeRecovery/utils/workspaceCoordination/workspaceCoordination'
-import { resolveExecutionSelection } from '../src/components/HandoffsPanel/utils/resolveExecutionSelection/resolveExecutionSelection'
+import { resolveExecutionSelection } from '../src/modules/handoffs/ui/HandoffsPanel/utils/resolveExecutionSelection/resolveExecutionSelection'
 import { MANAGER_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
 
 async function tempGitRepo(): Promise<string> {

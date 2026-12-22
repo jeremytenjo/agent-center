@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
 
-import { HandoffsPanel } from '../../src/components/HandoffsPanel/HandoffsPanel'
+import { HandoffsPanel } from '../../src/modules/handoffs/ui/HandoffsPanel/HandoffsPanel'
 import { openHandoffsPanel } from '../../src/modules/handoffs/lib/handoffsPanel/handoffsPanel'
 import fixtures from './fixtures/handoffs.json'
 

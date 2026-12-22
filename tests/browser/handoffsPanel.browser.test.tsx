@@ -3,8 +3,8 @@ import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
 
 import { AgentConversationPane } from '../../src/components/AgentConversationPane/AgentConversationPane'
-import { HandoffsPanel } from '../../src/components/HandoffsPanel/HandoffsPanel'
-import { HandoffsTabTitle } from '../../src/components/HandoffsPanel/HandoffsTabTitle/HandoffsTabTitle'
+import { HandoffsPanel } from '../../src/modules/handoffs/ui/HandoffsPanel/HandoffsPanel'
+import { HandoffsTabTitle } from '../../src/modules/handoffs/ui/HandoffsPanel/HandoffsTabTitle/HandoffsTabTitle'
 import {
   HANDOFFS_PANEL_REQUEST_EVENT,
   openHandoffsPanel,

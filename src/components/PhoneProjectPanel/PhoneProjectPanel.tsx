@@ -41,9 +41,11 @@ const HqAnalytics = lazy(() =>
   })),
 )
 const HandoffsPanel = lazy(() =>
-  import('../HandoffsPanel/HandoffsPanel').then((module) => ({
-    default: module.HandoffsPanel,
-  })),
+  import('@agent-center/modules/handoffs/ui/HandoffsPanel/HandoffsPanel').then(
+    (module) => ({
+      default: module.HandoffsPanel,
+    }),
+  ),
 )
 const ContentStudio = lazy(() =>
   import('../../modules/content/ui').then((module) => ({

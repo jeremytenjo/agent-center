@@ -13,12 +13,12 @@ import {
   conversationHandoffMarkerSchema,
   type ConversationHandoffMarker,
 } from '../../../schemas/handoff.schema'
-import { HandoffReportView } from '../../HandoffsPanel/HandoffReportView/HandoffReportView'
-import { StatusText } from '../../HandoffsPanel/StatusText/StatusText'
+import { HandoffReportView } from '@agent-center/modules/handoffs/ui'
+import { StatusText } from '@agent-center/modules/handoffs/ui'
 import {
   clarificationStatusLabels,
   handoffStatusLabels,
-} from '../../HandoffsPanel/utils/handoffLabels/handoffLabels'
+} from '@agent-center/modules/handoffs/ui'
 import { Button } from '../../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible'
 import { HandoffProvenanceLine } from '../HandoffProvenanceLine/HandoffProvenanceLine'

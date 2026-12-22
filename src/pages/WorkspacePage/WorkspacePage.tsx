@@ -15,7 +15,7 @@ import {
 import { TerminalDock } from '../../components/WorkspaceTerminal/TerminalDock'
 import { TerminalTabTitle } from '../../components/WorkspaceTerminal/TerminalTabTitle/TerminalTabTitle'
 import { SourceControlTabTitle } from '../../components/SourceControl/SourceControlTabTitle'
-import { HandoffsTabTitle } from '../../components/HandoffsPanel/HandoffsTabTitle/HandoffsTabTitle'
+import { HandoffsTabTitle } from '@agent-center/modules/handoffs/ui'
 import { PanelTitle } from '../../components/PanelTitle/PanelTitle'
 import {
   HANDOFFS_PANEL_ID,
@@ -81,9 +81,11 @@ const FilesPanel = lazy(() =>
   })),
 )
 const HandoffsPanel = lazy(() =>
-  import('../../components/HandoffsPanel/HandoffsPanel').then((module) => ({
-    default: module.HandoffsPanel,
-  })),
+  import('@agent-center/modules/handoffs/ui/HandoffsPanel/HandoffsPanel').then(
+    (module) => ({
+      default: module.HandoffsPanel,
+    }),
+  ),
 )
 const HqPanel = lazy(() =>
   import('../../modules/hq/ui').then((module) => ({
