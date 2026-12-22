@@ -625,7 +625,7 @@ test('the posts homepage toggles between a table and a board with publishing-own
   await expect
     .element(screen.getByRole('cell', { name: 'Status', exact: true }))
     .toBeVisible()
-  // The table shows only title, updated and status.
+  // The table shows title, updated, the publish or schedule date and status.
   expect(
     screen
       .getByRole('row')
@@ -633,7 +633,7 @@ test('the posts homepage toggles between a table and a board with publishing-own
       .getByRole('cell')
       .elements()
       .map((cell) => cell.textContent),
-  ).toEqual(['Title', 'Updated', 'Status'])
+  ).toEqual(['Title', 'Updated', 'Published / Scheduled', 'Status'])
   await expect
     .element(screen.getByRole('img', { name: 'Unread Content Agent reply' }))
     .toBeVisible()

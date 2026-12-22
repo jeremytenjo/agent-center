@@ -150,6 +150,47 @@ export function calendarEvents(props: { rows: Row[]; jobs: CalendarJob[] }) {
   return { events: [...events.values()] }
 }
 
+/** A post's key in the map `postDates` returns. */
+export function postDateKey(props: { projectId: string; id: string }) {
+  return props.projectId + '\n' + props.id
+}
+
+/**
+ * The one date the posts table shows for each post: the next scheduled send of
+ * a scheduled post, otherwise the latest publication, falling back to whichever
+ * kind the post has.
+ */
+export function postDates(props: {
+  events: CalendarEvent[]
+  statuses: Map<string, string | null>
+}) {
+  const byPost = new Map<string, CalendarEvent[]>()
+  props.events.forEach((event) => {
+    const key = postDateKey(event)
+    byPost.set(key, [...(byPost.get(key) ?? []), event])
+  })
+  const dates = new Map<string, { kind: CalendarEvent['kind']; at: Date }>()
+  byPost.forEach((events, key) => {
+    const times = (kind: CalendarEvent['kind']) =>
+      events
+        .filter((event) => event.kind === kind)
+        .map((event) => event.at)
+        .sort((a, b) => a.getTime() - b.getTime())
+    const scheduled = times('scheduled')[0]
+    const published = times('published').at(-1)
+    const preferScheduled = props.statuses.get(key) === 'scheduled'
+    const date = preferScheduled
+      ? scheduled
+        ? { kind: 'scheduled' as const, at: scheduled }
+        : published && { kind: 'published' as const, at: published }
+      : published
+        ? { kind: 'published' as const, at: published }
+        : scheduled && { kind: 'scheduled' as const, at: scheduled }
+    if (date) dates.set(key, date)
+  })
+  return { dates }
+}
+
 /** The weeks shown for a month: whole weeks from Sunday, covering every day of it. */
 export function monthWeeks(props: { month: Date }) {
   const first = new Date(props.month.getFullYear(), props.month.getMonth(), 1)

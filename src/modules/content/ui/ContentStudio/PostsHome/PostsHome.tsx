@@ -64,7 +64,7 @@ const initialFilters = {
   context: '',
   featureId: '',
   status: 'all',
-  sort: 'updated',
+  sort: 'publishing',
 }
 
 function isLayout(value: string | null): value is PostsLayout {
@@ -99,6 +99,10 @@ export function PostsHome(props: {
   // The board and calendar show every post they can, in every status.
   const board = layout === 'board' || layout === 'calendar'
   const calendar = layout === 'calendar'
+  // Scheduled dates come from the publishing queue, so the table orders by them
+  // itself and loads the posts the way the board does.
+  const ordered = !board && searchFilters.sort === 'publishing'
+  const loadsAll = board || ordered
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setSearchFilters(filters)
@@ -108,7 +112,7 @@ export function PostsHome(props: {
   }, [filters])
   const list = useSWR<StudioList>(
     props.active && props.projectId
-      ? ['studio-list', props.projectId, layout, searchFilters, board ? 0 : offset]
+      ? ['studio-list', props.projectId, layout, searchFilters, loadsAll ? 0 : offset]
       : null,
     () =>
       contentApi({
@@ -125,9 +129,9 @@ export function PostsHome(props: {
             // The board shows every status as a column; the calendar every post with a date.
             status:
               board || searchFilters.status === 'all' ? undefined : searchFilters.status,
-            sort: searchFilters.sort,
-            offset: board ? 0 : offset,
-            limit: board ? boardLimit : pageSize,
+            sort: searchFilters.sort === 'created' ? 'created' : 'updated',
+            offset: loadsAll ? 0 : offset,
+            limit: loadsAll ? boardLimit : pageSize,
           },
         },
       }),
@@ -150,7 +154,7 @@ export function PostsHome(props: {
   )
   // Scheduled sends live in the publishing queue, not the post files.
   const publishing = useSWR<PublishingCatalog>(
-    props.active && props.projectId && calendar
+    props.active && props.projectId && (calendar || !board)
       ? ['publishing-calendar', props.projectId]
       : null,
     () =>
@@ -180,6 +184,21 @@ export function PostsHome(props: {
     (!board && filters.status !== initialFilters.status),
   )
   const rows = list.data?.entries ?? []
+  const { events } = calendarEvents({
+    rows,
+    // With a search or filter on, only the posts it matched.
+    jobs: [
+      ...(publishing.data?.jobs ?? []),
+      ...portfolioCalendarJobs({
+        projectId: props.projectId ?? '',
+        items: publishing.data?.portfolioSchedules ?? [],
+      }).jobs,
+    ].filter(
+      (job) =>
+        !hasListFilters ||
+        rows.some((row) => row.projectId === job.projectId && row.id === job.contentId),
+    ),
+  })
   return (
     <div className='h-full overflow-auto' onKeyDown={handleSearchNavigation}>
       <div className='mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 @xl:p-6'>
@@ -273,13 +292,14 @@ export function PostsHome(props: {
                   />
                 </div>
               )}
-              <div className='w-36'>
+              <div className='w-40'>
                 <StudioSelect
                   label='Sort'
                   hideLabel
                   value={filters.sort}
                   onChange={(sort) => setFilters((previous) => ({ ...previous, sort }))}
                   options={[
+                    { value: 'publishing', label: 'Publishing order' },
                     { value: 'updated', label: 'Last updated' },
                     { value: 'created', label: 'Date created' },
                   ]}
@@ -370,6 +390,9 @@ export function PostsHome(props: {
                   <TableRow>
                     <TableHead className='w-full'>Title</TableHead>
                     <TableHead className='pr-8'>Updated</TableHead>
+                    <TableHead className='pr-8 whitespace-nowrap'>
+                      Published / Scheduled
+                    </TableHead>
                     <TableHead className='pr-4'>Status</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -378,6 +401,9 @@ export function PostsHome(props: {
                     <TableRow key={item}>
                       <TableCell>
                         <Skeleton className='h-4 w-64 max-w-full' />
+                      </TableCell>
+                      <TableCell className='pr-8'>
+                        <Skeleton className='h-4 w-20' />
                       </TableCell>
                       <TableCell className='pr-8'>
                         <Skeleton className='h-4 w-20' />
@@ -404,26 +430,7 @@ export function PostsHome(props: {
         ) : calendar ? (
           list.data && (
             <PostsCalendar
-              events={
-                calendarEvents({
-                  rows,
-                  // With a search or filter on, only the posts it matched.
-                  jobs: [
-                    ...(publishing.data?.jobs ?? []),
-                    ...portfolioCalendarJobs({
-                      projectId: props.projectId ?? '',
-                      items: publishing.data?.portfolioSchedules ?? [],
-                    }).jobs,
-                  ].filter(
-                    (job) =>
-                      !hasListFilters ||
-                      rows.some(
-                        (row) =>
-                          row.projectId === job.projectId && row.id === job.contentId,
-                      ),
-                  ),
-                }).events
-              }
+              events={events}
               destinationLabel={(id) =>
                 publishing.data?.destinations.find((item) => item.id === id)?.label ??
                 (id === 'portfolio' ? 'Portfolio' : id)
@@ -457,19 +464,21 @@ export function PostsHome(props: {
           list.data && (
             <PostsTable
               rows={rows}
+              events={events}
+              publishingOrder={ordered}
               chats={chats.data?.conversations ?? {}}
               onOpen={props.onOpen}
               onOpenFile={props.onOpenFile}
             />
           )
         )}
-        {board && list.data?.nextOffset !== undefined && (
+        {loadsAll && list.data?.nextOffset !== undefined && (
           <p className='text-xs text-muted-foreground'>
-            The {calendar ? 'calendar' : 'board'} shows the {boardLimit} most recent
-            posts. Use search or filters to find older ones.
+            The {calendar ? 'calendar' : board ? 'board' : 'table'} shows the {boardLimit}{' '}
+            most recent posts. Use search or filters to find older ones.
           </p>
         )}
-        {!board && (offset > 0 || list.data?.nextOffset !== undefined) && (
+        {!loadsAll && (offset > 0 || list.data?.nextOffset !== undefined) && (
           <div className='flex gap-2'>
             <Button
               size='sm'

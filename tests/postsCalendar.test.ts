@@ -5,6 +5,8 @@ import {
   calendarEvents,
   dayKey,
   monthWeeks,
+  postDateKey,
+  postDates,
 } from '../src/modules/content/ui/ContentStudio/PostsHome/utils/calendarEvents/calendarEvents'
 
 const row = (props: {
@@ -113,4 +115,46 @@ test('a month spans whole weeks from Sunday', () => {
   assert.equal(dayKey({ date: weeks[4]![6]! }), '2027-01-02')
   // February 2026 starts on Sunday and fills exactly four weeks.
   assert.equal(monthWeeks({ month: new Date(2026, 1, 1) }).weeks.length, 4)
+})
+
+test('post dates show the next scheduled send of a scheduled post and the latest publication otherwise', () => {
+  const event = (props: { id: string; kind: 'scheduled' | 'published'; at: string }) => ({
+    key: props.id + props.kind + props.at,
+    kind: props.kind,
+    projectId: 'project-one',
+    id: props.id,
+    title: props.id,
+    at: new Date(props.at),
+    destinations: ['x'],
+  })
+  const { dates } = postDates({
+    events: [
+      event({ id: 'mixed', kind: 'published', at: '2026-12-01T10:00:00Z' }),
+      event({ id: 'mixed', kind: 'scheduled', at: '2026-12-30T10:00:00Z' }),
+      event({ id: 'mixed', kind: 'scheduled', at: '2026-12-24T10:00:00Z' }),
+      event({ id: 'live', kind: 'published', at: '2026-12-01T10:00:00Z' }),
+      event({ id: 'live', kind: 'published', at: '2026-12-05T10:00:00Z' }),
+      event({ id: 'live', kind: 'scheduled', at: '2026-12-24T10:00:00Z' }),
+      event({ id: 'queued', kind: 'scheduled', at: '2026-12-26T10:00:00Z' }),
+    ],
+    statuses: new Map([
+      [postDateKey({ projectId: 'project-one', id: 'mixed' }), 'scheduled'],
+      [postDateKey({ projectId: 'project-one', id: 'live' }), 'published'],
+      [postDateKey({ projectId: 'project-one', id: 'queued' }), 'approved'],
+    ]),
+  })
+  const at = (id: string) => dates.get(postDateKey({ projectId: 'project-one', id }))
+  assert.deepEqual(at('mixed'), {
+    kind: 'scheduled',
+    at: new Date('2026-12-24T10:00:00Z'),
+  })
+  assert.deepEqual(at('live'), {
+    kind: 'published',
+    at: new Date('2026-12-05T10:00:00Z'),
+  })
+  assert.deepEqual(at('queued'), {
+    kind: 'scheduled',
+    at: new Date('2026-12-26T10:00:00Z'),
+  })
+  assert.equal(at('none'), undefined)
 })
