@@ -2,8 +2,13 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import { DatabaseIcon } from 'lucide-react'
 
-import { Alert, AlertAction, AlertDescription, AlertTitle } from '../ui/alert'
-import { Button } from '../ui/button'
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from '@agent-center/components/ui/alert'
+import { Button } from '@agent-center/components/ui/button'
 import { useHostView } from '@agent-center/modules/hostUpdate/lib'
 import type { HostView } from '@agent-center/utils/host/desktopBridgeTypes/desktopBridgeTypes'
 import { desktopBridge } from '@agent-center/utils/host/host/host'

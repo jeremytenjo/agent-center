@@ -70,10 +70,10 @@ async function start(): Promise<void> {
       ? import('./components/DesktopTitleBar/DesktopTitleBar')
       : null,
     desktopBridge()?.isMac
-      ? import('./components/DatabaseUpdateNotice/DatabaseUpdateNotice')
+      ? import('@agent-center/modules/hostUpdate/ui/DatabaseUpdateNotice/DatabaseUpdateNotice')
       : null,
     desktopBridge()?.isMac
-      ? import('./components/HostUpdateLogSidebar/HostUpdateLogSidebar')
+      ? import('@agent-center/modules/hostUpdate/ui/HostUpdateLogSidebar/HostUpdateLogSidebar')
       : null,
     scope,
   ])

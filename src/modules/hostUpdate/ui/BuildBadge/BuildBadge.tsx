@@ -1,4 +1,4 @@
-import { Badge } from '../ui/badge'
+import { Badge } from '@agent-center/components/ui/badge'
 import { useHostView } from '@agent-center/modules/hostUpdate/lib'
 
 /** Marks Agent Center Preview in the title bar, so it is never mistaken for Agent Center. */

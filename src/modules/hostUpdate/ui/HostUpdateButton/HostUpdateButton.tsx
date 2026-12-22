@@ -1,9 +1,9 @@
 import { PromotionDialog, type PromotionReview } from '../PromotionDialog/PromotionDialog'
-import type { PromotionSelection } from '../../core/git/previewPromotion/previewPromotion'
+import type { PromotionSelection } from '@agent-center/core/git/previewPromotion/previewPromotion'
 import { useEffect, useState } from 'react'
 import { ArrowUpCircleIcon } from 'lucide-react'
 
-import { Button } from '../ui/button'
+import { Button } from '@agent-center/components/ui/button'
 import { useHostView } from '@agent-center/modules/hostUpdate/lib'
 import { titleBarUpdate } from '@agent-center/utils/host/titleBarUpdate/titleBarUpdate'
 import { desktopBridge } from '@agent-center/utils/host/host/host'

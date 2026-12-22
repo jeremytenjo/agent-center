@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
 import { apiPost } from '@agent-center/utils/api/api/api'
-import type { PromotionSelection } from '../../core/git/previewPromotion/previewPromotion'
+import type { PromotionSelection } from '@agent-center/core/git/previewPromotion/previewPromotion'
 import type { HostView } from '@agent-center/utils/host/desktopBridgeTypes/desktopBridgeTypes'
-import { Button } from '../ui/button'
-import { Input } from '../ui/input'
-import { Checkbox } from '../ui/checkbox'
+import { Button } from '@agent-center/components/ui/button'
+import { Input } from '@agent-center/components/ui/input'
+import { Checkbox } from '@agent-center/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -13,7 +13,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '../ui/dialog'
+} from '@agent-center/components/ui/dialog'
 
 export type PromotionReview = NonNullable<
   Extract<HostView, { available: true }>['promotion']

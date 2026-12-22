@@ -15,7 +15,7 @@ import { updateHostSnapshot } from '../desktop/hostSnapshot/hostSnapshot'
 import {
   summaryHeading,
   updateLogPanel,
-} from '../src/components/HostUpdateLogSidebar/HostUpdateLogSidebar'
+} from '../src/modules/hostUpdate/ui/HostUpdateLogSidebar/HostUpdateLogSidebar'
 import type { HostView } from '../src/utils/host/desktopBridgeTypes/desktopBridgeTypes'
 
 const temp = async () => realpath(await mkdtemp(join(tmpdir(), 'ac-update-log-')))

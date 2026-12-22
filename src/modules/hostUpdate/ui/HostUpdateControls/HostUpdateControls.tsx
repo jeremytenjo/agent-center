@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ArrowUpCircleIcon, GitCommitIcon, RotateCcwIcon } from 'lucide-react'
 
 import { cn } from 'cn'
-import { Button } from '../ui/button'
+import { Button } from '@agent-center/components/ui/button'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,14 +12,14 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '../ui/alert-dialog'
+} from '@agent-center/components/ui/alert-dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '../ui/dropdown-menu'
+} from '@agent-center/components/ui/dropdown-menu'
 import type { HostView } from '@agent-center/utils/host/desktopBridgeTypes/desktopBridgeTypes'
 import { useHostView } from '@agent-center/modules/hostUpdate/lib'
 import { desktopBridge } from '@agent-center/utils/host/host/host'

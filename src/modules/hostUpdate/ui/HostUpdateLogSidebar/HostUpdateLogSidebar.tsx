@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LoaderIcon, XIcon } from 'lucide-react'
 
-import { Badge } from '../ui/badge'
-import { Button } from '../ui/button'
+import { Badge } from '@agent-center/components/ui/badge'
+import { Button } from '@agent-center/components/ui/button'
 import type {
   HostUpdateLog,
   HostUpdateSummary,

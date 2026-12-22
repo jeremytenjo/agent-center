@@ -3,9 +3,9 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { hostUpdateSummary } from '../src/components/HostUpdateControls/HostUpdateControls'
+import { hostUpdateSummary } from '../src/modules/hostUpdate/ui/HostUpdateControls/HostUpdateControls'
 import type { HostView } from '../src/utils/host/desktopBridgeTypes/desktopBridgeTypes'
-import { databaseUpdateNotice } from '../src/components/DatabaseUpdateNotice/DatabaseUpdateNotice'
+import { databaseUpdateNotice } from '../src/modules/hostUpdate/ui/DatabaseUpdateNotice/DatabaseUpdateNotice'
 
 const snapshot = (commit: string) => ({
   commit,
