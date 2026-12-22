@@ -6,6 +6,10 @@ import type {
   EmailThreadSummary,
 } from '../../../../schemas/email.schema'
 import { type EmailStoredAccount } from '../../../personalConnections/core'
+import {
+  readArchivedSentThreads,
+  setArchivedSentThread,
+} from '../archivedSentThreads/archivedSentThreads'
 import { buildRawEmail } from '../buildRawEmail/buildRawEmail'
 import { uploadGmailMime } from '../uploadGmailMime/uploadGmailMime'
 import { findEmailAccount } from '../emailAccounts/emailAccounts'
@@ -87,6 +91,12 @@ export async function summarizeListedThreads(props: {
    * otherwise come back.
    */
   inboxOnly?: boolean
+  /**
+   * Threads archived locally because Gmail had no INBOX label to remove (see
+   * `archivedSentThreads`). With `inboxOnly` they stay out until Gmail puts
+   * them in the inbox again.
+   */
+  archivedSentIds?: ReadonlySet<string>
 }): Promise<EmailThreadSummary[]> {
   const entries = await mapWithConcurrency({
     items: props.listed,
@@ -119,7 +129,13 @@ export async function summarizeListedThreads(props: {
     },
   })
   return entries
-    .filter((entry) => !props.inboxOnly || entry.inInbox)
+    .filter(
+      (entry) =>
+        !props.inboxOnly ||
+        (entry.inInbox &&
+          (entry.summary.labelIds.includes('INBOX') ||
+            !props.archivedSentIds?.has(entry.summary.id))),
+    )
     .map((entry) => entry.summary)
 }
 
@@ -188,12 +204,21 @@ export async function listEmailThreads(props: {
     ],
   })
   const ids = (listed.threads ?? []).slice(0, limit)
+  const inboxOnly = (props.folder ?? 'inbox') === 'inbox'
   const summaries = await summarizeListedThreads({
     accountKey: account.id,
     listed: ids,
     cache: threadSummaryCache,
     selfEmails: account.email ? [account.email] : [],
-    inboxOnly: (props.folder ?? 'inbox') === 'inbox',
+    inboxOnly,
+    ...(inboxOnly
+      ? {
+          archivedSentIds: await readArchivedSentThreads({
+            root: props.root,
+            accountId: account.id,
+          }),
+        }
+      : {}),
     fetchThread: (id) =>
       gmailCall<GmailApiThread>({
         account,
@@ -345,6 +370,14 @@ async function setThreadInbox(props: {
       '--json',
       JSON.stringify(body),
     ],
+  })
+  // A thread you started has no INBOX label to remove, so remember the
+  // archive locally too; adding INBOX back makes Gmail authoritative again.
+  await setArchivedSentThread({
+    root: props.root,
+    accountId: account.id,
+    threadId: props.threadId,
+    archived: !props.inInbox,
   })
   forgetThreadSummary({ accountKey: account.id, threadId: props.threadId })
 }

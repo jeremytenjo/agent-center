@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import test from 'node:test'
+
+import {
+  readArchivedSentThreads,
+  setArchivedSentThread,
+} from '../src/modules/email/core/archivedSentThreads/archivedSentThreads'
 
 import {
   forgetThreadSummary,
@@ -236,6 +244,47 @@ test('the inbox drops an archived conversation you replied to but keeps an unans
     fetchThread,
   })
   assert.equal(sent.length, 3)
+
+  // Archiving a thread you started has no INBOX label to remove; the local
+  // record keeps it out, but not a thread Gmail has in the inbox.
+  const afterArchive = await summarizeListedThreads({
+    accountKey: 'me',
+    listed,
+    cache,
+    fetchThread,
+    inboxOnly: true,
+    archivedSentIds: new Set(['started', 'answered']),
+  })
+  assert.deepEqual(
+    afterArchive.map((item) => item.id),
+    ['answered'],
+  )
+})
+
+test('archived sent threads are recorded per account and cleared on unarchive', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'ac-archived-sent-'))
+  try {
+    await Promise.all([
+      setArchivedSentThread({ root, accountId: 'a', threadId: 't1', archived: true }),
+      setArchivedSentThread({ root, accountId: 'a', threadId: 't2', archived: true }),
+      setArchivedSentThread({ root, accountId: 'b', threadId: 't3', archived: true }),
+    ])
+    assert.deepEqual(
+      [...(await readArchivedSentThreads({ root, accountId: 'a' }))],
+      ['t1', 't2'],
+    )
+    await setArchivedSentThread({ root, accountId: 'a', threadId: 't1', archived: false })
+    assert.deepEqual(
+      [...(await readArchivedSentThreads({ root, accountId: 'a' }))],
+      ['t2'],
+    )
+    assert.deepEqual(
+      [...(await readArchivedSentThreads({ root, accountId: 'b' }))],
+      ['t3'],
+    )
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
 
 test('a forgotten thread is read again even when the list reports its old historyId', async () => {
