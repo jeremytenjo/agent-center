@@ -263,6 +263,7 @@ declare global {
       takePendingPersonalAssistant?: () => Promise<string | null>
       onPersonalAssistantPending?: (callback: () => void) => () => void
       onConversationPending?: (callback: () => void) => () => void
+      onBrowserAgentAction?: (callback: (action: { tabId: string }) => void) => () => void
       /** The Project Wheel settings and whether its shortcut is registered. */
       projectWheelSettings?: () => Promise<unknown>
       saveProjectWheelSettings?: (settings: unknown) => Promise<unknown>

@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { type IDockviewPanelHeaderProps, type IDockviewPanelProps } from 'dockview-react'
+import { type IDockviewPanelProps } from 'dockview-react'
 import { PlayIcon } from 'lucide-react'
 import { NativePreview } from '../../../components/PreviewWorkspace/NativePreview'
 import {
@@ -9,8 +9,6 @@ import {
 import { Button } from '../../../components/ui/button'
 import { ProjectPreviewEmpty } from './ProjectPreviewEmpty/ProjectPreviewEmpty'
 import { useProjectConfigFileChange } from '../../../hooks/useProjectConfigFileChange/useProjectConfigFileChange'
-import { PinStateIcon } from '../../../components/ui/PinStateIcon'
-import { PanelTab } from '../../../components/PanelTab/DockPanelTab/DockPanelTab'
 import { apiGet } from '../../../utils/api'
 import { workspaceHasNpmScriptRun } from '../../../lib/npmScriptRuns'
 import {
@@ -64,50 +62,7 @@ export type WebsiteParams = {
   workspaceId?: string
   workspaceName?: string
 }
-export function WebsiteTab(props: IDockviewPanelHeaderProps<WebsiteParams>) {
-  const workspaceId = useContext(WorkspaceIdentityContext)
-  const pinned = props.params.pinned === true
-  const [favicon, setFavicon] = useState(props.params.favicon)
-  useEffect(() => {
-    setFavicon(props.params.favicon)
-    const subscription = props.api.onDidParametersChange((params) =>
-      setFavicon((params as WebsiteParams).favicon),
-    )
-    return () => subscription.dispose()
-  }, [props.api, props.params.favicon])
-  return (
-    <PanelTab
-      tab={props}
-      className='max-w-72'
-      icon={
-        <>
-          {pinned ? (
-            <PinStateIcon
-              pinned
-              label='Pinned'
-              className='size-3 shrink-0 text-muted-foreground'
-            />
-          ) : null}
-          {favicon ? (
-            <img
-              src={favicon}
-              alt=''
-              className='size-4 shrink-0'
-              onError={() => setFavicon(undefined)}
-            />
-          ) : null}
-        </>
-      }
-      hideClose={props.params.project === true || pinned}
-      onClose={() => {
-        desktopBridge()?.removePreview(
-          previewIdFor({ workspaceId, panelId: props.api.id }),
-        )
-        props.api.close()
-      }}
-    />
-  )
-}
+export { WebsiteTab } from './WebsiteTab/WebsiteTab'
 
 export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
   const workspaceId = useContext(WorkspaceIdentityContext)

@@ -570,6 +570,7 @@ export async function executeBrowserAction(props: {
       throw new Error('This window cannot open Browser panel tabs.')
     const { tabId } = await props.target.openTab({ url })
     props.scope.claim({ agentId: props.agentId, tabId })
+    props.target.onAgentAction?.({ tabId })
     const view = props.target.views.get(tabId)
     // The tab is adopted while its page may still be loading. Wait as navigate
     // does, so the agent's next snapshot reads the page and not a blank one.
@@ -635,7 +636,10 @@ export async function executeBrowserAction(props: {
     }
   }
 
-  if (acting) tab.beginAgentAction()
+  if (acting) {
+    tab.beginAgentAction()
+    props.target.onAgentAction?.({ tabId: resolved.tabId })
+  }
   try {
     const result = await runTabAction({
       action,

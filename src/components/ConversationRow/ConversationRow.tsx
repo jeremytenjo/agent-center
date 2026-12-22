@@ -12,6 +12,7 @@ import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
 import { cn } from '../../lib/utils'
 import { SwipeActionRow } from '../SwipeActionRow/SwipeActionRow'
 import { PinStateIcon } from '../ui/PinStateIcon'
+import { WorkingBorder } from '../WorkingBorder/WorkingBorder'
 
 export type ConversationRowStatus = 'working' | 'failed' | 'finished' | 'idle'
 
@@ -23,22 +24,14 @@ const statusDot: Record<ConversationRowStatus, string | null> = {
   idle: null,
 }
 
-/**
- * A running row's border: a faint outline with a white arc circling
- * it. The arc is a spinning square behind a 1px inset fill, so only the edge
- * shows; reduced motion keeps the still outline.
- */
-function WorkingBorder() {
+/** A running row's border, with the row's fill inside the edge. */
+function RowWorkingBorder() {
   return (
-    <span
-      aria-hidden='true'
-      className='pointer-events-none absolute -inset-px overflow-hidden rounded-[inherit] bg-foreground/15'
-    >
-      <span className='absolute top-1/2 left-1/2 aspect-square w-[200%] -translate-x-1/2 -translate-y-1/2 animate-[spin_3s_linear_infinite] bg-[conic-gradient(from_0deg,transparent_0%,transparent_70%,var(--color-foreground)_100%)] motion-reduce:hidden' />
+    <WorkingBorder>
       <span className='absolute inset-px rounded-[calc(var(--radius-xl)-1px)] bg-background'>
         <span className='absolute inset-0 rounded-[inherit] bg-card/40 transition-colors group-hover:bg-muted/50' />
       </span>
-    </span>
+    </WorkingBorder>
   )
 }
 
@@ -112,7 +105,7 @@ export function ConversationRow(props: {
             props.settled && 'opacity-60',
           )}
         >
-          {working ? <WorkingBorder /> : null}
+          {working ? <RowWorkingBorder /> : null}
           <button
             data-search-result
             type='button'

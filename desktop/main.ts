@@ -134,6 +134,8 @@ const browserControlServer = createBrowserControlServer({
           url: args.url,
           session: projectPreviewSession(match.projectsScreen ? '' : match.project),
         }),
+      onAgentAction: (args) =>
+        match.window.webContents.send('browser:agent-action', args),
     }
   },
 })

@@ -41,6 +41,8 @@ export type BrowserControlWindow = {
   isDestroyed: () => boolean
   /** Opens a new Browser panel tab at `url` and resolves with its tab id once the panel shows it. */
   openTab?: (props: { url: string }) => Promise<{ tabId: string }>
+  /** Called each time an agent acts on a tab, so the panel can show it is being driven. */
+  onAgentAction?: (props: { tabId: string }) => void
 }
 
 export type BrowserTabInfo = {

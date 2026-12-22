@@ -112,6 +112,12 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
     ipcRenderer.on('personal-assistant:pending', listener)
     return () => ipcRenderer.removeListener('personal-assistant:pending', listener)
   },
+  onBrowserAgentAction: (callback: (action: { tabId: string }) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, action: { tabId: string }) =>
+      callback(action)
+    ipcRenderer.on('browser:agent-action', listener)
+    return () => ipcRenderer.removeListener('browser:agent-action', listener)
+  },
   onConversationPending: (callback: () => void) => {
     const listener = () => callback()
     ipcRenderer.on('conversations:pending', listener)
