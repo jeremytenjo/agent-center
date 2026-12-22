@@ -13,6 +13,7 @@ export function ConversationSection(props: {
   /** Shows the label as a heading; otherwise it only names the list. */
   showHeading?: boolean
   className?: string
+  listClassName?: string
   children: ReactNode
 }) {
   return (
@@ -20,7 +21,11 @@ export function ConversationSection(props: {
       {props.showHeading === false ? null : (
         <h3 className='px-1 text-xs font-medium text-muted-foreground'>{props.label}</h3>
       )}
-      <ul aria-label={props.label} className='flex flex-col gap-1.5'>
+      <ul
+        role='list'
+        aria-label={props.label}
+        className={cn('flex flex-col gap-1.5', props.listClassName)}
+      >
         {props.children}
       </ul>
     </div>
@@ -35,20 +40,29 @@ export function ConversationSection(props: {
 export function PinnedConversationSections<T>(props: {
   items: T[]
   isPinned: (item: T) => boolean
+  pinnedLabel?: string
   /** Names the unpinned list, for example Conversations or Agents. */
   label: string
+  listClassName?: string
   renderItem: (item: T) => ReactNode
 }) {
   const { pinned, rest } = splitPinnedConversations(props.items, props.isPinned)
   return (
     <Fragment>
       {pinned.length > 0 ? (
-        <ConversationSection label='Pinned'>
+        <ConversationSection
+          label={props.pinnedLabel ?? 'Pinned'}
+          listClassName={props.listClassName}
+        >
           {pinned.map(props.renderItem)}
         </ConversationSection>
       ) : null}
       {rest.length > 0 ? (
-        <ConversationSection label={props.label} showHeading={pinned.length > 0}>
+        <ConversationSection
+          label={props.label}
+          showHeading={pinned.length > 0}
+          listClassName={props.listClassName}
+        >
           {rest.map(props.renderItem)}
         </ConversationSection>
       ) : null}

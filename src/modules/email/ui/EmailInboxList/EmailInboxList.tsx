@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 
 import { SwipeActionRow } from '../../../../components/SwipeActionRow/SwipeActionRow'
+import { PinnedConversationSections } from '../../../../components/ConversationSection/ConversationSection'
 import { Button } from '../../../../components/ui/button'
 import { ErrorState } from '../../../../components/ui/Ui'
 import { cn } from '../../../../lib/utils'
@@ -134,41 +135,41 @@ export function EmailInboxList(props: {
 
   return (
     <>
-      <ul
-        role='list'
-        aria-label='Conversations'
-        className={cn(
-          'flex flex-col',
-          touch ? 'phone-swipe-list gap-2 px-3 py-1.5' : 'gap-0.5 px-2',
-        )}
-      >
-        {inbox.threads.map((thread) => {
-          const row = (
-            <EmailThreadRow
-              accountId={props.accountId}
-              thread={thread}
-              contactPhotoEmails={props.contactPhotoEmails}
-              selected={thread.id === props.selectedThreadId}
-              onOpen={props.onOpen}
-              actions={props.actions}
-            />
-          )
-          return props.wrapRow ? (
-            <Fragment key={thread.id}>{props.wrapRow(thread, row)}</Fragment>
-          ) : (
-            <li key={thread.id}>
-              <SwipeActionRow
-                enabled={touch && Boolean(props.actions)}
-                label='Archive'
-                icon={<ArchiveIcon className='size-4' />}
-                onSwipe={() => props.actions?.onArchive(thread)}
-              >
-                {row}
-              </SwipeActionRow>
-            </li>
-          )
-        })}
-      </ul>
+      <div className={cn('flex flex-col gap-3', touch ? 'px-3 py-1.5' : 'px-2')}>
+        <PinnedConversationSections
+          items={inbox.threads}
+          isPinned={(thread) => thread.starred}
+          pinnedLabel='Starred'
+          label='Emails'
+          listClassName={touch ? 'phone-swipe-list gap-2' : 'gap-0.5'}
+          renderItem={(thread) => {
+            const row = (
+              <EmailThreadRow
+                accountId={props.accountId}
+                thread={thread}
+                contactPhotoEmails={props.contactPhotoEmails}
+                selected={thread.id === props.selectedThreadId}
+                onOpen={props.onOpen}
+                actions={props.actions}
+              />
+            )
+            return props.wrapRow ? (
+              <Fragment key={thread.id}>{props.wrapRow(thread, row)}</Fragment>
+            ) : (
+              <li key={thread.id}>
+                <SwipeActionRow
+                  enabled={touch && Boolean(props.actions)}
+                  label='Archive'
+                  icon={<ArchiveIcon className='size-4' />}
+                  onSwipe={() => props.actions?.onArchive(thread)}
+                >
+                  {row}
+                </SwipeActionRow>
+              </li>
+            )
+          }}
+        />
+      </div>
       {hasMore || loadingMore ? (
         <div
           ref={sentinelRef}

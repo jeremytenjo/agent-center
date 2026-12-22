@@ -11,6 +11,7 @@ import { MessageCircleMoreIcon, Undo2Icon } from 'lucide-react'
 import { PhoneHeaderActions } from '../../../../../components/PhoneLayout/PhoneHeaderSlot'
 import { Button } from '../../../../../components/ui/button'
 import { usePhoneLayout } from '../../../../../lib/host/usePhoneLayout'
+import { splitPinnedConversations } from '../../../../../lib/sidebarConversations'
 import type {
   EmailAccount,
   EmailFolder,
@@ -199,7 +200,13 @@ export function DesktopInbox(props: {
       setSelectedId(props.initialThreadId ?? null)
   }, [props.initialThreadId])
 
-  const threads = inbox.threads
+  const threads = useMemo(() => {
+    const { pinned, rest } = splitPinnedConversations(
+      inbox.threads,
+      (thread) => thread.starred,
+    )
+    return [...pinned, ...rest]
+  }, [inbox.threads])
   const summary = useMemo(
     () =>
       threads.find((thread) => thread.id === selectedId) ??

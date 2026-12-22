@@ -43,7 +43,12 @@ const summary = {
 type Call = { method: string; path: string; search: URLSearchParams; body: unknown }
 
 function stubApi(
-  props: { unread?: boolean; attachments?: boolean; secondThread?: boolean } = {},
+  props: {
+    unread?: boolean
+    attachments?: boolean
+    secondThread?: boolean
+    secondStarred?: boolean
+  } = {},
 ) {
   const calls: Call[] = []
   vi.stubGlobal(
@@ -85,7 +90,14 @@ function stubApi(
               : [
                   { ...summary, unread: props.unread ?? summary.unread },
                   ...(props.secondThread
-                    ? [{ ...summary, id: 'thread-2', subject: 'Board meeting notes' }]
+                    ? [
+                        {
+                          ...summary,
+                          id: 'thread-2',
+                          subject: 'Board meeting notes',
+                          starred: Boolean(props.secondStarred),
+                        },
+                      ]
                     : []),
                 ],
         })
@@ -259,6 +271,29 @@ const shells: Shell[] = [
 ]
 
 describe.each(shells)('$name email', (shell) => {
+  test('groups starred emails above the remaining emails', async () => {
+    stubApi({ secondThread: true, secondStarred: true })
+    const screen = await shell.renderInbox()
+    const starred = screen.getByRole('list', { name: 'Starred' })
+    const emails = screen.getByRole('list', { name: 'Emails' })
+    await expect.element(starred.getByText('Board meeting notes')).toBeVisible()
+    await expect.element(emails.getByText('Lease renewal 2027')).toBeVisible()
+    for (const name of ['Starred', 'Emails']) {
+      const heading = screen.getByRole('heading', { name, exact: true })
+      await expect.element(heading).toBeVisible()
+      expect(heading.element().classList.contains('text-muted-foreground')).toBe(true)
+    }
+    expect(starred.element().getBoundingClientRect().bottom).toBeLessThan(
+      emails.element().getBoundingClientRect().top,
+    )
+    if (shell.name === 'desktop') {
+      await userEvent.keyboard('j')
+      await expect
+        .element(starred.getByRole('button', { name: /Board meeting notes/ }))
+        .toHaveAttribute('aria-current', 'true')
+    }
+  })
+
   test('switching accounts shows one inbox, for the chosen account', async () => {
     stubApi()
     const screen = await shell.renderInbox()
@@ -397,7 +432,7 @@ describe.each(shells)('$name email', (shell) => {
   test('keeps unread indicators spaced apart and dates visible on hover', async () => {
     stubApi({ unread: true })
     const screen = await shell.renderInbox()
-    const row = screen.getByRole('list', { name: 'Conversations' }).getByRole('listitem')
+    const row = screen.getByRole('list', { name: 'Emails' }).getByRole('listitem')
     const dot = row.getByLabelText('Unread')
     const avatar = row.getByText('LA', { exact: true })
     const date = row.getByText(formatEmailDate({ date: summary.date }).label, {
@@ -405,6 +440,12 @@ describe.each(shells)('$name email', (shell) => {
     })
 
     await expect.element(dot).toBeVisible()
+    await expect
+      .element(screen.getByRole('heading', { name: 'Starred', exact: true }))
+      .not.toBeInTheDocument()
+    await expect
+      .element(screen.getByRole('heading', { name: 'Emails', exact: true }))
+      .not.toBeInTheDocument()
     expect(
       avatar.element().getBoundingClientRect().left -
         dot.element().getBoundingClientRect().right,
