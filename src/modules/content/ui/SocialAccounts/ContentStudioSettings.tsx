@@ -3,12 +3,14 @@ import { Tabs, TabsContent } from '../../../../components/ui/tabs'
 import type { ContentStudioSection } from '../../../../hooks/useHashRoute'
 import { withAgentCenterParams } from '../../../../lib/agentFeatureUrl'
 import { PortfolioSettings } from './PortfolioSettings'
+import { SchedulingSettings } from './SchedulingSettings'
 import { SocialAccountsSettings } from './SocialAccountsSettings'
 import { WritingStyleSettings } from './WritingStyleSettings'
 
 const CONTENT_STUDIO_SECTIONS: { id: ContentStudioSection; label: string }[] = [
   { id: 'social-accounts', label: 'Social accounts' },
   { id: 'portfolio', label: 'Portfolio' },
+  { id: 'scheduling', label: 'Scheduling' },
   { id: 'writing-style', label: 'Writing style' },
 ]
 
@@ -43,6 +45,9 @@ export function ContentStudioSettings(props: {
       </TabsContent>
       <TabsContent value='portfolio' className='flex flex-col gap-4'>
         <PortfolioSettings />
+      </TabsContent>
+      <TabsContent value='scheduling' className='flex flex-col gap-4'>
+        <SchedulingSettings />
       </TabsContent>
       <TabsContent value='writing-style' className='flex flex-col gap-4'>
         <WritingStyleSettings scope='global' />

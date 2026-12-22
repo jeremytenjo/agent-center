@@ -16,6 +16,11 @@ export {
   type PublishingCheckoutSchedule,
 } from './publishing/peekPublishingSchedule/peekPublishingSchedule'
 export { peekPortfolioSchedules } from './publishing/portfolioSchedule/portfolioSchedule'
+export {
+  autoSchedulePublishingPlan,
+  peekPublishingPlans,
+} from './publishing/autoSchedulePlan/autoSchedulePlan'
+export { readPublishingPreferences } from './publishing/publishingPreferences/publishingPreferences'
 export { defaultPublishingRegistry } from './publishing/defaultPublishingRegistry/defaultPublishingRegistry'
 export { publishingOAuth } from './publishing/publishingOAuth/publishingOAuth'
 export { writePublishingCredential } from './publishing/publishingCredentials/publishingCredentials'

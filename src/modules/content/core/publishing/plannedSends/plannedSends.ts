@@ -1,14 +1,30 @@
 import type {
   PublicationSelection,
   PublishingPlan,
-} from '../../../../../../../schemas/publishing.schema'
-import type { PublishingCatalog } from '../../../Publishing/publishingApi'
-import type { StudioList } from '../../../studioApi'
+} from '../../../../../schemas/publishing.schema'
 
-type Post = Pick<StudioList['entries'][number], 'id' | 'title' | 'media'>
-type Account = PublishingCatalog['accounts'][number]
+type Post = {
+  id: string | null
+  title: string | null
+  media: { name: string; lfsPointer?: boolean }[]
+}
+type Account = {
+  id: string
+  destination: string
+  connected: boolean
+  displayName: string
+}
+type Catalog<A extends Account> = {
+  destinations: {
+    id: string
+    label: string
+    api: boolean
+    capabilities?: readonly string[]
+  }[]
+  accounts: A[]
+}
 
-export type PlannedSend = {
+export type PlannedSend<A extends Account = Account> = {
   key: string
   title: string
   destinationLabel: string
@@ -16,8 +32,8 @@ export type PlannedSend = {
   scheduledAt: string
   timeZone?: string
   /** Connected accounts this send could use, for the account picker. */
-  accounts: Account[]
-  account?: Account
+  accounts: A[]
+  account?: A
   selection?: PublicationSelection
   problem?: string
 }
@@ -28,18 +44,19 @@ const isVideo = (name: string) => /\.(mp4|webm|mov)$/i.test(name)
  * Turns an agent's planned sends into publication selections: picks the
  * connected account (the plan's, the person's choice, or the only one) and
  * the post's attachments the destination accepts. A send it cannot resolve
- * carries the problem instead of a selection.
+ * carries the problem instead of a selection. Content Studio's Planned
+ * schedule and the automatic scheduler both resolve plans through it.
  */
-export function plannedSends(props: {
+export function plannedSends<A extends Account>(props: {
   projectId: string
   items: PublishingPlan['items']
-  catalog: PublishingCatalog
+  catalog: Catalog<A>
   posts: Post[]
   /** Accounts the person picked, by destination. */
   chosen: Record<string, string>
   options: (props: { accountId: string }) => PublicationSelection['options']
-}): { sends: PlannedSend[] } {
-  const sends = props.items.map((item, index): PlannedSend => {
+}): { sends: PlannedSend<A>[] } {
+  const sends = props.items.map((item, index): PlannedSend<A> => {
     // The linked portfolio is not a publishing API; its agent writes the post.
     const portfolio = item.destination === 'portfolio'
     const destination = portfolio
@@ -91,7 +108,7 @@ export function plannedSends(props: {
           ...(item.timeZone ? { timeZone: item.timeZone } : {}),
         },
       }
-    const capabilities: string[] = destination.capabilities ?? []
+    const capabilities: readonly string[] = destination.capabilities ?? []
     const media =
       item.media ??
       post.media

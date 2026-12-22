@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
@@ -10,12 +10,14 @@ import {
   loadContent,
   mutateContent,
 } from '../src/modules/content/core/content/contentIndex/contentIndex'
+import { autoSchedulePublishingPlan } from '../src/modules/content/core/publishing/autoSchedulePlan/autoSchedulePlan'
 import { publishingAccounts } from '../src/modules/content/core/publishing/publishingAccounts/publishingAccounts'
 import {
   peekPortfolioSchedules,
   readPortfolioSchedule,
   schedulePortfolioPublishes,
 } from '../src/modules/content/core/publishing/portfolioSchedule/portfolioSchedule'
+import { writePublishingPreferences } from '../src/modules/content/core/publishing/publishingPreferences/publishingPreferences'
 import { publishingRequest } from '../src/modules/content/core/publishing/publishingRequest/publishingRequest'
 import { runDuePortfolioPublishes } from '../src/modules/content/server/portfolioRuns/portfolioRuns'
 import { publishingRequestSchema } from '../src/schemas/publishing.schema'
@@ -256,4 +258,66 @@ test('only portfolio sends may leave out the preview fingerprint', () => {
     }).success
   assert.equal(parse({ selection }), true)
   assert.equal(parse({ selection: { ...selection, destination: 'x' } }), false)
+})
+
+test('automatic scheduling applies an agent plan without a confirmation and keeps what it cannot send', async (t) => {
+  const result = await fixture({ t })
+  const settings = await mkdtemp(join(tmpdir(), 'agent-publishing-settings-'))
+  const previous = process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT
+  process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT = settings
+  t.after(async () => {
+    if (previous === undefined) delete process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT
+    else process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT = previous
+    await rm(settings, { recursive: true, force: true })
+  })
+  const planFile = join(result.root, '.agent-center', 'publishing-plan.json')
+  const later = inMinutes(60)
+  const plan = {
+    schemaVersion: 1,
+    items: [
+      { contentId: result.contentId, destination: 'portfolio', scheduledAt: later },
+      { contentId: 'missing-post', destination: 'portfolio', scheduledAt: later },
+    ],
+  }
+  await mkdir(join(result.root, '.agent-center'), { recursive: true })
+  await writeFile(planFile, JSON.stringify(plan))
+
+  // Off: nothing is scheduled and the plan waits for the person.
+  writePublishingPreferences({
+    root: settings,
+    preferences: { autoSchedulePlans: false },
+  })
+  assert.deepEqual(await autoSchedulePublishingPlan({ root: result.root }), {
+    enabled: false,
+    scheduled: 0,
+    skipped: [],
+  })
+  assert.equal(
+    (await readPortfolioSchedule({ repositoryRoot: result.project.repositoryRoot })).items
+      .length,
+    0,
+  )
+
+  writePublishingPreferences({ root: settings, preferences: { autoSchedulePlans: true } })
+  const applied = await autoSchedulePublishingPlan({ root: result.root })
+  assert.equal(applied.scheduled, 1)
+  assert.deepEqual(
+    applied.skipped.map((item) => item.problem),
+    ['This post no longer exists.'],
+  )
+  const { items } = await readPortfolioSchedule({
+    repositoryRoot: result.project.repositoryRoot,
+  })
+  assert.deepEqual(
+    items.map((item) => [item.contentId, item.status]),
+    [[result.contentId, 'scheduled']],
+  )
+  const { entry } = await loadContent({ project: result.project, id: result.contentId })
+  assert.equal(entry.metadata.status, 'scheduled')
+  // The scheduled send left the plan; the one it could not send stays.
+  const left = JSON.parse(await readFile(planFile, 'utf8'))
+  assert.deepEqual(
+    left.items.map((item: { contentId: string }) => item.contentId),
+    ['missing-post'],
+  )
 })

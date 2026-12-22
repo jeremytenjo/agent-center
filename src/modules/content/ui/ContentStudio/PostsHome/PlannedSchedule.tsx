@@ -30,7 +30,10 @@ import {
   type PublishingCatalog,
 } from '../Publishing/publishingApi'
 import { readRememberedOptions } from '../Publishing/utils/rememberedOptions/rememberedOptions'
-import { plannedSends, type PlannedSend } from './utils/plannedSends/plannedSends'
+import {
+  plannedSends,
+  type PlannedSend,
+} from '../../../core/publishing/plannedSends/plannedSends'
 
 const formatWhen = (send: PlannedSend) =>
   new Intl.DateTimeFormat(undefined, {
@@ -41,8 +44,9 @@ const formatWhen = (send: PlannedSend) =>
 
 /**
  * The schedule an agent proposed in `.agent-center/publishing-plan.json`.
- * Nothing is sent until the person reviews it here and confirms the whole
- * batch once in the desktop app's native dialog.
+ * With automatic scheduling on, Agent Center schedules what it can and only
+ * sends it could not schedule remain here. Otherwise nothing is sent until the
+ * person reviews it and confirms the whole batch once in the native dialog.
  */
 export function PlannedSchedule(props: {
   active: boolean
@@ -50,7 +54,7 @@ export function PlannedSchedule(props: {
   onScheduled: () => void
 }) {
   const projectId = props.projectId
-  const plan = useSWR<{ plan: PublishingPlan; problem?: string }>(
+  const plan = useSWR<{ plan: PublishingPlan; problem?: string; autoSchedule?: boolean }>(
     props.active && projectId ? ['publishing-plan', projectId] : null,
     () => publishingApi({ body: { operation: 'plan', projectId } }),
     { refreshInterval: 10_000, revalidateOnFocus: false },
@@ -174,8 +178,10 @@ export function PlannedSchedule(props: {
           Planned schedule
         </CardTitle>
         <CardDescription className='text-pretty'>
-          An agent proposed {items.length} {items.length === 1 ? 'send' : 'sends'}.
-          Nothing is published until you confirm them all at once.
+          An agent proposed {items.length} {items.length === 1 ? 'send' : 'sends'}.{' '}
+          {plan.data?.autoSchedule && native
+            ? 'Agent Center schedules them automatically; anything still listed here needs your attention.'
+            : 'Nothing is published until you confirm them all at once.'}
         </CardDescription>
         <CardAction className='flex gap-2'>
           <Button

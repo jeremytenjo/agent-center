@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto'
 import { PublishingFailure } from '../../core/publishing/publishingAdapters/publishingAdapters'
 import { publishingRequest } from '../../core/publishing/publishingRequest/publishingRequest'
 import { runPublishingWorker } from '../../core/publishing/runPublishingWorker/runPublishingWorker'
+import { autoSchedulePublishingPlan } from '../../core/publishing/autoSchedulePlan/autoSchedulePlan'
 import { resolveActivityProject } from '../../../../core/activity/projectActivity/projectActivity'
 import { isTrustedHostRequest } from '../../../handoffs/server'
 import { contentGenerationRequest } from '../../core/content/contentGenerationRequest/contentGenerationRequest'
@@ -45,6 +46,21 @@ export const contentRoutes: Route[] = [
         conversationRunner,
       })
       sendJson({ response, status: 200, body: { processed, portfolio: started } })
+    },
+  },
+  {
+    // Schedules an agent's publishing plan when automatic scheduling is on.
+    // Only the desktop scheduler calls it, after the plan file changes.
+    method: 'POST',
+    path: '/api/content/publishing/scheduled-plan',
+    handle: async ({ request, response, options, publishingHostToken }) => {
+      if (!isTrustedHostRequest({ request, hostToken: publishingHostToken }).trusted)
+        throw new AgentCenterError({
+          code: ERROR_CODES.repositoryBoundary,
+          message: 'Only the Agent Center desktop host schedules planned posts.',
+        })
+      const result = await autoSchedulePublishingPlan({ root: options.root })
+      sendJson({ response, status: 200, body: result })
     },
   },
   {

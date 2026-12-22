@@ -34,7 +34,11 @@ export type AppSettingsTab =
   | 'debug'
 export type { DebugSection } from '../schemas/debug.schema'
 import { debugSectionSchema, type DebugSection } from '../schemas/debug.schema'
-export type ContentStudioSection = 'social-accounts' | 'portfolio' | 'writing-style'
+export type ContentStudioSection =
+  | 'social-accounts'
+  | 'portfolio'
+  | 'scheduling'
+  | 'writing-style'
 
 export type PersonalAssistantTab = 'jobs'
 
@@ -156,7 +160,9 @@ export function parseHash(hash: string): Route {
             name: 'app-settings',
             tab: 'content-studio',
             section:
-              segments[2] === 'writing-style' || segments[2] === 'portfolio'
+              segments[2] === 'writing-style' ||
+              segments[2] === 'portfolio' ||
+              segments[2] === 'scheduling'
                 ? segments[2]
                 : 'social-accounts',
           }

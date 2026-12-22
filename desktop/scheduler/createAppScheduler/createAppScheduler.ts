@@ -7,7 +7,7 @@ import { createScheduler, schedulerEnabled } from '../scheduler'
 
 /**
  * Agent Center's background scheduler with its sources: Personal Assistant
- * jobs and scheduled Content Studio posts. Fires through the open window's
+ * jobs, scheduled Content Studio posts and agent publishing plans. Fires through the open window's
  * server for a directory when present, or the shared windowless server pool
  * otherwise. Off in Agent Center Preview unless AGENT_CENTER_SCHEDULER=1.
  */
@@ -27,7 +27,7 @@ export function createAppScheduler(props: {
   const scheduler = createScheduler({
     sources: [
       jobSource({ globalRoot: props.globalRoot }),
-      publishingSource({ projects: props.projects }),
+      publishingSource({ projects: props.projects, globalRoot: props.globalRoot }),
     ],
     serverFor: async (directory) => {
       const window = props.windowServer(directory)

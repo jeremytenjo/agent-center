@@ -177,3 +177,47 @@ test('a due portfolio publish fires its project like a queued post', async () =>
   assert.equal(peeked.active, true)
   assert.equal(peeked.next?.at, '2027-01-04T09:00:00.000Z')
 })
+
+test('a changed publishing plan fires its project once while automatic scheduling is on', async () => {
+  let modifiedAt = 1
+  let auto = true
+  const posted: string[] = []
+  const source = publishingSource({
+    projects: () => [{ path: '/a', available: true }],
+    peek: () => ({ checkouts: [] }),
+    peekPortfolio: async () => ({ projects: [] }),
+    peekPlans: () => ({ plans: [{ directory: '/a', modifiedAt }] }),
+    autoSchedule: () => auto,
+  })
+  const now = new Date('2027-01-01T00:00:00.000Z')
+  const fetch = (async (url: string) => {
+    posted.push(new URL(url).pathname)
+    return new Response('{}', { status: 200 })
+  }) as unknown as typeof globalThis.fetch
+  const server = { url: 'http://server', hostToken: 'secret' }
+
+  assert.deepEqual((await source.peek({ now })).due, ['/a'])
+  await source.fire({ directory: '/a', server, fetch, reportError: () => {} })
+  assert.deepEqual(posted, [
+    '/api/content/publishing/scheduled-plan',
+    '/api/content/publishing/scheduled-runs',
+  ])
+  // The same plan is not handed over again; a changed one is.
+  assert.deepEqual((await source.peek({ now })).due, [])
+  modifiedAt = 2
+  assert.deepEqual((await source.peek({ now })).due, ['/a'])
+  auto = false
+  const off = await source.peek({ now })
+  assert.deepEqual(off.due, [])
+  assert.equal(off.active, false)
+})
+
+test('the phone cannot trigger automatic plan scheduling', () => {
+  assert.equal(
+    isPhoneApiRequestAllowed({
+      method: 'POST',
+      pathname: '/api/content/publishing/scheduled-plan',
+    }).allowed,
+    false,
+  )
+})

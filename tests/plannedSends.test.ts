@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { plannedSends } from '../src/modules/content/ui/ContentStudio/PostsHome/utils/plannedSends/plannedSends'
+import { plannedSends } from '../src/modules/content/core/publishing/plannedSends/plannedSends'
 import type { PublishingCatalog } from '../src/modules/content/ui/ContentStudio/Publishing/publishingApi'
 
 const later = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString()

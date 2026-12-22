@@ -20,6 +20,11 @@ import {
   cancelPortfolioPublish,
   readPortfolioSchedule,
 } from '../portfolioSchedule/portfolioSchedule'
+import {
+  publishingPreferencesRoot,
+  readPublishingPreferences,
+  setAutoSchedulePlans,
+} from '../publishingPreferences/publishingPreferences'
 import { readBoundFeature } from '../../../../../core/runtime/boundFeature/boundFeature'
 import {
   approveConfirmedPost,
@@ -142,6 +147,8 @@ async function handlePublishingRequest(props: {
       code: ERROR_CODES.repositoryBoundary,
       message: 'Complete this publishing action in the Agent Center desktop window.',
     })
+  if (request.operation === 'set-auto-schedule')
+    return setAutoSchedulePlans({ enabled: request.enabled, describe: props.describe })
   const projectId =
     'selection' in request
       ? request.selection.projectId
@@ -184,6 +191,7 @@ async function handlePublishingRequest(props: {
         ...new Map(accountList.map((account) => [account.id, account])).values(),
       ],
       scheduler: await publishingSchedulerStatus().status,
+      preferences: readPublishingPreferences(publishingPreferencesRoot()).preferences,
       // Portfolio publishes run through the post's agent, not the queue.
       portfolioSchedules: (
         await readPortfolioSchedule({ repositoryRoot: project.repositoryRoot }).catch(
@@ -200,7 +208,12 @@ async function handlePublishingRequest(props: {
       ),
     }
   }
-  if (request.operation === 'plan') return readPublishingPlan({ project })
+  if (request.operation === 'plan')
+    return {
+      ...(await readPublishingPlan({ project })),
+      autoSchedule: readPublishingPreferences(publishingPreferencesRoot()).preferences
+        .autoSchedulePlans,
+    }
   if (request.operation === 'discard-plan') return discardPublishingPlan({ project })
   const projectName =
     projects.find((item) => item.projectId === project.projectId)?.name ??

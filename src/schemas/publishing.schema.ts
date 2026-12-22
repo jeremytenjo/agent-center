@@ -109,6 +109,12 @@ export const publishingRequestSchema = z.discriminatedUnion('operation', [
   // The schedule an agent proposed in `.agent-center/publishing-plan.json`.
   z.strictObject({ operation: z.literal('plan'), ...scope }),
   z.strictObject({ operation: z.literal('discard-plan'), ...scope }),
+  // Whether agent plans are scheduled without a confirmation (app-wide).
+  z.strictObject({
+    operation: z.literal('set-auto-schedule'),
+    ...scope,
+    enabled: z.boolean(),
+  }),
   z.strictObject({ operation: z.literal('cancel-portfolio'), ...scope, id: z.uuid() }),
   z.strictObject({
     operation: z.literal('reschedule'),

@@ -27,6 +27,7 @@ const hostOnly: { method: string; path: RegExp }[] = [
     method: 'POST',
     path: /^\/api\/(?:jobs|recipes|content\/publishing)\/scheduled-runs$/,
   },
+  { method: 'POST', path: /^\/api\/content\/publishing\/scheduled-plan$/ },
 ]
 
 export function isPhoneApiRequestAllowed(props: { method: string; pathname: string }): {

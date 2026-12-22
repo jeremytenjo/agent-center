@@ -2,7 +2,9 @@ import { relative, isAbsolute } from 'node:path'
 
 import {
   peekPortfolioSchedules,
+  peekPublishingPlans,
   peekPublishingSchedule,
+  readPublishingPreferences,
   type PublishingCheckoutSchedule,
 } from '../../../src/modules/content/core'
 import { postScheduledRuns, type ScheduleSource } from '../scheduler'
@@ -31,15 +33,32 @@ export function projectForCheckout(props: {
 
 /**
  * Scheduled Content Studio posts in every registered project: publishing queue
- * jobs, and portfolio publishes that start the post's Content Agent.
+ * jobs, portfolio publishes that start the post's Content Agent, and agent
+ * publishing plans to schedule while automatic scheduling is on. A plan is
+ * handed to its project once per change, so sends it could not schedule are
+ * not retried until the plan changes again.
  */
 export function publishingSource(props: {
   projects: () => { path: string; available: boolean }[]
+  /** The global settings root that holds the publishing preferences. */
+  globalRoot?: () => string
   peek?: (props: { now: Date }) => { checkouts: PublishingCheckoutSchedule[] }
   peekPortfolio?: typeof peekPortfolioSchedules
+  peekPlans?: typeof peekPublishingPlans
+  autoSchedule?: () => boolean
 }): ScheduleSource {
   const peek = props.peek ?? peekPublishingSchedule
   const peekPortfolio = props.peekPortfolio ?? peekPortfolioSchedules
+  const peekPlans = props.peekPlans ?? peekPublishingPlans
+  const autoSchedule =
+    props.autoSchedule ??
+    (() =>
+      readPublishingPreferences({ root: props.globalRoot?.() ?? null }).preferences
+        .autoSchedulePlans)
+  /** The plan version last handed to each project, by directory. */
+  const handled = new Map<string, number>()
+  /** Plans changed since they were last handed over, by directory. */
+  let changedPlans = new Map<string, number>()
   return {
     id: 'publishing',
     async peek({ now }) {
@@ -55,18 +74,44 @@ export function publishingSource(props: {
         })
       ).projects
       const scheduled = [...checkouts, ...portfolio]
+      changedPlans = new Map(
+        autoSchedule()
+          ? peekPlans({
+              directories: projects
+                .filter((item) => item.available)
+                .map((item) => item.path),
+            })
+              .plans.filter((plan) => handled.get(plan.directory) !== plan.modifiedAt)
+              .map((plan) => [plan.directory, plan.modifiedAt])
+          : [],
+      )
       const next = scheduled
         .flatMap((item) => (item.nextAt ? [item.nextAt] : []))
         .sort((left, right) => Date.parse(left) - Date.parse(right))[0]
       return {
         due: [
-          ...new Set(scheduled.filter((item) => item.due).map((item) => item.directory)),
+          ...new Set([
+            ...changedPlans.keys(),
+            ...scheduled.filter((item) => item.due).map((item) => item.directory),
+          ]),
         ],
-        active: scheduled.length > 0,
+        active: scheduled.length > 0 || changedPlans.size > 0,
         ...(next ? { next: { at: next, label: 'Scheduled post' } } : {}),
       }
     },
     async fire({ directory, server, fetch }) {
+      const plan = changedPlans.get(directory)
+      if (plan !== undefined) {
+        // Handed over even if it fails, so a broken plan is not retried every tick.
+        handled.set(directory, plan)
+        changedPlans.delete(directory)
+        await postScheduledRuns({
+          fetch,
+          server,
+          path: '/api/content/publishing/scheduled-plan',
+          directory,
+        })
+      }
       await postScheduledRuns({
         fetch,
         server,

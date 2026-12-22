@@ -34,7 +34,8 @@ export type PortfolioScheduleItem = z.output<typeof portfolioScheduleItem>
  * Portfolio publishes the person authorized for a later time. The portfolio
  * is written by the post's Content Agent, not a publishing API, so these live
  * beside the checkout's local state instead of the publishing queue. Only
- * desktop-confirmed batches add to it; the scheduler starts each one.
+ * desktop-confirmed or automatically scheduled batches add to it; the
+ * scheduler starts each one.
  */
 export const portfolioSchedulePath = (props: { repositoryRoot: string }) =>
   join(props.repositoryRoot, '.agent-center', 'portfolio-schedule.json')
@@ -212,7 +213,7 @@ export function recordPortfolioRun(props: {
 }
 
 /** The checkout's git root for a registered project folder, which may be nested. */
-function repositoryRootOf(directory: string): string | undefined {
+export function repositoryRootOf(directory: string): string | undefined {
   let current = directory
   for (;;) {
     if (existsSync(join(current, '.git'))) return current
