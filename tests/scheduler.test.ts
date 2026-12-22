@@ -157,3 +157,23 @@ test('phones cannot trigger scheduled posts', () => {
     true,
   )
 })
+
+test('a due portfolio publish fires its project like a queued post', async () => {
+  const source = publishingSource({
+    projects: () => [
+      { path: '/a', available: true },
+      { path: '/b', available: true },
+    ],
+    peek: () => ({ checkouts: [{ checkout: '/a', due: true }] }),
+    peekPortfolio: async () => ({
+      projects: [
+        { directory: '/a', due: true },
+        { directory: '/b', due: false, nextAt: '2027-01-04T09:00:00.000Z' },
+      ],
+    }),
+  })
+  const peeked = await source.peek({ now: new Date('2027-01-01T00:00:00.000Z') })
+  assert.deepEqual(peeked.due, ['/a'])
+  assert.equal(peeked.active, true)
+  assert.equal(peeked.next?.at, '2027-01-04T09:00:00.000Z')
+})

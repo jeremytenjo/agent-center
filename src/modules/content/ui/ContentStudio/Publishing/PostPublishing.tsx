@@ -1,5 +1,6 @@
 import { Separator } from '../../../../../components/ui/separator'
 import type { ContentReference, StudioEntry } from '../studioApi'
+import { PortfolioSchedules } from './PortfolioSchedules'
 import { PostPublishingJobs } from './PostPublishingJobs'
 import { PublishingInspector } from './PublishingInspector'
 
@@ -19,6 +20,7 @@ export function PostPublishing(props: {
         onChanged={props.onRecorded}
         onOpenSettings={props.onOpenSettings}
       />
+      <PortfolioSchedules reference={props.reference} onChanged={props.onRecorded} />
       <Separator />
       <PublishingInspector
         entry={props.entry}

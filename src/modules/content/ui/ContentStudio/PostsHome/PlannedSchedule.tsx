@@ -1,0 +1,266 @@
+import { useState } from 'react'
+import useSWR from 'swr'
+import { CalendarClockIcon } from 'lucide-react'
+import type { PublishingPlan } from '../../../../../schemas/publishing.schema'
+import { Badge } from '../../../../../components/ui/badge'
+import { Button } from '../../../../../components/ui/button'
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '../../../../../components/ui/card'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../../../../../components/ui/table'
+import { desktopBridge } from '../../../../../lib/host/host'
+import { StudioError, StudioSelect } from '../StudioControls'
+import { contentApi, type StudioList } from '../studioApi'
+import {
+  confirmPublishing,
+  publishingApi,
+  type PublicationPreview,
+  type PublishingCatalog,
+} from '../Publishing/publishingApi'
+import { readRememberedOptions } from '../Publishing/utils/rememberedOptions/rememberedOptions'
+import { plannedSends, type PlannedSend } from './utils/plannedSends/plannedSends'
+
+const formatWhen = (send: PlannedSend) =>
+  new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: send.timeZone,
+  }).format(new Date(send.scheduledAt))
+
+/**
+ * The schedule an agent proposed in `.agent-center/publishing-plan.json`.
+ * Nothing is sent until the person reviews it here and confirms the whole
+ * batch once in the desktop app's native dialog.
+ */
+export function PlannedSchedule(props: {
+  active: boolean
+  projectId?: string
+  onScheduled: () => void
+}) {
+  const projectId = props.projectId
+  const plan = useSWR<{ plan: PublishingPlan; problem?: string }>(
+    props.active && projectId ? ['publishing-plan', projectId] : null,
+    () => publishingApi({ body: { operation: 'plan', projectId } }),
+    { refreshInterval: 10_000, revalidateOnFocus: false },
+  )
+  const items = plan.data?.plan.items ?? []
+  const catalog = useSWR<PublishingCatalog>(
+    items.length && projectId ? ['publishing-plan-catalog', projectId] : null,
+    () => publishingApi({ body: { operation: 'catalog', projectId } }),
+    { revalidateOnFocus: false },
+  )
+  const posts = useSWR<StudioList>(
+    items.length && projectId ? ['publishing-plan-posts', projectId] : null,
+    () =>
+      contentApi({
+        body: {
+          operation: 'list',
+          projectId,
+          filters: { category: 'posts', offset: 0, limit: 200 },
+        },
+      }),
+    { revalidateOnFocus: false },
+  )
+  const [chosen, setChosen] = useState<Record<string, string>>({})
+  const [problems, setProblems] = useState<Record<string, string>>({})
+  const [working, setWorking] = useState(false)
+  const [failure, setFailure] = useState<unknown>()
+  const [feedback, setFeedback] = useState('')
+  const native = Boolean(desktopBridge()?.confirmPublishing)
+
+  if (!projectId || (!items.length && !plan.data?.problem)) {
+    return feedback ? (
+      <p role='status' className='text-sm text-muted-foreground'>
+        {feedback}
+      </p>
+    ) : null
+  }
+  const { sends } =
+    catalog.data && posts.data
+      ? plannedSends({
+          projectId,
+          items,
+          catalog: catalog.data,
+          posts: posts.data.entries,
+          chosen,
+          options: ({ accountId }) =>
+            readRememberedOptions({ projectId, accountId }).options,
+        })
+      : { sends: [] }
+  const ready = sends.filter((send) => send.selection && !problems[send.key])
+  const pickers = [
+    ...new Map(
+      sends
+        .filter((send) => send.accounts.length > 1)
+        .map((send) => [send.destination, send] as const),
+    ).values(),
+  ]
+
+  async function run(work: () => Promise<void>) {
+    setWorking(true)
+    setFailure(undefined)
+    setFeedback('')
+    try {
+      await work()
+    } catch (error) {
+      setFailure(error)
+    } finally {
+      setWorking(false)
+    }
+  }
+
+  const schedule = () =>
+    run(async () => {
+      const resolved = sends.filter((send) => send.selection)
+      const previews = await Promise.all(
+        resolved.map(async (send) => {
+          // The portfolio's agent writes the post at send time: there is no preview.
+          if (send.destination === 'portfolio') return { send, preview: undefined }
+          const { preview } = await publishingApi<{ preview: PublicationPreview }>({
+            body: { operation: 'preview', selection: send.selection },
+          })
+          return { send, preview }
+        }),
+      )
+      const found = Object.fromEntries(
+        previews
+          .filter((item) => item.preview?.errors.length)
+          .map((item) => [item.send.key, item.preview!.errors.join(' ')]),
+      )
+      setProblems(found)
+      if (Object.keys(found).length) return
+      const { result } = await confirmPublishing({
+        request: {
+          operation: 'authorize-batch',
+          selections: previews.map((item) => ({
+            selection: item.send.selection!,
+            ...(item.preview ? { fingerprint: item.preview.fingerprint } : {}),
+          })),
+        },
+      })
+      if (result.cancelled) return
+      setFeedback(
+        `Scheduled ${previews.length} ${previews.length === 1 ? 'send' : 'sends'}. Follow them on the calendar.`,
+      )
+      await plan.mutate()
+      props.onScheduled()
+    })
+
+  const discard = () =>
+    run(async () => {
+      await publishingApi({ body: { operation: 'discard-plan', projectId } })
+      setProblems({})
+      await plan.mutate()
+    })
+
+  const blocked = sends.filter((send) => !send.selection || problems[send.key]).length
+  return (
+    <Card size='sm'>
+      <CardHeader>
+        <CardTitle className='flex items-center gap-2'>
+          <CalendarClockIcon className='size-4 text-muted-foreground' />
+          Planned schedule
+        </CardTitle>
+        <CardDescription className='text-pretty'>
+          An agent proposed {items.length} {items.length === 1 ? 'send' : 'sends'}.
+          Nothing is published until you confirm them all at once.
+        </CardDescription>
+        <CardAction className='flex gap-2'>
+          <Button
+            size='sm'
+            variant='outline'
+            disabled={working}
+            onClick={() => void discard()}
+          >
+            Discard
+          </Button>
+          <Button
+            size='sm'
+            disabled={!native || working || !sends.length || blocked > 0}
+            onClick={() => void schedule()}
+          >
+            Schedule {ready.length} {ready.length === 1 ? 'send' : 'sends'}
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <CardContent className='flex flex-col gap-3'>
+        {plan.data?.problem && <StudioError error={plan.data.problem} />}
+        {!native && (
+          <p className='text-xs text-muted-foreground'>
+            Open Agent Center desktop to confirm the schedule.
+          </p>
+        )}
+        {pickers.map((send) => (
+          <div key={send.destination} className='max-w-xs'>
+            <StudioSelect
+              label={send.destinationLabel + ' account'}
+              value={chosen[send.destination] ?? ''}
+              placeholder='Choose an account'
+              options={send.accounts.map((account) => ({
+                value: account.id,
+                label: account.displayName,
+              }))}
+              onChange={(value) => setChosen({ ...chosen, [send.destination]: value })}
+              disabled={working}
+            />
+          </div>
+        ))}
+        {!!sends.length && (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>When</TableHead>
+                <TableHead>Post</TableHead>
+                <TableHead>Destination</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {sends.map((send) => {
+                const problem = send.problem ?? problems[send.key]
+                return (
+                  <TableRow key={send.key}>
+                    <TableCell className='whitespace-nowrap tabular-nums'>
+                      {formatWhen(send)}
+                    </TableCell>
+                    <TableCell className='max-w-72 truncate'>{send.title}</TableCell>
+                    <TableCell className='whitespace-nowrap'>
+                      {send.destinationLabel}
+                      {send.account && (
+                        <span className='text-muted-foreground'>
+                          {' · ' + send.account.displayName}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className='max-w-80'>
+                      {problem ? (
+                        <span className='text-sm text-pretty text-destructive'>
+                          {problem}
+                        </span>
+                      ) : (
+                        <Badge variant='secondary'>Ready</Badge>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+        )}
+        <StudioError error={failure} />
+      </CardContent>
+    </Card>
+  )
+}

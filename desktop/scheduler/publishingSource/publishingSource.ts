@@ -1,6 +1,7 @@
 import { relative, isAbsolute } from 'node:path'
 
 import {
+  peekPortfolioSchedules,
   peekPublishingSchedule,
   type PublishingCheckoutSchedule,
 } from '../../../src/modules/content/core'
@@ -28,12 +29,17 @@ export function projectForCheckout(props: {
   return directory ? { directory } : {}
 }
 
-/** Content Studio posts scheduled through Publish everywhere, in every registered project. */
+/**
+ * Scheduled Content Studio posts in every registered project: publishing queue
+ * jobs, and portfolio publishes that start the post's Content Agent.
+ */
 export function publishingSource(props: {
   projects: () => { path: string; available: boolean }[]
   peek?: (props: { now: Date }) => { checkouts: PublishingCheckoutSchedule[] }
+  peekPortfolio?: typeof peekPortfolioSchedules
 }): ScheduleSource {
   const peek = props.peek ?? peekPublishingSchedule
+  const peekPortfolio = props.peekPortfolio ?? peekPortfolioSchedules
   return {
     id: 'publishing',
     async peek({ now }) {
@@ -42,12 +48,21 @@ export function publishingSource(props: {
         const { directory } = projectForCheckout({ checkout: item.checkout, projects })
         return directory ? [{ ...item, directory }] : []
       })
-      const next = checkouts
+      const portfolio = (
+        await peekPortfolio({
+          directories: projects.filter((item) => item.available).map((item) => item.path),
+          now,
+        })
+      ).projects
+      const scheduled = [...checkouts, ...portfolio]
+      const next = scheduled
         .flatMap((item) => (item.nextAt ? [item.nextAt] : []))
         .sort((left, right) => Date.parse(left) - Date.parse(right))[0]
       return {
-        due: checkouts.filter((item) => item.due).map((item) => item.directory),
-        active: checkouts.length > 0,
+        due: [
+          ...new Set(scheduled.filter((item) => item.due).map((item) => item.directory)),
+        ],
+        active: scheduled.length > 0,
         ...(next ? { next: { at: next, label: 'Scheduled post' } } : {}),
       }
     },

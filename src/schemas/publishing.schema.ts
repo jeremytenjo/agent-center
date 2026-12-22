@@ -66,6 +66,51 @@ export const publishingRequestSchema = z.discriminatedUnion('operation', [
       ),
   }),
   z.strictObject({
+    // One approval for a schedule of several entries, such as an agent's plan.
+    operation: z.literal('authorize-batch'),
+    selections: z
+      // The portfolio is written by an agent at send time, so it has no preview
+      // to fingerprint; every other destination needs its approved preview.
+      .array(
+        z.strictObject({
+          selection: publicationSelection,
+          fingerprint: fingerprint.optional(),
+        }),
+      )
+      .min(1)
+      .max(64)
+      .refine(
+        (items) =>
+          items.every(
+            (item) => item.fingerprint || item.selection.destination === 'portfolio',
+          ),
+        'Prepare a preview for every destination except the portfolio.',
+      )
+      .refine(
+        (items) => items.every((item) => item.selection.scheduledAt),
+        'Give every post in a batch a scheduled time.',
+      )
+      .refine(
+        (items) =>
+          new Set(items.map((item) => item.selection.projectId ?? '')).size === 1,
+        'Schedule one project at a time.',
+      )
+      .refine(
+        (items) =>
+          items.every((item) => item.selection.accountId) &&
+          new Set(
+            items.map(
+              (item) => item.selection.contentId + '\n' + item.selection.accountId,
+            ),
+          ).size === items.length,
+        'Choose a connected account for each post, once per post.',
+      ),
+  }),
+  // The schedule an agent proposed in `.agent-center/publishing-plan.json`.
+  z.strictObject({ operation: z.literal('plan'), ...scope }),
+  z.strictObject({ operation: z.literal('discard-plan'), ...scope }),
+  z.strictObject({ operation: z.literal('cancel-portfolio'), ...scope, id: z.uuid() }),
+  z.strictObject({
     operation: z.literal('reschedule'),
     jobId: z.uuid(),
     selection: publicationSelection,
@@ -122,5 +167,28 @@ export const publishingRequestSchema = z.discriminatedUnion('operation', [
     accountId: z.uuid(),
   }),
 ])
+/**
+ * A proposed schedule. Agents write it; it publishes nothing until a person
+ * reviews it in Content Studio and confirms the whole batch once.
+ */
+export const publishingPlanSchema = z.strictObject({
+  schemaVersion: z.literal(1),
+  items: z
+    .array(
+      z.strictObject({
+        contentId: contentIdSchema,
+        destination: destinationId,
+        /** Optional when the destination has exactly one connected account. */
+        accountId: z.uuid().optional(),
+        scheduledAt: z.iso.datetime({ offset: true }),
+        timeZone: z.string().max(100).optional(),
+        /** Attachments to send; defaults to the post's media the destination accepts. */
+        media: z.array(mediaNameSchema).max(32).optional(),
+        options: options.optional(),
+      }),
+    )
+    .max(64),
+})
+export type PublishingPlan = z.output<typeof publishingPlanSchema>
 export type PublicationSelection = z.output<typeof publicationSelection>
 export type PublishingRequest = z.output<typeof publishingRequestSchema>

@@ -2,6 +2,7 @@ import type { ActivityProject } from '../../../../../core/activity/projectActivi
 import { getDatabase } from '../../../../../core/database/databaseConnection/databaseConnection'
 import type { ContentMetadata } from '../../../../../schemas/content.schema'
 import { loadContent, mutateContent } from '../../content/contentIndex/contentIndex'
+import { readPortfolioSchedule } from '../portfolioSchedule/portfolioSchedule'
 
 /**
  * Jobs that will still send: the post counts as scheduled while one exists.
@@ -66,10 +67,17 @@ export async function syncEditorialStatus(props: {
       props.contentId,
       JSON.stringify(pendingJobStatuses),
     )
+  // A scheduled portfolio publish runs through the post's agent, not the queue.
+  const { items } = await readPortfolioSchedule({
+    repositoryRoot: props.project.repositoryRoot,
+  }).catch(() => ({ items: [] }))
+  const portfolio = items.filter(
+    (item) => item.contentId === props.contentId && item.status === 'scheduled',
+  ).length
   const { status } = publishingEditorialStatus({
     status: entry.metadata.status,
     publications: entry.metadata.publications,
-    pendingJobs: Number(pending?.n ?? 0),
+    pendingJobs: Number(pending?.n ?? 0) + portfolio,
   })
   if (status === entry.metadata.status || !entry.token) return { status }
   await mutateContent({

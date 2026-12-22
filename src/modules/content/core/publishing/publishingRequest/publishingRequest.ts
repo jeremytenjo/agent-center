@@ -6,11 +6,20 @@ import { contentError } from '../../content/contentRepository/utils/contentFiles
 import { resolveContentProjects } from '../../content/resolveContentProjects/resolveContentProjects'
 import { ERROR_CODES } from '../../../../../core/errors/AgentCenterError'
 import { publishingAccounts } from '../publishingAccounts/publishingAccounts'
-import type { PublishingAdapter } from '../publishingAdapters/publishingAdapters'
 import { defaultPublishingRegistry } from '../defaultPublishingRegistry/defaultPublishingRegistry'
 import { publishingPreview } from '../publishingPreview/publishingPreview'
 import { publishingQueue } from '../publishingQueue/publishingQueue'
 import { runPublishingWorker } from '../runPublishingWorker/runPublishingWorker'
+import {
+  authorizePublishingBatch,
+  discardPublishingPlan,
+  prepareApprovedPreviews,
+  readPublishingPlan,
+} from '../publishingBatch/publishingBatch'
+import {
+  cancelPortfolioPublish,
+  readPortfolioSchedule,
+} from '../portfolioSchedule/portfolioSchedule'
 import { readBoundFeature } from '../../../../../core/runtime/boundFeature/boundFeature'
 import {
   publishingJobContentId,
@@ -42,6 +51,8 @@ function publishingSchedulerStatus() {
 const changesPublishing = new Set([
   'authorize',
   'authorize-all',
+  'authorize-batch',
+  'cancel-portfolio',
   'reschedule',
   'update',
   'record',
@@ -79,7 +90,14 @@ export async function publishingRequest(props: {
         : 'jobId' in request
           ? publishingJobContentId({ project, jobId: request.jobId }).contentId
           : undefined
-  if (contentId) await syncEditorialStatus({ project, contentId }).catch(() => undefined)
+  const contentIds =
+    request.operation === 'authorize-batch'
+      ? [...new Set(request.selections.map((item) => item.selection.contentId))]
+      : contentId
+        ? [contentId]
+        : []
+  for (const id of contentIds)
+    await syncEditorialStatus({ project, contentId: id }).catch(() => undefined)
   return result
 }
 
@@ -104,7 +122,14 @@ async function handlePublishingRequest(props: {
           .join(' '),
     })
   const request = parsed.data
-  const publicOperation = ['catalog', 'preview', 'details'].includes(request.operation)
+  // Reading or discarding a proposed plan publishes nothing.
+  const publicOperation = [
+    'catalog',
+    'preview',
+    'details',
+    'plan',
+    'discard-plan',
+  ].includes(request.operation)
   if (!publicOperation && !props.trusted)
     contentError({
       code: ERROR_CODES.repositoryBoundary,
@@ -152,6 +177,14 @@ async function handlePublishingRequest(props: {
         ...new Map(accountList.map((account) => [account.id, account])).values(),
       ],
       scheduler: await publishingSchedulerStatus().status,
+      // Portfolio publishes run through the post's agent, not the queue.
+      portfolioSchedules: (
+        await readPortfolioSchedule({ repositoryRoot: project.repositoryRoot }).catch(
+          () => ({ items: [] }),
+        )
+      ).items.filter(
+        (item) => !request.contentId || item.contentId === request.contentId,
+      ),
       jobs: scopes.flatMap(
         (item) =>
           publishingQueue({ project: item, adapters: defaultPublishingRegistry }).list({
@@ -160,36 +193,62 @@ async function handlePublishingRequest(props: {
       ),
     }
   }
-  if (request.operation === 'authorize-all') {
-    // Every preview is checked before anything is queued, so a problem on one
-    // destination never leaves the post published on only some of them.
-    const prepared = await request.selections.reduce<
-      Promise<
-        {
-          adapter: PublishingAdapter
-          preview: Awaited<ReturnType<typeof publishingPreview>>['preview']
-        }[]
-      >
-    >(async (previous, item) => {
-      const adapter = adapterFor(item.selection.destination)
-      const { preview } = await publishingPreview({
-        project,
-        selection: item.selection,
-        adapter,
-      })
-      return [...(await previous), { adapter, preview }]
-    }, Promise.resolve([]))
-    const problems = prepared.flatMap((item, index) => {
-      const label = item.adapter.label
-      if (!item.preview.payload.accountId || !item.adapter.publish)
-        return [label + ': choose a connected account.']
-      if (item.preview.errors.length)
-        return [label + ': ' + item.preview.errors.join(' ')]
-      if (item.preview.fingerprint !== request.selections[index]!.fingerprint)
-        return [label + ': the approved preview changed. Prepare fresh previews.']
-      return []
+  if (request.operation === 'plan') return readPublishingPlan({ project })
+  if (request.operation === 'discard-plan') return discardPublishingPlan({ project })
+  const projectName =
+    projects.find((item) => item.projectId === project.projectId)?.name ??
+    project.projectId
+  if (request.operation === 'cancel-portfolio') {
+    const { items } = await readPortfolioSchedule({
+      repositoryRoot: project.repositoryRoot,
     })
-    if (problems.length) contentError({ message: problems.join(' ') })
+    const item = items.find(
+      (entry) => entry.id === request.id && entry.status === 'scheduled',
+    )
+    if (!item) contentError({ message: 'That portfolio publish is no longer scheduled.' })
+    if (props.describe) {
+      const { entry } = await loadContent({ project, id: item.contentId }).catch(() => ({
+        entry: undefined,
+      }))
+      return {
+        confirmation: {
+          title: 'Cancel the scheduled portfolio publish?',
+          detail: [
+            entry?.metadata.title ?? item.contentId,
+            new Intl.DateTimeFormat(undefined, {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+              timeZone: item.timeZone,
+            }).format(new Date(item.scheduledAt)),
+          ].join('\n'),
+        },
+      }
+    }
+    const result = await cancelPortfolioPublish({
+      repositoryRoot: project.repositoryRoot,
+      id: item.id,
+    })
+    await syncEditorialStatus({ project, contentId: item.contentId }).catch(
+      () => undefined,
+    )
+    return result
+  }
+  if (request.operation === 'authorize-batch')
+    return authorizePublishingBatch({
+      project,
+      projectName,
+      selections: request.selections,
+      adapterFor,
+      queue,
+      describe: props.describe,
+    })
+  if (request.operation === 'authorize-all') {
+    const { prepared } = await prepareApprovedPreviews({
+      project,
+      selections: request.selections,
+      adapterFor,
+      label: ({ adapter }) => adapter.label,
+    })
     if (props.describe) {
       const first = prepared[0]!.preview.payload
       return {
@@ -202,9 +261,7 @@ async function handlePublishingRequest(props: {
             (prepared.length === 1 ? ' destination?' : ' destinations?'),
           detail: [
             first.title,
-            'Project ' +
-              (projects.find((item) => item.projectId === project.projectId)?.name ??
-                project.projectId),
+            'Project ' + projectName,
             first.scheduledAt
               ? new Intl.DateTimeFormat(undefined, {
                   dateStyle: 'medium',

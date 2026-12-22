@@ -15,6 +15,7 @@ export {
   peekPublishingSchedule,
   type PublishingCheckoutSchedule,
 } from './publishing/peekPublishingSchedule/peekPublishingSchedule'
+export { peekPortfolioSchedules } from './publishing/portfolioSchedule/portfolioSchedule'
 export { defaultPublishingRegistry } from './publishing/defaultPublishingRegistry/defaultPublishingRegistry'
 export { publishingOAuth } from './publishing/publishingOAuth/publishingOAuth'
 export { writePublishingCredential } from './publishing/publishingCredentials/publishingCredentials'

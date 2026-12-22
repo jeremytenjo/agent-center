@@ -767,4 +767,12 @@ test('global writing style applies across projects with optional per-project ove
     CONTENT_AGENT_TYPE_PROMPT,
     /Never rebuild, mock, or animate the product UI/,
   )
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /Writing a post/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /read the other posts under `content\/posts\/`/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /One idea per post/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /Leave out internal names/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /every video in the post folder is in `media`/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /\.agent-center\/publishing-plan\.json/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /cannot publish or schedule a post yourself/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /`destination` is `portfolio`/)
 })

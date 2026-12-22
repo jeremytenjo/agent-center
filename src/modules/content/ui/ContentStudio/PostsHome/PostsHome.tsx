@@ -41,9 +41,13 @@ import type { GenerationTarget } from '../ContentGeneration'
 import type { OpenStudioEntry } from '../OpportunityDetail/OpportunityDetail'
 import { PostsBoard } from './PostsBoard'
 import { PostsCalendar } from './PostsCalendar'
-import { calendarEvents } from './utils/calendarEvents/calendarEvents'
+import {
+  calendarEvents,
+  portfolioCalendarJobs,
+} from './utils/calendarEvents/calendarEvents'
 import { publishingApi, type PublishingCatalog } from '../Publishing/publishingApi'
 import { PostsTable } from './PostsTable'
+import { PlannedSchedule } from './PlannedSchedule'
 import type { PostChats } from './PostChatMarker'
 import { postStatus, postStatuses } from './utils/postStatus/postStatus'
 import { movePost } from './utils/movePost/movePost'
@@ -201,6 +205,11 @@ export function PostsHome(props: {
           projectId={props.projectId}
           onGenerate={props.onGenerate}
           onOpen={props.onOpenGenerated}
+        />
+        <PlannedSchedule
+          active={props.active}
+          projectId={props.projectId}
+          onScheduled={() => void Promise.all([list.mutate(), publishing.mutate()])}
         />
         <Collapsible className='flex flex-col gap-3'>
           <div className='flex flex-wrap items-end gap-2'>
@@ -399,7 +408,13 @@ export function PostsHome(props: {
                 calendarEvents({
                   rows,
                   // With a search or filter on, only the posts it matched.
-                  jobs: (publishing.data?.jobs ?? []).filter(
+                  jobs: [
+                    ...(publishing.data?.jobs ?? []),
+                    ...portfolioCalendarJobs({
+                      projectId: props.projectId ?? '',
+                      items: publishing.data?.portfolioSchedules ?? [],
+                    }).jobs,
+                  ].filter(
                     (job) =>
                       !hasListFilters ||
                       rows.some(
@@ -410,7 +425,8 @@ export function PostsHome(props: {
                 }).events
               }
               destinationLabel={(id) =>
-                publishing.data?.destinations.find((item) => item.id === id)?.label ?? id
+                publishing.data?.destinations.find((item) => item.id === id)?.label ??
+                (id === 'portfolio' ? 'Portfolio' : id)
               }
               onOpen={props.onOpen}
             />

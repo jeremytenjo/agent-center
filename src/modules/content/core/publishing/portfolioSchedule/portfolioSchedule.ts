@@ -1,0 +1,259 @@
+import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { z } from 'zod'
+import { contentIdSchema } from '../../../../../schemas/content.schema'
+
+/**
+ * How late a scheduled portfolio publish may still start, matching the
+ * execution window of other scheduled posts. Older ones are marked missed.
+ */
+export const PORTFOLIO_RUN_WINDOW_MS = 15 * 60_000
+
+const timestamp = z.iso.datetime({ offset: true })
+const portfolioScheduleItem = z.strictObject({
+  id: z.uuid(),
+  contentId: contentIdSchema,
+  accountId: z.uuid(),
+  scheduledAt: timestamp,
+  timeZone: z.string().max(100).optional(),
+  authorizedAt: timestamp,
+  status: z.enum(['scheduled', 'started', 'failed', 'cancelled']),
+  conversationId: z.string().max(200).optional(),
+  startedAt: timestamp.optional(),
+  error: z.string().max(2000).optional(),
+})
+const portfolioScheduleFile = z.strictObject({
+  schemaVersion: z.literal(1),
+  items: z.array(portfolioScheduleItem).max(500),
+})
+export type PortfolioScheduleItem = z.output<typeof portfolioScheduleItem>
+
+/**
+ * Portfolio publishes the person authorized for a later time. The portfolio
+ * is written by the post's Content Agent, not a publishing API, so these live
+ * beside the checkout's local state instead of the publishing queue. Only
+ * desktop-confirmed batches add to it; the scheduler starts each one.
+ */
+export const portfolioSchedulePath = (props: { repositoryRoot: string }) =>
+  join(props.repositoryRoot, '.agent-center', 'portfolio-schedule.json')
+
+export async function readPortfolioSchedule(props: {
+  repositoryRoot: string
+}): Promise<{ items: PortfolioScheduleItem[] }> {
+  const text = await readFile(portfolioSchedulePath(props), 'utf8').catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') return undefined
+      throw error
+    },
+  )
+  if (text === undefined) return { items: [] }
+  const parsed = portfolioScheduleFile.safeParse(JSON.parse(text))
+  if (!parsed.success) throw new Error('The portfolio schedule file is invalid.')
+  return { items: parsed.data.items }
+}
+
+const writes = new Map<string, Promise<unknown>>()
+
+/** Serializes changes per checkout and writes the file atomically. */
+async function mutatePortfolioSchedule<T>(props: {
+  repositoryRoot: string
+  change: (items: PortfolioScheduleItem[]) => {
+    items: PortfolioScheduleItem[]
+    result: T
+  }
+}): Promise<T> {
+  const file = portfolioSchedulePath(props)
+  const previous = writes.get(file) ?? Promise.resolve()
+  const next = previous
+    .catch(() => undefined)
+    .then(async () => {
+      const { items } = await readPortfolioSchedule(props)
+      const changed = props.change(items)
+      // Settled entries older than 30 days are history nobody reads.
+      const cutoff = Date.now() - 30 * 86_400_000
+      const kept = changed.items.filter(
+        (item) => item.status === 'scheduled' || Date.parse(item.scheduledAt) > cutoff,
+      )
+      await mkdir(dirname(file), { recursive: true })
+      const temporary = file + '.' + process.pid + '.' + randomUUID() + '.tmp'
+      await writeFile(
+        temporary,
+        JSON.stringify({ schemaVersion: 1, items: kept }, null, 2) + '\n',
+      )
+      await rename(temporary, file)
+      return changed.result
+    })
+  writes.set(file, next)
+  return next
+}
+
+/** Adds authorized publishes, replacing a post's earlier pending one. */
+export function schedulePortfolioPublishes(props: {
+  repositoryRoot: string
+  items: Pick<
+    PortfolioScheduleItem,
+    'contentId' | 'accountId' | 'scheduledAt' | 'timeZone'
+  >[]
+  now?: Date
+}) {
+  const authorizedAt = (props.now ?? new Date()).toISOString()
+  return mutatePortfolioSchedule({
+    repositoryRoot: props.repositoryRoot,
+    change: (items) => {
+      const replaced = new Set(props.items.map((item) => item.contentId))
+      const added = props.items.map((item): PortfolioScheduleItem => ({
+        id: randomUUID(),
+        contentId: item.contentId,
+        accountId: item.accountId,
+        scheduledAt: new Date(item.scheduledAt).toISOString(),
+        ...(item.timeZone ? { timeZone: item.timeZone } : {}),
+        authorizedAt,
+        status: 'scheduled',
+      }))
+      return {
+        items: [
+          ...items.map((item) =>
+            item.status === 'scheduled' && replaced.has(item.contentId)
+              ? {
+                  ...item,
+                  status: 'cancelled' as const,
+                  error: 'Replaced by a new schedule.',
+                }
+              : item,
+          ),
+          ...added,
+        ],
+        result: { scheduled: added },
+      }
+    },
+  })
+}
+
+export function cancelPortfolioPublish(props: { repositoryRoot: string; id: string }) {
+  return mutatePortfolioSchedule({
+    repositoryRoot: props.repositoryRoot,
+    change: (items) => {
+      const found = items.find((item) => item.id === props.id)
+      if (!found || found.status !== 'scheduled')
+        throw new Error('That portfolio publish is no longer scheduled.')
+      return {
+        items: items.map((item) =>
+          item.id === props.id ? { ...item, status: 'cancelled' as const } : item,
+        ),
+        result: { cancelled: found },
+      }
+    },
+  })
+}
+
+/**
+ * Claims the publishes that are due: each is marked started before its agent
+ * turn begins, so a second caller never starts it twice. One that is later
+ * than the run window is marked missed instead.
+ */
+export function claimDuePortfolioPublishes(props: {
+  repositoryRoot: string
+  now?: Date
+}) {
+  const now = (props.now ?? new Date()).getTime()
+  return mutatePortfolioSchedule({
+    repositoryRoot: props.repositoryRoot,
+    change: (items) => {
+      const claimed: PortfolioScheduleItem[] = []
+      const next = items.map((item): PortfolioScheduleItem => {
+        const at = Date.parse(item.scheduledAt)
+        if (item.status !== 'scheduled' || at > now) return item
+        if (now - at > PORTFOLIO_RUN_WINDOW_MS)
+          return {
+            ...item,
+            status: 'failed',
+            error:
+              'Agent Center was not running at the scheduled time. Schedule it again.',
+          }
+        const started = {
+          ...item,
+          status: 'started' as const,
+          startedAt: new Date(now).toISOString(),
+        }
+        claimed.push(started)
+        return started
+      })
+      return { items: next, result: { claimed } }
+    },
+  })
+}
+
+/** Records the agent conversation a publish started in, or why it could not start. */
+export function recordPortfolioRun(props: {
+  repositoryRoot: string
+  id: string
+  conversationId?: string
+  error?: string
+}) {
+  return mutatePortfolioSchedule({
+    repositoryRoot: props.repositoryRoot,
+    change: (items) => ({
+      items: items.map((item) =>
+        item.id !== props.id
+          ? item
+          : {
+              ...item,
+              ...(props.conversationId ? { conversationId: props.conversationId } : {}),
+              ...(props.error
+                ? { status: 'failed' as const, error: props.error.slice(0, 2000) }
+                : {}),
+            },
+      ),
+      result: undefined,
+    }),
+  })
+}
+
+/** The checkout's git root for a registered project folder, which may be nested. */
+function repositoryRootOf(directory: string): string | undefined {
+  let current = directory
+  for (;;) {
+    if (existsSync(join(current, '.git'))) return current
+    const parent = dirname(current)
+    if (parent === current) return undefined
+    current = parent
+  }
+}
+
+/**
+ * Whether any registered project has a portfolio publish due, and the next
+ * one ahead. Reads only the schedule files, so it never starts a server.
+ */
+export async function peekPortfolioSchedules(props: {
+  directories: string[]
+  now?: Date
+}): Promise<{ projects: { directory: string; due: boolean; nextAt?: string }[] }> {
+  const now = (props.now ?? new Date()).getTime()
+  // One server per checkout fires its publishes, so a nested project never
+  // starts the same publish as its repository's root project.
+  const checkouts = new Map<string, string>()
+  for (const directory of props.directories) {
+    const repositoryRoot = repositoryRootOf(directory)
+    if (!repositoryRoot) continue
+    const known = checkouts.get(repositoryRoot)
+    if (!known || directory === repositoryRoot) checkouts.set(repositoryRoot, directory)
+  }
+  const projects = await Promise.all(
+    [...checkouts].map(async ([repositoryRoot, directory]) => {
+      const { items } = await readPortfolioSchedule({ repositoryRoot }).catch(() => ({
+        items: [] as PortfolioScheduleItem[],
+      }))
+      const pending = items.filter((item) => item.status === 'scheduled')
+      if (!pending.length) return undefined
+      const due = pending.some((item) => Date.parse(item.scheduledAt) <= now)
+      const nextAt = pending
+        .map((item) => item.scheduledAt)
+        .filter((at) => Date.parse(at) > now)
+        .sort((a, b) => Date.parse(a) - Date.parse(b))[0]
+      return { directory, due, ...(nextAt ? { nextAt } : {}) }
+    }),
+  )
+  return { projects: projects.filter((item) => item !== undefined) }
+}

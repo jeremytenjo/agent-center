@@ -8,6 +8,7 @@ import { contentGenerationRequest } from '../../core/content/contentGenerationRe
 import { knowledgeRequest } from '../../../../core/knowledge/knowledgeRequest/knowledgeRequest'
 import { resolveContentProjects } from '../../core/content/resolveContentProjects/resolveContentProjects'
 import { serveContentMedia } from '../serveContentMedia/serveContentMedia'
+import { runDuePortfolioPublishes } from '../portfolioRuns/portfolioRuns'
 import {
   writingRequest,
   writingRequestLimit,
@@ -24,7 +25,13 @@ export const contentRoutes: Route[] = [
     // calls it; publishing now starts the worker from the publishing request.
     method: 'POST',
     path: '/api/content/publishing/scheduled-runs',
-    handle: async ({ request, response, options, publishingHostToken }) => {
+    handle: async ({
+      request,
+      response,
+      options,
+      publishingHostToken,
+      conversationRunner,
+    }) => {
       if (!isTrustedHostRequest({ request, hostToken: publishingHostToken }).trusted)
         throw new AgentCenterError({
           code: ERROR_CODES.repositoryBoundary,
@@ -32,7 +39,12 @@ export const contentRoutes: Route[] = [
         })
       const { project } = await resolveActivityProject({ root: options.root })
       const { processed } = await runPublishingWorker({ project })
-      sendJson({ response, status: 200, body: { processed } })
+      const { started } = await runDuePortfolioPublishes({
+        root: options.root,
+        project,
+        conversationRunner,
+      })
+      sendJson({ response, status: 200, body: { processed, portfolio: started } })
     },
   },
   {

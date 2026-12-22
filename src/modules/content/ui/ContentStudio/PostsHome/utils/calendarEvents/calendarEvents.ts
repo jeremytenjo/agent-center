@@ -24,6 +24,28 @@ export type CalendarEvent = {
   destinations: string[]
 }
 
+/**
+ * Scheduled portfolio publishes as calendar jobs. They run through the post's
+ * Content Agent instead of the publishing queue, but read the same way.
+ */
+export function portfolioCalendarJobs(props: {
+  projectId: string
+  items: { contentId: string; scheduledAt: string; status: string }[]
+}): { jobs: CalendarJob[] } {
+  return {
+    jobs: props.items
+      .filter((item) => item.status === 'scheduled')
+      .map((item) => ({
+        projectId: props.projectId,
+        contentId: item.contentId,
+        destination: 'portfolio',
+        status: 'scheduled',
+        scheduledAt: item.scheduledAt,
+        dueAt: Date.parse(item.scheduledAt),
+      })),
+  }
+}
+
 /** Jobs that will still send: what the calendar shows as scheduled. */
 const pendingJobs = ['scheduled', 'ready', 'preparing', 'publishing']
 
