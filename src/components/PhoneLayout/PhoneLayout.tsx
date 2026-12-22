@@ -160,34 +160,39 @@ function PhoneFrame(props: PhoneLayoutProps) {
 /**
  * Top header bar shared by mobile pages: page title on the left; on the right,
  * the page's own actions (`PhoneHeaderActions`) and the notifications bell.
+ * A screen's sections (`PhoneSections`) go in as children, so they float with
+ * the header and the page shows through both.
  */
-export function PhoneHeader(props: { title: string }) {
+export function PhoneHeader(props: { title: string; children?: ReactNode }) {
   const ref = usePhoneHeaderRef()
   return (
     <header
       ref={ref}
       className={cn(
         // Floats over the page, below the status bar and the blur iOS draws under it.
-        'absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-3 px-4 pt-[calc(env(safe-area-inset-top,0px)+1.5rem)] pb-2',
+        'absolute inset-x-0 top-0 z-30 flex flex-col pt-[calc(env(safe-area-inset-top,0px)+1.5rem)]',
         PHONE_FLOATING_BAR,
       )}
     >
-      <h1 className='min-w-0 truncate text-xl font-semibold tracking-tight text-balance'>
-        {props.title}
-      </h1>
-      <div className='flex shrink-0 items-center gap-0.5'>
-        <PhoneHeaderSlotTarget />
-        <NotificationPopover
-          scope={{ kind: 'global' }}
-          placement='phone'
-          onOpen={requestOpenNotification}
-        />
+      <div className='flex items-center justify-between gap-3 px-4 pb-2'>
+        <h1 className='min-w-0 truncate text-xl font-semibold tracking-tight text-balance'>
+          {props.title}
+        </h1>
+        <div className='flex shrink-0 items-center gap-0.5'>
+          <PhoneHeaderSlotTarget />
+          <NotificationPopover
+            scope={{ kind: 'global' }}
+            placement='phone'
+            onOpen={requestOpenNotification}
+          />
+        </div>
       </div>
+      {props.children}
     </header>
   )
 }
 
-/** Sections of one screen (a project's panels, or Assistant's Chat/Jobs), as a segmented control. */
+/** Sections of one screen (a project's panels, or Assistant's Chat/Jobs), as a segmented control inside `PhoneHeader`. */
 export function PhoneSections<T extends string>(props: {
   label: string
   value: T
@@ -196,7 +201,7 @@ export function PhoneSections<T extends string>(props: {
 }) {
   const scrollable = props.sections.length > 3
   return (
-    <div className='shrink-0 border-b border-border px-3 py-2'>
+    <div className='shrink-0 px-3 pb-2'>
       <Tabs
         value={props.value}
         onValueChange={(value) => {

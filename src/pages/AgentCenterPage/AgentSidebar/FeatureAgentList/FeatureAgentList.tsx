@@ -3,6 +3,9 @@ import {
   attachmentsFit,
 } from '../../../../lib/chatAttachments/chatAttachments'
 import { Button } from '../../../../components/ui/button'
+import { phoneListColumn } from '../../../../components/PhoneLayout/phoneInsets'
+import { usePhoneLayout } from '../../../../lib/host/usePhoneLayout'
+import { cn } from '../../../../lib/utils'
 import {
   PinnedConversationSections,
   SettledConversations,
@@ -40,9 +43,12 @@ export function FeatureAgentList({ model }: { model: AgentSidebarModel }) {
     startFeatureChat,
     featureAttachmentsReady,
   } = model
+  // On a phone the rail around the list scrolls, under the floating bars.
+  const phone = usePhoneLayout()
+  const listScroll = phoneListColumn(phone)
   return (
     <div
-      className='flex min-h-0 flex-1 flex-col gap-3'
+      className={cn('flex flex-col gap-3', phone ? 'shrink-0' : 'min-h-0 flex-1')}
       onKeyDown={handleSearchNavigation}
     >
       {visibleAgents.length > 0 ? (
@@ -83,7 +89,7 @@ export function FeatureAgentList({ model }: { model: AgentSidebarModel }) {
         </div>
       ) : filteredAgents.length > 0 ? (
         <>
-          <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto'>
+          <div className={cn('flex flex-col gap-3', listScroll.list)}>
             <PinnedConversationSections
               items={activeAgents}
               isPinned={(agent) => Boolean(agent.pinnedAt)}

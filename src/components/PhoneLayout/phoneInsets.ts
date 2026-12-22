@@ -19,6 +19,27 @@ export function phoneScrollUnder(on: boolean): {
     : { className: '' }
 }
 
+/**
+ * A list column (a heading and search above a scrolling list) that becomes the
+ * page's one scroller on a phone, so the whole column runs under the bars.
+ * `column` goes on the column, `list` on the list that scrolls on desktop.
+ */
+export function phoneListColumn(on: boolean): {
+  column: { 'data-phone-scroll-under'?: ''; className: string }
+  list: string
+} {
+  return on
+    ? {
+        column: {
+          'data-phone-scroll-under': '',
+          className:
+            'overflow-y-auto overscroll-contain pt-[calc(var(--phone-top-inset)+0.75rem)] pb-[calc(var(--phone-bottom-inset)+0.75rem)] scroll-pt-(--phone-top-inset) scroll-pb-(--phone-bottom-inset)',
+        },
+        list: 'shrink-0',
+      }
+    : { column: { className: '' }, list: 'min-h-0 flex-1 overflow-y-auto' }
+}
+
 /** Translucent bar styling, so the page scrolling underneath shows through. */
 export const PHONE_FLOATING_BAR =
   'bg-background/60 backdrop-blur-lg backdrop-saturate-150'

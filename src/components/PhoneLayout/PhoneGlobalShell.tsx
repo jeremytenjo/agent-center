@@ -74,8 +74,8 @@ export function PhoneGlobalShell(props: {
     return () => window.removeEventListener('hashchange', sync)
   }, [])
   const assistant = props.page === 'personal-assistant'
-  // Email scrolls its own list under the bars; the Assistant has sections above.
-  const scrollUnder = phoneScrollUnder(!assistant && props.page !== 'email')
+  // Email and the Assistant's chat list scroll their own lists under the bars.
+  const scrollUnder = phoneScrollUnder(props.page !== 'email')
   const conversation = props.conversationId ? (
     <PersonalAssistantSidebar
       embedded
@@ -95,19 +95,22 @@ export function PhoneGlobalShell(props: {
     )
   return (
     <PhoneLayout tab={TABS[props.page]} hideBottomBar={props.hideBars}>
-      {props.hideBars ? null : <PhoneHeader title={TITLES[props.page]} />}
-      {assistant ? (
-        <PhoneSections
-          label='Personal Assistant sections'
-          value={assistantSection}
-          sections={ASSISTANT_SECTIONS}
-          onValueChange={(next) => {
-            setAssistantSection(next)
-            window.location.hash =
-              next === 'jobs' ? '#/personal-assistant/jobs' : '#/personal-assistant'
-          }}
-        />
-      ) : null}
+      {props.hideBars ? null : (
+        <PhoneHeader title={TITLES[props.page]}>
+          {assistant ? (
+            <PhoneSections
+              label='Personal Assistant sections'
+              value={assistantSection}
+              sections={ASSISTANT_SECTIONS}
+              onValueChange={(next) => {
+                setAssistantSection(next)
+                window.location.hash =
+                  next === 'jobs' ? '#/personal-assistant/jobs' : '#/personal-assistant'
+              }}
+            />
+          ) : null}
+        </PhoneHeader>
+      )}
       {assistant && assistantSection === 'chat' ? (
         <div className='flex min-h-0 flex-1 flex-col'>
           <PersonalAssistantSidebar

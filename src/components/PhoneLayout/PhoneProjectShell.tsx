@@ -23,6 +23,8 @@ import type { ProjectPanelId, Route } from '../../hooks/useHashRoute'
 import type { HostCapability } from '../../schemas/hostCapabilities.schema'
 import { MacOnlyNotice } from '../ui/Ui'
 import { Skeleton } from '../ui/skeleton'
+import { cn } from '../../lib/utils'
+import { phoneScrollUnder } from './phoneInsets'
 import { PhoneHeader, PhoneLayout, PhoneSections } from './PhoneLayout'
 
 export type PhoneProjectSection = 'chat' | 'hq' | 'settings' | ProjectPanelId
@@ -175,28 +177,37 @@ export function PhoneProjectShell(props: {
           !section.capability || capabilities?.project.includes(section.capability),
       )
     : SECTIONS
+  // The chat list scrolls itself under the bars (`phoneListColumn`).
+  const scrollUnder = phoneScrollUnder(props.section !== 'chat')
   const unavailable =
     paired &&
     props.section !== null &&
     !sections.some((section) => section.value === props.section)
   return (
     <PhoneLayout tab='projects' hideNavigation={fullScreenChat}>
-      {fullScreenChat ? null : <PhoneHeader title={name ?? 'Project'} />}
       {fullScreenChat ? null : (
-        <PhoneSections
-          label='Project sections'
-          value={props.section ?? ''}
-          sections={sections}
-          onValueChange={(value) => {
-            window.location.hash =
-              sections.find((section) => section.value === value)?.href ?? '#/'
-          }}
-        />
+        <PhoneHeader title={name ?? 'Project'}>
+          <PhoneSections
+            label='Project sections'
+            value={props.section ?? ''}
+            sections={sections}
+            onValueChange={(value) => {
+              window.location.hash =
+                sections.find((section) => section.value === value)?.href ?? '#/'
+            }}
+          />
+        </PhoneHeader>
       )}
       {props.section === 'chat' ? (
         <div className='flex min-h-0 flex-1 flex-col'>{props.rail}</div>
       ) : (
-        <main className='flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain'>
+        <main
+          {...scrollUnder}
+          className={cn(
+            'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain',
+            scrollUnder.className,
+          )}
+        >
           <Suspense
             fallback={
               <div

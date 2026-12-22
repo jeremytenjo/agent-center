@@ -106,6 +106,24 @@ test('other sections show their page, and switching sections changes the route',
   await expect.poll(() => window.location.hash).toBe('#/')
 })
 
+test('a project section scrolls under the header, with the sections floating in it', async () => {
+  pairedProject()
+  await page.viewport(390, 844)
+  const screen = await render(
+    <PhoneProjectShell section='hq' rail={<p>Agents rail</p>}>
+      <p>HQ page</p>
+    </PhoneProjectShell>,
+  )
+  await expect.element(screen.getByText('HQ page')).toBeVisible()
+  const header = screen.getByRole('banner').element()
+  expect(header.contains(screen.getByRole('tab', { name: 'HQ' }).element())).toBe(true)
+  const main = screen.getByRole('main').element()
+  expect(main.getBoundingClientRect().top).toBe(0)
+  await expect
+    .poll(() => getComputedStyle(main).paddingTop)
+    .toBe(`${Math.round(header.getBoundingClientRect().height)}px`)
+})
+
 test('a paired phone opens any project panel through a deep link', async () => {
   pairedProject()
   await page.viewport(390, 844)

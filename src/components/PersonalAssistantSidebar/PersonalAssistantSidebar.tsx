@@ -24,6 +24,7 @@ import {
 import { ConversationActionsMenu } from '../../pages/AgentCenterPage/AgentSidebar/ConversationActionsMenu/ConversationActionsMenu'
 import { Button } from '../ui/button'
 import { cn } from '../../lib/utils'
+import { phoneListColumn } from '../PhoneLayout/phoneInsets'
 import {
   postConversationInboxAction,
   type ConversationInboxAction,
@@ -327,17 +328,21 @@ export function PersonalAssistantSidebar(props: {
 
   const embedded = props.embedded === true
   const Container = embedded ? 'div' : 'aside'
+  // On a phone the whole list column scrolls under the floating bars.
+  const listScroll = phoneListColumn(embedded && phoneLayout && !selectedId)
 
   return (
     <Container
       onKeyDown={handleSearchNavigation}
       aria-label={embedded ? undefined : 'Agents'}
       style={embedded ? undefined : { width: `${sidebarWidth}px` }}
-      className={
+      data-phone-scroll-under={listScroll.column['data-phone-scroll-under']}
+      className={cn(
         embedded
           ? 'flex min-h-0 min-w-0 flex-1 flex-col gap-3 bg-background px-4 py-3'
-          : 'relative flex h-full min-h-0 shrink-0 flex-col gap-3 border-r border-border/70 bg-background px-4 py-4'
-      }
+          : 'relative flex h-full min-h-0 shrink-0 flex-col gap-3 border-r border-border/70 bg-background px-4 py-4',
+        listScroll.column.className,
+      )}
     >
       {selectedId ? (
         <>
@@ -491,7 +496,7 @@ export function PersonalAssistantSidebar(props: {
             </p>
           ) : null}
 
-          <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5'>
+          <div className={cn('flex flex-col gap-3 pr-0.5', listScroll.list)}>
             {shownStatus === 'settled' ? (
               <SettledConversationList
                 filter={{

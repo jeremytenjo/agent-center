@@ -243,3 +243,29 @@ test('on a phone, a conversation the rail restores opens full screen', async () 
     .poll(() => screen.getByRole('navigation', { name: 'Main navigation' }).query())
     .toBeNull()
 })
+
+test('on a phone, the chat list scrolls under the floating header and its sections', async () => {
+  stubApi()
+  await page.viewport(390, 844)
+  const screen = await render(
+    tree(
+      <PhoneProjectShell section='chat' rail={<AgentSidebar docked />}>
+        <p>Project page</p>
+      </PhoneProjectShell>,
+    ),
+  )
+  await expect.element(screen.getByText('Fix the checkout bug')).toBeVisible()
+  const header = screen.getByRole('banner').element()
+  // The sections float inside the header.
+  expect(header.contains(screen.getByRole('tab', { name: 'Chat' }).element())).toBe(true)
+  const rail = document.getElementById('agent-sidebar')!
+  expect(getComputedStyle(rail).overflowY).toBe('auto')
+  expect(rail.getBoundingClientRect().top).toBe(0)
+  await expect
+    .poll(() => parseFloat(getComputedStyle(rail).paddingTop))
+    .toBeGreaterThan(header.getBoundingClientRect().height)
+  const nav = screen.getByRole('navigation', { name: 'Main navigation' }).element()
+  expect(parseFloat(getComputedStyle(rail).paddingBottom)).toBeGreaterThan(
+    nav.getBoundingClientRect().height,
+  )
+})

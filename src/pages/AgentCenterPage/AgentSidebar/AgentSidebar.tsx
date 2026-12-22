@@ -1,4 +1,7 @@
 import { Suspense } from 'react'
+import { phoneListColumn } from '../../../components/PhoneLayout/phoneInsets'
+import { usePhoneLayout } from '../../../lib/host/usePhoneLayout'
+import { cn } from '../../../lib/utils'
 import { ErrorState } from '../../../components/ui/Ui'
 import { AgentConversationPane } from '../../../components/AgentConversationPane/AgentConversationPane'
 import { AgentSidebarResizeHandle } from '../../../components/AgentSidebarResizeHandle/AgentSidebarResizeHandle'
@@ -51,17 +54,28 @@ export function AgentSidebar(props: AgentSidebarProps) {
     showNewAgent,
     railIsEmpty,
   } = model
+  const phone = usePhoneLayout()
+  const listing =
+    !showNewAgent &&
+    !(selectedConversationId && !selectedFeature && !selectedAgentId) &&
+    !(selectedAgentId && currentFeature) &&
+    Boolean(features) &&
+    !railIsEmpty
+  // On a phone the rail's list scrolls whole, under the floating bars.
+  const listScroll = phoneListColumn(phone && Boolean(props.docked) && listing)
   return (
     <aside
       id='agent-sidebar'
       aria-label='Agent conversations'
-      className={
+      data-phone-scroll-under={listScroll.column['data-phone-scroll-under']}
+      className={cn(
         props.docked
           ? 'relative flex h-full min-h-0 shrink-0 flex-col gap-4 overflow-hidden bg-background p-4'
           : props.side === 'right'
             ? 'relative flex h-full min-h-0 shrink-0 flex-col gap-4 overflow-hidden border-l border-border bg-background p-4'
-            : 'sticky top-0 z-10 flex h-screen shrink-0 flex-col gap-4 overflow-hidden border-r border-border bg-background p-4'
-      }
+            : 'sticky top-0 z-10 flex h-screen shrink-0 flex-col gap-4 overflow-hidden border-r border-border bg-background p-4',
+        listScroll.column.className,
+      )}
       style={{ width: props.docked ? '100%' : sidebarWidth }}
     >
       <AgentSidebarHeader model={model} />

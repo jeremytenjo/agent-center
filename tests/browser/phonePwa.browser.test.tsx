@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 import { SWRConfig } from 'swr'
+import { PhoneGlobalShell } from '../../src/components/PhoneLayout/PhoneGlobalShell'
 import { NativeShareButton } from '../../src/components/NativeShareButton/NativeShareButton'
 import { PersonalAssistantSidebar } from '../../src/components/PersonalAssistantSidebar/PersonalAssistantSidebar'
 import { agentDraftKey, readAgentDraft } from '../../src/lib/agentDrafts'
@@ -224,3 +225,38 @@ test.each([
     await expect.element(undo).not.toBeInTheDocument()
   },
 )
+
+test('on a phone the assistant list scrolls under the header, with Chat and Jobs in it', async () => {
+  await page.viewport(390, 844)
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string) => {
+      const path = new URL(String(input), window.location.origin).pathname
+      if (path === '/api/agents/sidebar')
+        return Response.json({
+          agentConversations: { groups: [{ conversations: [assistantConversation] }] },
+        })
+      return Response.json({ notifications: [], unreadCount: 0 })
+    }),
+  )
+  window.location.hash = '#/personal-assistant'
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+      <PhoneGlobalShell page='personal-assistant'>
+        <p>Assistant page</p>
+      </PhoneGlobalShell>
+    </SWRConfig>,
+  )
+  await expect.element(screen.getByText('Daily standup')).toBeVisible()
+  const header = screen.getByRole('banner').element()
+  expect(header.contains(screen.getByRole('tab', { name: 'Jobs' }).element())).toBe(true)
+  const column = document.querySelector<HTMLElement>(
+    '[data-phone-content] [data-phone-scroll-under]',
+  )!
+  expect(column.contains(screen.getByText('Daily standup').element())).toBe(true)
+  expect(getComputedStyle(column).overflowY).toBe('auto')
+  expect(column.getBoundingClientRect().top).toBe(0)
+  await expect
+    .poll(() => parseFloat(getComputedStyle(column).paddingTop))
+    .toBeGreaterThan(header.getBoundingClientRect().height)
+})

@@ -1,5 +1,8 @@
 import { PlusIcon, WrenchIcon } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
+import { phoneListColumn } from '../../../../components/PhoneLayout/phoneInsets'
+import { usePhoneLayout } from '../../../../lib/host/usePhoneLayout'
+import { cn } from '../../../../lib/utils'
 import { PinnedConversationSections } from '../../../../components/ConversationSection/ConversationSection'
 import { ConversationSearchInput } from '../../../../components/ConversationSearchInput/ConversationSearchInput'
 import { handleSearchNavigation } from '../../../../utils/searchNavigation/searchNavigation'
@@ -28,9 +31,12 @@ export function ConversationList({ model }: { model: AgentSidebarModel }) {
     openNewAgent,
     renderConversationEntry,
   } = model
+  // On a phone the rail around the list scrolls, under the floating bars.
+  const phone = usePhoneLayout()
+  const listScroll = phoneListColumn(phone)
   return (
     <div
-      className='flex min-h-0 flex-1 flex-col gap-3'
+      className={cn('flex flex-col gap-3', phone ? 'shrink-0' : 'min-h-0 flex-1')}
       onKeyDown={handleSearchNavigation}
     >
       <ConversationSearchInput value={search} onChange={setSearch} />
@@ -88,7 +94,7 @@ export function ConversationList({ model }: { model: AgentSidebarModel }) {
         </button>
       ) : null}
       {/* Runs to the rail's bottom edge, with room after the last row. */}
-      <div className='-mb-4 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-0.5 pb-4'>
+      <div className={cn('-mb-4 flex flex-col gap-3 pr-0.5 pb-4', listScroll.list)}>
         <AgentConversationErrors data={agentConversations} />
         {typeFilter.status === 'settled' ? (
           <SettledConversationList
