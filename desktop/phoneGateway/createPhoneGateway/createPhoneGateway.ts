@@ -593,8 +593,12 @@ export function createPhoneGateway(props: {
               ? value.map((item) => `${name}: ${item}`).join('\r\n')
               : `${name}: ${value ?? ''}`,
           )
+        // The phone's Origin and Connection are dropped above. The upgrade
+        // needs `Connection: Upgrade`, and the terminal accepts only a loopback
+        // origin matching its host; the gateway already checked the device and
+        // the phone's same-origin request.
         upstream.write(
-          `GET ${target.pathname}${target.search} HTTP/1.1\r\nHost: ${target.host}\r\n${forwardedHeaders.join('\r\n')}\r\n\r\n`,
+          `GET ${target.pathname}${target.search} HTTP/1.1\r\nHost: ${target.host}\r\nConnection: Upgrade\r\nOrigin: ${target.origin}\r\n${forwardedHeaders.join('\r\n')}\r\n\r\n`,
         )
         if (head.length > 0) upstream.write(head)
         upstream.pipe(socket)

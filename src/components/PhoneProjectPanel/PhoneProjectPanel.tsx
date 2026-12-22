@@ -142,7 +142,10 @@ export function PhoneProjectPanel(props: {
         ) : props.panel === 'files' ? (
           <PhoneFilesView />
         ) : props.panel === 'terminal' ? (
-          <TerminalDock />
+          // Inset so the terminal tabs line up with the section bar above (`px-3`).
+          <div className='flex min-h-0 flex-1 flex-col px-1.5'>
+            <TerminalDock />
+          </div>
         ) : props.panel === 'npm-scripts' ? (
           <WorkspaceNpmScripts />
         ) : props.panel === 'analytics' ? (
