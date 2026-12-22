@@ -2,7 +2,10 @@ import { expect, test, vi } from 'vitest'
 import { userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 
-import { PanelTabList, PanelTabTrigger } from '../../src/components/PanelTab/PanelTab'
+import {
+  PanelTabList,
+  PanelTabTrigger,
+} from '../../src/modules/workspace/ui/PanelTab/PanelTab'
 import { Tabs, TabsList, TabsTrigger } from '../../src/components/ui/tabs'
 
 test('pill tabs move the shared highlight on keyboard selection', async () => {

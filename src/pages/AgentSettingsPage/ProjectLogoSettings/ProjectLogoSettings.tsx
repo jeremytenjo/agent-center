@@ -1,6 +1,6 @@
 import { useState, type ReactElement } from 'react'
 
-import { FileSearch } from '../../../components/FileSearch/FileSearch'
+import { FileSearch } from '@agent-center/modules/workspace/ui'
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
 import {

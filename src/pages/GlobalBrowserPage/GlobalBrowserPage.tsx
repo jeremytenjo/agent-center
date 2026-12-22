@@ -13,7 +13,7 @@ import 'dockview-react/dist/styles/dockview.css'
 import { PlusIcon } from 'lucide-react'
 
 import { cn } from 'cn'
-import { panelTabsClassName } from '../../components/PanelTab/PanelTab'
+import { panelTabsClassName } from '@agent-center/modules/workspace/ui'
 import { Button } from '../../components/ui/button'
 import { useDockTabCycle } from '@agent-center/utils/navigation/useDockTabCycle/useDockTabCycle'
 import { useDockviewTabNavigation } from '@agent-center/utils/navigation/useDockviewTabNavigation/useDockviewTabNavigation'

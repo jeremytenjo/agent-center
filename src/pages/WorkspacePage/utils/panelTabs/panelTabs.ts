@@ -1,4 +1,4 @@
-import type { DockableWorkspacePanel } from '../../../../components/DockableWorkspace/DockableWorkspace'
+import type { DockableWorkspacePanel } from '@agent-center/modules/workspace/ui'
 import type { PanelTabOption } from '@agent-center/utils/navigation/useHiddenPanels/useHiddenPanels'
 
 /** Browser anchors every other panel's default position, so it always shows. */

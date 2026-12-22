@@ -26,7 +26,7 @@ import {
   SelectValue,
 } from '@agent-center/components/ui/select'
 import { Skeleton } from '@agent-center/components/ui/skeleton'
-import { PanelTabList, PanelTabTrigger } from '@agent-center/components/PanelTab/PanelTab'
+import { PanelTabList, PanelTabTrigger } from '@agent-center/modules/workspace/ui'
 import { Tabs, TabsContent } from '@agent-center/components/ui/tabs'
 import { ConversationLink } from '../ConversationLink/ConversationLink'
 import { StatusText } from '../StatusText/StatusText'

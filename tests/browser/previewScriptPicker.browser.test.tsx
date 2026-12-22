@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 
-import { PreviewScriptPicker } from '../../src/components/PreviewScriptPicker/PreviewScriptPicker'
+import { PreviewScriptPicker } from '../../src/modules/workspace/ui/PreviewScriptPicker/PreviewScriptPicker'
 
 const scripts = [
   { name: 'build', command: 'vite build' },

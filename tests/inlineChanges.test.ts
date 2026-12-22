@@ -5,7 +5,7 @@ import {
   computeInlineChangeHunks,
   computeInlineChanges,
   hunkAtLine,
-} from '../src/components/FileEdit/inlineChanges/inlineChanges'
+} from '../src/modules/workspace/ui/FileEdit/inlineChanges/inlineChanges'
 
 test('marks a replaced line as modified', () => {
   assert.deepEqual(computeInlineChanges({ before: 'a\nb\nc', after: 'a\nb2\nc' }), {

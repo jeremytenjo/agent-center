@@ -1,9 +1,6 @@
 import type { ReactNode } from 'react'
 import { Tabs, TabsContent } from '../../../../../components/ui/tabs'
-import {
-  PanelTabList,
-  PanelTabTrigger,
-} from '../../../../../components/PanelTab/PanelTab'
+import { PanelTabList, PanelTabTrigger } from '@agent-center/modules/workspace/ui'
 
 /** A tab panel with its own row of panel tabs. */
 export function StudioSubsection(props: {

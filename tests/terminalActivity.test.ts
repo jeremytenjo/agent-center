@@ -8,7 +8,7 @@ import {
   setTerminalActivity,
   subscribeTerminalActivity,
 } from '../src/modules/workspace/lib/terminalActivity/terminalActivity'
-import { TerminalTabTitle } from '../src/components/WorkspaceTerminal/TerminalTabTitle/TerminalTabTitle'
+import { TerminalTabTitle } from '../src/modules/workspace/ui/WorkspaceTerminal/TerminalTabTitle/TerminalTabTitle'
 
 test('terminal activity publishes changes and clears by workspace panel', () => {
   const published: number[] = []

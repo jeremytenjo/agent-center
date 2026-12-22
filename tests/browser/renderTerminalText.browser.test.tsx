@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 
-import { renderTerminalText } from '../../src/components/WorkspaceTerminal/utils/renderTerminalText/renderTerminalText'
+import { renderTerminalText } from '../../src/modules/workspace/ui/WorkspaceTerminal/utils/renderTerminalText/renderTerminalText'
 import { terminalFailureMessage } from '../../src/modules/workspace/core/terminalFailureMessage/terminalFailureMessage'
 
 // What zsh with syntax highlighting printed for `npm run dev; exit` inside the

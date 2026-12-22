@@ -12,8 +12,8 @@ import {
   MailIcon,
 } from 'lucide-react'
 
-import { TerminalDock } from '../../components/WorkspaceTerminal/TerminalDock'
-import { TerminalTabTitle } from '../../components/WorkspaceTerminal/TerminalTabTitle/TerminalTabTitle'
+import { TerminalDock } from '@agent-center/modules/workspace/ui'
+import { TerminalTabTitle } from '@agent-center/modules/workspace/ui'
 import { SourceControlTabTitle } from '@agent-center/modules/sourceControl/ui'
 import { HandoffsTabTitle } from '@agent-center/modules/handoffs/ui'
 import { PanelTitle } from '../../components/PanelTitle/PanelTitle'
@@ -21,9 +21,10 @@ import {
   HANDOFFS_PANEL_ID,
   registerHandoffsPanelHost,
 } from '@agent-center/modules/handoffs/lib'
-import DockableWorkspace, {
+import {
+  DockableWorkspace,
   type DockableWorkspacePanel,
-} from '../../components/DockableWorkspace/DockableWorkspace'
+} from '@agent-center/modules/workspace/ui'
 import {
   Dialog,
   DialogContent,
@@ -43,7 +44,7 @@ import { getProjectStartup } from '@agent-center/utils/project/projectStartup/pr
 import {
   loadDockableWorkspaceLayout,
   normalizeDockableWorkspaceLayout,
-} from '../../components/DockableWorkspace/layoutStorage'
+} from '@agent-center/modules/workspace/ui'
 import {
   publishPanelTabs,
   useHiddenPanels,
@@ -71,12 +72,12 @@ const ContentStudio = lazy(() =>
   })),
 )
 const FileSearch = lazy(() =>
-  import('../../components/FileSearch/FileSearch').then((module) => ({
+  import('@agent-center/modules/workspace/ui/FileSearch/FileSearch').then((module) => ({
     default: module.FileSearch,
   })),
 )
 const FilesPanel = lazy(() =>
-  import('../../components/FilesPanel/FilesPanel').then((module) => ({
+  import('@agent-center/modules/workspace/ui/FilesPanel/FilesPanel').then((module) => ({
     default: module.FilesPanel,
   })),
 )
@@ -110,9 +111,11 @@ const SourceControlPanel = lazy(() =>
   ),
 )
 const WorkspaceNpmScripts = lazy(() =>
-  import('../../components/WorkspaceNpmScripts/WorkspaceNpmScripts').then((module) => ({
-    default: module.WorkspaceNpmScripts,
-  })),
+  import('@agent-center/modules/workspace/ui/WorkspaceNpmScripts/WorkspaceNpmScripts').then(
+    (module) => ({
+      default: module.WorkspaceNpmScripts,
+    }),
+  ),
 )
 const AgentSettingsPage = lazy(() =>
   import('../AgentSettingsPage/AgentSettingsPage').then((module) => ({

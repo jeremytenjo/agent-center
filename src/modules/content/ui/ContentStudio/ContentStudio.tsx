@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../../../components/ui/dialog'
-import { useDockPanelVisibility } from '../../../../components/DockableWorkspace/DockableWorkspace'
+import { useDockPanelVisibility } from '@agent-center/modules/workspace/ui'
 import {
   PROJECT_FILE_CHANGES_KEY,
   subscribeProjectFileChanges,

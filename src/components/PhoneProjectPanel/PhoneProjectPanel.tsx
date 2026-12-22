@@ -6,9 +6,11 @@ import { Button } from '../ui/button'
 import { Skeleton } from '../ui/skeleton'
 
 const PreviewWorkspace = lazy(() =>
-  import('../PreviewWorkspace/PreviewWorkspace').then((module) => ({
-    default: module.PreviewWorkspace,
-  })),
+  import('@agent-center/modules/workspace/ui/PreviewWorkspace/PreviewWorkspace').then(
+    (module) => ({
+      default: module.PreviewWorkspace,
+    }),
+  ),
 )
 const SourceControlPanel = lazy(() =>
   import('@agent-center/modules/sourceControl/ui/SourceControl/SourceControlPanel').then(
@@ -18,24 +20,28 @@ const SourceControlPanel = lazy(() =>
   ),
 )
 const FilesPanel = lazy(() =>
-  import('../FilesPanel/FilesPanel').then((module) => ({
+  import('@agent-center/modules/workspace/ui/FilesPanel/FilesPanel').then((module) => ({
     default: module.FilesPanel,
   })),
 )
 const FileEdit = lazy(() =>
-  import('../FileEdit/FileEdit').then((module) => ({
+  import('@agent-center/modules/workspace/ui/FileEdit/FileEdit').then((module) => ({
     default: module.FileEdit,
   })),
 )
 const TerminalDock = lazy(() =>
-  import('../WorkspaceTerminal/TerminalDock').then((module) => ({
-    default: module.TerminalDock,
-  })),
+  import('@agent-center/modules/workspace/ui/WorkspaceTerminal/TerminalDock').then(
+    (module) => ({
+      default: module.TerminalDock,
+    }),
+  ),
 )
 const WorkspaceNpmScripts = lazy(() =>
-  import('../WorkspaceNpmScripts/WorkspaceNpmScripts').then((module) => ({
-    default: module.WorkspaceNpmScripts,
-  })),
+  import('@agent-center/modules/workspace/ui/WorkspaceNpmScripts/WorkspaceNpmScripts').then(
+    (module) => ({
+      default: module.WorkspaceNpmScripts,
+    }),
+  ),
 )
 const HqAnalytics = lazy(() =>
   import('../../modules/hq/ui').then((module) => ({

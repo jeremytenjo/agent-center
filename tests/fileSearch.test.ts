@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { searchProjectFiles } from '../src/core/repositories/searchProjectFiles/searchProjectFiles'
-import { rankFileSearch } from '../src/components/FileSearch/rankFileSearch'
+import { rankFileSearch } from '../src/modules/workspace/ui/FileSearch/rankFileSearch'
 
 test('file search indexes nested project files without dependencies or symlinks', async () => {
   const root = await mkdtemp(join(tmpdir(), 'file-search-'))

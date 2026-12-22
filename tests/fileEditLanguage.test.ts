@@ -3,7 +3,7 @@ import test from 'node:test'
 import { EditorState } from '@codemirror/state'
 import { ensureSyntaxTree } from '@codemirror/language'
 import { classHighlighter, highlightTree, tagHighlighter, tags } from '@lezer/highlight'
-import { fileEditLanguage } from '../src/components/FileEdit/fileEditLanguage'
+import { fileEditLanguage } from '../src/modules/workspace/ui/FileEdit/fileEditLanguage'
 
 test('requested file types receive language parsing and labels', () => {
   const fixtures = [

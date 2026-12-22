@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { idleShellPanel } from '../src/components/WorkspaceTerminal/utils/idleShellPanel/idleShellPanel'
+import { idleShellPanel } from '../src/modules/workspace/ui/WorkspaceTerminal/utils/idleShellPanel/idleShellPanel'
 
 test('the dev command takes over the first shell that has nothing running', () => {
   const panels = [

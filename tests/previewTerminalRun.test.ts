@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { resolvePreviewScript } from '../src/pages/WorkspacePage/utils/previewScript'
 import { probePreviewUrl } from '../src/pages/WorkspacePage/utils/probePreviewUrl/probePreviewUrl'
-import { suggestPreviewScript } from '../src/components/PreviewScriptPicker/utils/suggestPreviewScript/suggestPreviewScript'
+import { suggestPreviewScript } from '../src/modules/workspace/ui/PreviewScriptPicker/utils/suggestPreviewScript/suggestPreviewScript'
 import {
   requestPreviewTerminalRun,
   takePreviewTerminalRun,

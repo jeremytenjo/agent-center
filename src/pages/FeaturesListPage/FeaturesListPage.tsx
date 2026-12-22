@@ -18,7 +18,7 @@ import {
 import { ErrorState, StatusBadge } from '../../components/ui/Ui'
 import { Badge } from '../../components/ui/badge'
 import { Skeleton } from '../../components/ui/skeleton'
-import { WorkspacesSkeletonRows } from '../../components/WorkspacesSkeleton/WorkspacesSkeleton'
+import { WorkspacesSkeletonRows } from '@agent-center/modules/workspace/ui'
 import {
   selectWorkspace,
   useWorkspaces,

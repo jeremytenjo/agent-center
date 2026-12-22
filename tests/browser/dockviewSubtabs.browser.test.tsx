@@ -4,7 +4,10 @@ import { DockviewReact, themeDark } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
 import '../../src/styles.css'
 import { Tabs } from '../../src/components/ui/tabs'
-import { PanelTabList, PanelTabTrigger } from '../../src/components/PanelTab/PanelTab'
+import {
+  PanelTabList,
+  PanelTabTrigger,
+} from '../../src/modules/workspace/ui/PanelTab/PanelTab'
 
 test('sub tabs highlight the selected tab and leave the others clear', async () => {
   await render(

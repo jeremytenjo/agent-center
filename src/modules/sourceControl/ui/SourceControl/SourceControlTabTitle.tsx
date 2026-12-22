@@ -4,7 +4,7 @@ import { CodeIcon } from 'lucide-react'
 import { PanelTitle } from '@agent-center/components/PanelTitle/PanelTitle'
 
 import { Badge } from '@agent-center/components/ui/Ui'
-import { useTabAccessibleName } from '@agent-center/components/DockableWorkspace/tabAccessibleName/tabAccessibleName'
+import { useTabAccessibleName } from '@agent-center/modules/workspace/ui'
 import { apiGet } from '@agent-center/utils/api/api/api'
 import {
   scopedProjectPath,

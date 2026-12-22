@@ -1,4 +1,4 @@
-import type { PortConflict } from '../../../../components/PortConflictNotice/PortConflictNotice'
+import type { PortConflict } from '@agent-center/modules/workspace/ui'
 import { apiGet } from '@agent-center/utils/api/api/api'
 
 const localHosts = new Set(['127.0.0.1', 'localhost', '[::1]', '::1', '0.0.0.0'])

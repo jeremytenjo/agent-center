@@ -1,4 +1,4 @@
-import type { PreviewTarget } from './components/PreviewWorkspace/PreviewWorkspace'
+import type { PreviewTarget } from '@agent-center/modules/workspace/ui'
 import { lazy, Suspense, useEffect, useState, type ComponentProps } from 'react'
 
 import { AgentSidebar } from './pages/AgentCenterPage/AgentSidebar/AgentSidebar'
@@ -44,9 +44,11 @@ const WorkspacePage = lazy(() =>
   loadWorkspacePage().then((module) => ({ default: module.WorkspacePage })),
 )
 const PreviewWorkspace = lazy(() =>
-  import('./components/PreviewWorkspace/PreviewWorkspace').then((module) => ({
-    default: module.PreviewWorkspace,
-  })),
+  import('@agent-center/modules/workspace/ui/PreviewWorkspace/PreviewWorkspace').then(
+    (module) => ({
+      default: module.PreviewWorkspace,
+    }),
+  ),
 )
 // The command bar searches posts and pages, which reach into Content Studio;
 // it loads the first time it opens.

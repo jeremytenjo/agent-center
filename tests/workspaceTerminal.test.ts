@@ -13,7 +13,7 @@ import {
   findForegroundProcess,
   parseProcessList,
 } from '../src/server/terminalPlugin/foregroundProcess/foregroundProcess'
-import { prepareTerminalLayout } from '../src/components/WorkspaceTerminal/utils/prepareTerminalLayout/prepareTerminalLayout'
+import { prepareTerminalLayout } from '../src/modules/workspace/ui/WorkspaceTerminal/utils/prepareTerminalLayout/prepareTerminalLayout'
 import {
   closeScreen,
   openScreen,

@@ -9,7 +9,7 @@ import type {
 } from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
 import { cn } from 'cn'
 import { appPageDestinations } from '../AppPageHeader/AppPageHeader'
-import { PanelTabList, PanelTabTrigger } from '../PanelTab/PanelTab'
+import { PanelTabList, PanelTabTrigger } from '@agent-center/modules/workspace/ui'
 import { Button } from '../ui/button'
 import { Skeleton } from '../ui/skeleton'
 import { Tabs } from '../ui/tabs'

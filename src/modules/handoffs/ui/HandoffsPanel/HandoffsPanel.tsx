@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from '@agent-center/components/ui/select'
 import { Skeleton } from '@agent-center/components/ui/skeleton'
-import { PanelTabList, PanelTabTrigger } from '@agent-center/components/PanelTab/PanelTab'
+import { PanelTabList, PanelTabTrigger } from '@agent-center/modules/workspace/ui'
 import { Tabs } from '@agent-center/components/ui/tabs'
 import { HandoffDetail } from './HandoffDetail/HandoffDetail'
 import { HandoffsList } from './HandoffsList/HandoffsList'

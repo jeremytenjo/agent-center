@@ -16,10 +16,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '../../../../components/ui/dialog'
-import {
-  downloadFile,
-  useFilePreview,
-} from '../../../../components/FilePreview/FilePreview'
+import { downloadFile, useFilePreview } from '@agent-center/modules/workspace/ui'
 import {
   canShareFile,
   nativeFileShareAvailable,

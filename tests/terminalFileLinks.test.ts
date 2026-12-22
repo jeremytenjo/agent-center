@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { findTerminalFileLinks } from '../src/components/WorkspaceTerminal/terminalFileLinks/terminalFileLinks'
+import { findTerminalFileLinks } from '../src/modules/workspace/ui/WorkspaceTerminal/terminalFileLinks/terminalFileLinks'
 
 test('extracts relative file paths with line and column numbers', () => {
   const line =

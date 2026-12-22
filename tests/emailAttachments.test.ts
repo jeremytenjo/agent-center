@@ -5,7 +5,7 @@ import { findEmailAttachment, parseEmailPayload } from '../src/modules/email/cor
 import {
   attachmentPreviewKind,
   resolveAttachmentMimeType,
-} from '../src/components/FilePreview/utils/attachmentPreviewKind/attachmentPreviewKind'
+} from '../src/modules/workspace/ui/FilePreview/utils/attachmentPreviewKind/attachmentPreviewKind'
 
 const encodeBase64Url = (value: string): string =>
   Buffer.from(value, 'utf8')

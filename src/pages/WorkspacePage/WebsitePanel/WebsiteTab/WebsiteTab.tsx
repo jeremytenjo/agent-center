@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from 'react'
 import { type IDockviewPanelHeaderProps } from 'dockview-react'
 
-import { PanelTab } from '../../../../components/PanelTab/DockPanelTab/DockPanelTab'
+import { PanelTab } from '@agent-center/modules/workspace/ui'
 import { PinStateIcon } from '../../../../components/ui/PinStateIcon'
 import { WorkingBorder } from '../../../../components/WorkingBorder/WorkingBorder'
 import { useBrowserAgentActive } from '@agent-center/modules/browser/lib'

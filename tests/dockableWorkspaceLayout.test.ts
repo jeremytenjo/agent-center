@@ -3,7 +3,7 @@ import test from 'node:test'
 import {
   loadDockableWorkspaceLayout,
   saveDockableWorkspaceLayout,
-} from '../src/components/DockableWorkspace/layoutStorage'
+} from '../src/modules/workspace/ui/DockableWorkspace/layoutStorage'
 
 test('stores and restores panel positions and sizes from local storage', () => {
   const values = new Map<string, string>()

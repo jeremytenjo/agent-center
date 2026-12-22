@@ -1,11 +1,11 @@
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { type IDockviewPanelProps } from 'dockview-react'
 import { PlayIcon } from 'lucide-react'
-import { NativePreview } from '../../../components/PreviewWorkspace/NativePreview'
+import { NativePreview } from '@agent-center/modules/workspace/ui'
 import {
   PreviewScriptPicker,
   type PreviewScriptOption,
-} from '../../../components/PreviewScriptPicker/PreviewScriptPicker'
+} from '@agent-center/modules/workspace/ui'
 import { Button } from '../../../components/ui/button'
 import { ProjectPreviewEmpty } from './ProjectPreviewEmpty/ProjectPreviewEmpty'
 import { useProjectConfigFileChange } from '@agent-center/utils/project/useProjectConfigFileChange/useProjectConfigFileChange'
@@ -23,15 +23,9 @@ import {
   subscribePreviewTerminalOutput,
   savePreviewScript,
 } from '@agent-center/modules/workspace/lib'
-import {
-  PortConflictNotice,
-  type PortConflict,
-} from '../../../components/PortConflictNotice/PortConflictNotice'
+import { PortConflictNotice, type PortConflict } from '@agent-center/modules/workspace/ui'
 import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
-import {
-  ProcessLogsCard,
-  type ProcessLogStep,
-} from '../../../components/ProcessLogsCard/ProcessLogsCard'
+import { ProcessLogsCard, type ProcessLogStep } from '@agent-center/modules/workspace/ui'
 import { WebsiteToolbar } from '../WebsiteToolbar'
 import { resolvePreviewScript, type PreviewStatus } from '../utils/previewScript'
 import { probePreviewUrl } from '../utils/probePreviewUrl/probePreviewUrl'
