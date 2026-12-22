@@ -227,6 +227,7 @@ export async function runSupervisor(props: {
       genericActive.has(id) || conversations.busy({ conversationId: id }),
     isOwnershipUncertain: ownershipUncertain,
     startTurn: (args) => startConversationTurn(args),
+    onTurnQueued: (args) => conversations.nameFromHeldMessage(args),
   })
   const handoffs = startHandoffRuntime({
     root: props.root,

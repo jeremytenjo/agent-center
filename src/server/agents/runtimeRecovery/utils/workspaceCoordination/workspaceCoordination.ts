@@ -300,6 +300,12 @@ export function createWorkspaceCoordinator(props: {
     attachments?: { name: string; data: string }[]
   }) => Promise<{ delivered: boolean }>
   onQueueDrained?: () => void
+  /** Runs after a turn is held, so the conversation can be named from it. */
+  onTurnQueued?: (args: {
+    conversationId: string
+    message: string
+    attachments?: { name: string; data: string }[]
+  }) => Promise<void>
 }) {
   let draining = false
 
@@ -375,6 +381,7 @@ export function createWorkspaceCoordinator(props: {
             reason,
           },
         })
+        await props.onTurnQueued?.(args).catch(() => undefined)
         return { delivered: false, queued: true, waitingReason: reason }
       }
       return props.startTurn(args)

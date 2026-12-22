@@ -303,6 +303,46 @@ export function createConversationRunner(props: {
       )
       return { conversation }
     },
+    /**
+     * Names an untitled conversation from a first message the server is holding
+     * (for example while another agent uses the shared checkout), so it does not
+     * read as untitled until the message is delivered.
+     */
+    nameFromHeldMessage: async (args: {
+      conversationId: string
+      message: string
+      attachments?: { name: string }[]
+    }): Promise<void> => {
+      const message = args.message.trim()
+      const placeholder = deriveConversationTitle({
+        message,
+        ...(args.attachments ? { attachments: args.attachments } : {}),
+      })
+      if (!placeholder) return
+      const named = await enqueueSettle(async () => {
+        const conversation = await getAgentConversation({
+          root: props.root,
+          id: args.conversationId,
+        })
+        if (conversation.title || conversation.messages.some((m) => m.role === 'user'))
+          return false
+        await updateAgentConversation({
+          root: props.root,
+          id: args.conversationId,
+          input: { title: placeholder },
+        })
+        return true
+      })
+      if (named)
+        void refineConversationTitle({
+          root: props.root,
+          conversationId: args.conversationId,
+          placeholder,
+          message,
+          ...(args.attachments ? { attachments: args.attachments } : {}),
+          settle: enqueueSettle,
+        })
+    },
     inbox: async (args: {
       conversationId: string
       action: AgentConversationInboxAction
