@@ -52,10 +52,34 @@ export function EmailMessageStream(props: {
     setExpandedDetails(new Set())
   }, [props.threadId])
 
+  const contentRef = useRef<HTMLDivElement | null>(null)
+  // Whether the reader is at the latest message; the stream keeps them there.
+  const pinnedRef = useRef(true)
+  const lastInputRef = useRef(-Infinity)
+  const markInput = (): void => {
+    lastInputRef.current = performance.now()
+  }
+
   useEffect(() => {
+    pinnedRef.current = true
     const stream = streamRef.current
     if (stream) stream.scrollTop = stream.scrollHeight
   }, [props.threadId, props.messages.length])
+
+  // Message bodies render in iframes that grow as they load, and the phone's
+  // floating bars pad the stream once measured: follow both to the bottom.
+  useEffect(() => {
+    const stream = streamRef.current
+    const content = contentRef.current
+    if (!stream || !content || typeof ResizeObserver === 'undefined') return undefined
+    const follow = (): void => {
+      if (pinnedRef.current) stream.scrollTop = stream.scrollHeight
+    }
+    const observer = new ResizeObserver(follow)
+    observer.observe(stream)
+    observer.observe(content)
+    return () => observer.disconnect()
+  }, [])
 
   const toggle =
     (set: (update: (previous: Set<string>) => Set<string>) => void) =>
@@ -72,6 +96,17 @@ export function EmailMessageStream(props: {
   return (
     <div
       ref={streamRef}
+      onWheel={markInput}
+      onTouchMove={markInput}
+      onKeyDown={markInput}
+      onScroll={(event) => {
+        const stream = event.currentTarget
+        const atBottom = stream.scrollHeight - stream.scrollTop - stream.clientHeight < 48
+        // A body that shrinks scrolls the stream too; only the reader leaves the bottom.
+        if (atBottom) pinnedRef.current = true
+        else if (performance.now() - lastInputRef.current < 1000)
+          pinnedRef.current = false
+      }}
       className={cn(
         'min-h-0 flex-1 overflow-y-auto overscroll-y-contain',
         touch ? 'px-3 py-3' : 'px-2.5 py-3 @[540px]:px-5',
@@ -79,7 +114,7 @@ export function EmailMessageStream(props: {
       )}
     >
       {(props.wrap ?? ((content: ReactNode) => content))(
-        <div className='flex w-full flex-col gap-1'>
+        <div ref={contentRef} className='flex w-full flex-col gap-1'>
           {props.error ? (
             <p role='alert' className='py-6 text-center text-sm text-destructive'>
               {props.error}

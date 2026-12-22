@@ -6,6 +6,7 @@ import type { ReactNode } from 'react'
 
 import { PhoneGlobalShell } from '../../src/components/PhoneLayout/PhoneGlobalShell'
 import { EmailClient } from '../../src/modules/email/ui'
+import { EmailMessageStream } from '../../src/modules/email/ui/EmailMessageStream/EmailMessageStream'
 import { formatEmailDate } from '../../src/modules/email/ui/utils/emailApi/emailApi'
 import { EmailPage } from '../../src/pages/EmailPage/EmailPage'
 
@@ -641,4 +642,57 @@ test('an open phone thread floats its toolbar and reply field over the messages'
   expect(stream.getBoundingClientRect().top).toBeLessThanOrEqual(
     toolbar.getBoundingClientRect().top + 1,
   )
+})
+
+test('a thread stays at its latest message while bodies grow, unless the reader scrolls up', async () => {
+  stubApi()
+  const message = (id: string) => ({
+    id,
+    threadId: 'thread-1',
+    from: summary.from,
+    to: summary.to,
+    subject: summary.subject,
+    date: summary.date,
+    snippet: summary.snippet,
+    body: `Body of ${id}`,
+    labelIds: ['INBOX'],
+    attachments: [],
+  })
+  const screen = await render(
+    tree(
+      'stream-follow',
+      <div style={{ height: 300, display: 'flex', flexDirection: 'column' }}>
+        <EmailMessageStream
+          accountId='work'
+          threadId='thread-1'
+          messages={[message('m1'), message('m2'), message('m3')]}
+          loading={false}
+          error={null}
+          onOpenAttachment={() => {}}
+        />
+      </div>,
+    ),
+  )
+  await expect.element(screen.getByText('Body of m3')).toBeInTheDocument()
+  const stream = screen.container.querySelector<HTMLElement>('.overflow-y-auto')!
+  const content = stream.firstElementChild as HTMLElement
+  // Safari, which phones run, has no scroll anchoring to hide the problem.
+  stream.style.overflowAnchor = 'none'
+  const atBottom = () => stream.scrollHeight - stream.scrollTop - stream.clientHeight < 2
+  // A body that finishes loading later, taller than it first rendered.
+  const grow = () => {
+    const filler = document.createElement('div')
+    filler.style.height = '600px'
+    content.prepend(filler)
+  }
+  grow()
+  await expect.poll(atBottom).toBe(true)
+
+  stream.dispatchEvent(new WheelEvent('wheel', { deltaY: -1000, bubbles: true }))
+  stream.scrollTop = 0
+  await expect.poll(() => stream.scrollTop).toBe(0)
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  grow()
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(stream.scrollTop).toBe(0)
 })
