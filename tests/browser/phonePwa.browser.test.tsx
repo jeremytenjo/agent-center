@@ -164,10 +164,10 @@ const assistantConversation = {
 }
 
 test.each([
-  { name: 'phone', width: 390, height: 844, backToList: true },
-  { name: 'desktop', width: 1280, height: 800, backToList: false },
+  { name: 'phone', width: 390, height: 844 },
+  { name: 'desktop', width: 1280, height: 800 },
 ])(
-  'settling the open assistant conversation on $name returns to the list: $backToList',
+  'settling the open assistant conversation on $name returns to the list',
   async (props) => {
     await page.viewport(props.width, props.height)
     const posted: { path: string; body: unknown }[] = []
@@ -204,17 +204,10 @@ test.each([
     )
     await screen.getByRole('button', { name: 'Settle conversation' }).click()
     await expect.poll(() => posted.some((call) => call.path.includes('pa-1'))).toBe(true)
-    if (props.backToList) {
-      await expect
-        .element(screen.getByRole('button', { name: /^Back to agents/ }))
-        .not.toBeInTheDocument()
-      expect(cleared).toHaveBeenCalled()
-    } else {
-      await expect
-        .element(screen.getByRole('button', { name: /^Back to agents/ }))
-        .toBeVisible()
-      expect(cleared).not.toHaveBeenCalled()
-    }
+    await expect
+      .element(screen.getByRole('button', { name: /^Back to agents/ }))
+      .not.toBeInTheDocument()
+    expect(cleared).toHaveBeenCalled()
     // Every settle is offered back, as on the project rail.
     const undo = screen.getByRole('button', { name: 'Undo' })
     await expect.element(undo).toBeVisible()
@@ -223,6 +216,10 @@ test.each([
       .poll(() => posted.some((call) => JSON.stringify(call.body).includes('unarchive')))
       .toBe(true)
     await expect.element(undo).not.toBeInTheDocument()
+    // Undo reopens the conversation it took you out of.
+    await expect
+      .element(screen.getByRole('button', { name: /^Back to agents/ }))
+      .toBeVisible()
   },
 )
 

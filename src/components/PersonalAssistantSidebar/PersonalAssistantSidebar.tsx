@@ -384,9 +384,8 @@ export function PersonalAssistantSidebar(props: {
                       settled={Boolean(selectedConversation.archivedAt)}
                       settling={settling.has(selectedConversation.id)}
                       onClick={() => {
-                        // On a phone the conversation fills the screen, so settling it
-                        // returns to the list, as settling does in the project rail.
-                        const leave = !selectedConversation.archivedAt && phoneLayout
+                        // Settling returns to the list, as it does in the project rail.
+                        const leave = !selectedConversation.archivedAt
                         if (leave) backToList()
                         toggleSettled(selectedConversation, leave)
                       }}
