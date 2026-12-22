@@ -110,7 +110,7 @@ export function EmailThreadView(props: {
         ref={phone ? topRef : undefined}
         className={cn(
           phone
-            ? 'absolute inset-x-0 top-0 z-20 border-b border-border/60 pt-(--phone-top-inset)'
+            ? 'absolute inset-x-0 top-0 z-20 border-b border-border/60 pt-[calc(var(--phone-top-inset)+1.5rem)]'
             : 'contents',
           phone && PHONE_FLOATING_BAR,
         )}
