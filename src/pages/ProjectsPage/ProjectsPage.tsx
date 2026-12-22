@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import useSWR from 'swr'
 import { FolderGit2Icon, FolderOpenIcon, PlusIcon, SearchIcon } from 'lucide-react'
 import { cn } from 'cn'
@@ -6,14 +6,14 @@ import { cn } from 'cn'
 import { GlobalHeaderActions } from '../../components/GlobalShell/GlobalShell'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
-import { PinStateIcon } from '../../components/ui/PinStateIcon'
-import { Card, CardDescription, CardHeader, CardTitle } from '../../components/ui/card'
 import { EmptyState } from '../../components/ui/Ui'
 import { apiGet } from '../../utils/api'
 import { ProjectInitProgress } from '../../components/ProjectInitProgress/ProjectInitProgress'
 import type { ProjectInitProgress as InitProgress } from '../../lib/projectInitialization/projectInitialization'
 import { CreateProjectDialog } from './CreateProjectDialog/CreateProjectDialog'
 import { ProviderOnboarding } from './ProviderOnboarding/ProviderOnboarding'
+import { focusProjectCard, ProjectCardList } from './ProjectCardList/ProjectCardList'
+import { PhoneProjectSearch } from './PhoneProjectSearch/PhoneProjectSearch'
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 import { desktopBridge } from '../../lib/host/host'
 import { listHostProjects, type HostProject } from '../../lib/host/hostProjects'
@@ -76,7 +76,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
   }, [])
   const [search, setSearch] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
-  const resultRefs = useRef(new Map<string, HTMLDivElement>())
+  const listRef = useRef<HTMLUListElement>(null)
   const query = search.trim().toLowerCase()
   const matchingProjects = projects.filter((project) =>
     `${project.name} ${project.path ?? ''}`.toLowerCase().includes(query),
@@ -158,6 +158,70 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
     }
   }
 
+  // The projects matching the search, or why there are none. On a phone the
+  // page lists every project and the search sheet lists the matches.
+  const results = (searching: boolean): ReactNode =>
+    isLoading ? (
+      <p role='status' className='text-sm text-muted-foreground'>
+        Loading projects…
+      </p>
+    ) : projects.length === 0 ? (
+      <EmptyState
+        icon={<FolderGit2Icon />}
+        title='No projects yet'
+        body={
+          manages
+            ? 'Create a project or add an existing Git repository to get started.'
+            : 'Open Agent Center on your Mac to add or create a project.'
+        }
+      />
+    ) : (searching ? matchingProjects : projects).length === 0 ? (
+      <EmptyState
+        icon={<SearchIcon />}
+        title='No matching projects'
+        body='Try a different name or path.'
+      />
+    ) : (
+      <ProjectCardList
+        projects={searching ? matchingProjects : projects}
+        busy={busy}
+        manages={manages}
+        searchRef={searchRef}
+        listRef={searching ? listRef : undefined}
+        onOpen={(project) => void open(project)}
+        onTogglePin={(project) => void setPinned(project)}
+      />
+    )
+  const searchField = (
+    <Input
+      ref={searchRef}
+      type='search'
+      aria-label='Search projects'
+      placeholder='Search projects by name or path'
+      value={search}
+      onChange={(event) => setSearch(event.target.value)}
+      aria-describedby='project-search-help'
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return
+        if (
+          (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
+          availableProjects.length
+        ) {
+          event.preventDefault()
+          focusProjectCard(listRef.current, event.key === 'ArrowDown' ? 'first' : 'last')
+        } else if (event.key === 'Enter' && availableProjects[0] && !busy) {
+          event.preventDefault()
+          void open(availableProjects[0])
+        } else if (event.key === 'Escape' && search) {
+          event.preventDefault()
+          setSearch('')
+        }
+      }}
+      className={phone ? 'h-10 text-base' : 'max-w-md'}
+      autoFocus={phone}
+    />
+  )
+
   return (
     <div
       className={cn(
@@ -188,11 +252,7 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
           phone && 'pt-2',
         )}
       >
-        {phone ? (
-          <p className='text-sm text-muted-foreground'>
-            Choose a project to open its agents and workspace.
-          </p>
-        ) : (
+        {phone ? null : (
           <div className='flex flex-col gap-2'>
             <h1 className='text-2xl font-medium tracking-tight md:text-3xl'>Projects</h1>
             <p className='text-sm text-muted-foreground'>
@@ -201,36 +261,17 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
           </div>
         )}
         {manages ? <ProviderOnboarding /> : null}
-        <Input
-          ref={searchRef}
-          type='search'
-          aria-label='Search projects'
-          placeholder='Search projects by name or path'
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          aria-describedby='project-search-help'
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return
-            if (
-              (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
-              availableProjects.length
-            ) {
-              event.preventDefault()
-              const next =
-                event.key === 'ArrowDown'
-                  ? availableProjects[0]
-                  : availableProjects.at(-1)
-              if (next) resultRefs.current.get(next.key)?.focus()
-            } else if (event.key === 'Enter' && availableProjects[0] && !busy) {
-              event.preventDefault()
-              void open(availableProjects[0])
-            } else if (event.key === 'Escape' && search) {
-              event.preventDefault()
-              setSearch('')
-            }
-          }}
-          className='max-w-md'
-        />
+        {phone ? (
+          <PhoneProjectSearch
+            field={searchField}
+            fieldRef={searchRef}
+            onClear={() => setSearch('')}
+          >
+            {results(true)}
+          </PhoneProjectSearch>
+        ) : (
+          searchField
+        )}
         <p id='project-search-help' className='sr-only'>
           Press Down Arrow to focus results, Enter to open the first available project, or
           Escape to clear the search.
@@ -298,152 +339,8 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
             {error ?? String(loadError)}
           </p>
         ) : null}
-        {isLoading ? (
-          <p role='status' className='text-sm text-muted-foreground'>
-            Loading projects…
-          </p>
-        ) : projects.length === 0 ? (
-          <EmptyState
-            icon={<FolderGit2Icon />}
-            title='No projects yet'
-            body={
-              manages
-                ? 'Create a project or add an existing Git repository to get started.'
-                : 'Open Agent Center on your Mac to add or create a project.'
-            }
-          />
-        ) : matchingProjects.length === 0 ? (
-          <EmptyState
-            icon={<SearchIcon />}
-            title='No matching projects'
-            body='Try a different name or path.'
-          />
-        ) : (
-          <ul className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3'>
-            {matchingProjects.map((project) => (
-              <li key={project.key}>
-                <Card
-                  ref={(element) => {
-                    if (element) resultRefs.current.set(project.key, element)
-                    else resultRefs.current.delete(project.key)
-                  }}
-                  role='button'
-                  tabIndex={project.available ? 0 : -1}
-                  aria-disabled={busy || !project.available || undefined}
-                  aria-label={
-                    project.available
-                      ? `Open ${project.name}`
-                      : `${project.name} folder unavailable`
-                  }
-                  className={cn(
-                    'group h-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-                    project.available ? 'cursor-pointer hover:bg-muted/40' : 'opacity-60',
-                  )}
-                  onKeyDown={(event) => {
-                    if (
-                      event.target !== event.currentTarget ||
-                      event.nativeEvent.isComposing
-                    )
-                      return
-                    if (event.key === 'Escape') {
-                      event.preventDefault()
-                      searchRef.current?.focus()
-                      return
-                    }
-                    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                      event.preventDefault()
-                      const index = availableProjects.findIndex(
-                        (item) => item.key === project.key,
-                      )
-                      if (event.key === 'ArrowUp' && index === 0)
-                        searchRef.current?.focus()
-                      else {
-                        const next =
-                          availableProjects[index + (event.key === 'ArrowDown' ? 1 : -1)]
-                        if (next) resultRefs.current.get(next.key)?.focus()
-                      }
-                      return
-                    }
-                    if (
-                      event.target === event.currentTarget &&
-                      (event.key === 'Enter' || event.key === ' ')
-                    ) {
-                      event.preventDefault()
-                      if (!busy && project.available) void open(project)
-                    }
-                  }}
-                  onClick={() => {
-                    if (!busy && project.available) void open(project)
-                  }}
-                >
-                  <CardHeader>
-                    <div className='flex min-w-0 items-center gap-3'>
-                      <ProjectLogo favicon={project.favicon} />
-                      <div className='min-w-0'>
-                        <CardTitle>{project.name}</CardTitle>
-                        {project.path ? (
-                          <CardDescription className='break-all'>
-                            {project.path}
-                          </CardDescription>
-                        ) : null}
-                        {!project.available ? (
-                          <p className='mt-1 text-xs text-muted-foreground'>
-                            Folder unavailable
-                          </p>
-                        ) : null}
-                      </div>
-                      {manages ? (
-                        <Button
-                          variant='ghost'
-                          size='icon'
-                          className={cn(
-                            'ml-auto shrink-0 transition-opacity',
-                            // Unpinned cards show the pin on hover or focus; a pinned
-                            // card keeps its filled pin so its state stays visible.
-                            // Touch screens without hover always show it.
-                            !project.pinned &&
-                              '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100',
-                          )}
-                          aria-label={`${project.pinned ? 'Unpin' : 'Pin'} ${project.name}`}
-                          title={project.pinned ? 'Unpin project' : 'Pin project'}
-                          aria-pressed={project.pinned === true}
-                          disabled={busy}
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            void setPinned(project)
-                          }}
-                        >
-                          <PinStateIcon pinned={project.pinned === true} />
-                        </Button>
-                      ) : null}
-                    </div>
-                  </CardHeader>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        )}
+        {phone ? results(false) : results(query.length > 0)}
       </Content>
     </div>
-  )
-}
-
-/** The project's logo; a missing one (the gateway answers 404) shows the folder icon. */
-function ProjectLogo(props: { favicon?: string }) {
-  const [failed, setFailed] = useState<string | null>(null)
-  const src = props.favicon && props.favicon !== failed ? props.favicon : null
-  return (
-    <span className='flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted'>
-      {src ? (
-        <img
-          src={src}
-          alt=''
-          className='size-full object-contain'
-          onError={() => setFailed(src)}
-        />
-      ) : (
-        <FolderGit2Icon aria-hidden='true' className='size-5 text-muted-foreground' />
-      )}
-    </span>
   )
 }
