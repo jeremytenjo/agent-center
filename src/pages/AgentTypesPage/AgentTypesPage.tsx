@@ -26,7 +26,7 @@ import {
 } from '../../components/ui/card'
 import { Skeleton } from '../../components/ui/skeleton'
 import { useApiResource } from '@agent-center/utils/api/useApiResource/useApiResource'
-import { useHashRoute } from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
+import { useHashRoute } from '@agent-center/app/routing/useHashRoute/useHashRoute'
 import { capitalizeName } from '@agent-center/utils/lib/formatName/formatName'
 import type { AgentModelSettingsView } from '../../schemas/agentModel.schema'
 import type { AgentType } from '../../schemas/agentType.schema'

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { parseHash } from '../src/utils/navigation/useHashRoute/useHashRoute'
+import { parseHash } from '../src/app/routing/useHashRoute/useHashRoute'
 
 test('former app-level Content Studio links open the project Content Studio', () => {
   const studio = { name: 'workspace', studioScope: 'active' }

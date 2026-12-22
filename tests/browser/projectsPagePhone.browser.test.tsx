@@ -3,7 +3,7 @@ import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 import { SWRConfig } from 'swr'
 
-import { PhoneGlobalShell } from '../../src/components/PhoneLayout/PhoneGlobalShell'
+import { PhoneGlobalShell } from '../../src/app/shells/PhoneLayout/PhoneGlobalShell'
 import { ProjectsPage } from '../../src/pages/ProjectsPage/ProjectsPage'
 
 const originalUrl = window.location.href

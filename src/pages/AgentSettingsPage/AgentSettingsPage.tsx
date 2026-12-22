@@ -1,7 +1,10 @@
 import { useEffect } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
 
-import { PageHeader, PageHeaderTabs } from '../../components/PageHeader/PageHeader'
+import {
+  PageHeader,
+  PageHeaderTabs,
+} from '@agent-center/app/shells/PageHeader/PageHeader'
 import { Button } from '../../components/ui/button'
 import { Tabs, TabsContent } from '../../components/ui/tabs'
 import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { DockviewReact, themeDark } from 'dockview-react'
 import 'dockview-react/dist/styles/dockview.css'
-import '../../src/styles.css'
+import '../../src/app/styles.css'
 import { Tabs } from '../../src/components/ui/tabs'
 import { PanelTabList, PanelTabTrigger } from '../../src/components/ui/PanelTab/PanelTab'
 

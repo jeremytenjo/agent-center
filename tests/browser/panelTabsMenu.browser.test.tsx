@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { render } from 'vitest-browser-react'
-import { PanelTabsMenu } from '../../src/components/DesktopTitleBar/PanelTabsMenu/PanelTabsMenu'
+import { PanelTabsMenu } from '../../src/app/shells/DesktopTitleBar/PanelTabsMenu/PanelTabsMenu'
 import {
   publishPanelTabs,
   readHiddenPanels,

@@ -3,8 +3,8 @@ import { SWRConfig, mutate } from 'swr'
 
 import { ProviderScopeProvider } from '@agent-center/modules/providers/lib/useProviderScope/useProviderScope'
 import { setActiveProviderScope } from '@agent-center/modules/providers/lib/providerScope/providerScope'
-import { useGlobalHeaderActionsTarget } from '../../components/GlobalShell/GlobalShell'
-import { PageHeaderTabs } from '../../components/PageHeader/PageHeader'
+import { useGlobalHeaderActionsTarget } from '@agent-center/app/shells/GlobalShell/GlobalShell'
+import { PageHeaderTabs } from '@agent-center/app/shells/PageHeader/PageHeader'
 import { Card, CardContent, CardFooter, CardHeader } from '../../components/ui/card'
 import {
   Empty,
@@ -18,7 +18,7 @@ import type {
   AppSettingsTab,
   ContentStudioSection,
   DebugSection,
-} from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
+} from '@agent-center/app/routing/useHashRoute/useHashRoute'
 import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { ContentStudioSettings } from '../../modules/content/ui'
 import { EmailSettings } from '../../modules/email/ui'
@@ -41,7 +41,7 @@ import { gatewayScope } from '@agent-center/utils/host/host/gatewayScope'
 import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
 import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
 import { cn } from 'cn'
-import { phonePageScroller } from '../../components/PhoneLayout/phoneInsets'
+import { phonePageScroller } from '@agent-center/app/shells/PhoneLayout/phoneInsets'
 
 const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [
   { id: 'ai-providers', label: 'AI Providers' },

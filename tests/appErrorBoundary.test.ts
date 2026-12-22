@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { AppErrorBoundary } from '../src/components/AppErrorBoundary/AppErrorBoundary'
+import { AppErrorBoundary } from '../src/app/shells/AppErrorBoundary/AppErrorBoundary'
 
 test('Safari reloads once when a lazy module receives HTML from an older gateway', (t) => {
   const values = new Map<string, string>()

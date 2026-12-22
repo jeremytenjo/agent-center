@@ -2,12 +2,12 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
 
-import { ProjectRightSidebar } from '../../src/components/ProjectRightSidebar/ProjectRightSidebar'
+import { ProjectRightSidebar } from '../../src/app/shells/ProjectRightSidebar/ProjectRightSidebar'
 import {
   DEFAULT_RIGHT_SIDEBAR_WIDTH,
   MIN_RIGHT_SIDEBAR_WIDTH,
   PROJECT_RIGHT_SIDEBAR_WIDTH_KEY,
-} from '../../src/components/ProjectRightSidebar/useProjectRightSidebarWidth/useProjectRightSidebarWidth'
+} from '../../src/app/shells/ProjectRightSidebar/useProjectRightSidebarWidth/useProjectRightSidebarWidth'
 
 vi.mock('../../src/pages/EmailPage/EmailPage', () => ({
   EmailPage: (props: { compact?: boolean; embedded?: boolean }) => (

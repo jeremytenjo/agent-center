@@ -4,7 +4,7 @@ import test from 'node:test'
 import {
   agentTypeCommandLabel,
   buildAgentTypeCommands,
-} from '../src/components/CommandBar/utils/buildAgentTypeCommands/buildAgentTypeCommands'
+} from '../src/app/shells/CommandBar/utils/buildAgentTypeCommands/buildAgentTypeCommands'
 import { FEATURE_AGENT_TYPE_ID, type AgentType } from '../src/schemas/agentType.schema'
 
 const makeType = (

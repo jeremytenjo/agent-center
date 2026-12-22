@@ -1,7 +1,7 @@
 import { useState, type ReactNode, type RefObject } from 'react'
 import { SearchIcon } from 'lucide-react'
 
-import { PhoneHeaderActions } from '../../../components/PhoneLayout/PhoneHeaderSlot'
+import { PhoneHeaderActions } from '@agent-center/app/shells/PhoneLayout/PhoneHeaderSlot'
 import { Button } from '../../../components/ui/button'
 import { Dialog, DialogContent, DialogTitle } from '../../../components/ui/dialog'
 

@@ -1,6 +1,6 @@
 import { PlusIcon, WrenchIcon } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
-import { phoneListColumn } from '../../../../components/PhoneLayout/phoneInsets'
+import { phoneListColumn } from '@agent-center/app/shells/PhoneLayout/phoneInsets'
 import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
 import { cn } from 'cn'
 import { PinnedConversationSections } from '@agent-center/modules/conversations/ui/ConversationSection/ConversationSection'

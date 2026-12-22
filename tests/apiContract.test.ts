@@ -8,16 +8,12 @@ import type { Route } from '../src/server/api/routeContext/routeContext'
 
 /** Client code: everything that runs in the browser. */
 const CLIENT_PREFIXES = [
+  'src/app',
   'src/components',
   'src/pages',
-  'src/hooks',
-  'src/lib',
   'src/utils',
-  'src/App.tsx',
-  'src/modules/content/ui',
-  'src/modules/jobs/ui',
-  'src/modules/hq/ui',
-  'src/modules/email/ui',
+  'src/modules/*/ui',
+  'src/modules/*/lib',
 ]
 
 function clientFiles(): string[] {

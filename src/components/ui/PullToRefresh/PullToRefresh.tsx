@@ -7,7 +7,7 @@ import {
   usePullToRefresh,
 } from '@agent-center/utils/lib/usePullToRefresh/usePullToRefresh'
 import { cn } from 'cn'
-import { phoneScrollUnder } from '@agent-center/components/PhoneLayout/phoneInsets'
+import { phoneScrollUnder } from '@agent-center/app/shells/PhoneLayout/phoneInsets'
 
 /**
  * A scroll container that refreshes its list when pulled down from the top on

@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { phoneListColumn } from '../../../components/PhoneLayout/phoneInsets'
+import { phoneListColumn } from '@agent-center/app/shells/PhoneLayout/phoneInsets'
 import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
 import { cn } from 'cn'
 import { ErrorState } from '../../../components/ui/Ui'

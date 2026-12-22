@@ -3,7 +3,7 @@ import {
   attachmentsFit,
 } from '@agent-center/modules/conversations/core/chatAttachments/chatAttachments'
 import { Button } from '../../../../components/ui/button'
-import { phoneListColumn } from '../../../../components/PhoneLayout/phoneInsets'
+import { phoneListColumn } from '@agent-center/app/shells/PhoneLayout/phoneInsets'
 import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
 import { cn } from 'cn'
 import {

@@ -3,7 +3,7 @@ import {
   PanelTabTrigger,
 } from '@agent-center/components/ui/PanelTab/PanelTab'
 import { Tabs, TabsContent } from '../../../../components/ui/tabs'
-import type { ContentStudioSection } from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
+import type { ContentStudioSection } from '@agent-center/app/routing/useHashRoute/useHashRoute'
 import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { PortfolioSettings } from './PortfolioSettings'
 import { SchedulingSettings } from './SchedulingSettings'

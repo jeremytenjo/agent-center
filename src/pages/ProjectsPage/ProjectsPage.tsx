@@ -3,7 +3,7 @@ import useSWR from 'swr'
 import { FolderGit2Icon, FolderOpenIcon, PlusIcon, SearchIcon } from 'lucide-react'
 import { cn } from 'cn'
 
-import { GlobalHeaderActions } from '../../components/GlobalShell/GlobalShell'
+import { GlobalHeaderActions } from '@agent-center/app/shells/GlobalShell/GlobalShell'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { EmptyState } from '../../components/ui/Ui'
@@ -21,7 +21,7 @@ import {
   type HostProject,
 } from '@agent-center/utils/host/host/hostProjects'
 import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
-import { phonePageScroller } from '../../components/PhoneLayout/phoneInsets'
+import { phonePageScroller } from '@agent-center/app/shells/PhoneLayout/phoneInsets'
 
 type Project = HostProject
 

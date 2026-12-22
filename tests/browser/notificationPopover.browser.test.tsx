@@ -7,8 +7,8 @@ import {
   NotificationPopover,
   type NotificationItem,
   type NotificationScopeView,
-} from '../../src/components/NotificationPopover/NotificationPopover'
-import { PhoneHeader, PhoneLayout } from '../../src/components/PhoneLayout/PhoneLayout'
+} from '../../src/app/shells/NotificationPopover/NotificationPopover'
+import { PhoneHeader, PhoneLayout } from '../../src/app/shells/PhoneLayout/PhoneLayout'
 
 const hoursAgo = (hours: number): string =>
   new Date(Date.now() - hours * 3_600_000).toISOString()

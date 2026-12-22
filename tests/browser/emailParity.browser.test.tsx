@@ -4,7 +4,7 @@ import { page, userEvent } from 'vitest/browser'
 import { SWRConfig } from 'swr'
 import type { ReactNode } from 'react'
 
-import { PhoneGlobalShell } from '../../src/components/PhoneLayout/PhoneGlobalShell'
+import { PhoneGlobalShell } from '../../src/app/shells/PhoneLayout/PhoneGlobalShell'
 import { EmailClient } from '../../src/modules/email/ui'
 import { EmailMessageStream } from '../../src/modules/email/ui/EmailMessageStream/EmailMessageStream'
 import { formatEmailDate } from '../../src/modules/email/ui/utils/emailApi/emailApi'

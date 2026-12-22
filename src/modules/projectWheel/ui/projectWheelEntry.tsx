@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
-import '../../../styles.css'
+import '@agent-center/app/styles.css'
 import { ProjectWheelOverlay } from './ProjectWheelOverlay/ProjectWheelOverlay'
 
 const root = document.getElementById('root')

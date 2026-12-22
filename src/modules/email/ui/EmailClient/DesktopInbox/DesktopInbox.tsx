@@ -8,7 +8,7 @@ import {
 } from 'react'
 import { MessageCircleMoreIcon, Undo2Icon } from 'lucide-react'
 
-import { PhoneHeaderActions } from '../../../../../components/PhoneLayout/PhoneHeaderSlot'
+import { PhoneHeaderActions } from '@agent-center/app/shells/PhoneLayout/PhoneHeaderSlot'
 import { Button } from '../../../../../components/ui/button'
 import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
 import { splitPinnedConversations } from '@agent-center/modules/conversations/lib/sidebarConversations/sidebarConversations'

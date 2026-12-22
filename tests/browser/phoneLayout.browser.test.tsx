@@ -2,16 +2,16 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 
-import { PhoneHeader, PhoneLayout } from '../../src/components/PhoneLayout/PhoneLayout'
+import { PhoneHeader, PhoneLayout } from '../../src/app/shells/PhoneLayout/PhoneLayout'
 import {
   phonePageScroller,
   phoneScrollUnder,
-} from '../../src/components/PhoneLayout/phoneInsets'
-import { PhoneGlobalShell } from '../../src/components/PhoneLayout/PhoneGlobalShell'
+} from '../../src/app/shells/PhoneLayout/phoneInsets'
+import { PhoneGlobalShell } from '../../src/app/shells/PhoneLayout/PhoneGlobalShell'
 import {
   PhoneProjectShell,
   phoneProjectSection,
-} from '../../src/components/PhoneLayout/PhoneProjectShell'
+} from '../../src/app/shells/PhoneLayout/PhoneProjectShell'
 import { isPhoneLayout } from '../../src/utils/host/host/usePhoneLayout'
 import { resetHostCapabilities } from '../../src/utils/host/host/hostCapabilities'
 import { phoneCapabilities } from '../../src/modules/phoneAccess/core'

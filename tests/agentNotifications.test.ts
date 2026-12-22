@@ -695,7 +695,7 @@ test('notification popover exposes an accessible, keyboard-reachable bell trigge
   const { createElement } = await import('react')
   const { renderToStaticMarkup } = await import('react-dom/server')
   const { NotificationPopover } =
-    await import('../src/components/NotificationPopover/NotificationPopover')
+    await import('../src/app/shells/NotificationPopover/NotificationPopover')
   const scopes = [
     { kind: 'global' as const },
     { kind: 'feature' as const, featureId: 'feature-a' },

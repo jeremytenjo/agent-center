@@ -4,7 +4,7 @@ import { page, userEvent } from 'vitest/browser'
 import { SWRConfig } from 'swr'
 import type { ReactNode } from 'react'
 
-import { PhoneProjectShell } from '../../src/components/PhoneLayout/PhoneProjectShell'
+import { PhoneProjectShell } from '../../src/app/shells/PhoneLayout/PhoneProjectShell'
 import { resetHostCapabilities } from '../../src/utils/host/host/hostCapabilities'
 import { AgentSidebar } from '../../src/pages/AgentCenterPage/AgentSidebar/AgentSidebar'
 import { phoneCapabilities } from '../../src/modules/phoneAccess/core'

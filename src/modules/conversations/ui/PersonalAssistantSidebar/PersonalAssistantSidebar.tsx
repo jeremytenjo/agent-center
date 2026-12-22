@@ -35,7 +35,7 @@ import {
 import { ConversationActionsMenu } from '@agent-center/pages/AgentCenterPage/AgentSidebar/ConversationActionsMenu/ConversationActionsMenu'
 import { Button } from '@agent-center/components/ui/button'
 import { cn } from 'cn'
-import { phoneListColumn } from '@agent-center/components/PhoneLayout/phoneInsets'
+import { phoneListColumn } from '@agent-center/app/shells/PhoneLayout/phoneInsets'
 import {
   API_EVENTS_RECONNECTED,
   subscribeApiEvents,

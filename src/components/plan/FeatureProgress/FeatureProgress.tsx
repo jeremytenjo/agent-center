@@ -1,7 +1,7 @@
 import {
   type FeatureTab,
   FEATURE_TABS,
-} from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
+} from '@agent-center/app/routing/useHashRoute/useHashRoute'
 import { Progress } from '@agent-center/components/ui/progress'
 
 export type FeatureTabStatus = Record<FeatureTab, { detail: string; complete: boolean }>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { formatNotificationBody } from '../src/components/NotificationPopover/utils/formatNotificationBody/formatNotificationBody'
+import { formatNotificationBody } from '../src/app/shells/NotificationPopover/utils/formatNotificationBody/formatNotificationBody'
 
 test('formats a prefixed API error as its readable message', () => {
   assert.equal(

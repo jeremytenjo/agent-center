@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 
-import type { Route } from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
+import type { Route } from '@agent-center/app/routing/useHashRoute/useHashRoute'
 import type { FeatureDetailView } from '../../../core/presentation/buildFeatureViews/buildFeatureViews'
 import { apiGet } from '@agent-center/utils/api/api/api'
 import {

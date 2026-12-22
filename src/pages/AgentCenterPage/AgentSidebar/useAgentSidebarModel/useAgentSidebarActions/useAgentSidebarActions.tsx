@@ -16,7 +16,7 @@ import { requestComposerFocus } from '@agent-center/modules/conversations/lib/co
 import { useProjectSetup } from '@agent-center/modules/projectSetup/lib/useProjectSetup/useProjectSetup'
 import { useSetupProvider } from '@agent-center/modules/projectSetup/lib/useSetupProvider/useSetupProvider'
 import { startProjectSetupChat } from '@agent-center/modules/projectSetup/lib/projectSetup/projectSetup'
-import { type NotificationItem } from '../../../../../components/NotificationPopover/NotificationPopover'
+import { type NotificationItem } from '@agent-center/app/shells/NotificationPopover/NotificationPopover'
 import {
   OPEN_NOTIFICATION_EVENT,
   takePendingNotification,

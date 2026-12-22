@@ -1,7 +1,7 @@
 import { Suspense, lazy } from 'react'
 
 import type { FeatureDetailView } from '../../../core/presentation/buildFeatureViews/buildFeatureViews'
-import type { FeatureTab } from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
+import type { FeatureTab } from '@agent-center/app/routing/useHashRoute/useHashRoute'
 import { DecisionsTab } from '../tabs/DecisionsTab/DecisionsTab'
 import { EvalsTab } from '../tabs/EvalsTab/EvalsTab'
 import { ImplementTab } from '../tabs/ImplementTab/ImplementTab'
