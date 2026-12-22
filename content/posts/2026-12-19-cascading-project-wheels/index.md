@@ -24,6 +24,12 @@ publications:
     publishedAt: 2026-12-22T18:05:02.000Z
     url: https://www.jeremytenjo.com/build-log/cascading-project-wheels
     verification: verified
+  - destination: x
+    status: published
+    publishedAt: 2026-12-22T18:40:31.059Z
+    url: https://x.com/jeremy_tenjo/status/2135445393228116365
+    externalId: "2135445393228116365"
+    verification: verified
 ---
 
 A radial switcher feels fast until you have more projects than wedges.
