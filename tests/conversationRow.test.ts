@@ -117,10 +117,24 @@ test('unread lights the status dot instead of adding a second dot', () => {
   assert.match(html, /<span class="sr-only">Unread<\/span>/)
 })
 
-test('a working unread row keeps its working colour', () => {
+test('a working unread row keeps its running border, not the unread dot', () => {
   const html = renderToStaticMarkup(
     createElement(ConversationRow, { ...base, unread: true, status: 'working' }),
   )
-  assert.match(html, /bg-info/)
+  assert.match(html, /spin_3s/)
+  assert.doesNotMatch(html, /title="Unread"/)
   assert.doesNotMatch(html, /bg-primary/)
+})
+
+test('a running row draws an animated border instead of a pulsing status dot', () => {
+  const html = renderToStaticMarkup(
+    createElement(ConversationRow, { ...base, status: 'working' }),
+  )
+  assert.match(html, /animate-\[spin_3s_linear_infinite\]/)
+  assert.match(html, /motion-reduce:hidden/)
+  assert.match(html, /<span class="sr-only">Running<\/span>/)
+  assert.doesNotMatch(html, /animate-pulse/)
+  assert.match(html, /var\(--color-foreground\)_100%/)
+  const idle = renderToStaticMarkup(createElement(ConversationRow, base))
+  assert.doesNotMatch(idle, /spin_3s/)
 })

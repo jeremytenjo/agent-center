@@ -23,6 +23,25 @@ const statusDot: Record<ConversationRowStatus, string> = {
 }
 
 /**
+ * A running row's border: a faint outline with a white arc circling
+ * it. The arc is a spinning square behind a 1px inset fill, so only the edge
+ * shows; reduced motion keeps the still outline.
+ */
+function WorkingBorder() {
+  return (
+    <span
+      aria-hidden='true'
+      className='pointer-events-none absolute -inset-px overflow-hidden rounded-[inherit] bg-foreground/15'
+    >
+      <span className='absolute top-1/2 left-1/2 aspect-square w-[200%] -translate-x-1/2 -translate-y-1/2 animate-[spin_3s_linear_infinite] bg-[conic-gradient(from_0deg,transparent_0%,transparent_70%,var(--color-foreground)_100%)] motion-reduce:hidden' />
+      <span className='absolute inset-px rounded-[calc(var(--radius-xl)-1px)] bg-background'>
+        <span className='absolute inset-0 rounded-[inherit] bg-card/40 transition-colors group-hover:bg-muted/50' />
+      </span>
+    </span>
+  )
+}
+
+/**
  * One row in the sidebar conversation list. Feature agents, task agents, and
  * general agent conversations all use this row: the status dot, the unread
  * indicator, the draft or message-match preview, and the same hover actions
@@ -59,6 +78,7 @@ export function ConversationRow(props: {
   )
   const unreadDot =
     props.unread && (props.status === 'idle' || props.status === 'finished')
+  const working = props.status === 'working'
   return (
     <li>
       <SwipeActionRow
@@ -75,28 +95,35 @@ export function ConversationRow(props: {
       >
         <div
           className={cn(
-            'group relative flex items-stretch rounded-xl border border-border/70 bg-card/40 transition-colors hover:border-border hover:bg-muted/50',
+            'group relative flex items-stretch rounded-xl border transition-colors',
+            working
+              ? 'border-transparent'
+              : 'border-border/70 bg-card/40 hover:border-border hover:bg-muted/50',
             props.settled && 'opacity-60',
           )}
         >
+          {working ? <WorkingBorder /> : null}
           <button
             data-search-result
             type='button'
             onClick={props.onOpen}
             aria-label={props.openLabel}
-            className='flex min-w-0 flex-1 flex-col gap-1 px-3 py-2.5 text-left focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none'
+            className='relative flex min-w-0 flex-1 flex-col gap-1 px-3 py-2.5 text-left focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none'
           >
             <span className='flex w-full min-w-0 items-center gap-1.5'>
-              <span
-                className={cn(
-                  'size-1.5 shrink-0 rounded-full',
-                  // Unread lights the resting dot; working and failed keep their colour.
-                  unreadDot ? 'bg-primary' : statusDot[props.status],
-                  props.status === 'working' && 'animate-pulse',
-                )}
-                title={unreadDot ? 'Unread' : undefined}
-                aria-hidden='true'
-              />
+              {working ? (
+                <span className='sr-only'>Running</span>
+              ) : (
+                <span
+                  className={cn(
+                    'size-1.5 shrink-0 rounded-full',
+                    // Unread lights the resting dot; failed keeps its colour.
+                    unreadDot ? 'bg-primary' : statusDot[props.status],
+                  )}
+                  title={unreadDot ? 'Unread' : undefined}
+                  aria-hidden='true'
+                />
+              )}
               {props.unread ? <span className='sr-only'>Unread</span> : null}
               <span className='truncate text-sm font-medium text-foreground'>
                 {props.title}
@@ -142,7 +169,7 @@ export function ConversationRow(props: {
           </button>
           <div
             className={cn(
-              'flex shrink-0 flex-row items-center justify-center gap-1 px-1 opacity-100 transition-opacity sm:pointer-events-none sm:absolute sm:top-2 sm:right-2 sm:gap-0.5 sm:px-0 sm:opacity-0 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:pointer-events-auto sm:group-focus-within:opacity-100',
+              'relative flex shrink-0 flex-row items-center justify-center gap-1 px-1 opacity-100 transition-opacity sm:pointer-events-none sm:absolute sm:top-2 sm:right-2 sm:gap-0.5 sm:px-0 sm:opacity-0 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:pointer-events-auto sm:group-focus-within:opacity-100',
               // Disabling the button drops its focus; keep the spinner in view.
               props.settling && 'sm:pointer-events-auto sm:opacity-100',
             )}
