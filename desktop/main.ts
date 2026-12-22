@@ -51,6 +51,7 @@ import { syncDockVisibility } from './dockVisibility/dockVisibility'
 import { showTrayMenu } from './tray/showTrayMenu'
 import { windowControlRoutes } from './windowControls/windowControlRoutes'
 import type { AppWindow } from './appWindows/appWindow'
+import { allowQuitOnShutdown, quitExits, quitForReal } from './quitPolicy/quitPolicy'
 
 /**
  * The composition root of the Agent Center desktop host: it creates the
@@ -326,6 +327,7 @@ if (hasSingleInstanceLock) {
           ? windows.live().forEach((item) => item.window.close())
           : app.quit(),
     })
+    allowQuitOnShutdown()
     projectWheel.start()
     backgroundServices.start()
     const keepAwake = startKeepAwake({ settingsRoot: globalSettingsRoot, reportError })
@@ -403,6 +405,11 @@ if (hasSingleInstanceLock) {
 }
 
 app.on('before-quit', (event) => {
+  // Every quit but the menu bar's keeps Agent Center running there.
+  if (app.isReady() && !quitExits()) {
+    event.preventDefault()
+    return windows.live().forEach((item) => item.window.close())
+  }
   quit.quitting = true
   if (quit.sessionFlushStarted || !app.isReady()) return
   quit.sessionFlushStarted = true
@@ -418,7 +425,7 @@ app.on('before-quit', (event) => {
     ),
   ]).finally(() => app.quit())
 })
-process.on('SIGTERM', () => app.quit())
+process.on('SIGTERM', quitForReal)
 app.on('activate', () => {
   if (!app.isReady()) return
   const target = windows.recent()

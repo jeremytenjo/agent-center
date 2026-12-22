@@ -1,6 +1,7 @@
-import { app, Menu, type Tray } from 'electron'
+import { Menu, type Tray } from 'electron'
 import path from 'node:path'
 import type { AppWindow } from '../appWindows/appWindow'
+import { quitForReal } from '../quitPolicy/quitPolicy'
 import { buildTrayMenu } from './tray'
 
 type TrayMenu = Parameters<typeof buildTrayMenu>[0]
@@ -55,7 +56,8 @@ export async function showTrayMenu(props: {
         })
         .catch(reportError)
     },
-    quit: () => app.quit(),
+    // The only quit that leaves the menu bar too.
+    quit: quitForReal,
     background: props.background,
   })
   props.tray.popUpContextMenu(Menu.buildFromTemplate(items))
