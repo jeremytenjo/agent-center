@@ -160,6 +160,33 @@ test('the hub announces new entries only while the window is in the background',
   )
 })
 
+test('a background refresh runs the activity sync and reuses a poll that just ran', async () => {
+  const requests: NotificationWorkerRequest[] = []
+  const hub = createNotificationHub({
+    worker: () => fakeWorker({ requests, respond: () => [] }),
+    projects: () => [
+      { name: 'alpha', path: '/alpha' },
+      { name: 'beta', path: '/beta' },
+    ],
+    currentProject: () => '/alpha',
+    shouldAnnounce: () => false,
+    announce: () => undefined,
+    onChange: () => undefined,
+  })
+  const syncs = () =>
+    requests.map((request) =>
+      request.type === 'list' ? request.projects.map((project) => project.sync) : [],
+    )
+  await hub.list({ includeArchived: false, refresh: 'background' })
+  // The activity sync, then the plain list that answers the request.
+  assert.deepEqual(syncs(), [
+    ['full', 'activity'],
+    ['none', 'none'],
+  ])
+  await hub.list({ includeArchived: false, refresh: 'background' })
+  assert.deepEqual(syncs().slice(2), [['none', 'none']])
+})
+
 test('the hub archives per project and only for registered projects', async () => {
   const requests: NotificationWorkerRequest[] = []
   const hub = createNotificationHub({

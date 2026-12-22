@@ -27,6 +27,7 @@ import { isPersonAtMac } from '../../notifications/isPersonAtMac/isPersonAtMac'
 import type {
   HostNotification,
   HostNotificationList,
+  NotificationRefresh,
 } from '../../notifications/notificationProtocol'
 import { readProjectLogo } from '../../projects/projects'
 import { createPhoneGateway } from '../createPhoneGateway/createPhoneGateway'
@@ -69,7 +70,7 @@ export function createPhoneAccess(props: {
   notifications?: {
     list: (options: {
       includeArchived: boolean
-      refresh: boolean
+      refresh: NotificationRefresh
     }) => Promise<HostNotificationList>
     markRead: (options: {
       items?: { projectPath: string; id: string }[]

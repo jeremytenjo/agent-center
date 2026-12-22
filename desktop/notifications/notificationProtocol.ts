@@ -3,6 +3,13 @@ import type { EmailNotification } from '../../src/modules/email/core'
 
 export type NotificationEntry = AgentNotification | EmailNotification
 
+/**
+ * How a list request refreshes first: `true` runs a full sync, `'background'`
+ * the same activity sync as the periodic poll, so a read in chat lands without
+ * waiting for the next poll.
+ */
+export type NotificationRefresh = boolean | 'background'
+
 /** How much syncing the worker does for one project before listing it. */
 export type ProjectSyncMode = 'none' | 'activity' | 'full'
 

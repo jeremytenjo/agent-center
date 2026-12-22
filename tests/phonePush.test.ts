@@ -717,6 +717,7 @@ test('gateway serves the unified host notification inbox and syncs read and arch
   const devices = createPhoneDevices({ file: join(root, 'devices.json') })
   const pairing = createPhonePairing()
   const readCalls: ({ projectPath: string; id: string }[] | undefined)[] = []
+  const listRefreshes: unknown[] = []
   const archiveCalls: {
     archived: boolean
     items?: { projectPath: string; id: string }[]
@@ -730,37 +731,40 @@ test('gateway serves the unified host notification inbox and syncs read and arch
     serverFor: async () => ({ url: 'http://127.0.0.1:1' }),
     pushPublicKey: () => 'public-key',
     notifications: {
-      list: async () => ({
-        unreadCount: 2,
-        errors: [],
-        notifications: [
-          {
-            id: 'n-conv',
-            kind: 'conversation-activity',
-            featureId: '',
-            conversationId: 'c-7',
-            title: 'Refactor finished its turn',
-            body: 'All green.',
-            dedupeKey: 'k1',
-            createdAt: '2026-12-19T10:00:00.000Z',
-            projectName: 'Repo',
-            projectPath: '/repo',
-          },
-          {
-            id: 'email:acct-1:thr-2',
-            kind: 'email',
-            featureId: '',
-            title: 'Hello',
-            dedupeKey: 'k2',
-            createdAt: '2026-12-19T09:00:00.000Z',
-            emailAccountId: 'acct-1',
-            emailThreadId: 'thr-2',
-            emailAccountLabel: 'me@example.com',
-            projectName: 'me@example.com',
-            projectPath: '__email__',
-          },
-        ],
-      }),
+      list: async (options) => {
+        listRefreshes.push(options.refresh)
+        return {
+          unreadCount: 2,
+          errors: [],
+          notifications: [
+            {
+              id: 'n-conv',
+              kind: 'conversation-activity',
+              featureId: '',
+              conversationId: 'c-7',
+              title: 'Refactor finished its turn',
+              body: 'All green.',
+              dedupeKey: 'k1',
+              createdAt: '2026-12-19T10:00:00.000Z',
+              projectName: 'Repo',
+              projectPath: '/repo',
+            },
+            {
+              id: 'email:acct-1:thr-2',
+              kind: 'email',
+              featureId: '',
+              title: 'Hello',
+              dedupeKey: 'k2',
+              createdAt: '2026-12-19T09:00:00.000Z',
+              emailAccountId: 'acct-1',
+              emailThreadId: 'thr-2',
+              emailAccountLabel: 'me@example.com',
+              projectName: 'me@example.com',
+              projectPath: '__email__',
+            },
+          ],
+        }
+      },
       markRead: async (options) => {
         readCalls.push(options.items)
       },
@@ -797,6 +801,11 @@ test('gateway serves the unified host notification inbox and syncs read and arch
         ['email:acct-1:thr-2', 'email', '/personal/#/email/acct-1?thread=thr-2'],
       ],
     )
+    for (const refresh of ['activity', '1'])
+      await fetch(`${base}/gateway/notifications?refresh=${refresh}`, {
+        headers: { cookie },
+      })
+    assert.deepEqual(listRefreshes, [false, 'background', true])
     const readRes = await fetch(`${base}/gateway/notifications/read`, {
       method: 'POST',
       headers: { ...json, cookie },

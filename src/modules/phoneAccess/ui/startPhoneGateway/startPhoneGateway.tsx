@@ -75,7 +75,9 @@ function trackPresence(): void {
           void setPhoneBadge({ unreadCount: 0 })
           window.location.replace('/')
         } else if (session?.paired && 'setAppBadge' in navigator) {
-          void readPhoneNotifications().catch(() => undefined)
+          // Sync first, so a chat read on the Mac clears the badge without
+          // waiting for the Mac's own 30-second poll.
+          void readPhoneNotifications({ refresh: 'activity' }).catch(() => undefined)
         }
       })
       .finally(() => {

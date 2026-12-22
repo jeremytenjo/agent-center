@@ -4,6 +4,7 @@ import type {
   HostNotification,
   HostNotificationList,
   NotificationWorkerRequest,
+  NotificationRefresh,
   NotificationWorkerResponse,
   ProjectNotifications,
   ProjectSyncMode,
@@ -70,6 +71,9 @@ export type NotificationWorker = {
 
 export type HubProject = { name: string; path: string }
 
+/** A background refresh this soon after the last poll reuses its result. */
+const BACKGROUND_REFRESH_MIN_MS = 5_000
+
 /**
  * The desktop host's view of every registered project's inbox. It talks to the
  * notification worker, announces new entries while the window is in the
@@ -103,6 +107,7 @@ export function createNotificationHub(props: {
   >()
   let seen: Set<string> | null = null
   let polling: Promise<HostNotificationList> | undefined
+  let lastPolledAt = 0
 
   const request = (
     message: DistributiveOmit<NotificationWorkerRequest, 'id'>,
@@ -175,6 +180,7 @@ export function createNotificationHub(props: {
       })
       .finally(() => {
         polling = undefined
+        lastPolledAt = Date.now()
       })
     return polling
   }
@@ -225,8 +231,11 @@ export function createNotificationHub(props: {
 
   return {
     poll,
-    async list(options: { includeArchived: boolean; refresh: boolean }) {
-      if (options.refresh) await poll('full').catch(() => undefined)
+    async list(options: { includeArchived: boolean; refresh: NotificationRefresh }) {
+      if (options.refresh === 'background') {
+        if (Date.now() - lastPolledAt >= BACKGROUND_REFRESH_MIN_MS)
+          await poll('background').catch(() => undefined)
+      } else if (options.refresh) await poll('full').catch(() => undefined)
       return list({ includeArchived: options.includeArchived, sync: 'none' })
     },
     async archive(options: {

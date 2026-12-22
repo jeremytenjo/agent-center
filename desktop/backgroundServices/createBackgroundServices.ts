@@ -4,6 +4,7 @@ import type { PhoneHostUpdateStatus } from '../hostUpdater/hostUpdater'
 import type {
   HostNotification,
   HostNotificationList,
+  NotificationRefresh,
 } from '../notifications/notificationProtocol'
 import { personalConnectionsRoutes } from '../personalConnectionsRoutes/personalConnectionsRoutes'
 import { createPhoneAccess } from '../phoneGateway/createPhoneAccess/createPhoneAccess'
@@ -26,7 +27,7 @@ export function createBackgroundServices(props: {
   notifications?: {
     list: (options: {
       includeArchived: boolean
-      refresh: boolean
+      refresh: NotificationRefresh
     }) => Promise<HostNotificationList>
     markRead: (options: {
       items?: { projectPath: string; id: string }[]

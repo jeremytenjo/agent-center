@@ -108,11 +108,13 @@ export type PhoneNotificationsResponse = z.infer<typeof phoneNotificationsRespon
 
 export const readPhoneNotifications = (props?: {
   includeArchived?: boolean
-  refresh?: boolean
+  /** `'activity'` asks the Mac for the same quick sync as its periodic poll. */
+  refresh?: boolean | 'activity'
 }) => {
   const query = new URLSearchParams()
   if (props?.includeArchived) query.set('includeArchived', '1')
-  if (props?.refresh) query.set('refresh', '1')
+  if (props?.refresh)
+    query.set('refresh', props.refresh === 'activity' ? 'activity' : '1')
   const suffix = query.toString() ? `?${query.toString()}` : ''
   return gatewayRequest({
     path: `/gateway/notifications${suffix}`,

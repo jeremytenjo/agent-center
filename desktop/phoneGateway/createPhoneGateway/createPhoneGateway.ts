@@ -25,6 +25,7 @@ import {
 import type {
   HostNotification,
   HostNotificationList,
+  NotificationRefresh,
 } from '../../notifications/notificationProtocol'
 import { servePhoneStatic } from '../servePhoneStatic/servePhoneStatic'
 import {
@@ -149,7 +150,7 @@ export function createPhoneGateway(props: {
   notifications?: {
     list: (options: {
       includeArchived: boolean
-      refresh: boolean
+      refresh: NotificationRefresh
     }) => Promise<HostNotificationList>
     markRead: (options: {
       items?: { projectPath: string; id: string }[]
@@ -402,7 +403,9 @@ export function createPhoneGateway(props: {
       if (!props.notifications)
         return sendJson(response, 200, { notifications: [], unreadCount: 0 })
       const includeArchived = url.searchParams.get('includeArchived') === '1'
-      const refresh = url.searchParams.get('refresh') === '1'
+      const refreshParam = url.searchParams.get('refresh')
+      const refresh =
+        refreshParam === '1' ? true : refreshParam === 'activity' ? 'background' : false
       const view = await props.notifications.list({ includeArchived, refresh })
       return sendJson(response, 200, {
         notifications: view.notifications.map(toPhoneNotification),
