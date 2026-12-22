@@ -787,7 +787,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
           placeholder={
             inspection.data?.question
               ? 'Type your own answer…'
-              : 'Ask this agent anything…'
+              : 'Ask anything. @ files, $ skills, /commands'
           }
           maxLength={12000}
         />

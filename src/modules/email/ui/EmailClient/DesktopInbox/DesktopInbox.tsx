@@ -285,9 +285,16 @@ export function DesktopInbox(props: {
           }
         >
           {props.accountBar}
-          <DesktopEmailNotice inbox={inbox} status={props.status} />
         </div>
       )}
+      {!phone && (inbox.settled || props.status || inbox.actionError) ? (
+        // A toast at the top center of the window, clear of the account bar.
+        <div className='pointer-events-none fixed inset-x-3 top-3 z-50 flex justify-center'>
+          <div className='pointer-events-auto max-w-md min-w-0 rounded-lg border border-border bg-popover p-1 shadow-lg'>
+            <DesktopEmailNotice inbox={inbox} status={props.status} />
+          </div>
+        </div>
+      ) : null}
       {phone && !selectedId && (inbox.settled || props.status || inbox.actionError) ? (
         // Floats above the navigation bar, since the list scrolls under the header.
         <div className='fixed inset-x-3 bottom-[calc(var(--phone-bottom-inset,0px)+0.5rem)] z-20 flex justify-center'>
