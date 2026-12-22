@@ -1,7 +1,7 @@
 ---
 title: This week in Agent Center
 type: development-update
-status: scheduled
+status: published
 id: 27a745bc-7686-4609-b768-62d969adaf90
 schemaVersion: 1
 createdAt: 2026-12-19T02:16:37.351Z
@@ -16,6 +16,12 @@ media:
   - path: weekly-agent-center.mp4
     alt: A tour of Agent Center with fictional data, showing scheduled Jobs, an
       email conversation, a project HQ page, and browser profiles.
+publications:
+  - destination: portfolio
+    status: published
+    publishedAt: 2026-12-22T14:02:13.000Z
+    url: https://www.jeremytenjo.com/build-log/this-week-in-agent-center
+    verification: verified
 ---
 193 commits this week, most of them aimed at one goal: spending my whole day in Agent Center instead of only checking on agents there.
 
