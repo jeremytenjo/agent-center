@@ -48,6 +48,8 @@ type PhoneLayoutProps = {
   tab: PhoneMainTab
   /** A conversation fills the screen; its own header leads back. */
   hideNavigation?: boolean
+  /** Hides only the bottom bar (an open email thread); the header stays. */
+  hideBottomBar?: boolean
   children: ReactNode
 }
 
@@ -69,7 +71,8 @@ function PhoneFrame(props: PhoneLayoutProps) {
     wasConnected.current = connected
   }, [connected, mutate])
   usePhoneWakeLock({ chatOpen: Boolean(props.hideNavigation) })
-  const showNav = !props.hideNavigation && !viewport.keyboardOpen
+  const navHidden = Boolean(props.hideNavigation || props.hideBottomBar)
+  const showNav = !navHidden && !viewport.keyboardOpen
   const headerHeight = usePhoneHeaderHeight()
   const [navHeight, setNavHeight] = useState<number | null>(null)
   const navRef = useHeightRef(setNavHeight)
@@ -85,9 +88,7 @@ function PhoneFrame(props: PhoneLayoutProps) {
       style={{ ...viewport.style, ...insets }}
       className={cn(
         'relative flex h-dvh min-h-0 flex-col overflow-hidden bg-background pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)] text-foreground',
-        props.hideNavigation &&
-          !viewport.keyboardOpen &&
-          'pb-[env(safe-area-inset-bottom,0px)]',
+        navHidden && !viewport.keyboardOpen && 'pb-[env(safe-area-inset-bottom,0px)]',
       )}
     >
       {/* The area between the floating bars, where popovers fit. */}

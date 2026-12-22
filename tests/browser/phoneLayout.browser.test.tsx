@@ -186,3 +186,16 @@ test('the header and navigation float over a page that scrolls under them', asyn
     screen.getByRole('main').element().getBoundingClientRect().top,
   ).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1)
 })
+
+test('hiding the bottom bar keeps the header, as an open email thread does', async () => {
+  pairedProject()
+  await page.viewport(390, 844)
+  const screen = await render(
+    <PhoneLayout tab='email' hideBottomBar>
+      <PhoneHeader title='Email' />
+      <p>Thread</p>
+    </PhoneLayout>,
+  )
+  await expect.element(screen.getByRole('heading', { name: 'Email' })).toBeVisible()
+  expect(screen.getByRole('navigation', { name: 'Main navigation' }).query()).toBeNull()
+})

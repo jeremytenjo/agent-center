@@ -191,6 +191,8 @@ export function GlobalShell(props: {
   conversationId?: string
   onSelectConversation?: (conversationId: string) => void
   onClearConversation?: () => void
+  /** Phone only: hides the bottom navigation bar. */
+  hideBottomBar?: boolean
   children: ReactNode
 }) {
   const agentsRail = useAgentRailOpen()

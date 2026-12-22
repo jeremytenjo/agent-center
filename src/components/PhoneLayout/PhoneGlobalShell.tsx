@@ -61,6 +61,8 @@ export function PhoneGlobalShell(props: {
   conversationId?: string
   onSelectConversation?: (conversationId: string) => void
   onClearConversation?: () => void
+  /** An open email thread takes the bottom bar's space for its composer. */
+  hideBottomBar?: boolean
   children: ReactNode
 }) {
   const [assistantSection, setAssistantSection] = useState<'chat' | 'jobs'>(
@@ -92,7 +94,7 @@ export function PhoneGlobalShell(props: {
       </PhoneLayout>
     )
   return (
-    <PhoneLayout tab={TABS[props.page]}>
+    <PhoneLayout tab={TABS[props.page]} hideBottomBar={props.hideBottomBar}>
       <PhoneHeader title={TITLES[props.page]} />
       {assistant ? (
         <PhoneSections
