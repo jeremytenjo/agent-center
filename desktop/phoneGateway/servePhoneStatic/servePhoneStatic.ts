@@ -19,7 +19,7 @@ const types: Record<string, string> = {
   '.map': 'application/json',
 }
 
-/** The page for `/`, `/p/<id>/`, `/personal/` and any path that is not a built file. */
+/** The page for `/`, `/p/<id>/`, `/personal/` and other app routes. */
 const PAGE = 'index.html'
 
 /**
@@ -39,6 +39,14 @@ export function servePhoneStatic(props: {
   if (!file.startsWith(root + path.sep)) file = path.join(root, PAGE)
   let info = statSync(file, { throwIfNoEntry: false })
   if (!info?.isFile()) {
+    if (requested.startsWith('assets/')) {
+      props.response.writeHead(404, {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-store',
+      })
+      props.response.end('Asset not found.')
+      return
+    }
     file = path.join(root, PAGE)
     info = statSync(file, { throwIfNoEntry: false })
   }

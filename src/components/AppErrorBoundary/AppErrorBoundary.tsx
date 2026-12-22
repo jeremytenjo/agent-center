@@ -7,7 +7,7 @@ type State = { error: Error | null }
 const CHUNK_RELOAD_KEY = 'ac:chunk-reload-at'
 
 const isChunkLoadError = (error: Error): boolean =>
-  /Failed to fetch dynamically imported module|Importing a module script failed|Loading chunk/i.test(
+  /Failed to fetch dynamically imported module|Importing a module script failed|Loading chunk|not a valid JavaScript MIME type for module script/i.test(
     error.message,
   )
 

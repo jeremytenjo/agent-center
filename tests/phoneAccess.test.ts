@@ -325,6 +325,11 @@ test('the gateway refuses everything but the app shell until the phone pairs', a
     const worker = await fetch(`${gateway.base}/assets/pdf.worker.min-test.mjs?v=2`)
     assert.equal(worker.status, 200)
     assert.equal(worker.headers.get('content-type'), 'text/javascript; charset=utf-8')
+    // A phone still running a previous build can ask for a removed lazy chunk.
+    const staleChunk = await fetch(`${gateway.base}/assets/PreviewWorkspace-old.js`)
+    assert.equal(staleChunk.status, 404)
+    assert.equal(staleChunk.headers.get('content-type'), 'text/plain; charset=utf-8')
+    assert.equal(staleChunk.headers.get('cache-control'), 'no-store')
     const traversal = await fetch(`${gateway.base}/..%2Fsecret.txt`)
     assert.doesNotMatch(await traversal.text(), /secret/)
     assert.equal((await fetch(`${gateway.base}/gateway/projects`)).status, 401)
