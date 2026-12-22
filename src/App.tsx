@@ -272,7 +272,7 @@ export function App() {
     return (
       <GlobalShell
         page={globalPage}
-        hideBottomBar={route.name === 'email' && Boolean(route.threadId)}
+        hideBars={route.name === 'email' && Boolean(route.threadId)}
         conversationId={
           route.name === 'personal-assistant' || route.name === 'email'
             ? route.conversationId

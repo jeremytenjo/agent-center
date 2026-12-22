@@ -591,3 +591,54 @@ test('a phone mail notification URL opens its named thread directly', async () =
   await screen.getByRole('button', { name: 'Back to inbox' }).click()
   await expect.poll(() => window.location.hash).toBe('#/email/work')
 })
+
+test('an open phone thread floats its toolbar and reply field over the messages', async () => {
+  stubApi()
+  await page.viewport(390, 844)
+  window.location.hash = '#/email/work?thread=thread-1'
+  const screen = await render(
+    tree(
+      'floating-thread',
+      <PhoneGlobalShell page='email' hideBars>
+        <EmailPage
+          accountId='work'
+          threadId='thread-1'
+          onNavigate={(to) => {
+            window.location.hash = to
+          }}
+        />
+      </PhoneGlobalShell>,
+    ),
+  )
+  await expect
+    .element(screen.getByText('Please sign the attached lease by April 1.'))
+    .toBeVisible()
+  // The page header and its notifications bell give the screen to the thread.
+  expect(screen.getByRole('heading', { name: 'Email', exact: true }).query()).toBeNull()
+  expect(screen.getByRole('navigation', { name: 'Main navigation' }).query()).toBeNull()
+
+  const back = screen.getByRole('button', { name: 'Back to inbox' }).element()
+  const toolbar = back.closest('.absolute') as HTMLElement
+  const thread = screen.getByRole('region', { name: 'Email thread' }).element()
+  const composer = [...thread.children].find(
+    (child) => child !== toolbar && getComputedStyle(child).position === 'absolute',
+  ) as HTMLElement
+  expect(composer).toBeDefined()
+  for (const bar of [toolbar, composer]) {
+    expect(getComputedStyle(bar).backdropFilter).toContain('blur')
+    expect(getComputedStyle(bar).backgroundColor).toMatch(/rgba|oklab|color-mix|\/ 0\.6/)
+  }
+  // The messages scroll under both bars, padded so nothing starts hidden.
+  const stream = [...thread.querySelectorAll<HTMLElement>('div')].find(
+    (element) => getComputedStyle(element).overflowY === 'auto',
+  ) as HTMLElement
+  await expect
+    .poll(() => parseFloat(getComputedStyle(stream).paddingTop))
+    .toBeGreaterThanOrEqual(toolbar.offsetHeight)
+  await expect
+    .poll(() => parseFloat(getComputedStyle(stream).paddingBottom))
+    .toBeGreaterThanOrEqual(composer.offsetHeight)
+  expect(stream.getBoundingClientRect().top).toBeLessThanOrEqual(
+    toolbar.getBoundingClientRect().top + 1,
+  )
+})

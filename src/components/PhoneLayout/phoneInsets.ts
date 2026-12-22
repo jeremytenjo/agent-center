@@ -18,3 +18,7 @@ export function phoneScrollUnder(on: boolean): {
       }
     : { className: '' }
 }
+
+/** Translucent bar styling, so the page scrolling underneath shows through. */
+export const PHONE_FLOATING_BAR =
+  'bg-background/60 backdrop-blur-lg backdrop-saturate-150'

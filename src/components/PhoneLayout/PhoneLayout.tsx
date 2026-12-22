@@ -10,6 +10,7 @@ import {
   usePhoneHeaderHeight,
   usePhoneHeaderRef,
 } from './PhoneHeaderSlot'
+import { PHONE_FLOATING_BAR } from './phoneInsets'
 import { Tabs, TabsList, TabsTrigger } from '../ui/tabs'
 import { globalPageHref } from '../../lib/host/gatewayScope'
 import { useVisualViewport } from '../../lib/host/useVisualViewport'
@@ -48,13 +49,14 @@ type PhoneLayoutProps = {
   tab: PhoneMainTab
   /** A conversation fills the screen; its own header leads back. */
   hideNavigation?: boolean
-  /** Hides only the bottom bar (an open email thread); the header stays. */
+  /**
+   * Hides the bottom bar (an open email thread). The page keeps the home
+   * indicator clear itself, through `--phone-bottom-inset`, so it can draw
+   * its own floating bar down to the screen's edge.
+   */
   hideBottomBar?: boolean
   children: ReactNode
 }
-
-/** Translucent, so the page scrolling underneath shows through. */
-const FLOATING_BAR = 'bg-background/60 backdrop-blur-lg backdrop-saturate-150'
 
 function PhoneFrame(props: PhoneLayoutProps) {
   useEffect(() => {
@@ -80,7 +82,12 @@ function PhoneFrame(props: PhoneLayoutProps) {
     // Without a header (a full-screen conversation) the page clears the status bar.
     '--phone-top-inset':
       headerHeight === null ? 'env(safe-area-inset-top, 0px)' : `${headerHeight}px`,
-    '--phone-bottom-inset': showNav && navHeight !== null ? `${navHeight}px` : '0px',
+    '--phone-bottom-inset':
+      showNav && navHeight !== null
+        ? `${navHeight}px`
+        : props.hideBottomBar && !viewport.keyboardOpen
+          ? 'env(safe-area-inset-bottom, 0px)'
+          : '0px',
   } as CSSProperties
   return (
     <div
@@ -88,7 +95,9 @@ function PhoneFrame(props: PhoneLayoutProps) {
       style={{ ...viewport.style, ...insets }}
       className={cn(
         'relative flex h-dvh min-h-0 flex-col overflow-hidden bg-background pr-[env(safe-area-inset-right,0px)] pl-[env(safe-area-inset-left,0px)] text-foreground',
-        navHidden && !viewport.keyboardOpen && 'pb-[env(safe-area-inset-bottom,0px)]',
+        props.hideNavigation &&
+          !viewport.keyboardOpen &&
+          'pb-[env(safe-area-inset-bottom,0px)]',
       )}
     >
       {/* The area between the floating bars, where popovers fit. */}
@@ -117,7 +126,7 @@ function PhoneFrame(props: PhoneLayoutProps) {
           aria-label='Main navigation'
           className={cn(
             'absolute inset-x-0 bottom-0 z-30 border-t border-border/60 px-2 pt-1 pb-[max(env(safe-area-inset-bottom,0px),0.25rem)]',
-            FLOATING_BAR,
+            PHONE_FLOATING_BAR,
           )}
         >
           <ul className='flex gap-1'>
@@ -160,7 +169,7 @@ export function PhoneHeader(props: { title: string }) {
       className={cn(
         // Floats over the page, below the status bar and the blur iOS draws under it.
         'absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-3 px-4 pt-[calc(env(safe-area-inset-top,0px)+1.5rem)] pb-2',
-        FLOATING_BAR,
+        PHONE_FLOATING_BAR,
       )}
     >
       <h1 className='min-w-0 truncate text-xl font-semibold tracking-tight text-balance'>

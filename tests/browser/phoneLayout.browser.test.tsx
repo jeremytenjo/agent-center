@@ -187,7 +187,7 @@ test('the header and navigation float over a page that scrolls under them', asyn
   ).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom - 1)
 })
 
-test('hiding the bottom bar keeps the header, as an open email thread does', async () => {
+test('hiding the bottom bar keeps a header the page renders', async () => {
   pairedProject()
   await page.viewport(390, 844)
   const screen = await render(
