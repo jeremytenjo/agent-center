@@ -11,7 +11,7 @@ import {
   FolderIcon,
   FolderOpenIcon,
   FolderPlusIcon,
-  MessageSquareIcon,
+  MessageCircleMoreIcon,
   PlusIcon,
   Trash2Icon,
 } from 'lucide-react'
@@ -210,7 +210,7 @@ export function HqSidebar(props: {
                         props.onAsk({ pageId: page.id, pageTitle: page.title })
                       }
                     >
-                      <MessageSquareIcon
+                      <MessageCircleMoreIcon
                         aria-hidden='true'
                         className='size-3.5 shrink-0 text-muted-foreground'
                       />

@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react'
-import { ListChecksIcon, MessageSquareIcon } from 'lucide-react'
+import { ListChecksIcon, MessageCircleMoreIcon } from 'lucide-react'
 
 import type { AppPage } from '../AppPageHeader/AppPageHeader'
 import { PersonalAssistantSidebar } from '../PersonalAssistantSidebar/PersonalAssistantSidebar'
@@ -47,7 +47,7 @@ const TITLES: Record<AppPage, string> = {
 }
 
 const ASSISTANT_SECTIONS = [
-  { value: 'chat', label: 'Chat', icon: <MessageSquareIcon /> },
+  { value: 'chat', label: 'Chat', icon: <MessageCircleMoreIcon /> },
   { value: 'jobs', label: 'Jobs', icon: <ListChecksIcon /> },
 ] as const
 

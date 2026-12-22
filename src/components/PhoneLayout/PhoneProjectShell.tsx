@@ -8,7 +8,7 @@ import {
   GlobeIcon,
   HandshakeIcon,
   ListChecksIcon,
-  MessageSquareIcon,
+  MessageCircleMoreIcon,
   PenLineIcon,
   SettingsIcon,
   TerminalIcon,
@@ -36,7 +36,7 @@ const SECTIONS: {
   icon: ReactNode
   capability?: HostCapability
 }[] = [
-  { value: 'chat', label: 'Chat', href: '#/', icon: <MessageSquareIcon /> },
+  { value: 'chat', label: 'Chat', href: '#/', icon: <MessageCircleMoreIcon /> },
   {
     value: 'hq',
     label: 'HQ',

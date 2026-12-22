@@ -8,7 +8,7 @@ import {
   ChevronUpIcon,
   GitBranchIcon,
   Loader2Icon,
-  MessageSquareIcon,
+  MessageCircleMoreIcon,
   PencilIcon,
   PlusIcon,
   SettingsIcon,
@@ -135,7 +135,7 @@ function QueuedMessages(props: {
           aria-expanded={props.open}
           className='flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left text-sm text-foreground transition-colors hover:bg-muted/50'
         >
-          <MessageSquareIcon
+          <MessageCircleMoreIcon
             aria-hidden='true'
             className='size-4 shrink-0 text-muted-foreground'
           />

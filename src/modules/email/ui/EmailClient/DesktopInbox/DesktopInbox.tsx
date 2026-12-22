@@ -6,7 +6,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react'
-import { MessageSquareIcon, Undo2Icon } from 'lucide-react'
+import { MessageCircleMoreIcon, Undo2Icon } from 'lucide-react'
 
 import { PhoneHeaderActions } from '../../../../../components/PhoneLayout/PhoneHeaderSlot'
 import { Button } from '../../../../../components/ui/button'
@@ -358,7 +358,7 @@ export function DesktopInbox(props: {
             />
           ) : (
             <div className='flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-muted-foreground'>
-              <MessageSquareIcon className='size-8 opacity-40' />
+              <MessageCircleMoreIcon className='size-8 opacity-40' />
               <p className='text-sm font-medium text-foreground'>Select a conversation</p>
               <p className='text-xs'>
                 Shortcuts: <kbd className='rounded border px-1'>j</kbd>/

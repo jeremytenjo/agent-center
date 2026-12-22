@@ -3,7 +3,7 @@ import { Button } from '../../../../components/ui/button'
 import { Badge } from '../../../../components/ui/badge'
 import {
   FileTextIcon,
-  MessageSquareIcon,
+  MessageCircleMoreIcon,
   PenLineIcon,
   SlidersHorizontalIcon,
 } from 'lucide-react'
@@ -569,7 +569,7 @@ export function WritingStudio(props: WritingStudioProps) {
           <StudioError error={feedbackList.error ?? feedback.error} />
           {feedbackList.data && !feedbackList.data.feedback.length && (
             <EmptyState
-              icon={<MessageSquareIcon />}
+              icon={<MessageCircleMoreIcon />}
               title='No editorial feedback'
               body='Recorded feedback and suggestions for this project will appear here.'
             />

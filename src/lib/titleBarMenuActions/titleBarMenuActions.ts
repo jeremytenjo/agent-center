@@ -25,7 +25,7 @@ export type TitleBarMenuState = {
 export type TitleBarMenuIcon =
   | 'panel-left'
   | 'pin'
-  | 'message-square'
+  | 'message-circle-more'
   | 'columns'
   | 'smartphone'
   | 'settings'
@@ -83,7 +83,7 @@ export const TITLE_BAR_MENU_ACTIONS: TitleBarMenuActionDefinition[] = [
     id: 'toggle-composer-view',
     label: (state) => (state.composerView ? 'Exit Composer View' : 'Composer View'),
     keywords: ['composer', 'view', 'focus', 'narrow', 'rail', 'exit'],
-    icon: 'message-square',
+    icon: 'message-circle-more',
     // Composer View is a project-page mode, like the agents rail. In the title
     // bar it leaves the window through the title bar icon, as Pin to Top does.
     inTitleBarMenu: (state) =>

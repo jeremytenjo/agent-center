@@ -8,7 +8,7 @@ import {
   CircleAlertIcon,
   InboxIcon,
   MailIcon,
-  MessageSquareIcon,
+  MessageCircleMoreIcon,
   Undo2Icon,
 } from 'lucide-react'
 import * as PopoverPrimitive from '../ui/popover'
@@ -604,7 +604,7 @@ export function NotificationPopover(props: {
                               className='size-3 shrink-0 text-info'
                             />
                           ) : notification.kind === 'conversation-activity' ? (
-                            <MessageSquareIcon
+                            <MessageCircleMoreIcon
                               aria-hidden='true'
                               className='size-3 shrink-0 text-primary'
                             />

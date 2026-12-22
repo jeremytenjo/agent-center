@@ -5,7 +5,7 @@ import {
   Loader2Icon,
   MailIcon,
   MailOpenIcon,
-  MessageSquareIcon,
+  MessageCircleMoreIcon,
   SendIcon,
   StarIcon,
 } from 'lucide-react'
@@ -121,7 +121,7 @@ export function EmailInboxList(props: {
   if (count === 0)
     return (
       <div className='flex flex-col items-center justify-center gap-2 px-6 py-12 text-center'>
-        <MessageSquareIcon
+        <MessageCircleMoreIcon
           aria-hidden='true'
           className='size-6 text-muted-foreground/60'
         />

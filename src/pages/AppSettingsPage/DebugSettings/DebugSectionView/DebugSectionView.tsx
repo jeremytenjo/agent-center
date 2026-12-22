@@ -3,7 +3,7 @@ import useSWR from 'swr'
 import {
   ActivityIcon,
   CopyIcon,
-  MessageSquareIcon,
+  MessageCircleMoreIcon,
   RefreshCwIcon,
   SearchIcon,
 } from 'lucide-react'
@@ -280,7 +280,7 @@ export function DebugSectionView(props: {
             {copying ? 'Collecting diagnostics…' : 'Copy diagnostics'}
           </Button>
           <Button size='sm' disabled={investigating} onClick={() => void investigate()}>
-            <MessageSquareIcon data-icon='inline-start' />
+            <MessageCircleMoreIcon data-icon='inline-start' />
             {investigating ? 'Preparing diagnostics…' : 'Investigate with AI'}
           </Button>
         </div>

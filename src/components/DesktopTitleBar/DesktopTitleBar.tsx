@@ -4,7 +4,7 @@ import {
   ChevronDownIcon,
   EllipsisIcon,
   FolderIcon,
-  MessageSquareIcon,
+  MessageCircleMoreIcon,
   PlusIcon,
 } from 'lucide-react'
 import { PinStateIcon } from '../ui/PinStateIcon'
@@ -515,7 +515,7 @@ export function DesktopTitleBar() {
             title='Exit Composer View'
             onClick={composerView.toggle}
           >
-            <MessageSquareIcon className='size-3.5' />
+            <MessageCircleMoreIcon className='size-3.5' />
           </Button>
         ) : null}
         {pinned ? (

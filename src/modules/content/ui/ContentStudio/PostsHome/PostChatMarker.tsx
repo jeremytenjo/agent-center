@@ -1,4 +1,4 @@
-import { MessageCircleIcon } from 'lucide-react'
+import { MessageCircleMoreIcon } from 'lucide-react'
 import type { AgentConversationSummary } from '../../../../../core/agents/agentConversations/agentConversations'
 import { cn } from '../../../../../lib/utils'
 
@@ -25,7 +25,7 @@ export function PostChatMarker(props: { chat: PostChats[string] }) {
         (props.chat.unread || props.chat.workingSince) && 'text-primary',
       )}
     >
-      <MessageCircleIcon
+      <MessageCircleMoreIcon
         className={cn('size-3.5', props.chat.workingSince && 'motion-safe:animate-pulse')}
       />
     </span>

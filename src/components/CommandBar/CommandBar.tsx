@@ -12,7 +12,7 @@ import {
   HomeIcon,
   LayersIcon,
   ListChecksIcon,
-  MessageSquareIcon,
+  MessageCircleMoreIcon,
   PanelLeftIcon,
   PenLineIcon,
   PinIcon,
@@ -65,7 +65,7 @@ import {
 const TITLE_BAR_MENU_ICONS: Record<TitleBarMenuIcon, typeof GlobeIcon> = {
   'panel-left': PanelLeftIcon,
   pin: PinIcon,
-  'message-square': MessageSquareIcon,
+  'message-circle-more': MessageCircleMoreIcon,
   columns: Columns3Icon,
   smartphone: SmartphoneIcon,
   settings: SettingsIcon,

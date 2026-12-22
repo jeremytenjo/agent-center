@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import useSWR from 'swr'
-import { LightbulbIcon, MessagesSquareIcon } from 'lucide-react'
+import { LightbulbIcon, MessageCircleMoreIcon } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import {
@@ -180,7 +180,7 @@ export function ContentConversations(props: {
       )}
       {list.data && rows.length === 0 && (
         <EmptyState
-          icon={<MessagesSquareIcon />}
+          icon={<MessageCircleMoreIcon />}
           title='No tracked conversations'
           body='Agent Center chats and sessions from connected agents such as Claude Code, Codex and DeepSeek appear here once their activity is recorded.'
         />

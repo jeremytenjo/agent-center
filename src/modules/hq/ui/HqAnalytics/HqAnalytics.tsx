@@ -3,7 +3,7 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   BarChart3Icon,
-  MessageSquareIcon,
+  MessageCircleMoreIcon,
   MoreHorizontalIcon,
   PlusIcon,
   SparklesIcon,
@@ -157,7 +157,7 @@ export function HqAnalytics(props: { onAsk?: () => void } = {}) {
                   })
               }}
             >
-              <MessageSquareIcon data-icon='inline-start' />
+              <MessageCircleMoreIcon data-icon='inline-start' />
               Ask for a chart
             </Button>
             <Button size='sm' onClick={() => setEditing({})}>
