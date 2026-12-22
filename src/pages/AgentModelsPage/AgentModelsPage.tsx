@@ -10,7 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../../components/ui/alert-dialog'
-import { SetupProviderDialog } from '../../components/ProjectSetup/SetupProviderDialog/SetupProviderDialog'
+import { SetupProviderDialog } from '@agent-center/modules/projectSetup/ui'
 import { revalidateProviderUsage } from '@agent-center/modules/providers/lib'
 import { AgentModelsSkeleton } from './AgentModelsSkeleton/AgentModelsSkeleton'
 import {

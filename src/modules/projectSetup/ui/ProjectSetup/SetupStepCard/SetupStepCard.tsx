@@ -11,8 +11,8 @@ import {
   matchSetupOption,
   type SetupStepOption,
 } from '@agent-center/modules/projectSetup/lib'
-import { Badge } from '../../ui/badge'
-import { Button } from '../../ui/button'
+import { Badge } from '@agent-center/components/ui/badge'
+import { Button } from '@agent-center/components/ui/button'
 
 export type { SetupStepOption }
 

@@ -9,9 +9,9 @@ import {
 } from 'lucide-react'
 
 import { cn } from 'cn'
-import { Button } from '../ui/button'
-import { Card, CardContent } from '../ui/card'
-import { Progress } from '../ui/progress'
+import { Button } from '@agent-center/components/ui/button'
+import { Card, CardContent } from '@agent-center/components/ui/card'
+import { Progress } from '@agent-center/components/ui/progress'
 import type {
   ProjectInitProgress as Progressing,
   ProjectInitStepStatus,

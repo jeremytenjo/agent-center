@@ -4,7 +4,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '../../ui/dialog'
+} from '@agent-center/components/ui/dialog'
 import {
   SetupProviderConnect,
   type SetupProviderChoice,
@@ -14,7 +14,7 @@ import {
   providerConnectDescription,
 } from '../ProviderSetupSteps/ProviderSetupSteps'
 import { useProviderScope, useProviderOwner } from '@agent-center/modules/providers/lib'
-import type { QuestionAnswerRecord } from '../../../schemas/agentType.schema'
+import type { QuestionAnswerRecord } from '@agent-center/schemas/agentType.schema'
 
 const titles: Record<SetupProviderChoice, string> = {
   openai: 'Connect OpenAI',

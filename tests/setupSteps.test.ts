@@ -3,8 +3,8 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import test from 'node:test'
 
-import { ProviderSetupSteps } from '../src/components/ProjectSetup/ProviderSetupSteps/ProviderSetupSteps'
-import { SetupStepCard } from '../src/components/ProjectSetup/SetupStepCard/SetupStepCard'
+import { ProviderSetupSteps } from '../src/modules/projectSetup/ui/ProjectSetup/ProviderSetupSteps/ProviderSetupSteps'
+import { SetupStepCard } from '../src/modules/projectSetup/ui/ProjectSetup/SetupStepCard/SetupStepCard'
 import { matchSetupOption } from '../src/modules/projectSetup/lib/projectSetup/matchSetupOption'
 
 const ways = [

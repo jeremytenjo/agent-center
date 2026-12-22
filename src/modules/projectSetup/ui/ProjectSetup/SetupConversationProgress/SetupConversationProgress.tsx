@@ -7,9 +7,9 @@ import {
   deferSetupStep,
   useSetupDeferrals,
 } from '@agent-center/modules/projectSetup/lib'
-import type { QuestionAnswerRecord } from '../../../schemas/agentType.schema'
+import type { QuestionAnswerRecord } from '@agent-center/schemas/agentType.schema'
 import { apiPost } from '@agent-center/utils/api/api/api'
-import { Button } from '../../ui/button'
+import { Button } from '@agent-center/components/ui/button'
 import { ProviderSetupSteps } from '../ProviderSetupSteps/ProviderSetupSteps'
 import type { SetupProviderChoice } from '../SetupProviderConnect/SetupProviderConnect'
 import { SetupStepCard } from '../SetupStepCard/SetupStepCard'

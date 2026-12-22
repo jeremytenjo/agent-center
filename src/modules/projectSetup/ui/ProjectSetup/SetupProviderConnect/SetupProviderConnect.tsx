@@ -5,11 +5,11 @@ import {
   type ClaudeAccountChoice,
   CodexAccountChooser,
 } from '@agent-center/modules/providers/ui'
-import { Alert, AlertDescription } from '../../ui/alert'
-import { Button } from '../../ui/button'
-import { Input } from '../../ui/input'
+import { Alert, AlertDescription } from '@agent-center/components/ui/alert'
+import { Button } from '@agent-center/components/ui/button'
+import { Input } from '@agent-center/components/ui/input'
 import { apiPost } from '@agent-center/utils/api/api/api'
-import type { AgentModelSettingsView } from '../../../schemas/agentModel.schema'
+import type { AgentModelSettingsView } from '@agent-center/schemas/agentModel.schema'
 import { useProviderScope } from '@agent-center/modules/providers/lib'
 
 export type SetupProviderChoice = 'openai' | 'deepseek' | 'claude' | 'antigravity'

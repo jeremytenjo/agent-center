@@ -18,7 +18,7 @@ import {
   ProviderSourceSettings,
   useProviderSource,
 } from './ProviderSourceSettings/ProviderSourceSettings'
-import { ProjectSetupBanner } from '../../components/ProjectSetup/ProjectSetupBanner'
+import { ProjectSetupBanner } from '@agent-center/modules/projectSetup/ui'
 import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 export type AgentSettingsTab = 'general' | 'browser' | 'config' | 'shortcuts' | 'danger'

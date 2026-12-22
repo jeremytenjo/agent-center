@@ -10,4 +10,3 @@ export { deferSetupStep, useSetupDeferrals } from './projectSetup/setupDeferrals
 export { useProjectSetup } from './useProjectSetup/useProjectSetup'
 export { useSetupConversationBootstrap } from './useSetupConversationBootstrap/useSetupConversationBootstrap'
 export { useSetupProvider } from './useSetupProvider/useSetupProvider'
-export { useSetupProviderCta } from './useSetupProviderCta/useSetupProviderCta'

@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import { WrenchIcon } from 'lucide-react'
 
-import { AgentConversationPane } from '../AgentConversationPane/AgentConversationPane'
-import { Button } from '../ui/button'
+import { AgentConversationPane } from '@agent-center/components/AgentConversationPane/AgentConversationPane'
+import { Button } from '@agent-center/components/ui/button'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '../ui/dialog'
+} from '@agent-center/components/ui/dialog'
 import {
   useProjectSetup,
   useSetupProvider,

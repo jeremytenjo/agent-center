@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import useSWR from 'swr'
 import { Badge } from '../../../../components/ui/Ui'
-import type { SetupProviderChoice } from '../../../../components/ProjectSetup/SetupProviderConnect/SetupProviderConnect'
+import type { SetupProviderChoice } from '@agent-center/modules/projectSetup/ui'
 import type {
   AgentModelSettingsView,
   AgentModelSummary,

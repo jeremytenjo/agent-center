@@ -49,8 +49,10 @@ import { useConversationDraft } from './utils/useConversationDraft/useConversati
 import { useConversationSendQueue } from './utils/useConversationSendQueue/useConversationSendQueue'
 import { encodeAttachments } from '@agent-center/modules/conversations/core'
 import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
-import { useSetupProviderCta } from '@agent-center/modules/projectSetup/lib'
-import { SetupConversationProgress } from '../ProjectSetup/SetupConversationProgress/SetupConversationProgress'
+import {
+  useSetupProviderCta,
+  SetupConversationProgress,
+} from '@agent-center/modules/projectSetup/ui'
 import { InitiativeAuthorizationCard } from '@agent-center/modules/handoffs/ui'
 import { aiProviderRequiredMessage } from '@agent-center/modules/projectSetup/core'
 import { ConversationAlerts } from './ConversationAlerts/ConversationAlerts'

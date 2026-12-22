@@ -1,10 +1,7 @@
 import { useState } from 'react'
 import useSWR from 'swr'
 
-import {
-  ProviderSetupSteps,
-  providerLabel,
-} from '../../../components/ProjectSetup/ProviderSetupSteps/ProviderSetupSteps'
+import { ProviderSetupSteps, providerLabel } from '@agent-center/modules/projectSetup/ui'
 import { ProviderScopeProvider } from '@agent-center/modules/providers/lib'
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
