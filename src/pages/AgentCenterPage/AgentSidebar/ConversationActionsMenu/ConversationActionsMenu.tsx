@@ -1,6 +1,5 @@
 import { MoreHorizontalIcon } from 'lucide-react'
 
-import { PinStateIcon } from '../../../../components/ui/PinStateIcon'
 import { Button } from '../../../../components/ui/button'
 import {
   DropdownMenu,
@@ -39,7 +38,6 @@ export function ConversationActionsMenu(props: {
       <DropdownMenuContent align='end'>
         {canPin ? (
           <DropdownMenuItem onSelect={props.onTogglePin}>
-            <PinStateIcon pinned={props.pinned === true} />
             {props.pinned ? 'Unpin' : 'Pin'}
           </DropdownMenuItem>
         ) : null}
