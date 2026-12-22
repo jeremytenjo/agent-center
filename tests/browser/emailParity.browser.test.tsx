@@ -624,10 +624,10 @@ test('an open phone thread floats its toolbar and reply field over the messages'
     (child) => child !== toolbar && getComputedStyle(child).position === 'absolute',
   ) as HTMLElement
   expect(composer).toBeDefined()
-  for (const bar of [toolbar, composer]) {
-    expect(getComputedStyle(bar).backdropFilter).toContain('blur')
-    expect(getComputedStyle(bar).backgroundColor).toMatch(/rgba|oklab|color-mix|\/ 0\.6/)
-  }
+  expect(getComputedStyle(toolbar).backdropFilter).toContain('blur')
+  // Only the reply field floats at the bottom, without a bar behind it.
+  expect(getComputedStyle(composer).backdropFilter).toBe('none')
+  expect(getComputedStyle(composer).backgroundColor).toBe('rgba(0, 0, 0, 0)')
   // The messages scroll under both bars, padded so nothing starts hidden.
   const stream = [...thread.querySelectorAll<HTMLElement>('div')].find(
     (element) => getComputedStyle(element).overflowY === 'auto',

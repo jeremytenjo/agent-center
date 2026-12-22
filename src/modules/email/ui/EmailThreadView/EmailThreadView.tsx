@@ -216,13 +216,11 @@ export function EmailThreadView(props: {
       <div
         ref={phone ? bottomRef : undefined}
         className={cn(
-          'shrink-0 border-t px-4 pt-3 @[540px]:px-6',
+          'shrink-0 px-4 pt-3 @[540px]:px-6',
+          // On a phone only the reply field floats; the messages show around it.
           phone
-            ? cn(
-                'absolute inset-x-0 bottom-0 z-20 border-border/60 pb-[calc(var(--phone-bottom-inset,0px)+0.75rem)]',
-                PHONE_FLOATING_BAR,
-              )
-            : 'border-border bg-background pb-3',
+            ? 'absolute inset-x-0 bottom-0 z-20 pb-[calc(var(--phone-bottom-inset,0px)+0.75rem)]'
+            : 'border-t border-border bg-background pb-3',
         )}
       >
         <EmailReplyComposer
