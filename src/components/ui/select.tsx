@@ -78,11 +78,22 @@ function SelectContent({
     if (open) setRetained(true)
     else if (reducedMotion) setRetained(false)
   }, [open, reducedMotion])
+  // Radix mounts the content element only while it is shown, but Motion stays
+  // mounted around it. StrictMode attaches that element twice, and Motion drops
+  // the entry animation on the detach, leaving the list at opacity 0. A fresh
+  // Motion component per opening plays it every time, as menus and popovers do.
+  const [openings, setOpenings] = React.useState(open ? 1 : 0)
+  const [wasOpen, setWasOpen] = React.useState(open)
+  if (open !== wasOpen) {
+    setWasOpen(open)
+    if (open) setOpenings((count) => count + 1)
+  }
   // Radix keeps closed select items in a document fragment for the trigger's text.
   // Release forceMount after the exit so it can restore that fragment.
   return (
     <SelectPrimitive.Portal>
       <MotionSelectContent
+        key={openings}
         data-slot='select-content'
         data-align-trigger={position === 'item-aligned'}
         className={cn(
