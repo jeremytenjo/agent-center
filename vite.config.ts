@@ -9,7 +9,7 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Connect, type Plugin } from 'vite'
 
-import { resolveMainAppUrl } from './src/lib/mainAppUrl/mainAppUrl'
+import { resolveMainAppUrl } from './src/utils/navigation/mainAppUrl/mainAppUrl'
 import {
   phonePrecacheFiles,
   type PrecacheBundleFile,

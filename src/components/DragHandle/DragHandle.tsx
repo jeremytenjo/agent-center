@@ -1,6 +1,6 @@
 import { GripVerticalIcon } from 'lucide-react'
 import { Button } from '../ui/button'
-import { cn } from '../../lib/utils'
+import { cn } from 'cn'
 
 export function DragHandle(props: {
   label: string

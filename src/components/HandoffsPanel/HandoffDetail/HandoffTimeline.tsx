@@ -1,6 +1,6 @@
 import type { HandoffEvent } from '../../../schemas/handoff.schema'
 import type { HandoffConversationRef } from '../../../schemas/handoffView.schema'
-import { cn } from '../../../lib/utils'
+import { cn } from 'cn'
 import {
   describeActor,
   describeHandoffEvent,

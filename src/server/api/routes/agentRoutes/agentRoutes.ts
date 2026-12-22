@@ -9,7 +9,7 @@ import {
   listFeatureEntries,
   listFeatures,
 } from '../../../../core/features/listFeatures/listFeatures'
-import { searchMatchIndex } from '../../../../lib/searchText'
+import { searchMatchIndex } from '../../../../utils/lib/searchText/searchText'
 import { readFeatureAgents } from '../../../../core/agents/featureAgents/featureAgents'
 import {
   listNotifications,

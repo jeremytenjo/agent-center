@@ -6,12 +6,12 @@ import { readKeyboardShortcuts } from '../../../core/repositories/keyboardShortc
 import {
   codeInspectorHotKeys,
   resolveKeyboardShortcuts,
-} from '../../../lib/keyboardShortcuts/keyboardShortcuts'
+} from '../../../utils/navigation/keyboardShortcuts/keyboardShortcuts'
 import {
   FRAMEWORK_LABELS,
   waitingInspectorSteps,
   type ProjectInitStep,
-} from '../../../lib/projectInitialization/projectInitialization'
+} from '../../../utils/project/projectInitialization/projectInitialization'
 import { createEditorHelper } from '../createEditorHelper/createEditorHelper'
 import { detectPreviewFramework } from '../detectPreviewFramework/detectPreviewFramework'
 import { prepareMetroInspector } from '../prepareMetroInspector/prepareMetroInspector'

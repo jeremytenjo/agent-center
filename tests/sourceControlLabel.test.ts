@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { changedFilesLabel } from '../src/lib/sourceControl/sourceControl'
+import { changedFilesLabel } from '../src/modules/sourceControl/lib/sourceControl/sourceControl'
 
 test('labels the changed file count', () => {
   assert.equal(changedFilesLabel(undefined), null)

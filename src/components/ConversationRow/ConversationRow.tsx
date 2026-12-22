@@ -8,8 +8,8 @@ import {
   XIcon,
 } from 'lucide-react'
 
-import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
-import { cn } from '../../lib/utils'
+import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
+import { cn } from 'cn'
 import { SwipeActionRow } from '../SwipeActionRow/SwipeActionRow'
 import { PinStateIcon } from '../ui/PinStateIcon'
 import { WorkingBorder } from '../WorkingBorder/WorkingBorder'

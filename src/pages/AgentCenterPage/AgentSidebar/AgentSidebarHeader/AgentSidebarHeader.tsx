@@ -1,6 +1,6 @@
 import { ProviderSettingsLink } from '../ProviderSettingsLink/ProviderSettingsLink'
 import { ConversationActionsMenu } from '../ConversationActionsMenu/ConversationActionsMenu'
-import { capitalizeName } from '../../../../lib/formatName'
+import { capitalizeName } from '@agent-center/utils/lib/formatName/formatName'
 import {
   ArrowLeftIcon,
   CheckIcon,
@@ -14,8 +14,8 @@ import { SettleConversationButton } from '../../../../components/SettleConversat
 import { NewAgentHeader } from '../NewAgentPane/NewAgentPane'
 import { AgentTypeFilterMenu } from '../AgentTypeFilter/AgentTypeFilter'
 import { NotificationPopover } from '../../../../components/NotificationPopover/NotificationPopover'
-import { writeAgentCenterParams } from '../../../../lib/agentFeatureUrl'
-import { cn } from '../../../../lib/utils'
+import { writeAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { cn } from 'cn'
 import { featureStatusDot } from '../../utils/agentCenterFormat'
 import type { AgentSidebarModel } from '../useAgentSidebarModel/useAgentSidebarModel'
 

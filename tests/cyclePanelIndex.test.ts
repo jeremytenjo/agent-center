@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { cyclePanelIndex } from '../src/lib/cyclePanelIndex/cyclePanelIndex'
+import { cyclePanelIndex } from '../src/utils/navigation/cyclePanelIndex/cyclePanelIndex'
 
 test('cycles tabs in a loop in both directions', () => {
   assert.deepEqual(cyclePanelIndex({ index: 0, count: 3, direction: 'next' }), {

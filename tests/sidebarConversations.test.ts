@@ -8,7 +8,7 @@ import {
   sortSidebarConversations,
   splitPinnedConversations,
   type SidebarConversationEntry,
-} from '../src/lib/sidebarConversations'
+} from '../src/modules/conversations/lib/sidebarConversations/sidebarConversations'
 
 test('feature timestamp uses the newest feature or agent activity', () => {
   assert.equal(

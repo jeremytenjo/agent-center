@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 
 import type { InitiativeScopeVersion } from '../../schemas/handoff.schema'
-import { useInitiativeDetails } from '../../hooks/useHandoffs/useHandoffs'
+import { useInitiativeDetails } from '@agent-center/modules/handoffs/lib'
 import { Badge, formatStatusLabel, type Tone } from '../ui/Ui'
 import { Button } from '../ui/button'
 import {
@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../ui/dialog'
-import { desktopBridge } from '../../lib/host/host'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 type ControlAction = 'authorize' | 'pause' | 'resume' | 'revoke' | 'cancel'
 

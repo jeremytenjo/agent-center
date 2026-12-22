@@ -1,11 +1,11 @@
 import { PlusIcon, WrenchIcon } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
 import { phoneListColumn } from '../../../../components/PhoneLayout/phoneInsets'
-import { usePhoneLayout } from '../../../../lib/host/usePhoneLayout'
-import { cn } from '../../../../lib/utils'
+import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
+import { cn } from 'cn'
 import { PinnedConversationSections } from '../../../../components/ConversationSection/ConversationSection'
 import { ConversationSearchInput } from '../../../../components/ConversationSearchInput/ConversationSearchInput'
-import { handleSearchNavigation } from '../../../../utils/searchNavigation/searchNavigation'
+import { handleSearchNavigation } from '@agent-center/utils/navigation/searchNavigation/searchNavigation'
 import {
   AgentTypeFilterEmpty,
   SettledConversationList,

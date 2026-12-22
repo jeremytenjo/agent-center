@@ -8,24 +8,30 @@ import { AppShell } from './components/AppShell/AppShell'
 import { GlobalShell } from './components/GlobalShell/GlobalShell'
 import { ProjectShell } from './components/ProjectShell/ProjectShell'
 import { ProjectSettingsHeader } from './components/ProjectSettingsHeader/ProjectSettingsHeader'
-import { useGlobalShortcuts } from './hooks/useGlobalShortcuts/useGlobalShortcuts'
-import { useHashRoute } from './hooks/useHashRoute'
+import { useGlobalShortcuts } from '@agent-center/utils/navigation/useGlobalShortcuts/useGlobalShortcuts'
+import { useHashRoute } from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
 import {
   withAgentCenterParams,
   writeAgentCenterParams,
   writeAgentConversationParam,
   writeStoredAgentConversation,
-} from './lib/agentFeatureUrl'
-import { openAgentRail, toggleAgentRail } from './hooks/useAgentRailOpen/useAgentRailOpen'
-import { requestComposerFocus } from './lib/composerFocus/composerFocus'
-import { resolveMainAppUrl } from './lib/mainAppUrl/mainAppUrl'
-import { NEW_FEATURE_EVENT } from './lib/newFeatureEvent'
-import { apiPost } from './utils/api'
+} from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import {
+  openAgentRail,
+  toggleAgentRail,
+  requestComposerFocus,
+} from '@agent-center/modules/conversations/lib'
+import { resolveMainAppUrl } from '@agent-center/utils/navigation/mainAppUrl/mainAppUrl'
+import { NEW_FEATURE_EVENT } from '@agent-center/utils/features/newFeatureEvent/newFeatureEvent'
+import { apiPost } from '@agent-center/utils/api/api/api'
 import { emailPageHash } from './pages/EmailPage/emailPageHash/emailPageHash'
-import { desktopBridge } from './lib/host/host'
-import { gatewayRedirect } from './lib/host/gatewayScope'
-import { useHostCapabilities, useHostCapability } from './lib/host/hostCapabilities'
-import { usePhoneLayout } from './lib/host/usePhoneLayout'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { gatewayRedirect } from '@agent-center/utils/host/host/gatewayScope'
+import {
+  useHostCapabilities,
+  useHostCapability,
+} from '@agent-center/utils/host/host/hostCapabilities'
+import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
 import { phoneProjectSection } from './components/PhoneLayout/PhoneProjectShell'
 import { PhoneProjectPanel } from './components/PhoneProjectPanel/PhoneProjectPanel'
 

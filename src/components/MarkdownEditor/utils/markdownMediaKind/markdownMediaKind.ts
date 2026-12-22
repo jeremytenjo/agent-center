@@ -1,7 +1,7 @@
 import {
   getProjectMedia,
   type ProjectMedia,
-} from '../../../../lib/projectMedia/projectMedia'
+} from '@agent-center/utils/project/projectMedia/projectMedia'
 
 export type MarkdownMediaKind = ProjectMedia['kind']
 

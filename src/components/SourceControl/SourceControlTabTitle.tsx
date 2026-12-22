@@ -5,19 +5,17 @@ import { PanelTitle } from '../PanelTitle/PanelTitle'
 
 import { Badge } from '../ui/Ui'
 import { useTabAccessibleName } from '../DockableWorkspace/tabAccessibleName/tabAccessibleName'
-import { apiGet } from '../../utils/api'
+import { apiGet } from '@agent-center/utils/api/api/api'
 import {
   scopedProjectPath,
   useActiveWorkspaceId,
-} from '../../lib/workspaceScope/workspaceScope'
+  PROJECT_FILE_CHANGES_KEY,
+  subscribeProjectFileChanges,
+} from '@agent-center/modules/workspace/lib'
 import {
   SOURCE_CONTROL_CHANGES_KEY,
   subscribeSourceControlChanges,
-} from '../../lib/sourceControl/sourceControlEvents'
-import {
-  PROJECT_FILE_CHANGES_KEY,
-  subscribeProjectFileChanges,
-} from '../../lib/workspaceProjectFile/workspaceProjectFile'
+} from '@agent-center/modules/sourceControl/lib'
 
 type StatusSummary = { isRepo: boolean; changedFiles: number }
 

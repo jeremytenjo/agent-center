@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
-import { stableStringify } from '../../../utils/stableStringify/stableStringify'
+import { stableStringify } from '../../../utils/api/stableStringify/stableStringify'
 
 /**
  * Hash the authoritative planning content of a feature. Presentation metadata,

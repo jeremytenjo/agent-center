@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { render } from 'vitest-browser-react'
 
-import { dispatchWorkspaceProjectFilesChanged } from '../../src/lib/workspaceProjectFile/workspaceProjectFile'
+import { dispatchWorkspaceProjectFilesChanged } from '../../src/modules/workspace/lib/workspaceProjectFile/workspaceProjectFile'
 import { useFileRevision } from '../../src/pages/WorkspacePage/FilePanel/utils/useFileRevision/useFileRevision'
 
 function Revision(props: { path: string }) {

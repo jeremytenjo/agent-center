@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 import type { AgentModelSettingsView } from '../../../../schemas/agentModel.schema'
 import type { AgentConversation } from '../../../../schemas/agentType.schema'
-import { apiPost } from '../../../../utils/api'
+import { apiPost } from '@agent-center/utils/api/api/api'
 import { nextEffortFor } from '../conversationEffort/conversationEffort'
 
 const messageOf = (error: unknown): string =>

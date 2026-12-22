@@ -7,7 +7,7 @@ import {
 import {
   projectStorageKey,
   setProjectStorageScope,
-} from '../src/lib/projectStorage/projectStorage'
+} from '../src/utils/project/projectStorage/projectStorage'
 
 test('preview sessions, history, and browser keys are isolated by project', () => {
   const first = projectIsolation({ userData: '/app', project: '/first' })
@@ -48,7 +48,8 @@ test('project switches wait for previous operations, including failures', async 
 })
 
 test('draft keys distinguish identical feature and agent IDs in different projects', async () => {
-  const { agentDraftKey } = await import('../src/lib/agentDrafts')
+  const { agentDraftKey } =
+    await import('../src/modules/conversations/lib/agentDrafts/agentDrafts')
   setProjectStorageScope({ scope: 'first-project' })
   const first = agentDraftKey('same-feature', 'new')
   setProjectStorageScope({ scope: 'second-project' })

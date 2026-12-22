@@ -3,7 +3,7 @@ import path from 'node:path'
 import type { BrowserWindow, WebContents } from 'electron'
 
 import { runGitOrThrowSync } from '../../../src/core/git/runGit/runGit'
-import type { ProjectInitStep } from '../../../src/lib/projectInitialization/projectInitialization'
+import type { ProjectInitStep } from '../../../src/utils/project/projectInitialization/projectInitialization'
 import type { ProjectInit } from '../../projectInit/projectInit'
 
 /** What Add existing project answers the page that asked. */

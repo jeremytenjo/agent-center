@@ -7,7 +7,7 @@ import {
   requestPreviewTerminalRun,
   takePreviewTerminalRun,
   subscribePreviewTerminalRun,
-} from '../src/lib/previewTerminalRun'
+} from '../src/modules/workspace/lib/previewTerminalRun/previewTerminalRun'
 
 test('does not ask for a preview npm script without a package.json', () => {
   assert.deepEqual(

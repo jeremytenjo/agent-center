@@ -1,6 +1,6 @@
 import { ArrowDownIcon } from 'lucide-react'
 
-import { cn } from '../../lib/utils'
+import { cn } from 'cn'
 
 /**
  * Round floating button that returns a scrolled-up conversation to its latest

@@ -10,13 +10,13 @@ import {
 import 'dockview-react/dist/styles/dockview.css'
 import { ArrowUpRightIcon, PlusIcon, RefreshCwIcon } from 'lucide-react'
 
-import { apiGet, apiPost } from '../../utils/api'
-import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
+import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
+import { useDockviewTabNavigation } from '@agent-center/utils/navigation/useDockviewTabNavigation/useDockviewTabNavigation'
 import { Button } from '../ui/button'
 import { ProcessLogsCard } from '../ProcessLogsCard/ProcessLogsCard'
-import { visibleOutputLines } from '../../lib/previewTerminalOutput/previewTerminalOutput'
+import { visibleOutputLines } from '@agent-center/modules/workspace/lib'
 import { Input } from '../ui/input'
-import { desktopBridge } from '../../lib/host/host'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 export type PreviewTarget = {
   kind: 'feature' | 'conversation'

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { render } from 'vitest-browser-react'
 
-import { useOptimisticMessages } from '../../src/hooks/useOptimisticMessages/useOptimisticMessages'
+import { useOptimisticMessages } from '../../src/modules/conversations/lib/useOptimisticMessages/useOptimisticMessages'
 
 let actions: ReturnType<typeof useOptimisticMessages> | null = null
 

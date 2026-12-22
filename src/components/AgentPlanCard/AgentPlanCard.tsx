@@ -9,7 +9,7 @@ import {
 
 import { Card } from '../ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
-import { cn } from '../../lib/utils'
+import { cn } from 'cn'
 
 export type AgentPlanCardItem = {
   id: string

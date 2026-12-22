@@ -8,7 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from '../../../../../components/ui/table'
-import { cn } from '../../../../../lib/utils'
+import { cn } from 'cn'
 import type { StudioList } from '../studioApi'
 import { postStatus } from './utils/postStatus/postStatus'
 import { PostChatMarker, type PostChats } from './PostChatMarker'

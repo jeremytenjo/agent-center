@@ -1,5 +1,5 @@
 import { Badge } from '../ui/badge'
-import { useHostView } from '../../hooks/useHostView/useHostView'
+import { useHostView } from '@agent-center/modules/hostUpdate/lib'
 
 /** Marks Agent Center Preview in the title bar, so it is never mistaken for Agent Center. */
 export function BuildBadge() {

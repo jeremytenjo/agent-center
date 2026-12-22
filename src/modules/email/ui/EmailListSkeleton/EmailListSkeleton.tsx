@@ -1,5 +1,5 @@
 import { Skeleton } from '../../../../components/ui/skeleton'
-import { cn } from '../../../../lib/utils'
+import { cn } from 'cn'
 import { useEmailShell } from '../emailData/emailData'
 
 // Varied widths so the placeholder reads as a list of different emails.

@@ -1,19 +1,19 @@
 import { useState } from 'react'
-import { capitalizeName } from '../../../../../lib/formatName'
+import { capitalizeName } from '@agent-center/utils/lib/formatName/formatName'
 import { ConversationRow } from '../../../../../components/ConversationRow/ConversationRow'
-import { noAiProviderLabel } from '../../../../../hooks/useConnectedModelLabel/useConnectedModelLabel'
+import { noAiProviderLabel } from '@agent-center/modules/providers/lib'
 import { ArchiveIcon, ChevronRightIcon, GitBranchIcon } from 'lucide-react'
-import { useHostCapability } from '../../../../../lib/host/hostCapabilities'
+import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
 import { PinStateIcon } from '../../../../../components/ui/PinStateIcon'
 import { formatStatusLabel } from '../../../../../components/ui/Ui'
-import { titleBarOwnsNotifications } from '../../../../../lib/openNotificationEvent'
+import { titleBarOwnsNotifications } from '@agent-center/utils/navigation/openNotificationEvent/openNotificationEvent'
 import {
   agentConversationTimestamp,
   featureConversationTimestamp,
   type SidebarConversationEntry,
-} from '../../../../../lib/sidebarConversations'
-import { clearAgentDraft } from '../../../../../lib/agentDrafts'
-import { cn } from '../../../../../lib/utils'
+  clearAgentDraft,
+} from '@agent-center/modules/conversations/lib'
+import { cn } from 'cn'
 import {
   type ListedAgentConversation,
   type ListedFeature,

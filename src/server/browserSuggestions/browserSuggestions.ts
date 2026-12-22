@@ -1,4 +1,4 @@
-import { isSearchSuggestionQuery } from '../../lib/addressSuggestions'
+import { isSearchSuggestionQuery } from '../../modules/browser/core'
 
 export async function getBrowserSuggestions(props: {
   query: string

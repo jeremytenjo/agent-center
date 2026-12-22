@@ -13,7 +13,7 @@ import {
 import { Input } from '../../../../components/ui/input'
 import type { EmailCliKind } from '../../../../schemas/email.schema'
 import { connectEmailCli, type DetectedEmailCli } from '../utils/emailApi/emailApi'
-import { desktopBridge } from '../../../../lib/host/host'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 /** Dialog to connect an email account via a local Gmail CLI or Google OAuth. */
 export function ConnectEmailDialog(props: {

@@ -13,7 +13,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '../../../../../components/ui/tooltip'
-import { cn } from '../../../../../lib/utils'
+import { cn } from 'cn'
 import type { ContentReference } from '../studioApi'
 import { PostPublishButton } from '../PostPublishButton/PostPublishButton'
 

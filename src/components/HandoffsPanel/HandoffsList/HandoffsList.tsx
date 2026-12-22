@@ -6,7 +6,7 @@ import type {
   HandoffOverviewItem,
   InitiativeOverviewItem,
 } from '../../../schemas/handoffView.schema'
-import { cn } from '../../../lib/utils'
+import { cn } from 'cn'
 import { InitiativeControls } from '../../InitiativeControls/InitiativeControls'
 import { Button } from '../../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible'

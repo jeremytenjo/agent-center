@@ -23,7 +23,7 @@ import { resolveCodexCommand } from '../../codexAccounts/codexCommand'
 import {
   aiProviderRequiredMessage,
   claudeSignInRequiredMessage,
-} from '../../../../lib/projectSetup/providerSetupSteps'
+} from '../../../../modules/projectSetup/core'
 import { hideAgentCredentials } from '../../agentHiddenEnvKeys/agentHiddenEnvKeys'
 import { createHash } from 'node:crypto'
 

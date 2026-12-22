@@ -11,7 +11,10 @@ import {
   type FeatureDefinition,
 } from '../../../schemas/feature.schema'
 import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
-import { oneLineDescription, provisionalTitle } from '../../../lib/featureNaming'
+import {
+  oneLineDescription,
+  provisionalTitle,
+} from '../../../utils/features/featureNaming/featureNaming'
 import { computePlanVersion } from '../../version/computePlanVersion/computePlanVersion'
 import { resolveFeaturesRoot } from '../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { ensureFeatureWorktree } from '../featureWorktrees/featureWorktrees'

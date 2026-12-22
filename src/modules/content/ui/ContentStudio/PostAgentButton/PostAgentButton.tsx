@@ -2,7 +2,7 @@ import { useState } from 'react'
 import useSWR from 'swr'
 import { BotIcon } from 'lucide-react'
 import { Button } from '../../../../../components/ui/button'
-import { openConversation } from '../../../../../lib/openConversation/openConversation'
+import { openConversation } from '@agent-center/modules/conversations/lib'
 import { contentApi, type ContentReference } from '../studioApi'
 import { startPostConversation } from '../utils/startPostConversation/startPostConversation'
 

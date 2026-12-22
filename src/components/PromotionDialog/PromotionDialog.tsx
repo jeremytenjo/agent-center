@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { z } from 'zod'
-import { apiPost } from '../../utils/api'
+import { apiPost } from '@agent-center/utils/api/api/api'
 import type { PromotionSelection } from '../../core/git/previewPromotion/previewPromotion'
 import type { HostView } from '../PreviewWorkspace/NativePreview'
 import { Button } from '../ui/button'

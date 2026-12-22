@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CheckIcon, KeyboardIcon, Undo2Icon } from 'lucide-react'
 
-import { cn } from '../../lib/utils'
+import { cn } from 'cn'
 import {
   DEFAULT_KEYBOARD_SHORTCUTS,
   bindingFromKeyboardEvent,
@@ -9,9 +9,9 @@ import {
   setShortcutCapture,
   shortcutConflict,
   shortcutKeycaps,
-} from '../../lib/keyboardShortcuts/keyboardShortcuts'
+  type KeyboardShortcutAction as ShortcutAction,
+} from '@agent-center/utils/navigation/keyboardShortcuts/keyboardShortcuts'
 import type { KeyboardShortcutActionId } from '../../schemas/keyboardShortcut.schema'
-import type { KeyboardShortcutAction as ShortcutAction } from '../../lib/keyboardShortcuts/keyboardShortcuts'
 import { Button } from '../ui/button'
 import {
   Dialog,

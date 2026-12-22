@@ -12,7 +12,7 @@ import {
   resolveKeyboardShortcuts,
   shortcutConflict,
   shortcutKeycaps,
-} from '../src/lib/keyboardShortcuts/keyboardShortcuts'
+} from '../src/utils/navigation/keyboardShortcuts/keyboardShortcuts'
 import {
   readKeyboardShortcuts,
   writeKeyboardShortcuts,

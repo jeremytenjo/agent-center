@@ -3,7 +3,7 @@ import { ArrowLeftIcon, Loader2Icon, PlusIcon, SearchIcon } from 'lucide-react'
 import { Popover as PopoverPrimitive } from 'radix-ui'
 import { Input } from '../../../components/ui/input'
 import { ProviderLogo } from '../../../components/ProviderLogo/ProviderLogo'
-import { handleSearchNavigation } from '../../../utils/searchNavigation/searchNavigation'
+import { handleSearchNavigation } from '@agent-center/utils/navigation/searchNavigation/searchNavigation'
 import type { AgentModelSummary } from '../../../schemas/agentModel.schema'
 import { type DiscoveredModel, type ModelGroup } from '../agentModelsForm'
 

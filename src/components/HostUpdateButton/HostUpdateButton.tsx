@@ -4,9 +4,9 @@ import { useEffect, useState } from 'react'
 import { ArrowUpCircleIcon } from 'lucide-react'
 
 import { Button } from '../ui/button'
-import { useHostView } from '../../hooks/useHostView/useHostView'
-import { titleBarUpdate } from '../../lib/hostUpdate/titleBarUpdate/titleBarUpdate'
-import { desktopBridge } from '../../lib/host/host'
+import { useHostView } from '@agent-center/modules/hostUpdate/lib'
+import { titleBarUpdate } from '@agent-center/utils/host/titleBarUpdate/titleBarUpdate'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 /** Updates or promotes Agent Center to local main. Renders nothing without an update. */
 export function HostUpdateButton() {

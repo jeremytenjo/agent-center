@@ -1,7 +1,7 @@
 import { WorkspaceDock } from '../WorkspaceDock'
 import { Skeleton } from '../../../components/ui/skeleton'
-import { cn } from '../../../lib/utils'
-import type { WorkspacesResponse } from '../../../lib/workspaceServers'
+import { cn } from 'cn'
+import type { WorkspacesResponse } from '@agent-center/modules/workspace/lib'
 
 export type WorkspaceFileRequest = { path: string; id: number }
 

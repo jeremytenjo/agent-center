@@ -12,7 +12,7 @@ import {
 } from '../../../components/ui/dialog'
 import { Field, FieldDescription, FieldLabel } from '../../../components/ui/field'
 import { Input } from '../../../components/ui/input'
-import { apiPost } from '../../../utils/api'
+import { apiPost } from '@agent-center/utils/api/api/api'
 
 export type RenameFeatureDialogProps = {
   open: boolean

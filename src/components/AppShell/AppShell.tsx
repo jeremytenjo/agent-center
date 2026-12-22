@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { ArrowUpRightIcon, BotIcon, RefreshCwIcon, SettingsIcon } from 'lucide-react'
 
 import { Button } from '../ui/button'
-import { desktopBridge } from '../../lib/host/host'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 import {
   PhoneProjectShell,
   type PhoneProjectSection,

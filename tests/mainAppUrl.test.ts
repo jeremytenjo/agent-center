@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { applyPreviewPort, resolveMainAppUrl } from '../src/lib/mainAppUrl/mainAppUrl'
+import {
+  applyPreviewPort,
+  resolveMainAppUrl,
+} from '../src/utils/navigation/mainAppUrl/mainAppUrl'
 
 test('the main preview uses the selected project framework and explicit address', () => {
   assert.equal(

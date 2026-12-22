@@ -19,29 +19,27 @@ import { NativeShareButton } from '../NativeShareButton/NativeShareButton'
 import { Button } from '../ui/button'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip'
 import type { AgentConversationCta } from '../../schemas/agentType.schema'
-import type { ConversationItem } from '../../hooks/useConversation'
-import type { OptimisticChatMessage } from '../../hooks/useOptimisticMessages/useOptimisticMessages'
-import { cn } from '../../lib/utils'
-import { apiUrl } from '../../utils/api'
-import { openWorkspaceBrowser } from '../../lib/workspaceBrowser/workspaceBrowser'
 import {
+  type ConversationItem,
+  type OptimisticChatMessage,
   chatFileLink,
   chatMarkdownUrlTransform,
   openChatFileLink,
   type ChatFileLink,
-} from '../../lib/chatFileLinks/chatFileLinks'
-import { useWorkspaces } from '../../lib/workspaceServers'
-import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
-import { HandoffMessageCard } from './HandoffMessageCard/HandoffMessageCard'
-import {
   featureChatAttachmentToken,
   featureChatAttachmentUrl,
   parseFeatureChatAttachments,
-} from '../../lib/featureChatAttachments/featureChatAttachments'
-import {
   parseConversationError,
   type ConversationError,
-} from '../../lib/parseConversationError/parseConversationError'
+} from '@agent-center/modules/conversations/lib'
+import { cn } from 'cn'
+import { apiUrl } from '@agent-center/utils/api/api/api'
+import {
+  openWorkspaceBrowser,
+  useWorkspaces,
+  useActiveWorkspaceId,
+} from '@agent-center/modules/workspace/lib'
+import { HandoffMessageCard } from './HandoffMessageCard/HandoffMessageCard'
 
 export const conversationItemText = (item: ConversationItem): string =>
   typeof item.text === 'string'

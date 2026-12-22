@@ -14,7 +14,7 @@ import {
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { Switch } from '../../../../components/ui/switch'
 import { Textarea } from '../../../../components/ui/textarea'
-import { withAgentCenterParams } from '../../../../lib/agentFeatureUrl'
+import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import type { WritingStyleState } from '../../core/writing/writingStyle/writingStyle'
 import { StudioError } from '../ContentStudio/StudioControls'
 import { writingApi } from '../ContentStudio/studioApi'

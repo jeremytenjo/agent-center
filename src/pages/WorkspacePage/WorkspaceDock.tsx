@@ -1,4 +1,4 @@
-import { projectStorageKey } from '../../lib/projectStorage/projectStorage'
+import { projectStorageKey } from '@agent-center/utils/project/projectStorage/projectStorage'
 import { useContext, useEffect, useRef } from 'react'
 import {
   DockviewReact,
@@ -15,10 +15,10 @@ import { PlusIcon } from 'lucide-react'
 import { Button } from '../../components/ui/button'
 import { cn } from 'cn'
 import { panelTabsClassName } from '../../components/PanelTab/PanelTab'
-import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
-import { useDockTabCycle } from '../../hooks/useDockTabCycle/useDockTabCycle'
+import { useDockviewTabNavigation } from '@agent-center/utils/navigation/useDockviewTabNavigation/useDockviewTabNavigation'
+import { useDockTabCycle } from '@agent-center/utils/navigation/useDockTabCycle/useDockTabCycle'
 import { getPersistablePreviewUrl, readWorkspaceLayout } from './utils/workspaceLayout'
-import { pendingWorkspaceBrowserUrlKey } from '../../lib/workspaceBrowser/workspaceBrowser'
+import { pendingWorkspaceBrowserUrlKey } from '@agent-center/modules/workspace/lib'
 import { mainPreviewFavorite } from './utils/mainPreviewFavorite'
 import {
   AddWebsiteContext,
@@ -28,9 +28,9 @@ import {
   previewIdFor,
 } from './workspaceDockContext'
 import { WebsitePanel, type WebsiteParams, WebsiteTab } from './WebsitePanel/WebsitePanel'
-import { newTabGroup, tabToClose } from '../../lib/browserNewTab/browserNewTab'
+import { newTabGroup, tabToClose } from '@agent-center/modules/browser/lib'
 import { FilePanel, FileTab } from './FilePanel/FilePanel'
-import { desktopBridge } from '../../lib/host/host'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 type DockviewLayout = Parameters<DockviewApi['fromJSON']>[0]
 type ClosedTab = {

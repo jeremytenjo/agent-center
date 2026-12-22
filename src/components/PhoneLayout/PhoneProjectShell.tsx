@@ -14,16 +14,22 @@ import {
   TerminalIcon,
 } from 'lucide-react'
 
-import { readAgentChatParam, readAgentConversationParam } from '../../lib/agentFeatureUrl'
-import { gatewayScope } from '../../lib/host/gatewayScope'
-import { useHostCapabilities } from '../../lib/host/hostCapabilities'
-import { listHostProjects } from '../../lib/host/hostProjects'
-import { apiGet } from '../../utils/api'
-import type { ProjectPanelId, Route } from '../../hooks/useHashRoute'
+import {
+  readAgentChatParam,
+  readAgentConversationParam,
+} from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { gatewayScope } from '@agent-center/utils/host/host/gatewayScope'
+import { useHostCapabilities } from '@agent-center/utils/host/host/hostCapabilities'
+import { listHostProjects } from '@agent-center/utils/host/host/hostProjects'
+import { apiGet } from '@agent-center/utils/api/api/api'
+import type {
+  ProjectPanelId,
+  Route,
+} from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
 import type { HostCapability } from '../../schemas/hostCapabilities.schema'
 import { MacOnlyNotice } from '../ui/Ui'
 import { Skeleton } from '../ui/skeleton'
-import { cn } from '../../lib/utils'
+import { cn } from 'cn'
 import { phoneScrollUnder } from './phoneInsets'
 import { PhoneHeader, PhoneLayout, PhoneSections } from './PhoneLayout'
 

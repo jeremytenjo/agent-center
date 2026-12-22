@@ -1,7 +1,7 @@
 import { GlobeIcon } from 'lucide-react'
 import { EmptyState } from '../../../../components/ui/Ui'
 import { Button } from '../../../../components/ui/button'
-import { withAgentCenterParams } from '../../../../lib/agentFeatureUrl'
+import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import {
   PreviewScriptPicker,
   type PreviewScriptOption,

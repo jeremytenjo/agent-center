@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import { aiProviderRequiredMessage } from '../src/lib/projectSetup/providerSetupSteps'
+import { aiProviderRequiredMessage } from '../src/modules/projectSetup/core/providerSetupSteps/providerSetupSteps'
 import {
   agentModelRuntimeError,
   changeProviderSource,
@@ -32,7 +32,10 @@ import {
   resolveProviderRoot,
   writeProviderSource,
 } from '../src/core/agents/providerSource/providerSource'
-import { connectedModelFor, followDefaultModelId } from '../src/lib/agentModels'
+import {
+  connectedModelFor,
+  followDefaultModelId,
+} from '../src/modules/providers/core/agentModels/agentModels'
 import {
   createFeatureAgent,
   readFeatureAgents,

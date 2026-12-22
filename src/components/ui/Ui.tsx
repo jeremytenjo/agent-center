@@ -19,8 +19,8 @@ import {
 } from 'lucide-react'
 
 import type { Finding } from '../../schemas/finding.schema'
-import { isMacOnlyMessage } from '../../utils/api'
-import { describeLoadError } from '../../utils/describeLoadError/describeLoadError'
+import { isMacOnlyMessage } from '@agent-center/utils/api/api/api'
+import { describeLoadError } from '@agent-center/utils/api/describeLoadError/describeLoadError'
 
 import { Alert, AlertDescription, AlertTitle } from './alert'
 import { Badge as ShadcnBadge } from './badge'

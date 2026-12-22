@@ -1,8 +1,8 @@
 import { PlusIcon } from 'lucide-react'
 import { useState } from 'react'
 
-import { useApiResource } from '../../../../hooks/useApiResource'
-import { useHostCapability } from '../../../../lib/host/hostCapabilities'
+import { useApiResource } from '@agent-center/utils/api/useApiResource/useApiResource'
+import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
 import { jobListResponseSchema, type JobSummary } from '../../../../schemas/job.schema'
 import { ErrorState } from '../../../../components/ui/Ui'
 import { Alert, AlertDescription, AlertTitle } from '../../../../components/ui/alert'

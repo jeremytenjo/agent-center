@@ -7,11 +7,11 @@ import { Button } from '../../components/ui/button'
 import { Card, CardContent, CardHeader } from '../../components/ui/card'
 import { Skeleton } from '../../components/ui/skeleton'
 import type { AgentTypeOrigins } from '../../core/agents/agentTypes/agentTypes'
-import { useApiResource } from '../../hooks/useApiResource'
-import { capitalizeName } from '../../lib/formatName'
+import { useApiResource } from '@agent-center/utils/api/useApiResource/useApiResource'
+import { capitalizeName } from '@agent-center/utils/lib/formatName/formatName'
 import type { AgentModelSettingsView } from '../../schemas/agentModel.schema'
 import { FEATURE_AGENT_TYPE_ID, type AgentType } from '../../schemas/agentType.schema'
-import { apiPost } from '../../utils/api'
+import { apiPost } from '@agent-center/utils/api/api/api'
 import {
   agentTypeNote,
   agentTypesHref,

@@ -7,17 +7,20 @@ import { GlobalHeaderActions } from '../../components/GlobalShell/GlobalShell'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { EmptyState } from '../../components/ui/Ui'
-import { apiGet } from '../../utils/api'
+import { apiGet } from '@agent-center/utils/api/api/api'
 import { ProjectInitProgress } from '../../components/ProjectInitProgress/ProjectInitProgress'
-import type { ProjectInitProgress as InitProgress } from '../../lib/projectInitialization/projectInitialization'
+import type { ProjectInitProgress as InitProgress } from '@agent-center/utils/project/projectInitialization/projectInitialization'
 import { CreateProjectDialog } from './CreateProjectDialog/CreateProjectDialog'
 import { ProviderOnboarding } from './ProviderOnboarding/ProviderOnboarding'
 import { focusProjectCard, ProjectCardList } from './ProjectCardList/ProjectCardList'
 import { PhoneProjectSearch } from './PhoneProjectSearch/PhoneProjectSearch'
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
-import { desktopBridge } from '../../lib/host/host'
-import { listHostProjects, type HostProject } from '../../lib/host/hostProjects'
-import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
+import {
+  listHostProjects,
+  type HostProject,
+} from '@agent-center/utils/host/host/hostProjects'
+import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
 import { phonePageScroller } from '../../components/PhoneLayout/phoneInsets'
 
 type Project = HostProject

@@ -1,4 +1,4 @@
-import type { ProjectInitStep } from '../../../src/lib/projectInitialization/projectInitialization'
+import type { ProjectInitStep } from '../../../src/utils/project/projectInitialization/projectInitialization'
 import type { ProjectInit } from '../projectInit'
 
 /**

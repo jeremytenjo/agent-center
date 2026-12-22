@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Share2Icon } from 'lucide-react'
-import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
-import { cn } from '../../lib/utils'
+import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
+import { cn } from 'cn'
 import { Button } from '../ui/button'
 
 /** The native share sheet is opened directly from the user's tap. */

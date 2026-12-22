@@ -11,13 +11,13 @@ import {
   AlertDialogTitle,
 } from '../../../../components/ui/alert-dialog'
 import { Skeleton } from '../../../../components/ui/skeleton'
-import { useHostCapability } from '../../../../lib/host/hostCapabilities'
-import { usePhoneLayout } from '../../../../lib/host/usePhoneLayout'
-import { matchesApiEvent } from '../../../../lib/apiEvents/matchesApiEvent/matchesApiEvent'
+import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
+import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
+import { matchesApiEvent } from '@agent-center/utils/api/apiEvents/matchesApiEvent/matchesApiEvent'
 import {
   API_EVENTS_RECONNECTED,
   subscribeApiEvents,
-} from '../../../../lib/apiEvents/subscribeApiEvents/subscribeApiEvents'
+} from '@agent-center/utils/api/apiEvents/subscribeApiEvents/subscribeApiEvents'
 import {
   emailContactPhotosSchema,
   type EmailAccount,

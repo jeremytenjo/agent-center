@@ -5,7 +5,7 @@ import {
   openGlobalBrowser,
   openWorkspaceBrowser,
   pendingWorkspaceBrowserUrlKey,
-} from '../src/lib/workspaceBrowser/workspaceBrowser'
+} from '../src/modules/workspace/lib/workspaceBrowser/workspaceBrowser'
 
 type StubWindow = EventTarget & {
   location: { hash: string }

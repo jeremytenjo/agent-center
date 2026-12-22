@@ -23,8 +23,8 @@ import {
   CardHeader,
   CardTitle,
 } from '../../../components/ui/card'
-import { apiGet } from '../../../utils/api'
-import { desktopBridge } from '../../../lib/host/host'
+import { apiGet } from '@agent-center/utils/api/api/api'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 export function DangerZoneSettings() {
   const { data: workspaces } = useSWR<{

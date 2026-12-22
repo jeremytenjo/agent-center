@@ -1,11 +1,11 @@
 import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react'
 import useSWR from 'swr'
 
-import { useApiResource } from '../../../../hooks/useApiResource'
+import { useApiResource } from '@agent-center/utils/api/useApiResource/useApiResource'
 import { emailContactSearchSchema } from '../../../../schemas/email.schema'
-import { apiGet } from '../../../../utils/api'
-import { projectStorageKey } from '../../../../lib/projectStorage/projectStorage'
-import { useDraftAttachments } from '../../../../hooks/useDraftAttachments/useDraftAttachments'
+import { apiGet } from '@agent-center/utils/api/api/api'
+import { projectStorageKey } from '@agent-center/utils/project/projectStorage/projectStorage'
+import { useDraftAttachments } from '@agent-center/modules/conversations/lib'
 import { useEmailDraftText } from '../utils/useEmailDraftText/useEmailDraftText'
 import {
   EMAIL_EVENTS,

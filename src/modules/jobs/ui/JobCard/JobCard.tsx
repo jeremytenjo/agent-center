@@ -1,7 +1,7 @@
 import { PlayIcon } from 'lucide-react'
 
 import type { JobSummary } from '../../../../schemas/job.schema'
-import { cn } from '../../../../lib/utils'
+import { cn } from 'cn'
 import { Button } from '../../../../components/ui/button'
 import { Card } from '../../../../components/ui/card'
 import { Switch } from '../../../../components/ui/switch'

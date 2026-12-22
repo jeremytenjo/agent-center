@@ -16,14 +16,14 @@ import {
   isMacPlatform,
   resolveKeyboardShortcuts,
   shortcutKeycaps,
-} from '../../lib/keyboardShortcuts/keyboardShortcuts'
-import type {
-  KeyboardShortcutActionId,
-  KeyboardShortcutOverrides,
-  KeyboardShortcutsResponse,
+} from '@agent-center/utils/navigation/keyboardShortcuts/keyboardShortcuts'
+import {
+  type KeyboardShortcutActionId,
+  type KeyboardShortcutOverrides,
+  type KeyboardShortcutsResponse,
+  keyboardShortcutsResponseSchema,
 } from '../../schemas/keyboardShortcut.schema'
-import { apiGet, apiPost } from '../../utils/api'
-import { keyboardShortcutsResponseSchema } from '../../schemas/keyboardShortcut.schema'
+import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
 
 export function KeyboardShortcutsSettings() {
   const { data, isLoading, mutate } = useSWR<KeyboardShortcutsResponse>(

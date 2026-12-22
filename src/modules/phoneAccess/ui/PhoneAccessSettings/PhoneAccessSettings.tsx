@@ -13,7 +13,7 @@ import {
   type PhonePairing,
 } from '../../core'
 import { openPhoneAppOnMac } from '../openPhoneAppOnMac/openPhoneAppOnMac'
-import { desktopBridge } from '../../../../lib/host/host'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 const messageOf = (reason: unknown): string =>
   reason instanceof Error

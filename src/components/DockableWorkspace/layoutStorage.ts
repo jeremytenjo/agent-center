@@ -1,4 +1,4 @@
-import { projectStorageKey } from '../../lib/projectStorage/projectStorage'
+import { projectStorageKey } from '@agent-center/utils/project/projectStorage/projectStorage'
 const fallbackLayoutWidth = 1200
 const fallbackLayoutHeight = 800
 

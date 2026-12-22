@@ -1,8 +1,8 @@
 import { ArrowLeftIcon, PlayIcon, Trash2Icon } from 'lucide-react'
 
-import { useApiResource } from '../../../../hooks/useApiResource'
-import { openConversation } from '../../../../lib/openConversation/openConversation'
-import { cn } from '../../../../lib/utils'
+import { useApiResource } from '@agent-center/utils/api/useApiResource/useApiResource'
+import { openConversation } from '@agent-center/modules/conversations/lib'
+import { cn } from 'cn'
 import {
   jobDetailResponseSchema,
   type JobDetail as JobDetailView,

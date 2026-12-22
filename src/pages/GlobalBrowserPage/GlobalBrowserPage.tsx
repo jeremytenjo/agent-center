@@ -15,10 +15,10 @@ import { PlusIcon } from 'lucide-react'
 import { cn } from 'cn'
 import { panelTabsClassName } from '../../components/PanelTab/PanelTab'
 import { Button } from '../../components/ui/button'
-import { useDockTabCycle } from '../../hooks/useDockTabCycle/useDockTabCycle'
-import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
-import { projectStorageKey } from '../../lib/projectStorage/projectStorage'
-import { pendingWorkspaceBrowserUrlKey } from '../../lib/workspaceBrowser/workspaceBrowser'
+import { useDockTabCycle } from '@agent-center/utils/navigation/useDockTabCycle/useDockTabCycle'
+import { useDockviewTabNavigation } from '@agent-center/utils/navigation/useDockviewTabNavigation/useDockviewTabNavigation'
+import { projectStorageKey } from '@agent-center/utils/project/projectStorage/projectStorage'
+import { pendingWorkspaceBrowserUrlKey } from '@agent-center/modules/workspace/lib'
 import {
   WebsitePanel,
   WebsiteTab,
@@ -35,8 +35,8 @@ import {
   closePanel,
   previewIdFor,
 } from '../WorkspacePage/workspaceDockContext'
-import { desktopBridge } from '../../lib/host/host'
-import { newTabGroup, tabToClose } from '../../lib/browserNewTab/browserNewTab'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { newTabGroup, tabToClose } from '@agent-center/modules/browser/lib'
 
 const GLOBAL_WORKSPACE_ID = 'global'
 const GLOBAL_PREVIEW_PREFIX = `workspace-${GLOBAL_WORKSPACE_ID}-`

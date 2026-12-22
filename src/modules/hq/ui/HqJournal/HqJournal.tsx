@@ -5,7 +5,7 @@ import { Badge } from '../../../../components/ui/badge'
 import { Button } from '../../../../components/ui/button'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { EmptyState } from '../../../../components/ui/Ui'
-import { useApiResource } from '../../../../hooks/useApiResource'
+import { useApiResource } from '@agent-center/utils/api/useApiResource/useApiResource'
 import type { HqEntryKind } from '../../../../schemas/hq.schema'
 import { HQ_EVENTS, type HqEntriesResponse } from '../utils/hqApi/hqApi'
 

@@ -4,7 +4,7 @@ import {
   resolveTitleBarMenuActions,
   type TitleBarAction,
   type TitleBarMenuState,
-} from '../../src/lib/titleBarMenuActions/titleBarMenuActions'
+} from '../../src/utils/host/titleBarMenuActions/titleBarMenuActions'
 
 export type { TitleBarAction, TitleBarMenuState }
 

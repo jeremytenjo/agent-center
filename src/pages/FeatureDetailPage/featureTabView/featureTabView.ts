@@ -1,5 +1,8 @@
 import type { FeatureDetailView } from '../../../core/presentation/buildFeatureViews/buildFeatureViews'
-import { FEATURE_TABS, type FeatureTab } from '../../../hooks/useHashRoute'
+import {
+  FEATURE_TABS,
+  type FeatureTab,
+} from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
 
 export function featureTabView(props: { detail: FeatureDetailView; tab: FeatureTab }) {
   const detail = props.detail

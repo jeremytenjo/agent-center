@@ -2,7 +2,7 @@ import { readKeyboardShortcuts } from '../../../core/repositories/keyboardShortc
 import {
   codeInspectorHotKeys,
   resolveKeyboardShortcuts,
-} from '../../../lib/keyboardShortcuts/keyboardShortcuts'
+} from '../../../utils/navigation/keyboardShortcuts/keyboardShortcuts'
 import { createEditorHelper } from '../createEditorHelper/createEditorHelper'
 import { detectPreviewFramework } from '../detectPreviewFramework/detectPreviewFramework'
 import { prepareMetroInspector } from '../prepareMetroInspector/prepareMetroInspector'

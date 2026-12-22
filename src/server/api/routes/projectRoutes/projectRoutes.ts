@@ -5,8 +5,8 @@ import {
   listProjectFiles,
   openProjectMedia,
 } from '../../../../core/repositories/projectFiles/projectFiles'
-import { getProjectMedia } from '../../../../lib/projectMedia/projectMedia'
-import { applyPreviewPort } from '../../../../lib/mainAppUrl/mainAppUrl'
+import { getProjectMedia } from '../../../../utils/project/projectMedia/projectMedia'
+import { applyPreviewPort } from '../../../../utils/navigation/mainAppUrl/mainAppUrl'
 import {
   clearProjectConfigCache,
   readProjectConfig,

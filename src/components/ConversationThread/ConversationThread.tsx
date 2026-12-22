@@ -23,15 +23,15 @@ import {
 } from '../ConversationMessage/ConversationMessage'
 import { DiffLines } from '../DiffLines/DiffLines'
 import { StickyConversationMessage } from './StickyConversationMessage/StickyConversationMessage'
-import { cn } from '../../lib/utils'
+import { cn } from 'cn'
 import type {
   ConversationApproval,
   ConversationItem,
   ConversationQuestion,
-} from '../../hooks/useConversation'
+  OptimisticChatMessage,
+} from '@agent-center/modules/conversations/lib'
 import type { AgentConversationCta } from '../../schemas/agentType.schema'
 import { fileChangeKindLabel } from '../../schemas/providerEvent.schema'
-import type { OptimisticChatMessage } from '../../hooks/useOptimisticMessages/useOptimisticMessages'
 
 export type ConversationGroup =
   | { activity: ConversationItem[] }

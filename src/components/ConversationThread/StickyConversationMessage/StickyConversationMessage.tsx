@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
-import { cn } from '../../../lib/utils'
+import { cn } from 'cn'
 
 /** Keep a prompt at the top until the end of its conversation turn. */
 export function StickyConversationMessage(props: {

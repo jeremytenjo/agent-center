@@ -23,8 +23,8 @@ import {
 } from '../../components/ui/alert-dialog'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
-import { loadBrowserHistory } from '../../lib/browserHistory'
-import { cn } from '../../lib/utils'
+import { loadBrowserHistory } from '@agent-center/modules/browser/lib'
+import { cn } from 'cn'
 import { SiteFavicon } from './SiteFavicon/SiteFavicon'
 import { useWebsiteToolbar } from './useWebsiteToolbar/useWebsiteToolbar'
 

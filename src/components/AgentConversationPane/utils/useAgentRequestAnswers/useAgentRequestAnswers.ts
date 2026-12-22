@@ -3,7 +3,7 @@ import { useState } from 'react'
 import {
   answerAgentRequest,
   type ApprovalDecision,
-} from '../../../../lib/agentRequests/answerAgentRequest/answerAgentRequest'
+} from '@agent-center/modules/conversations/lib'
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)

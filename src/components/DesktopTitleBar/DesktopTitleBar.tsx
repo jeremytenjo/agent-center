@@ -14,32 +14,34 @@ import { HostUpdateButton } from '../HostUpdateButton/HostUpdateButton'
 import { BuildBadge } from '../BuildBadge/BuildBadge'
 import useSWR from 'swr'
 
-import { useHashRoute } from '../../hooks/useHashRoute'
-import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
+import { useHashRoute } from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
+import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { cn } from 'cn'
 import { Breadcrumbs, type BreadcrumbItem } from '../Breadcrumbs/Breadcrumbs'
 import {
   selectWorkspace,
   useWorkspaces,
   type WorkspaceSummary,
-} from '../../lib/workspaceServers'
-import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
+  useActiveWorkspaceId,
+} from '@agent-center/modules/workspace/lib'
 import { Button } from '../ui/button'
-import { useAgentRailOpen } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
-import { useComposerView } from '../../hooks/useComposerView/useComposerView'
-import { getProjectStartup } from '../../lib/projectStartup/projectStartup'
-import { NEW_FEATURE_EVENT } from '../../lib/newFeatureEvent'
-import { requestOpenNotification } from '../../lib/openNotificationEvent'
-import { usePendingConversation } from '../../hooks/usePendingConversation/usePendingConversation'
-import { usePendingPersonalAssistant } from '../../hooks/usePendingPersonalAssistant/usePendingPersonalAssistant'
+import {
+  useAgentRailOpen,
+  usePendingConversation,
+  usePendingPersonalAssistant,
+} from '@agent-center/modules/conversations/lib'
+import { useComposerView } from '@agent-center/utils/host/useComposerView/useComposerView'
+import { getProjectStartup } from '@agent-center/utils/project/projectStartup/projectStartup'
+import { NEW_FEATURE_EVENT } from '@agent-center/utils/features/newFeatureEvent/newFeatureEvent'
+import { requestOpenNotification } from '@agent-center/utils/navigation/openNotificationEvent/openNotificationEvent'
 import { NotificationPopover } from '../NotificationPopover/NotificationPopover'
 import { PanelTabsMenu } from './PanelTabsMenu/PanelTabsMenu'
 import { PhoneProjectQrDialog, openPhoneAppOnMac } from '../../modules/phoneAccess/ui'
-import type { TitleBarMenuState } from '../../lib/titleBarMenuActions/titleBarMenuActions'
+import type { TitleBarMenuState } from '@agent-center/utils/host/titleBarMenuActions/titleBarMenuActions'
 import {
   setTitleBarMenuState,
   subscribeTitleBarMenuAction,
-} from '../../lib/titleBarMenuBridge/titleBarMenuBridge'
+} from '@agent-center/utils/host/titleBarMenuBridge/titleBarMenuBridge'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -47,7 +49,7 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from '../ui/dropdown-menu'
-import { desktopBridge } from '../../lib/host/host'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 function BreadcrumbMenu(props: {
   label: string

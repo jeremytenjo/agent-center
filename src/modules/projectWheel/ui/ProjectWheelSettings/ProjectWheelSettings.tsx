@@ -12,7 +12,7 @@ import {
   type ProjectWheelSettings as Settings,
   type ProjectWheelStatus,
 } from '../../core'
-import { desktopBridge } from '../../../../lib/host/host'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 /**
  * Turns the Project Wheel on or off and records its global shortcut. Saving

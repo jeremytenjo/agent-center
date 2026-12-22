@@ -13,7 +13,8 @@ test('favorites persist, deduplicate, and can be removed', async () => {
     },
   })
   try {
-    const favorites = await import('../src/lib/browserFavorites')
+    const favorites =
+      await import('../src/modules/browser/lib/browserFavorites/browserFavorites')
     const entry = { url: 'https://example.com', title: 'Example', visitedAt: 1 }
     await favorites.setBrowserFavorite({ entry, favorite: true })
     await favorites.setBrowserFavorite({ entry, favorite: true })

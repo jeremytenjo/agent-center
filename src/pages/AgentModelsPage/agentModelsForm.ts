@@ -1,5 +1,5 @@
 import type { AgentModelSummary } from '../../schemas/agentModel.schema'
-import { groupAgentModels } from '../../lib/agentModels'
+import { groupAgentModels } from '@agent-center/modules/providers/core'
 
 export const effortDisplay = (value: string): string =>
   value === 'xhigh'

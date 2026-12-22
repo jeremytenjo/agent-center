@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { clearAgentDraft, readAgentDraft, writeAgentDraft } from '../src/lib/agentDrafts'
+import {
+  clearAgentDraft,
+  readAgentDraft,
+  writeAgentDraft,
+} from '../src/modules/conversations/lib/agentDrafts/agentDrafts'
 import {
   createFeatureAgent,
   markFeatureAgentRead,
@@ -11,7 +15,7 @@ import {
   setFeatureAgentPinned,
 } from '../src/core/agents/featureAgents/featureAgents'
 import { readFeatureState } from '../src/core/repositories/stateRepository/stateRepository'
-import { searchMatchIndex } from '../src/lib/searchText'
+import { searchMatchIndex } from '../src/utils/lib/searchText/searchText'
 
 import { createTempRepository } from './helpers/fixtures'
 

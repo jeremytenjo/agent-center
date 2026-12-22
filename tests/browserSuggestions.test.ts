@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { isSearchSuggestionQuery } from '../src/lib/addressSuggestions'
+import { isSearchSuggestionQuery } from '../src/modules/browser/core/addressSuggestions/addressSuggestions'
 import { getBrowserSuggestions } from '../src/server/browserSuggestions/browserSuggestions'
 
 test('search suggestions exclude website addresses and short input', () => {

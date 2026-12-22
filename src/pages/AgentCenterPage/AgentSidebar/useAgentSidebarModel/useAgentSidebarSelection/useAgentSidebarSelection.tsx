@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
 import useSWR from 'swr'
 import { useAgentTypeFilter } from '../../AgentTypeFilter/AgentTypeFilter'
-import { titleBarOwnsNotifications } from '../../../../../lib/openNotificationEvent'
-import { sortFeaturesByStatus } from '../../../../../lib/featureSort'
-import { matchesSearchQuery } from '../../../../../lib/searchText'
+import { titleBarOwnsNotifications } from '@agent-center/utils/navigation/openNotificationEvent/openNotificationEvent'
+import { sortFeaturesByStatus } from '@agent-center/utils/features/featureSort/featureSort'
+import { matchesSearchQuery } from '@agent-center/utils/lib/searchText/searchText'
 import {
   agentConversationTimestamp,
   featureConversationTimestamp,
   sortSidebarConversations,
   type SidebarConversationEntry,
-} from '../../../../../lib/sidebarConversations'
-import { readAgentDraft } from '../../../../../lib/agentDrafts'
-import { writeAgentCenterParams } from '../../../../../lib/agentFeatureUrl'
+  readAgentDraft,
+} from '@agent-center/modules/conversations/lib'
+import { writeAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import type { AgentModelSettingsView } from '../../../../../schemas/agentModel.schema'
-import { apiGet, apiPost } from '../../../../../utils/api'
+import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
 import {
   type ListedAgent,
   type ListedAgentConversation,

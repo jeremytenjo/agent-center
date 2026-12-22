@@ -52,8 +52,8 @@ import {
   selectBrowserProfile,
   subscribeBrowserProfiles,
   type BrowserProfileItem,
-} from '../../../lib/browserProfiles/browserProfiles'
-import { desktopBridge } from '../../../lib/host/host'
+} from '@agent-center/modules/browser/lib'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 export function BrowserSettings() {
   const state = useSyncExternalStore(

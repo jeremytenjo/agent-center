@@ -1,13 +1,16 @@
-import { encodeAttachments } from '../../../lib/chatAttachments/chatAttachments'
+import { encodeAttachments } from '@agent-center/modules/conversations/core'
 import { useEffect, useRef } from 'react'
 import type { ComposerCommand } from '../../../components/ComposerInput/ComposerInput'
 import { type ComposerQueuedMessage } from '../../../components/AgentComposer/AgentComposer'
-import { resolveAgentModel } from '../../../lib/agentModels'
-import { clearAgentDraft, writeAgentDraft } from '../../../lib/agentDrafts'
-import { requestComposerFocus } from '../../../lib/composerFocus/composerFocus'
-import { writeAgentCenterParams } from '../../../lib/agentFeatureUrl'
+import { resolveAgentModel } from '@agent-center/modules/providers/core'
+import {
+  clearAgentDraft,
+  writeAgentDraft,
+  requestComposerFocus,
+} from '@agent-center/modules/conversations/lib'
+import { writeAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import type { AgentModelSummary } from '../../../schemas/agentModel.schema'
-import { apiDelete, apiPost } from '../../../utils/api'
+import { apiDelete, apiPost } from '@agent-center/utils/api/api/api'
 import { type FeatureAgentsResponse } from '../agentCenterTypes'
 import type { AgentCenterPageProps } from '../AgentCenterPage'
 import type { useFeatureAgentSession } from '../useFeatureAgentSession/useFeatureAgentSession'

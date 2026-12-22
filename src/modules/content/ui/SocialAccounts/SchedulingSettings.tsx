@@ -8,7 +8,7 @@ import {
 } from '../../../../components/ui/card'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { Switch } from '../../../../components/ui/switch'
-import { desktopBridge } from '../../../../lib/host/host'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 import { StudioError } from '../ContentStudio/StudioControls'
 import {
   confirmPublishing,

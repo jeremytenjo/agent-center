@@ -1,22 +1,20 @@
 import { useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import { GlobeIcon, XIcon } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
-import { cn } from '../../../../lib/utils'
+import { cn } from 'cn'
 import {
   getBrowserFavoritesSnapshot,
   loadBrowserFavorites,
   setBrowserFavorite,
   subscribeBrowserFavorites,
-} from '../../../../lib/browserFavorites'
-import {
   getBrowserHistorySnapshot,
   loadBrowserHistory,
   safeFavicon,
   subscribeBrowserHistory,
-} from '../../../../lib/browserHistory'
+} from '@agent-center/modules/browser/lib'
 import { includeMainPreviewFavorite } from '../../utils/mainPreviewFavorite'
 import { MainPreviewFavoriteContext } from '../../workspaceDockContext'
-import { desktopBridge } from '../../../../lib/host/host'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 export function FavoriteFavicon(props: {
   url: string

@@ -2,7 +2,7 @@ import type { RefObject } from 'react'
 import { Loader2Icon, SearchIcon, XIcon } from 'lucide-react'
 
 import { Input } from '../../../../components/ui/input'
-import { cn } from '../../../../lib/utils'
+import { cn } from 'cn'
 import type { EmailSearch } from '../useEmailSearch/useEmailSearch'
 
 /** Clears the query, filters and agent, and forgets the stored search. */

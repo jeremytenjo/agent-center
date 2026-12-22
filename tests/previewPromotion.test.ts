@@ -19,7 +19,7 @@ import {
   preparePromotion,
 } from '../src/core/git/previewPromotion/previewPromotion'
 import { updateHostSnapshot, readHostState } from '../desktop/hostSnapshot/hostSnapshot'
-import { titleBarUpdate } from '../src/lib/hostUpdate/titleBarUpdate/titleBarUpdate'
+import { titleBarUpdate } from '../src/utils/host/titleBarUpdate/titleBarUpdate'
 
 async function fixture(t: TestContext) {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'ac-promotion-')))

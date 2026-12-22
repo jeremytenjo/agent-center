@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { oneLineDescription, provisionalTitle } from '../src/lib/featureNaming'
+import {
+  oneLineDescription,
+  provisionalTitle,
+} from '../src/utils/features/featureNaming/featureNaming'
 
 test('uses the first sentence of a multi-sentence brief', () => {
   assert.equal(

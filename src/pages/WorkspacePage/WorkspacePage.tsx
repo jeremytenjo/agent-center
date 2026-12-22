@@ -20,7 +20,7 @@ import { PanelTitle } from '../../components/PanelTitle/PanelTitle'
 import {
   HANDOFFS_PANEL_ID,
   registerHandoffsPanelHost,
-} from '../../lib/handoffsPanel/handoffsPanel'
+} from '@agent-center/modules/handoffs/lib'
 import DockableWorkspace, {
   type DockableWorkspacePanel,
 } from '../../components/DockableWorkspace/DockableWorkspace'
@@ -30,16 +30,16 @@ import {
   DialogDescription,
   DialogTitle,
 } from '../../components/ui/dialog'
-import { useWorkspaces } from '../../lib/workspaceServers'
-import { onWorkspaceDiffRequest } from '../../lib/workspaceDiffRequest/workspaceDiffRequest'
 import {
+  useWorkspaces,
   setActiveWorkspaceId,
   useActiveWorkspaceId,
-} from '../../lib/workspaceScope/workspaceScope'
+} from '@agent-center/modules/workspace/lib'
+import { onWorkspaceDiffRequest } from '@agent-center/modules/sourceControl/lib'
 import { StatusBadge } from '../../components/ui/Ui'
 import { FeatureDetailSkeleton } from '../FeatureDetailPage/FeatureDetailSkeleton/FeatureDetailSkeleton'
 import type { AgentSettingsTab } from '../AgentSettingsPage/AgentSettingsPage'
-import { getProjectStartup } from '../../lib/projectStartup/projectStartup'
+import { getProjectStartup } from '@agent-center/utils/project/projectStartup/projectStartup'
 import {
   loadDockableWorkspaceLayout,
   normalizeDockableWorkspaceLayout,
@@ -47,10 +47,10 @@ import {
 import {
   publishPanelTabs,
   useHiddenPanels,
-} from '../../hooks/useHiddenPanels/useHiddenPanels'
+} from '@agent-center/utils/navigation/useHiddenPanels/useHiddenPanels'
 import { applyHiddenPanels, panelTabOptions } from './utils/panelTabs/panelTabs'
 import { migrateWorkspaceLayout } from './utils/migrateWorkspaceLayout/migrateWorkspaceLayout'
-import { desktopBridge } from '../../lib/host/host'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 import {
   WorkspaceBrowser,
   type WorkspaceFileRequest,

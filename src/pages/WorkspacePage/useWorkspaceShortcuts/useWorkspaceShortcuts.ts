@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { desktopBridge } from '../../../lib/host/host'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 /**
  * The workspace's global pickers: Cmd/Ctrl+P opens file search and Alt+A opens

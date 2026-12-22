@@ -1,4 +1,4 @@
-import { cn } from '../../../../lib/utils'
+import { cn } from 'cn'
 import { EmailContactAvatar } from '../EmailContactAvatar/EmailContactAvatar'
 import { formatSenderName } from '../utils/emailApi/emailApi'
 import { extractEmailAddress } from '../utils/messageFormatting/messageFormatting'

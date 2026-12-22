@@ -1,4 +1,4 @@
-import { capitalizeName } from '../../../../lib/formatName'
+import { capitalizeName } from '@agent-center/utils/lib/formatName/formatName'
 import {
   FEATURE_AGENT_TYPE_ID,
   type AgentType,

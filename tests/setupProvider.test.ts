@@ -11,7 +11,7 @@ import {
   setupStepsMessage,
   readSetupProvider,
   setupModelChoice,
-} from '../src/lib/projectSetup/projectSetup'
+} from '../src/modules/projectSetup/lib/projectSetup/projectSetup'
 import type {
   AgentModelSettingsView,
   AgentModelSummary,

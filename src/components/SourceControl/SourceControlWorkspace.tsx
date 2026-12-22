@@ -12,8 +12,8 @@ import { cn } from 'cn'
 import { panelTabsClassName } from '../PanelTab/PanelTab'
 import { PanelTab } from '../PanelTab/DockPanelTab/DockPanelTab'
 
-import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
-import { useDockTabCycle } from '../../hooks/useDockTabCycle/useDockTabCycle'
+import { useDockviewTabNavigation } from '@agent-center/utils/navigation/useDockviewTabNavigation/useDockviewTabNavigation'
+import { useDockTabCycle } from '@agent-center/utils/navigation/useDockTabCycle/useDockTabCycle'
 
 export type SourceControlWorkspacePanel = {
   id: string

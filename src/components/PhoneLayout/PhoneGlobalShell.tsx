@@ -4,7 +4,7 @@ import { ListChecksIcon, MessageCircleMoreIcon } from 'lucide-react'
 import type { AppPage } from '../AppPageHeader/AppPageHeader'
 import { PersonalAssistantSidebar } from '../PersonalAssistantSidebar/PersonalAssistantSidebar'
 import { Skeleton } from '../ui/skeleton'
-import { cn } from '../../lib/utils'
+import { cn } from 'cn'
 import { phoneScrollUnder } from './phoneInsets'
 import { PhoneHeader, PhoneLayout, PhoneSections, type PhoneMainTab } from './PhoneLayout'
 

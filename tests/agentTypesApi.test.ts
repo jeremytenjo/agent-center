@@ -11,8 +11,8 @@ import {
   configCreatedMessage,
   setupIntroMessage,
   startProjectSetupChat,
-} from '../src/lib/projectSetup/projectSetup'
-import { setApiBase } from '../src/utils/api'
+} from '../src/modules/projectSetup/lib/projectSetup/projectSetup'
+import { setApiBase } from '../src/utils/api/api/api'
 import { createTempRepository } from './helpers/fixtures'
 
 process.env.DEEPSEEK_API_KEY ??= 'test-key'

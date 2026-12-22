@@ -12,8 +12,8 @@ import {
   PhoneProjectShell,
   phoneProjectSection,
 } from '../../src/components/PhoneLayout/PhoneProjectShell'
-import { isPhoneLayout } from '../../src/lib/host/usePhoneLayout'
-import { resetHostCapabilities } from '../../src/lib/host/hostCapabilities'
+import { isPhoneLayout } from '../../src/utils/host/host/usePhoneLayout'
+import { resetHostCapabilities } from '../../src/utils/host/host/hostCapabilities'
 import { phoneCapabilities } from '../../src/modules/phoneAccess/core'
 
 const originalUrl = window.location.href

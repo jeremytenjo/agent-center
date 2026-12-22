@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { capitalizeName } from '../src/lib/formatName'
+import { capitalizeName } from '../src/utils/lib/formatName/formatName'
 
 test('capitalizes each lowercase word in a display name', () => {
   assert.equal(capitalizeName('Setup assistant'), 'Setup Assistant')

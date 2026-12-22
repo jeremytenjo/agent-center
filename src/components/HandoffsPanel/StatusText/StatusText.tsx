@@ -1,4 +1,4 @@
-import { cn } from '../../../lib/utils'
+import { cn } from 'cn'
 import type { Tone } from '../../ui/Ui'
 
 const dot: Record<Tone, string> = {

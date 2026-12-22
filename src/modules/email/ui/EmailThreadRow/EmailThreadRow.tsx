@@ -9,7 +9,7 @@ import {
   Trash2Icon,
 } from 'lucide-react'
 
-import { cn } from '../../../../lib/utils'
+import { cn } from 'cn'
 import type { EmailThreadSummary } from '../../../../schemas/email.schema'
 import {
   EmailAvatarGroup,

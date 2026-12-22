@@ -1,4 +1,4 @@
-import { projectStorageKey } from '../../lib/projectStorage/projectStorage'
+import { projectStorageKey } from '@agent-center/utils/project/projectStorage/projectStorage'
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import useSWR from 'swr'
 import { PlayIcon, SearchIcon, SquareTerminalIcon, XIcon } from 'lucide-react'
@@ -6,10 +6,13 @@ import { PlayIcon, SearchIcon, SquareTerminalIcon, XIcon } from 'lucide-react'
 import { Button } from '../ui/button'
 import { PinStateIcon } from '../ui/PinStateIcon'
 import { Input } from '../ui/input'
-import { cn } from '../../lib/utils'
-import { apiGet } from '../../utils/api'
-import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
-import { getNpmScriptRunsSnapshot, subscribeNpmScriptRuns } from '../../lib/npmScriptRuns'
+import { cn } from 'cn'
+import { apiGet } from '@agent-center/utils/api/api/api'
+import {
+  useActiveWorkspaceId,
+  getNpmScriptRunsSnapshot,
+  subscribeNpmScriptRuns,
+} from '@agent-center/modules/workspace/lib'
 
 type NpmScript = { name: string; command: string }
 

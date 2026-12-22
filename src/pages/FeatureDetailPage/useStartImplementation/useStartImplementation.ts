@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-import { writeAgentCenterParams } from '../../../lib/agentFeatureUrl'
-import { apiPost } from '../../../utils/api'
+import { writeAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { apiPost } from '@agent-center/utils/api/api/api'
 
 /**
  * Starts a feature's implementation agent and opens it. The error stays set

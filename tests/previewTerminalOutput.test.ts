@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import { strict as assert } from 'node:assert'
-import { visibleOutputLines } from '../src/lib/previewTerminalOutput/previewTerminalOutput'
+import { visibleOutputLines } from '../src/modules/workspace/lib/previewTerminalOutput/previewTerminalOutput'
 
 test('preview output keeps the last non-blank rendered rows', () => {
   const rows = [

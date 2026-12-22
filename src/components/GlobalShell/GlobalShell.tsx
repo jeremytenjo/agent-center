@@ -12,12 +12,9 @@ import { AgentRailRevealHandle } from '../AgentRailRevealHandle/AgentRailRevealH
 import { AppPageHeader, type AppPage } from '../AppPageHeader/AppPageHeader'
 import { PersonalAssistantSidebar } from '../PersonalAssistantSidebar/PersonalAssistantSidebar'
 import { PhoneGlobalShell } from '../PhoneLayout/PhoneGlobalShell'
-import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
+import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
 import { Skeleton } from '../ui/skeleton'
-import {
-  openAgentRail,
-  useAgentRailOpen,
-} from '../../hooks/useAgentRailOpen/useAgentRailOpen'
+import { openAgentRail, useAgentRailOpen } from '@agent-center/modules/conversations/lib'
 
 const GlobalHeaderActionsContext = createContext<HTMLDivElement | null>(null)
 

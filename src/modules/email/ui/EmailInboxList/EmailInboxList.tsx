@@ -14,7 +14,7 @@ import { SwipeActionRow } from '../../../../components/SwipeActionRow/SwipeActio
 import { PinnedConversationSections } from '../../../../components/ConversationSection/ConversationSection'
 import { Button } from '../../../../components/ui/button'
 import { ErrorState } from '../../../../components/ui/Ui'
-import { cn } from '../../../../lib/utils'
+import { cn } from 'cn'
 import type { EmailFolder, EmailThreadSummary } from '../../../../schemas/email.schema'
 import { useEmailShell } from '../emailData/emailData'
 import { EmailListSkeleton } from '../EmailListSkeleton/EmailListSkeleton'

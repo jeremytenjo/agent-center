@@ -5,7 +5,7 @@ import { defaultUrlTransform } from 'react-markdown'
 import {
   chatFileLink,
   chatMarkdownUrlTransform,
-} from '../src/lib/chatFileLinks/chatFileLinks'
+} from '../src/modules/conversations/lib/chatFileLinks/chatFileLinks'
 
 const root = '/Users/me/Dev/app'
 

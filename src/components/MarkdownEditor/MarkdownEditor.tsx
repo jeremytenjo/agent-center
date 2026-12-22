@@ -30,9 +30,9 @@ import {
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { Separator } from '../ui/separator'
-import { cn } from '../../lib/utils'
+import { cn } from 'cn'
 import { markdownExtensions } from './utils/markdownExtensions'
-import { markdownDocumentClass } from '../../lib/markdownDocumentClass/markdownDocumentClass'
+import { markdownDocumentClass } from '@agent-center/utils/lib/markdownDocumentClass/markdownDocumentClass'
 import {
   defaultSlashCommands,
   type SlashCommand,

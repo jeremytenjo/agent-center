@@ -3,8 +3,10 @@ import type { AgentModelsModel } from '../useAgentModelsModel/useAgentModelsMode
 import { PlusIcon } from 'lucide-react'
 import * as PopoverPrimitive from '../../../components/ui/popover'
 import { Button } from '../../../components/ui/button'
-import { groupAgentModels } from '../../../lib/agentModels'
-import { agentTypeStartModel } from '../../../lib/agentTypeStartModel/agentTypeStartModel'
+import {
+  groupAgentModels,
+  agentTypeStartModel,
+} from '@agent-center/modules/providers/core'
 import { type ModelGroup, type Provider } from '../agentModelsForm'
 import { AddProviderDropdown } from '../AddProviderDropdown/AddProviderDropdown'
 

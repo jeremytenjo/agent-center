@@ -5,13 +5,13 @@ import { Card, CardAction, CardContent, CardHeader } from '../../../components/u
 import { Skeleton } from '../../../components/ui/skeleton'
 import { Switch } from '../../../components/ui/switch'
 import { Section } from '../../../components/ui/Ui'
-import { cn } from '../../../lib/utils'
+import { cn } from 'cn'
 import {
   keepAwakeStatusSchema,
   type KeepAwakeStatus,
   type KeepAwakeValidation,
 } from '../../../schemas/keepAwake.schema'
-import { desktopBridge } from '../../../lib/host/host'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 type Action = 'enabling' | 'disabling' | 'validating'
 

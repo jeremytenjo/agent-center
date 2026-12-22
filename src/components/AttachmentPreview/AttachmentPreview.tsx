@@ -1,5 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
 import {
   CheckIcon,
   EraserIcon,
@@ -21,7 +26,7 @@ import {
   DialogTrigger,
 } from '../ui/dialog'
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
-import { cn } from '../../lib/utils'
+import { cn } from 'cn'
 import { MAX_ZOOM_SCALE, ZoomControls } from '../ZoomableImage/ZoomableImage'
 
 type AttachmentPreviewProps = {

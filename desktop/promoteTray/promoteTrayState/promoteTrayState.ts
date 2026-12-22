@@ -1,5 +1,5 @@
 import type { HostView } from '../../../src/components/PreviewWorkspace/NativePreview'
-import { titleBarUpdate } from '../../../src/lib/hostUpdate/titleBarUpdate/titleBarUpdate'
+import { titleBarUpdate } from '../../../src/utils/host/titleBarUpdate/titleBarUpdate'
 
 /**
  * The menu bar Promote item of Agent Center Preview. It follows the title bar's

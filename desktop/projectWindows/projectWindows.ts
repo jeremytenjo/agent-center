@@ -6,7 +6,7 @@ import { findAgentCenterRepository } from '../../src/core/repositories/selfProje
 import type {
   ProjectInitProgress,
   ProjectInitStep,
-} from '../../src/lib/projectInitialization/projectInitialization'
+} from '../../src/utils/project/projectInitialization/projectInitialization'
 import type { AppWindow } from '../appWindows/appWindow'
 import type { WheelGlobalPage } from '../../src/modules/projectWheel/core'
 import { stopServer } from '../appWindows/releaseWindow'

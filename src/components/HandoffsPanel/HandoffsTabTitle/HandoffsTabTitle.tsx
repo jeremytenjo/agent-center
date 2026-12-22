@@ -1,8 +1,7 @@
 import { ArrowRightLeftIcon } from 'lucide-react'
 import { PanelTitle } from '../../PanelTitle/PanelTitle'
 
-import { useHandoffOverview } from '../../../hooks/useHandoffs/useHandoffs'
-import { openHandoffsPanel } from '../../../lib/handoffsPanel/handoffsPanel'
+import { useHandoffOverview, openHandoffsPanel } from '@agent-center/modules/handoffs/lib'
 import { useTabAccessibleName } from '../../DockableWorkspace/tabAccessibleName/tabAccessibleName'
 
 /**

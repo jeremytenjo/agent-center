@@ -1,4 +1,16 @@
-import { requestNewTab } from '../../../lib/browserNewTab/browserNewTab'
+import {
+  requestNewTab,
+  getBrowserHistorySnapshot,
+  loadBrowserHistory,
+  recordBrowserHistory,
+  safeFavicon,
+  subscribeBrowserHistory,
+  type BrowserHistoryEntry,
+  getBrowserFavoritesSnapshot,
+  loadBrowserFavorites,
+  setBrowserFavorite,
+  subscribeBrowserFavorites,
+} from '@agent-center/modules/browser/lib'
 import {
   useEffect,
   useId,
@@ -8,24 +20,10 @@ import {
   useSyncExternalStore,
 } from 'react'
 import type { PreviewState } from '../../../components/PreviewWorkspace/NativePreview'
-import {
-  getBrowserHistorySnapshot,
-  loadBrowserHistory,
-  recordBrowserHistory,
-  safeFavicon,
-  subscribeBrowserHistory,
-  type BrowserHistoryEntry,
-} from '../../../lib/browserHistory'
-import {
-  getBrowserFavoritesSnapshot,
-  loadBrowserFavorites,
-  setBrowserFavorite,
-  subscribeBrowserFavorites,
-} from '../../../lib/browserFavorites'
-import { isSearchSuggestionQuery } from '../../../lib/addressSuggestions'
-import { apiGet } from '../../../utils/api'
+import { isSearchSuggestionQuery } from '@agent-center/modules/browser/core'
+import { apiGet } from '@agent-center/utils/api/api/api'
 import { browserAddress } from '../utils/websiteAddress'
-import { desktopBridge } from '../../../lib/host/host'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 import type { WebsiteToolbarProps } from '../WebsiteToolbar'
 
 export function useWebsiteToolbar(props: WebsiteToolbarProps) {

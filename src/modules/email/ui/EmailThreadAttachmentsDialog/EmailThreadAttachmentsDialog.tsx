@@ -24,8 +24,8 @@ import {
   canShareFile,
   nativeFileShareAvailable,
   shareNativeFile,
-} from '../../../../lib/nativeFileShare/nativeFileShare'
-import { usePhoneLayout } from '../../../../lib/host/usePhoneLayout'
+} from '@agent-center/utils/host/nativeFileShare/nativeFileShare'
+import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
 import type { EmailMessage } from '../../../../schemas/email.schema'
 import type { OpenedEmailAttachment } from '../EmailMessageStream/EmailMessageStream'
 import {

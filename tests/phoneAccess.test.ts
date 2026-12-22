@@ -21,7 +21,7 @@ import {
   PAIRING_LIFETIME_MS,
   phoneProjectId,
 } from '../src/modules/phoneAccess/server'
-import { gatewayApiBase, gatewayScope } from '../src/lib/host/gatewayScope'
+import { gatewayApiBase, gatewayScope } from '../src/utils/host/host/gatewayScope'
 
 const temporary = (): string => mkdtempSync(join(tmpdir(), 'ac-phone-'))
 

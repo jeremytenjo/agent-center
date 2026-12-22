@@ -8,31 +8,26 @@ import {
 } from '../../../components/PreviewScriptPicker/PreviewScriptPicker'
 import { Button } from '../../../components/ui/button'
 import { ProjectPreviewEmpty } from './ProjectPreviewEmpty/ProjectPreviewEmpty'
-import { useProjectConfigFileChange } from '../../../hooks/useProjectConfigFileChange/useProjectConfigFileChange'
-import { apiGet } from '../../../utils/api'
-import { workspaceHasNpmScriptRun } from '../../../lib/npmScriptRuns'
+import { useProjectConfigFileChange } from '@agent-center/utils/project/useProjectConfigFileChange/useProjectConfigFileChange'
+import { apiGet } from '@agent-center/utils/api/api/api'
 import {
+  workspaceHasNpmScriptRun,
   getTerminalActivitySnapshot,
   subscribeTerminalActivity,
-} from '../../../lib/terminalActivity'
-import {
   moveMainPreviewPort,
   restartWorkspaceDevServer,
-} from '../../../lib/workspaceServers'
+  MAIN_WORKSPACE_ID,
+  useActiveWorkspaceId,
+  requestPreviewTerminalRun,
+  getPreviewTerminalOutputSnapshot,
+  subscribePreviewTerminalOutput,
+  savePreviewScript,
+} from '@agent-center/modules/workspace/lib'
 import {
   PortConflictNotice,
   type PortConflict,
 } from '../../../components/PortConflictNotice/PortConflictNotice'
-import {
-  MAIN_WORKSPACE_ID,
-  useActiveWorkspaceId,
-} from '../../../lib/workspaceScope/workspaceScope'
-import { withAgentCenterParams } from '../../../lib/agentFeatureUrl'
-import { requestPreviewTerminalRun } from '../../../lib/previewTerminalRun'
-import {
-  getPreviewTerminalOutputSnapshot,
-  subscribePreviewTerminalOutput,
-} from '../../../lib/previewTerminalOutput/previewTerminalOutput'
+import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import {
   ProcessLogsCard,
   type ProcessLogStep,
@@ -42,13 +37,12 @@ import { resolvePreviewScript, type PreviewStatus } from '../utils/previewScript
 import { probePreviewUrl } from '../utils/probePreviewUrl/probePreviewUrl'
 import { NewTabFavorites } from './NewTabFavorites/NewTabFavorites'
 import { PreviewCommandButton } from './PreviewCommandButton/PreviewCommandButton'
-import { savePreviewScript } from '../../../lib/savePreviewScript/savePreviewScript'
 import {
   MainPreviewFavoriteContext,
   WorkspaceIdentityContext,
   previewIdFor,
 } from '../workspaceDockContext'
-import { desktopBridge } from '../../../lib/host/host'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 export type WebsiteParams = {
   url: string

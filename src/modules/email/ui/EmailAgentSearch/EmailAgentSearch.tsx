@@ -1,7 +1,7 @@
 import { ChevronRight, SparklesIcon } from 'lucide-react'
 
 import { ErrorState } from '../../../../components/ui/Ui'
-import { cn } from '../../../../lib/utils'
+import { cn } from 'cn'
 import type { EmailThreadSummary } from '../../../../schemas/email.schema'
 import { useEmailShell } from '../emailData/emailData'
 import { EmailListSkeleton } from '../EmailListSkeleton/EmailListSkeleton'

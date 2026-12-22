@@ -1,20 +1,23 @@
-import { useHostCapability } from '../../../lib/host/hostCapabilities'
+import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
 import { useFeatureRuns } from '../useFeatureRuns/useFeatureRuns'
-import { featureConversationItems } from '../../../lib/featureConversationItems/featureConversationItems'
-import { useConversationQueue } from '../../../hooks/useConversationQueue/useConversationQueue'
+import {
+  featureConversationItems,
+  useConversationQueue,
+  useOptimisticMessages,
+  useDraftAttachments,
+  useConversation,
+  agentDraftKey,
+  readAgentDraft,
+  composerFocusEvent,
+} from '@agent-center/modules/conversations/lib'
 import { conversationItemText } from '../../../components/ConversationMessage/ConversationMessage'
-import { useOptimisticMessages } from '../../../hooks/useOptimisticMessages/useOptimisticMessages'
-import { useDraftAttachments } from '../../../hooks/useDraftAttachments/useDraftAttachments'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useSWR from 'swr'
 import { SwipeableToast } from '../../../components/SwipeableToast/SwipeableToast'
-import { useSourceControlPanel } from '../../../hooks/useSourceControlPanel/useSourceControlPanel'
-import { useConversation } from '../../../hooks/useConversation'
-import { useFeatureTaskPlan } from '../../../hooks/useFeatureTaskPlan/useFeatureTaskPlan'
-import { agentDraftKey, readAgentDraft } from '../../../lib/agentDrafts'
-import { composerFocusEvent } from '../../../lib/composerFocus/composerFocus'
+import { useSourceControlPanel } from '@agent-center/modules/sourceControl/lib'
+import { useFeatureTaskPlan } from '@agent-center/utils/features/useFeatureTaskPlan/useFeatureTaskPlan'
 import type { AgentModelSettingsView } from '../../../schemas/agentModel.schema'
-import { apiGet, apiPost } from '../../../utils/api'
+import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
 import { type FeatureAgentsResponse, type ListedRun } from '../agentCenterTypes'
 import { fetchFeatureAgents } from '../utils/agentCenterFormat'
 import type { AgentCenterPageProps } from '../AgentCenterPage'

@@ -15,7 +15,7 @@ import { z } from 'zod'
 import type {
   ProjectCreationResult,
   ProjectDestination,
-} from '../../../src/lib/projectCreation/projectCreation'
+} from '../../../src/utils/project/projectCreation/projectCreation'
 import type { Files } from '../../../src/core/repositories/readProjects/readProjects'
 import { ipcRouteFor, type IpcEvent } from '../../ipcRoutes/ipcRoute'
 import {

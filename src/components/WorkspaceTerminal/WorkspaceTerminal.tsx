@@ -4,25 +4,27 @@ import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import { Badge } from '../ui/Ui'
 import { Button } from '../ui/button'
-import { startNpmScriptRun, stopNpmScriptRun } from '../../lib/npmScriptRuns'
-import { clearTerminalActivity, setTerminalActivity } from '../../lib/terminalActivity'
 import {
+  startNpmScriptRun,
+  stopNpmScriptRun,
+  clearTerminalActivity,
+  setTerminalActivity,
   resetPreviewTerminalOutput,
   setPreviewTerminalOutput,
   visibleOutputLines,
-} from '../../lib/previewTerminalOutput/previewTerminalOutput'
-import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
+  useActiveWorkspaceId,
+  useWorkspaces,
+} from '@agent-center/modules/workspace/lib'
 import {
   terminalFailureMessage,
   terminalTerminatedMessage,
-} from '../../lib/terminalFailureMessage/terminalFailureMessage'
-import { renderTerminalText } from '../../lib/renderTerminalText/renderTerminalText'
+} from '@agent-center/modules/workspace/core'
 import { estimateTerminalSize } from './utils/estimateTerminalSize/estimateTerminalSize'
-import { useWorkspaces } from '../../lib/workspaceServers'
 import { findTerminalFileLinks } from './terminalFileLinks/terminalFileLinks'
-import { gatewayApiBase, gatewayScope } from '../../lib/host/gatewayScope'
+import { gatewayApiBase, gatewayScope } from '@agent-center/utils/host/host/gatewayScope'
 
 import { sentCommands } from './utils/terminalCommands/terminalCommands'
+import { renderTerminalText } from './utils/renderTerminalText/renderTerminalText'
 
 function reportPreviewStartFailure(props: {
   previewStart?: boolean

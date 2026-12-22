@@ -25,7 +25,7 @@ import {
   terminalScreenHash,
   terminalScreenName,
 } from '../src/server/terminalPlugin/screenSessions/screenSessions'
-import { terminalTerminatedMessage } from '../src/lib/terminalFailureMessage/terminalFailureMessage'
+import { terminalTerminatedMessage } from '../src/modules/workspace/core/terminalFailureMessage/terminalFailureMessage'
 import type { TerminalProcess } from '../src/schemas/terminalProcess.schema'
 import { createTempRepository } from './helpers/fixtures'
 

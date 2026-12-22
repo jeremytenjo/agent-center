@@ -4,7 +4,7 @@ import test from 'node:test'
 import {
   providerUsageKey,
   providerUsageSupported,
-} from '../src/hooks/useProviderUsage/useProviderUsage'
+} from '../src/modules/providers/lib/useProviderUsage/useProviderUsage'
 import type { AgentModelSummary } from '../src/schemas/agentModel.schema'
 
 const base: AgentModelSummary = {

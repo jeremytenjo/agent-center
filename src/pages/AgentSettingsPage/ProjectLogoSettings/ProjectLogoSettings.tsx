@@ -11,7 +11,7 @@ import {
   CardTitle,
 } from '../../../components/ui/card'
 import { Field, FieldDescription, FieldLabel } from '../../../components/ui/field'
-import { apiUrl } from '../../../utils/api'
+import { apiUrl } from '@agent-center/utils/api/api/api'
 
 const isLogoImage = (path: string): boolean => /\.(png|ico|jpe?g|webp|svg)$/i.test(path)
 

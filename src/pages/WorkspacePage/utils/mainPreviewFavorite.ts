@@ -1,7 +1,7 @@
 import {
   normalizeBrowserHistoryEntry,
   type BrowserHistoryEntry,
-} from '../../../lib/browserHistory'
+} from '@agent-center/modules/browser/lib'
 
 export function mainPreviewFavorite(props: {
   url: string

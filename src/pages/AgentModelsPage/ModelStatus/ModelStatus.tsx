@@ -10,8 +10,8 @@ import {
   visibleUsageWindows,
 } from '../../../components/ProviderUsageStatus/utils/providerUsageDisplay'
 import type { AgentModelSummary } from '../../../schemas/agentModel.schema'
-import { useNow } from '../../../hooks/useNow/useNow'
-import { useProviderUsage } from '../../../hooks/useProviderUsage/useProviderUsage'
+import { useNow } from '@agent-center/utils/lib/useNow/useNow'
+import { useProviderUsage } from '@agent-center/modules/providers/lib'
 
 export function ModelStatus(props: { model: AgentModelSummary }) {
   if (!props.model.enabled) return <Badge tone='neutral'>Hidden</Badge>

@@ -12,7 +12,7 @@ import {
 } from '../../../../components/ui/dialog'
 import { Input } from '../../../../components/ui/input'
 import { Textarea } from '../../../../components/ui/textarea'
-import { cn } from '../../../../lib/utils'
+import { cn } from 'cn'
 import { useEmailCompose } from '../useEmailCompose/useEmailCompose'
 
 /** Modal composer for sending a new email from the selected account. */
@@ -151,7 +151,10 @@ export function EmailComposeDialog(props: {
             }}
           />
           {compose.attachments.length > 0 ? (
-            <ul aria-label='Attached files' className='flex flex-wrap items-center gap-1.5'>
+            <ul
+              aria-label='Attached files'
+              className='flex flex-wrap items-center gap-1.5'
+            >
               {compose.attachments.map((file, index) => (
                 <li
                   key={`${file.name}-${file.size}-${index}`}

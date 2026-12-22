@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { buildGitRemoteLink, parseGitRemoteUrl } from '../src/lib/gitRemote/gitRemote'
+import {
+  buildGitRemoteLink,
+  parseGitRemoteUrl,
+} from '../src/modules/sourceControl/core/gitRemote/gitRemote'
 
 test('reads hosted remotes without exposing credentials', () => {
   const { remote } = parseGitRemoteUrl({

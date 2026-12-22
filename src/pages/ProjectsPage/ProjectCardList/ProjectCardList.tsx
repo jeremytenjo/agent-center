@@ -5,7 +5,7 @@ import { cn } from 'cn'
 import { Button } from '../../../components/ui/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '../../../components/ui/card'
 import { PinStateIcon } from '../../../components/ui/PinStateIcon'
-import type { HostProject } from '../../../lib/host/hostProjects'
+import type { HostProject } from '@agent-center/utils/host/host/hostProjects'
 
 /**
  * Project cards, opened by click or keyboard: arrows move between the

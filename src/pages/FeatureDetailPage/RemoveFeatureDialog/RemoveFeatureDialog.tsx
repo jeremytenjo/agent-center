@@ -3,7 +3,7 @@ import useSWR from 'swr'
 import { Trash2Icon } from 'lucide-react'
 
 import { ConfirmDialog } from '../../../components/ConfirmDialog/ConfirmDialog'
-import { apiDelete, apiGet } from '../../../utils/api'
+import { apiDelete, apiGet } from '@agent-center/utils/api/api/api'
 import type { RemovalPreview } from '../featureDetailTypes/featureDetailTypes'
 import { RemovalPreviewDetails } from './RemovalPreviewDetails/RemovalPreviewDetails'
 

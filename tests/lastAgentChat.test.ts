@@ -5,8 +5,8 @@ import {
   restoreLastAgentChat,
   writeAgentCenterParams,
   writeAgentConversationParam,
-} from '../src/lib/agentFeatureUrl'
-import { setProjectStorageScope } from '../src/lib/projectStorage/projectStorage'
+} from '../src/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { setProjectStorageScope } from '../src/utils/project/projectStorage/projectStorage'
 
 type StubWindow = {
   location: { hash: string }

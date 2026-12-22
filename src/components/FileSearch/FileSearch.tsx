@@ -4,13 +4,13 @@ import { FileIcon, SearchIcon } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog'
 import { Input } from '../ui/input'
 import { Button } from '../ui/button'
-import { cn } from '../../lib/utils'
-import { apiGet, apiUrl } from '../../utils/api'
-import { getProjectMedia } from '../../lib/projectMedia/projectMedia'
+import { cn } from 'cn'
+import { apiGet, apiUrl } from '@agent-center/utils/api/api/api'
+import { getProjectMedia } from '@agent-center/utils/project/projectMedia/projectMedia'
 import {
   scopedProjectPath,
   useActiveWorkspaceId,
-} from '../../lib/workspaceScope/workspaceScope'
+} from '@agent-center/modules/workspace/lib'
 import { rankFileSearch } from './rankFileSearch'
 
 /** A thumbnail for image files, the file icon for everything else. */

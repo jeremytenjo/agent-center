@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../ui/dialog'
-import { apiGet } from '../../utils/api'
+import { apiGet } from '@agent-center/utils/api/api/api'
 import {
   CodexAccountChooser,
   codexAccountSource,

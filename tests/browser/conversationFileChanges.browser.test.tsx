@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 
 import { ConversationFileChanges } from '../../src/components/ConversationFileChanges/ConversationFileChanges'
-import type { ConversationItem } from '../../src/hooks/useConversation'
+import type { ConversationItem } from '../../src/modules/conversations/lib/useConversation/useConversation'
 
 const items = [
   {

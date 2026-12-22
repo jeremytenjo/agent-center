@@ -5,7 +5,7 @@ import { SWRConfig } from 'swr'
 import type { ReactNode } from 'react'
 
 import { PhoneProjectShell } from '../../src/components/PhoneLayout/PhoneProjectShell'
-import { resetHostCapabilities } from '../../src/lib/host/hostCapabilities'
+import { resetHostCapabilities } from '../../src/utils/host/host/hostCapabilities'
 import { AgentSidebar } from '../../src/pages/AgentCenterPage/AgentSidebar/AgentSidebar'
 import { phoneCapabilities } from '../../src/modules/phoneAccess/core'
 

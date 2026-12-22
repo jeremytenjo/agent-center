@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { firstChangedLine } from '../src/lib/sourceControl/diffLine'
+import { firstChangedLine } from '../src/modules/sourceControl/lib/sourceControl/diffLine'
 
 test('finds the first changed line in a unified diff', () => {
   const diff = [

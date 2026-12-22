@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import {
   API_EVENTS_CLOSE_GRACE_MS,
   subscribeApiEvents,
-} from '../../src/lib/apiEvents/subscribeApiEvents/subscribeApiEvents'
+} from '../../src/utils/api/apiEvents/subscribeApiEvents/subscribeApiEvents'
 
 /** Counts the EventSource connections the page opens and closes. */
 function stubEventSource() {

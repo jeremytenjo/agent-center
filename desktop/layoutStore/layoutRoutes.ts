@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { realpathSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
-import type { ProjectStartup } from '../../src/lib/projectStartup/projectStartup'
+import type { ProjectStartup } from '../../src/utils/project/projectStartup/projectStartup'
 import { appRoute } from '../appWindows/appWindow'
 import {
   isGlobalBrowserLayout,

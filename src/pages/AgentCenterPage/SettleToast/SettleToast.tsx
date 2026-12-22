@@ -1,8 +1,8 @@
 import { createPortal } from 'react-dom'
 import { SwipeableToast } from '../../../components/SwipeableToast/SwipeableToast'
 import { Button } from '../../../components/ui/button'
-import { usePhoneLayout } from '../../../lib/host/usePhoneLayout'
-import { cn } from '../../../lib/utils'
+import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
+import { cn } from 'cn'
 import { type ListedFeature } from '../agentCenterTypes'
 
 export type SettleTarget =

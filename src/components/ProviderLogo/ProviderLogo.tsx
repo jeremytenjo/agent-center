@@ -1,7 +1,7 @@
 import { AsteriskIcon, BotIcon } from 'lucide-react'
 
 import type { AgentModelSummary } from '../../schemas/agentModel.schema'
-import { cn } from '../../lib/utils'
+import { cn } from 'cn'
 
 const geminiPath =
   'M12 24A14.304 14.304 0 0 0 0 12 14.304 14.304 0 0 0 12 0a14.305 14.305 0 0 0 12 12 14.305 14.305 0 0 0-12 12'

@@ -17,9 +17,9 @@ import type {
   AppSettingsTab,
   ContentStudioSection,
   DebugSection,
-} from '../../hooks/useHashRoute'
-import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
-import { setActiveProviderScope } from '../../lib/providerScope/providerScope'
+} from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
+import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { setActiveProviderScope } from '@agent-center/modules/providers/lib'
 import { ContentStudioSettings } from '../../modules/content/ui'
 import { EmailSettings } from '../../modules/email/ui'
 import { ProjectWheelSettings } from '../../modules/projectWheel/ui'
@@ -36,11 +36,11 @@ import { useProviderSource } from '../AgentSettingsPage/ProviderSourceSettings/P
 import { DebugSettings } from './DebugSettings/DebugSettings'
 import { ComputerUseSetting } from './ComputerUseSetting/ComputerUseSetting'
 import { KeepAwakeSetting } from './KeepAwakeSetting/KeepAwakeSetting'
-import { desktopBridge } from '../../lib/host/host'
-import { gatewayScope } from '../../lib/host/gatewayScope'
-import { useHostCapability } from '../../lib/host/hostCapabilities'
-import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
-import { cn } from '../../lib/utils'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { gatewayScope } from '@agent-center/utils/host/host/gatewayScope'
+import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
+import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
+import { cn } from 'cn'
 import { phonePageScroller } from '../../components/PhoneLayout/phoneInsets'
 
 const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [

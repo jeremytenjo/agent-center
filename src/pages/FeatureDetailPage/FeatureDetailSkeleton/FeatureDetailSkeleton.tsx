@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader } from '../../../components/ui/card'
 import { Skeleton } from '../../../components/ui/skeleton'
-import { type FeatureTab } from '../../../hooks/useHashRoute'
+import { type FeatureTab } from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
 
 export function TabLoadingSkeleton(props: { tab: FeatureTab }) {
   const rows = props.tab === 'architecture' || props.tab === 'tasks'

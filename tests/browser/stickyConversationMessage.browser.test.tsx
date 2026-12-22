@@ -5,7 +5,7 @@ import {
   ConversationThread,
   groupConversationItems,
 } from '../../src/components/ConversationThread/ConversationThread'
-import type { ConversationItem } from '../../src/hooks/useConversation'
+import type { ConversationItem } from '../../src/modules/conversations/lib/useConversation/useConversation'
 
 const replies: ConversationItem[] = Array.from({ length: 20 }, (_, index) => ({
   id: `reply-${index}`,

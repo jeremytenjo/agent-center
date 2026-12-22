@@ -10,12 +10,12 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu'
-import { apiGet } from '../../utils/api'
-import { cn } from '../../lib/utils'
+import { apiGet } from '@agent-center/utils/api/api/api'
+import { cn } from 'cn'
 import {
   scopedProjectPath,
   useActiveWorkspaceId,
-} from '../../lib/workspaceScope/workspaceScope'
+} from '@agent-center/modules/workspace/lib'
 
 type Entry = { name: string; path: string; type: 'file' | 'directory' }
 function DirectoryItems(props: { path: string; currentPath: string }) {

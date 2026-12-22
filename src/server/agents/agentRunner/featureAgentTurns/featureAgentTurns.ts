@@ -1,4 +1,4 @@
-import type { AgentRunnerServices } from '../agentRunnerTypes'
+import type { AgentRunnerServices, PendingAttachment } from '../agentRunnerTypes'
 import type { DevelopmentSession } from '../../../../schemas/activity.schema'
 import { recordQuestionAnswers } from '../../../../core/agents/questionAnswers/questionAnswers'
 import { providerActivityItems } from '../../providerEvents/providerEvents'
@@ -18,10 +18,9 @@ import {
   type AgentModelConnection,
 } from '../../../../core/agents/agentModelSettings/agentModelSettings'
 import { loadFeatureBundle } from '../../../../core/features/loadFeatureBundle/loadFeatureBundle'
-import { agentNameFromMessage } from '../../../../lib/agentName'
+import { agentNameFromMessage } from '../../../../modules/conversations/core'
 import { assertFeatureWritable } from '../../../../core/features/assertFeatureWritable/assertFeatureWritable'
 import type { AgentRun } from '../../../../schemas/state.schema'
-import { type PendingAttachment } from '../agentRunnerTypes'
 import { agentRunId } from '../utils/agentRunIds/agentRunIds'
 
 export function createFeatureAgentTurns(services: AgentRunnerServices) {

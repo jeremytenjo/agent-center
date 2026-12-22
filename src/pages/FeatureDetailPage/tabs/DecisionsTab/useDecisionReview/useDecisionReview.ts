@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { apiPost } from '../../../../../utils/api'
-import { useReviewerIdentity } from '../../../../../hooks/useReviewerIdentity'
+import { apiPost } from '@agent-center/utils/api/api/api'
+import { useReviewerIdentity } from '@agent-center/utils/features/useReviewerIdentity/useReviewerIdentity'
 import type { DecisionsTabProps } from '../DecisionsTab'
 
 export type DecisionDraftFormValues = {

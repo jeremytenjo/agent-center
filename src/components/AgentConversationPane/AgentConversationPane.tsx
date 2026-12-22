@@ -5,17 +5,22 @@ import {
   useMemo,
   useRef,
   useState,
+  type Ref,
 } from 'react'
-import type { Ref } from 'react'
 import useSWR from 'swr'
-import { useHostCapability } from '../../lib/host/hostCapabilities'
+import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
 
-import type {
-  ConversationApproval,
-  ConversationQuestion,
-  ConversationItem,
-} from '../../hooks/useConversation'
-import { requestWorkspaceDiff } from '../../lib/workspaceDiffRequest/workspaceDiffRequest'
+import {
+  type ConversationApproval,
+  type ConversationQuestion,
+  type ConversationItem,
+  useOptimisticMessages,
+  type OptimisticChatMessage,
+  composerAttachmentHandlers,
+  composerFocusEvent,
+  conversationMessageItems,
+} from '@agent-center/modules/conversations/lib'
+import { requestWorkspaceDiff } from '@agent-center/modules/sourceControl/lib'
 import type { ComposerCommand } from '../ComposerInput/ComposerInput'
 import { generalCommands } from './utils/generalCommands/generalCommands'
 import {
@@ -25,36 +30,29 @@ import {
 } from '../ConversationThread/ConversationThread'
 import { AgentComposer } from '../AgentComposer/AgentComposer'
 import { AgentQuestionCard } from '../AgentInteractionCards/AgentInteractionCards'
-import {
-  useOptimisticMessages,
-  type OptimisticChatMessage,
-} from '../../hooks/useOptimisticMessages/useOptimisticMessages'
 import { ConversationWaitingNotice } from './ConversationWaitingNotice/ConversationWaitingNotice'
 import { ScrollToBottomButton } from '../ScrollToBottomButton/ScrollToBottomButton'
-import { useStickToBottom } from '../../hooks/useStickToBottom/useStickToBottom'
+import { useStickToBottom } from '@agent-center/utils/lib/useStickToBottom/useStickToBottom'
 import { ConversationLoadingSkeleton } from './ConversationLoadingSkeleton/ConversationLoadingSkeleton'
 import type { AgentModelSettingsView } from '../../schemas/agentModel.schema'
-import type {
-  AgentConversation,
-  AgentConversationCta,
+import {
+  type AgentConversation,
+  type AgentConversationCta,
+  MANAGER_AGENT_TYPE_ID,
 } from '../../schemas/agentType.schema'
 import { useAgentRequestAnswers } from './utils/useAgentRequestAnswers/useAgentRequestAnswers'
-import { apiGet, apiPost, apiUrl } from '../../utils/api'
+import { apiGet, apiPost, apiUrl } from '@agent-center/utils/api/api/api'
 import { loadConversationAttachments } from './utils/loadConversationAttachments/loadConversationAttachments'
 import { useConversationSourceControl } from './utils/useConversationSourceControl/useConversationSourceControl'
 import { useConversationInspection } from './utils/useConversationInspection/useConversationInspection'
 import { useConversationDraft } from './utils/useConversationDraft/useConversationDraft'
 import { useConversationSendQueue } from './utils/useConversationSendQueue/useConversationSendQueue'
-import { encodeAttachments } from '../../lib/chatAttachments/chatAttachments'
-import { composerAttachmentHandlers } from '../../lib/chatAttachments/composerAttachmentHandlers/composerAttachmentHandlers'
-import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
-import { composerFocusEvent } from '../../lib/composerFocus/composerFocus'
-import { useSetupProviderCta } from '../../hooks/useSetupProviderCta/useSetupProviderCta'
+import { encodeAttachments } from '@agent-center/modules/conversations/core'
+import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { useSetupProviderCta } from '@agent-center/modules/projectSetup/lib'
 import { SetupConversationProgress } from '../ProjectSetup/SetupConversationProgress/SetupConversationProgress'
-import { conversationMessageItems } from '../../lib/conversationMessageItems/conversationMessageItems'
 import { InitiativeAuthorizationCard } from '../InitiativeAuthorizationCard/InitiativeAuthorizationCard'
-import { MANAGER_AGENT_TYPE_ID } from '../../schemas/agentType.schema'
-import { aiProviderRequiredMessage } from '../../lib/projectSetup/providerSetupSteps'
+import { aiProviderRequiredMessage } from '@agent-center/modules/projectSetup/core'
 import { ConversationAlerts } from './ConversationAlerts/ConversationAlerts'
 import { ConversationLoadError } from './ConversationLoadError/ConversationLoadError'
 import { useConversationPending } from './utils/useConversationPending/useConversationPending'

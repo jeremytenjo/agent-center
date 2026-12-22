@@ -4,7 +4,7 @@ import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, Undo2Icon } from 'lucide-
 import type { FeatureDetailView } from '../../core/presentation/buildFeatureViews/buildFeatureViews'
 import type { FeatureSection } from '../../schemas/state.schema'
 import { Button } from '../ui/button'
-import { apiPost } from '../../utils/api'
+import { apiPost } from '@agent-center/utils/api/api/api'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,7 +19,7 @@ import {
 import { Separator } from '../ui/separator'
 import { Badge } from '../ui/Ui'
 import { SectionApprovalButton } from '../SectionApprovalButton/SectionApprovalButton'
-import { cn } from '../../lib/utils'
+import { cn } from 'cn'
 
 export function SectionApprovalBar(props: {
   detail: FeatureDetailView

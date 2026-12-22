@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { describeLoadError } from '../src/utils/describeLoadError/describeLoadError'
+import { describeLoadError } from '../src/utils/api/describeLoadError/describeLoadError'
 
 test('browser network failures become a cause and a next step', () => {
   for (const message of [

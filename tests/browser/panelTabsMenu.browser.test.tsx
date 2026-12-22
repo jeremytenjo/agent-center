@@ -4,7 +4,7 @@ import { PanelTabsMenu } from '../../src/components/DesktopTitleBar/PanelTabsMen
 import {
   publishPanelTabs,
   readHiddenPanels,
-} from '../../src/hooks/useHiddenPanels/useHiddenPanels'
+} from '../../src/utils/navigation/useHiddenPanels/useHiddenPanels'
 
 test('the panel tab checklist stays open while tabs are toggled', async () => {
   window.localStorage.clear()

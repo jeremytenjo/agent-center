@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { matchesApiEvent } from '../src/lib/apiEvents/matchesApiEvent/matchesApiEvent'
+import { matchesApiEvent } from '../src/utils/api/apiEvents/matchesApiEvent/matchesApiEvent'
 
 const feature = {
   types: ['features-changed', 'project-file-changed'],

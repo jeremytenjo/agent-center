@@ -1,16 +1,14 @@
 import {
   emailAgentSearchResultSchema,
   type EmailAgentSearchResult,
+  type EmailAccount,
+  type EmailCliKind,
+  type EmailFolder,
+  type EmailMessage,
+  type EmailOutgoingAttachment,
+  type EmailThreadSummary,
 } from '../../../../../schemas/email.schema'
-import type {
-  EmailAccount,
-  EmailCliKind,
-  EmailFolder,
-  EmailMessage,
-  EmailOutgoingAttachment,
-  EmailThreadSummary,
-} from '../../../../../schemas/email.schema'
-import { apiDelete, apiPost, apiUrl } from '../../../../../utils/api'
+import { apiDelete, apiPost, apiUrl } from '@agent-center/utils/api/api/api'
 
 export type DetectedEmailCli = {
   cli: EmailCliKind

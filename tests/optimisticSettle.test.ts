@@ -7,7 +7,7 @@ import {
   applyOptimisticFeatureAgents,
   withPendingSettle,
   withoutPendingSettle,
-} from '../src/utils/optimisticSettle/optimisticSettle'
+} from '../src/modules/conversations/lib/optimisticSettle/optimisticSettle'
 
 /** A row the settle overlay may stamp with `archivedAt`. */
 type Settleable = { id: string; archivedAt?: string }

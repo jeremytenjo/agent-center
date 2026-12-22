@@ -15,7 +15,7 @@ import {
 import { ProviderLogo } from '../../../components/ProviderLogo/ProviderLogo'
 import { CodexAccountsCard } from '../../../components/CodexAccounts/CodexAccountsCard'
 import { ClaudeAccountCard } from '../../../components/ClaudeAccount/ClaudeAccountCard/ClaudeAccountCard'
-import { revalidateProviderUsage } from '../../../hooks/useProviderUsage/useProviderUsage'
+import { revalidateProviderUsage } from '@agent-center/modules/providers/lib'
 import { effortDisplay } from '../agentModelsForm'
 import { ModelStatus, ProviderUsageDisplay } from '../ModelStatus/ModelStatus'
 import { AddModelDropdown } from '../AddModelDropdown/AddModelDropdown'

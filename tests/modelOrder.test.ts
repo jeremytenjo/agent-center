@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createServer } from 'vite'
 import { createTempRepository } from './helpers/fixtures'
-import { groupAgentModels } from '../src/lib/agentModels'
+import { groupAgentModels } from '../src/modules/providers/core/agentModels/agentModels'
 import type { AgentModelSettingsView } from '../src/schemas/agentModel.schema'
 import {
   importProviderModel,

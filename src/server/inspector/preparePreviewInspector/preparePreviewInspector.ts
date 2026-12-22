@@ -10,7 +10,7 @@ import { readKeyboardShortcuts } from '../../../core/repositories/keyboardShortc
 import {
   codeInspectorHotKeys,
   resolveKeyboardShortcuts,
-} from '../../../lib/keyboardShortcuts/keyboardShortcuts'
+} from '../../../utils/navigation/keyboardShortcuts/keyboardShortcuts'
 
 /**
  * Prepare the environment for the preview process. Only adapters that can be

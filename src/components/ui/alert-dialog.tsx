@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useSurfaceMotion, useSurfaceOpen } from './motionSurface'
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui'
 
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from './button'
 
 const AlertDialogOpenContext = React.createContext(false)
 const MotionAlertDialogOverlay = motion.create(AlertDialogPrimitive.Overlay)

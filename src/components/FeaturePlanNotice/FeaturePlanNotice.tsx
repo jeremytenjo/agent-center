@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { useHostCapability } from '../../lib/host/hostCapabilities'
+import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
 
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert'
-import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
-import { apiGet } from '../../utils/api'
+import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { apiGet } from '@agent-center/utils/api/api/api'
 
 type ApprovalNotice = {
   approved: boolean

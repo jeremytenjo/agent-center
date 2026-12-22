@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { GlobeIcon } from 'lucide-react'
 
-import { safeFavicon } from '../../../lib/browserHistory'
+import { safeFavicon } from '@agent-center/modules/browser/lib'
 
 export function SiteFavicon(props: { favicon?: string }) {
   const [failed, setFailed] = useState(false)

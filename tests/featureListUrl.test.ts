@@ -4,7 +4,7 @@ import test from 'node:test'
 import {
   readFeatureListFilters,
   writeFeatureListFilters,
-} from '../src/lib/agentFeatureUrl'
+} from '../src/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 
 const installWindow = (hash: string) => {
   const state = { hash, replaces: 0 }

@@ -8,7 +8,7 @@ import type {
   HostUpdateSummary,
   HostView,
 } from '../PreviewWorkspace/NativePreview'
-import { useHostView } from '../../hooks/useHostView/useHostView'
+import { useHostView } from '@agent-center/modules/hostUpdate/lib'
 
 export type UpdateLogPanel =
   | { visible: false }

@@ -6,8 +6,8 @@ import type {
   AppSettingsTab,
   ContentStudioSection,
   DebugSection,
-} from '../../hooks/useHashRoute'
-import { cn } from '../../lib/utils'
+} from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
+import { cn } from 'cn'
 import { appPageDestinations } from '../AppPageHeader/AppPageHeader'
 import { PanelTabList, PanelTabTrigger } from '../PanelTab/PanelTab'
 import { Button } from '../ui/button'

@@ -21,11 +21,11 @@ import 'dockview-react/dist/styles/dockview.css'
 import removeEmptyDockGroups from './removeEmptyGroups'
 import { TabAccessibleNameContext } from './tabAccessibleName/tabAccessibleName'
 import { loadDockableWorkspaceLayout, saveDockableWorkspaceLayout } from './layoutStorage'
-import { cn } from '../../lib/utils'
+import { cn } from 'cn'
 import { Skeleton } from '../ui/skeleton'
-import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
-import { desktopBridge } from '../../lib/host/host'
-import { requestCloseTab, requestNewTab } from '../../lib/browserNewTab/browserNewTab'
+import { useDockviewTabNavigation } from '@agent-center/utils/navigation/useDockviewTabNavigation/useDockviewTabNavigation'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { requestCloseTab, requestNewTab } from '@agent-center/modules/browser/lib'
 
 type PanelOptions = Parameters<DockviewApi['addPanel']>[0]
 export type DockableWorkspacePanel = {

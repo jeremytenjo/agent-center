@@ -12,12 +12,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../../../components/ui/dropdown-menu'
-import { capitalizeName } from '../../../../lib/formatName'
+import { capitalizeName } from '@agent-center/utils/lib/formatName/formatName'
 import {
   type AgentTypeFilterOption,
   agentTypeFilterOptions,
   type SidebarConversationEntry,
-} from '../../../../lib/sidebarConversations'
+} from '@agent-center/modules/conversations/lib'
 import { FEATURE_AGENT_TYPE_ID } from '../../../../schemas/agentType.schema'
 import type { ListedAgentConversation, ListedFeature } from '../../agentCenterTypes'
 

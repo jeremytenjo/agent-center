@@ -2,9 +2,9 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { cleanup, render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
 
-import { useApiResource } from '../../src/hooks/useApiResource'
-import type { ApiEventFilter } from '../../src/lib/apiEvents/matchesApiEvent/matchesApiEvent'
-import { API_EVENTS_CLOSE_GRACE_MS } from '../../src/lib/apiEvents/subscribeApiEvents/subscribeApiEvents'
+import { useApiResource } from '../../src/utils/api/useApiResource/useApiResource'
+import type { ApiEventFilter } from '../../src/utils/api/apiEvents/matchesApiEvent/matchesApiEvent'
+import { API_EVENTS_CLOSE_GRACE_MS } from '../../src/utils/api/apiEvents/subscribeApiEvents/subscribeApiEvents'
 
 /** Stands in for `/api/events`: the test pushes the server's change events. */
 class FakeEventSource {

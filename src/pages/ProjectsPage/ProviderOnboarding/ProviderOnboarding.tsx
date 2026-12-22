@@ -15,10 +15,10 @@ import {
   CardHeader,
   CardTitle,
 } from '../../../components/ui/card'
-import { readSetupProvider } from '../../../lib/projectSetup/projectSetup'
+import { readSetupProvider } from '@agent-center/modules/projectSetup/lib'
 import type { AgentModelSettingsView } from '../../../schemas/agentModel.schema'
-import { apiGet } from '../../../utils/api'
-import { desktopBridge } from '../../../lib/host/host'
+import { apiGet } from '@agent-center/utils/api/api/api'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 const laterKey = 'ac:provider-onboarding-later'
 

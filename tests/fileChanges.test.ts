@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { countDiffLines, summarizeFileChanges } from '../src/lib/fileChanges/fileChanges'
+import {
+  countDiffLines,
+  summarizeFileChanges,
+} from '../src/modules/conversations/lib/fileChanges/fileChanges'
 
 test('counts changed lines in a unified diff and ignores the file headers', () => {
   const diff = [

@@ -14,8 +14,8 @@ import {
   debugSectionSchema,
   type DebugSection,
 } from '../../../schemas/debug.schema'
-import { withAgentCenterParams } from '../../../lib/agentFeatureUrl'
-import { apiGet } from '../../../utils/api'
+import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { apiGet } from '@agent-center/utils/api/api/api'
 import { DebugSectionView } from './DebugSectionView/DebugSectionView'
 
 const DEBUG_SECTIONS: { id: DebugSection; label: string }[] = [

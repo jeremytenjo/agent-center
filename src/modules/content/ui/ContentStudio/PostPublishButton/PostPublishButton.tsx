@@ -6,7 +6,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '../../../../../components/ui/tooltip'
-import { apiPost } from '../../../../../utils/api'
+import { apiPost } from '@agent-center/utils/api/api/api'
 import { publishingApi, type PublishingCatalog } from '../Publishing/publishingApi'
 import { buildPublishMessage } from '../utils/buildPublishMessage/buildPublishMessage'
 import type { ContentReference } from '../studioApi'

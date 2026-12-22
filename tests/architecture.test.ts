@@ -32,10 +32,14 @@ const oversizedFiles = JSON.parse(
 ) as Record<string, number>
 
 test('core stays framework-free and never imports the server, CLI, MCP or UI', () => {
-  const offenders = sourceFiles({ prefixes: ['src/core'] }).filter((file) =>
-    /from '(react|react-dom|vite)(\/[^']*)?'|from '(\.\.\/)+(server|components|pages|hooks|cli|mcp)\//.test(
-      read(file),
-    ),
+  const offenders = sourceFiles({ prefixes: ['src/core'] }).filter(
+    (file) =>
+      /from '(react|react-dom|vite)(\/[^']*)?'/.test(read(file)) ||
+      localImports(file).some((target) =>
+        /^src\/(server|components|pages|app|cli|mcp)\/|^src\/modules\/[^/]+\/(ui|lib|server|cli)\//.test(
+          target,
+        ),
+      ),
   )
   assert.deepEqual(offenders, [])
 })
@@ -68,16 +72,18 @@ test('only core/runtime reads or sets the feature binding', () => {
   )
 })
 
-test('only src/lib/host reads the desktop bridge, so components run on the web too', () => {
+test('only src/utils/host reads the desktop bridge, so components run on the web too', () => {
   const offenders = sourceFiles({ prefixes: ['src'] })
-    .filter((file) => !file.startsWith('src/lib/host/'))
+    .filter((file) => !file.startsWith('src/utils/host/'))
     .filter((file) => /window\.agentCenterDesktop/.test(read(file)))
-  assert.deepEqual(offenders, [], 'Use desktopBridge() from src/lib/host/host.')
+  assert.deepEqual(offenders, [], 'Use desktopBridge() from src/utils/host/host/host.')
 })
 
-/** Repository-relative file a relative import specifier resolves to. */
+/** Repository-relative file a relative or `@agent-center/` import specifier resolves to. */
 function resolveImport(props: { from: string; specifier: string }): string | null {
-  const base = resolve(dirname(props.from), props.specifier)
+  const base = props.specifier.startsWith('@agent-center/')
+    ? resolve('src', props.specifier.slice('@agent-center/'.length))
+    : resolve(dirname(props.from), props.specifier)
   const candidates = [
     base,
     `${base}.ts`,
@@ -91,11 +97,123 @@ function resolveImport(props: { from: string; specifier: string }): string | nul
   return found ? relative(process.cwd(), found) : null
 }
 
+/** Repository files a source file imports, statically or with import(). */
 function relativeImports(file: string): string[] {
-  return [...read(file).matchAll(/(?:from|import\()\s*'(\.{1,2}\/[^']+)'/g)]
-    .map((match) => resolveImport({ from: file, specifier: match[1]! }))
+  return importTargets({
+    file,
+    pattern: /(?:from|import\()\s*'((?:\.{1,2}\/|@agent-center\/)[^']+)'/g,
+  })
+}
+
+/** Repository files a source file imports, including side-effect imports. */
+function localImports(file: string): string[] {
+  return importTargets({
+    file,
+    pattern: /(?:from|import\(|import)\s*'((?:\.{1,2}\/|@agent-center\/)[^']+)'/g,
+  })
+}
+
+/** Repository files a source file imports statically; import() is left out. */
+function staticImports(file: string): string[] {
+  return importTargets({
+    file,
+    pattern: /from\s*'((?:\.{1,2}\/|@agent-center\/)[^']+)'/g,
+  })
+}
+
+function importTargets(props: { file: string; pattern: RegExp }): string[] {
+  return [...read(props.file).matchAll(props.pattern)]
+    .map((match) => resolveImport({ from: props.file, specifier: match[1]! }))
     .filter((target): target is string => target !== null)
 }
+
+/** `src/modules/<name>/<layer>` for a file inside a module layer, else null. */
+const moduleLayerOf = (file: string): { module: string; layer: string } | null => {
+  const match = file.match(/^src\/modules\/([^/]+)\/([^/]+)\//)
+  return match ? { module: match[1]!, layer: match[2]! } : null
+}
+
+test('modules are reached from outside only through their layer entry points', () => {
+  // The content module has its own list of entry points below. A lazy import()
+  // may name one component file, so it stays a separate chunk.
+  const offenders = sourceFiles({ prefixes: ['src', 'desktop'] }).flatMap((file) =>
+    staticImports(file)
+      .filter((target) => {
+        const layer = moduleLayerOf(target)
+        if (!layer || layer.module === 'content') return false
+        if (file.startsWith(`src/modules/${layer.module}/`)) return false
+        const layerRoot = `src/modules/${layer.module}/${layer.layer}/`
+        // core/databaseSchemas.ts is the database registry's entry point.
+        const entryPoints = [
+          `${layerRoot}index.ts`,
+          `${layerRoot}index.tsx`,
+          `src/modules/${layer.module}/core/databaseSchemas.ts`,
+        ]
+        return !entryPoints.includes(target)
+      })
+      .map((target) => `${file} -> ${target}`),
+  )
+  assert.deepEqual(offenders, [], 'Import a module layer from its index.')
+})
+
+test('a module lib never imports its UI, server or CLI layers', () => {
+  const offenders = sourceFiles({ prefixes: ['src/modules'] })
+    .filter((file) => moduleLayerOf(file)?.layer === 'lib')
+    .flatMap((file) => {
+      const own = moduleLayerOf(file)!.module
+      return localImports(file)
+        .filter((target) =>
+          new RegExp(`^src/modules/${own}/(ui|server|cli)/`).test(target),
+        )
+        .map((target) => `${file} -> ${target}`)
+    })
+  assert.deepEqual(offenders, [])
+})
+
+test('module core never imports a server, UI, lib or CLI layer, or the app UI', () => {
+  const offenders = sourceFiles({ prefixes: ['src/modules'] })
+    .filter((file) => moduleLayerOf(file)?.layer === 'core')
+    .flatMap((file) =>
+      localImports(file)
+        .filter((target) =>
+          /^src\/(server|components|pages|app|cli|mcp)\/|^src\/modules\/[^/]+\/(ui|lib|server|cli)\//.test(
+            target,
+          ),
+        )
+        .map((target) => `${file} -> ${target}`),
+    )
+  assert.deepEqual(offenders, [])
+})
+
+test('code Node loads imports with relative paths, never the @agent-center alias', () => {
+  // The CLI and agents run tsx from other folders, where tsconfig paths do not
+  // resolve, so everything reachable from a Node entry point stays relative.
+  const isNodeRoot = (file: string) =>
+    /^src\/(core|server|cli|mcp|schemas)\/|^src\/modules\/[^/]+\/(core|server|cli)\/|^desktop\//.test(
+      file,
+    )
+  const queue = sourceFiles({ prefixes: ['src', 'desktop'] }).filter(isNodeRoot)
+  const reached = new Set<string>()
+  while (queue.length > 0) {
+    const file = queue.pop()!
+    if (reached.has(file)) continue
+    reached.add(file)
+    queue.push(...localImports(file).filter((target) => /\.tsx?$/.test(target)))
+  }
+  const offenders = [...reached].filter((file) =>
+    /(?:from|import\(|import)\s*'@agent-center\/(?!schemas\/define')/.test(read(file)),
+  )
+  assert.deepEqual(offenders, [], 'Use a relative import in code the Node side loads.')
+})
+
+test('the server never imports a module UI or lib layer', () => {
+  const offenders = sourceFiles({ prefixes: ['src/server'] }).flatMap((file) =>
+    localImports(file)
+      .filter((target) => /^src\/modules\/[^/]+\/(ui|lib)\//.test(target))
+      .map((target) => `${file} -> ${target}`),
+  )
+  assert.deepEqual(offenders, [])
+})
 
 const CONTENT_MODULE = 'src/modules/content/'
 const CONTENT_ENTRY_POINTS = [

@@ -5,8 +5,11 @@ import { SWRConfig } from 'swr'
 import { PhoneGlobalShell } from '../../src/components/PhoneLayout/PhoneGlobalShell'
 import { NativeShareButton } from '../../src/components/NativeShareButton/NativeShareButton'
 import { PersonalAssistantSidebar } from '../../src/components/PersonalAssistantSidebar/PersonalAssistantSidebar'
-import { agentDraftKey, readAgentDraft } from '../../src/lib/agentDrafts'
-import { useDraftAttachments } from '../../src/hooks/useDraftAttachments/useDraftAttachments'
+import {
+  agentDraftKey,
+  readAgentDraft,
+} from '../../src/modules/conversations/lib/agentDrafts/agentDrafts'
+import { useDraftAttachments } from '../../src/modules/conversations/lib/useDraftAttachments/useDraftAttachments'
 import { usePhoneShareImport, usePhoneWakeLock } from '../../src/modules/phoneAccess/ui'
 
 const originalUrl = window.location.href

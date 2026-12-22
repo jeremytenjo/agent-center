@@ -1,13 +1,13 @@
 # File structure plan
 
-The target layout for `src/`, and the phases that get there. **Status: planned, not started.** Until a phase is marked done, the current layout and the rules in `AGENTS.md` apply.
+The target layout for `src/`, and the phases that get there. **Status: phases 1 and 2 done; 3 and 4 in progress.** Until a phase is marked done, the current layout and the rules in `AGENTS.md` apply.
 
 ## Goals
 
 - Code for one area (conversations, workspace, source control and so on) lives together in `src/modules/<area>/`.
 - `src/utils/` holds only code shared across areas. It replaces `src/hooks/`, `src/lib/` and `src/utils/`.
 - Planning UI (features, tasks, approvals) stays outside modules, as `AGENTS.md` requires for the planning core.
-- Imports use the existing `@agent-center/*` alias (`src/*`), already set up in `tsconfig.json`, every Vite mode and Vitest.
+- Imports use the existing `@agent-center/*` alias (`src/*`), already set up in `tsconfig.json`, every Vite mode and Vitest. Code the Node side loads (core, server, CLI, MCP, module `core`/`server`/`cli`, the desktop host and anything they import) uses relative paths: the CLI and agents run `tsx` from other folders, where tsconfig paths do not resolve. `tests/architecture.test.ts` enforces it.
 
 ## Target layout
 
@@ -70,7 +70,7 @@ Code outside a module imports a layer only through its entry point, now includin
 | `modules/browser/lib/`       | browserFavorites, browserHistory, browserNewTab, browserProfiles, addressSuggestions, useBrowserAgentActive                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `modules/providers/lib/`     | agentModels, agentTypeStartModel, providerScope, useConnectedModelLabel, useProviderOwner, useProviderUsage                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `modules/projectSetup/lib/`  | projectSetup, useProjectSetup, useSetupConversationBootstrap, useSetupProvider, useSetupProviderCta                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `modules/hostUpdate/lib/`    | hostUpdate, useHostView                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `modules/hostUpdate/lib/`    | useHostView (titleBarUpdate is in `utils/host`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `modules/handoffs/lib/`      | handoffProvenance, handoffsPanel, useHandoffs, useHandoffOverviewPages                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 That is 44 items in `utils/` and 63 in module `lib/` folders: all 107 current items.
@@ -105,6 +105,7 @@ Run each phase while few agent worktrees are open: moves rewrite imports widely 
    - Move `hooks/`, `lib/` and `utils/` into the six `utils/` groups, and the area items into `modules/<area>/lib/`, following the table above.
    - Add `lib/index.ts` entry points, and the `lib/` layer rule to `tests/architecture.test.ts` and `AGENTS.md`.
    - Switch moved imports to `@agent-center/...`.
+   - Done. Items the server, `src/core` or the desktop host also use went to the module's `core/` instead of `lib/`: agentName, chatAttachments and conversationTitle (conversations), agentModels and agentTypeStartModel (providers), providerSetupSteps (project setup), terminalFailureMessage (workspace), gitRemote (source control) and addressSuggestions (browser). `renderTerminalText` loads xterm, so it lives with `WorkspaceTerminal`.
 3. **Area UI.** Move components into `modules/<area>/ui/`, one area per commit: handoffs, host update, providers, project setup, source control, workspace, conversations. Then sort the remaining components into `components/plan/`, `components/markdown/` and `components/ui/`.
 4. **App frame.** Move `App.tsx`, `main.tsx`, `styles.css`, routing and the shells into `src/app/`.
 

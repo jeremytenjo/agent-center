@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { parseConversationError } from '../src/lib/parseConversationError/parseConversationError'
+import { parseConversationError } from '../src/modules/conversations/lib/parseConversationError/parseConversationError'
 
 test('reads the provider message and metadata from an error payload', () => {
   const error = parseConversationError({

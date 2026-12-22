@@ -14,7 +14,7 @@ import { useDockPanelVisibility } from '../../../../components/DockableWorkspace
 import {
   PROJECT_FILE_CHANGES_KEY,
   subscribeProjectFileChanges,
-} from '../../../../lib/workspaceProjectFile/workspaceProjectFile'
+} from '@agent-center/modules/workspace/lib'
 import {
   contentApi,
   mutateEntry,

@@ -6,11 +6,20 @@ import { AgentConversationPane } from '../AgentConversationPane/AgentConversatio
 import { AgentSidebarResizeHandle } from '../AgentSidebarResizeHandle/AgentSidebarResizeHandle'
 import { ConversationRow } from '../ConversationRow/ConversationRow'
 import { ConversationSearchInput } from '../ConversationSearchInput/ConversationSearchInput'
-import { handleSearchNavigation } from '../../utils/searchNavigation/searchNavigation'
+import { handleSearchNavigation } from '@agent-center/utils/navigation/searchNavigation/searchNavigation'
 import { usePhoneShareImport } from '../../modules/phoneAccess/ui'
-import { gatewayScope } from '../../lib/host/gatewayScope'
-import { agentDraftKey, readAgentDraft, writeAgentDraft } from '../../lib/agentDrafts'
-import { saveDraftAttachments } from '../../hooks/useDraftAttachments/useDraftAttachments'
+import { gatewayScope } from '@agent-center/utils/host/host/gatewayScope'
+import {
+  agentDraftKey,
+  readAgentDraft,
+  writeAgentDraft,
+  saveDraftAttachments,
+  postConversationInboxAction,
+  type ConversationInboxAction,
+  agentConversationTimestamp,
+  useOptimisticSettle,
+  applyOptimisticArchivedAt,
+} from '@agent-center/modules/conversations/lib'
 import { NativeShareButton } from '../NativeShareButton/NativeShareButton'
 import { PinnedConversationSections } from '../ConversationSection/ConversationSection'
 import { DeleteConversationDialog } from '../DeleteConversationDialog/DeleteConversationDialog'
@@ -23,26 +32,19 @@ import {
 } from '../../pages/AgentCenterPage/AgentSidebar/AgentTypeFilter/AgentTypeFilter'
 import { ConversationActionsMenu } from '../../pages/AgentCenterPage/AgentSidebar/ConversationActionsMenu/ConversationActionsMenu'
 import { Button } from '../ui/button'
-import { cn } from '../../lib/utils'
+import { cn } from 'cn'
 import { phoneListColumn } from '../PhoneLayout/phoneInsets'
-import {
-  postConversationInboxAction,
-  type ConversationInboxAction,
-} from '../../lib/conversationInboxAction/conversationInboxAction'
 import {
   API_EVENTS_RECONNECTED,
   subscribeApiEvents,
-} from '../../lib/apiEvents/subscribeApiEvents/subscribeApiEvents'
-import { agentConversationTimestamp } from '../../lib/sidebarConversations'
+} from '@agent-center/utils/api/apiEvents/subscribeApiEvents/subscribeApiEvents'
 import type { ListedAgentConversation } from '../../pages/AgentCenterPage/agentCenterTypes'
 import { useAgentSidebarWidth } from '../../pages/AgentCenterPage/useAgentSidebarWidth/useAgentSidebarWidth'
 import { formatAgentRelative } from '../../pages/AgentCenterPage/utils/agentCenterFormat'
 import { PERSONAL_ASSISTANT_TYPE_ID } from '../../schemas/agentType.schema'
-import { useOptimisticSettle } from '../../hooks/useOptimisticSettle/useOptimisticSettle'
-import { apiDelete, apiGet, apiPost } from '../../utils/api'
-import { useHostCapability } from '../../lib/host/hostCapabilities'
-import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
-import { applyOptimisticArchivedAt } from '../../utils/optimisticSettle/optimisticSettle'
+import { apiDelete, apiGet, apiPost } from '@agent-center/utils/api/api/api'
+import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
+import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
 import { isEmailConversationId } from '../../schemas/email.schema'
 
 type SidebarResponse = {

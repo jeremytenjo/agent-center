@@ -6,7 +6,7 @@ import {
 import { providerActivityItems } from '../providerEvents/providerEvents'
 import { readGitChanges, readGitRevision } from '../gitChanges/gitChanges'
 import { SETUP_ASSISTANT_AGENT_TYPE_PROMPT } from '../../../schemas/agentType.schema'
-import { providerSetupMessage } from '../../../lib/projectSetup/providerSetupSteps'
+import { providerSetupMessage } from '../../../modules/projectSetup/core'
 import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
 import {
   ensureAgentWorktree,
@@ -27,7 +27,7 @@ import {
 } from '../../../core/agents/agentConversations/agentConversations'
 import { createClaudeProcessPool } from '../claudeProcessPool/createClaudeProcessPool'
 import { conversationInstructions } from '../conversationInstructions/conversationInstructions'
-import { deriveConversationTitle } from '../../../lib/conversationTitle/conversationTitle'
+import { deriveConversationTitle } from '../../../modules/conversations/core'
 import { refineConversationTitle } from './utils/refineConversationTitle'
 import {
   CodexSignInRequiredError,

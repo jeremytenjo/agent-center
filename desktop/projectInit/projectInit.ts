@@ -3,7 +3,7 @@ import {
   updateInitSteps,
   type ProjectInitProgress,
   type ProjectInitStep,
-} from '../../src/lib/projectInitialization/projectInitialization'
+} from '../../src/utils/project/projectInitialization/projectInitialization'
 
 /**
  * Tracks the steps of adding or creating a project and sends the whole list

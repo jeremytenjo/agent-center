@@ -5,12 +5,12 @@ import { SWRConfig } from 'swr'
 
 import { AgentConversationPane } from '../../src/components/AgentConversationPane/AgentConversationPane'
 import { MessageText } from '../../src/components/ConversationMessage/ConversationMessage'
-import { enqueueConversationMessage } from '../../src/hooks/useConversationQueue/useConversationQueue'
+import { enqueueConversationMessage } from '../../src/modules/conversations/lib/useConversationQueue/useConversationQueue'
 import {
   aiProviderRequiredMessage,
   codexSignInRequiredMessage,
   providerSetupMessage,
-} from '../../src/lib/projectSetup/providerSetupSteps'
+} from '../../src/modules/projectSetup/core/providerSetupSteps/providerSetupSteps'
 
 afterEach(() => vi.unstubAllGlobals())
 

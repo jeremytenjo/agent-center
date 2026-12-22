@@ -5,7 +5,7 @@ import { SWRConfig } from 'swr'
 import { useState } from 'react'
 import { DebugSettings } from '../../src/pages/AppSettingsPage/DebugSettings/DebugSettings'
 import { debugSectionSchema, type DebugSection } from '../../src/schemas/debug.schema'
-import { setApiBase } from '../../src/utils/api'
+import { setApiBase } from '../../src/utils/api/api/api'
 
 afterEach(async () => {
   vi.unstubAllGlobals()

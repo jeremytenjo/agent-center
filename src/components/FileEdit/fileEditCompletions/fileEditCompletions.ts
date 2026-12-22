@@ -1,7 +1,7 @@
 import { autocompletion, type Completion } from '@codemirror/autocomplete'
 import type { Extension } from '@codemirror/state'
 
-import { apiPost } from '../../../utils/api'
+import { apiPost } from '@agent-center/utils/api/api/api'
 
 type CompletionResponse = {
   from: number

@@ -1,6 +1,6 @@
 import { MessageCircleQuestionIcon } from 'lucide-react'
 
-import { openHandoffsPanel } from '../../../lib/handoffsPanel/handoffsPanel'
+import { openHandoffsPanel } from '@agent-center/modules/handoffs/lib'
 import { openClarificationStatuses } from '../../../schemas/handoffClarification.schema'
 import type { HandoffView } from '../../../schemas/handoffView.schema'
 import { Button } from '../../ui/button'

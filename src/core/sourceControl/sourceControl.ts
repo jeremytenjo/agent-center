@@ -5,8 +5,11 @@ import {
   runGitBuffer as runGitBytes,
 } from '../git/runGit/runGit'
 import { resolveProjectFile } from '../repositories/projectFiles/projectFiles'
-import { getProjectMedia, type ProjectMedia } from '../../lib/projectMedia/projectMedia'
-import { buildGitRemoteLink, type GitRemoteLink } from '../../lib/gitRemote/gitRemote'
+import {
+  getProjectMedia,
+  type ProjectMedia,
+} from '../../utils/project/projectMedia/projectMedia'
+import { buildGitRemoteLink, type GitRemoteLink } from '../../modules/sourceControl/core'
 
 const maxMediaBytes = 25 * 1024 * 1024
 

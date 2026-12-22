@@ -4,12 +4,10 @@ import { useSyncExternalStore } from 'react'
 import {
   useManagerDecisions,
   useManagerInitiatives,
-} from '../../hooks/useHandoffs/useHandoffs'
-import {
   handoffsPanelAvailable,
   openHandoffsPanel,
   subscribeHandoffsPanelHost,
-} from '../../lib/handoffsPanel/handoffsPanel'
+} from '@agent-center/modules/handoffs/lib'
 import {
   InitiativeControls,
   initiativeControlStatuses,

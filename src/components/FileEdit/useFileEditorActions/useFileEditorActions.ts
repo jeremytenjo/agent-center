@@ -1,7 +1,7 @@
 import { useCallback, useEffect } from 'react'
 import { EditorView } from '@codemirror/view'
 import { closeLintPanel, forceLinting, openLintPanel } from '@codemirror/lint'
-import { apiGet, apiPost } from '../../../utils/api'
+import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
 import { setInlineChanges } from '../inlineChanges/inlineChanges'
 import {
   replaceDocumentPreservingSelection,

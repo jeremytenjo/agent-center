@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { agentTypeStartModel } from '../src/lib/agentTypeStartModel/agentTypeStartModel'
+import { agentTypeStartModel } from '../src/modules/providers/core/agentTypeStartModel/agentTypeStartModel'
 import { CUSTOM_AGENT_CREATOR_TYPE_ID } from '../src/schemas/agentType.schema'
 
 const models = [

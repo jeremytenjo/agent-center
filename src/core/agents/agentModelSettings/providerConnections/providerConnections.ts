@@ -20,7 +20,7 @@ import {
 import { resolve, join } from 'node:path'
 import { rmSync } from 'node:fs'
 import { listCodexAccounts } from '../../codexAccounts/codexAccounts'
-import { claudeModels, agentModelShortName } from '../../../../lib/agentModels'
+import { claudeModels, agentModelShortName } from '../../../../modules/providers/core'
 import {
   withClaudeAccount,
   antigravityCommand,

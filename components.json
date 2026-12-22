@@ -14,10 +14,10 @@
   "rtl": false,
   "aliases": {
     "components": "@agent-center/components",
-    "utils": "@agent-center/lib/utils",
+    "utils": "cn",
     "ui": "@agent-center/components/ui",
-    "lib": "@agent-center/lib",
-    "hooks": "@agent-center/hooks"
+    "lib": "@agent-center/utils/lib",
+    "hooks": "@agent-center/utils/lib"
   },
   "menuColor": "default",
   "menuAccent": "subtle",

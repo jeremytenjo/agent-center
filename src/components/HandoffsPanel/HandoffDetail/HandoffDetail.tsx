@@ -6,8 +6,11 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import { useHandoffHistory, useHandoffView } from '../../../hooks/useHandoffs/useHandoffs'
-import type { HandoffsPanelTab } from '../../../lib/handoffsPanel/handoffsPanel'
+import {
+  useHandoffHistory,
+  useHandoffView,
+  type HandoffsPanelTab,
+} from '@agent-center/modules/handoffs/lib'
 import { InitiativeControls } from '../../InitiativeControls/InitiativeControls'
 import { Button } from '../../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible'

@@ -1,33 +1,33 @@
 import {
   attachmentLimitError,
   attachmentsFit,
-} from '../../../../../lib/chatAttachments/chatAttachments'
+} from '@agent-center/modules/conversations/core'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   postConversationInboxAction,
   type ConversationInboxAction,
-} from '../../../../../lib/conversationInboxAction/conversationInboxAction'
-import { useProjectSetup } from '../../../../../hooks/useProjectSetup/useProjectSetup'
-import { useSetupProvider } from '../../../../../hooks/useSetupProvider/useSetupProvider'
-import { startProjectSetupChat } from '../../../../../lib/projectSetup/projectSetup'
+  clearAgentDraft,
+  readAgentDraft,
+  writeAgentDraft,
+  requestComposerFocus,
+} from '@agent-center/modules/conversations/lib'
+import {
+  useProjectSetup,
+  useSetupProvider,
+  startProjectSetupChat,
+} from '@agent-center/modules/projectSetup/lib'
 import { type NotificationItem } from '../../../../../components/NotificationPopover/NotificationPopover'
 import {
   OPEN_NOTIFICATION_EVENT,
   takePendingNotification,
-} from '../../../../../lib/openNotificationEvent'
-import { resolveNotificationTarget } from '../../../../../lib/notificationTarget/notificationTarget'
-import {
-  clearAgentDraft,
-  readAgentDraft,
-  writeAgentDraft,
-} from '../../../../../lib/agentDrafts'
-import { requestComposerFocus } from '../../../../../lib/composerFocus/composerFocus'
+} from '@agent-center/utils/navigation/openNotificationEvent/openNotificationEvent'
+import { resolveNotificationTarget } from '@agent-center/utils/navigation/notificationTarget/notificationTarget'
 import {
   writeStoredAgentConversation,
   writeAgentCenterParams,
   writeAgentConversationParam,
-} from '../../../../../lib/agentFeatureUrl'
-import { apiDelete, apiPost } from '../../../../../utils/api'
+} from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { apiDelete, apiPost } from '@agent-center/utils/api/api/api'
 import {
   type FeatureAgentsResponse,
   type ListedAgent,

@@ -1,5 +1,5 @@
 import type { DockableWorkspacePanel } from '../../../../components/DockableWorkspace/DockableWorkspace'
-import type { PanelTabOption } from '../../../../hooks/useHiddenPanels/useHiddenPanels'
+import type { PanelTabOption } from '@agent-center/utils/navigation/useHiddenPanels/useHiddenPanels'
 
 /** Browser anchors every other panel's default position, so it always shows. */
 const lockedPanel = 'main'

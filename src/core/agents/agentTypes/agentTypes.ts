@@ -29,7 +29,7 @@ import {
   type AgentTypeInput,
   type AgentTypeUpdateInput,
 } from '../../../schemas/agentType.schema'
-import { defaultAgentModelSettings } from '../../../lib/agentModels'
+import { defaultAgentModelSettings } from '../../../modules/providers/core'
 import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 // Static import: a runtime import() inside a running Vite dev server fails with
 // "Vite module runner has been closed". Both modules only call each other at

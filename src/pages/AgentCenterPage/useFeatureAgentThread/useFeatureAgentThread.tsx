@@ -1,20 +1,21 @@
-import { featureChatAttachmentUrl } from '../../../lib/featureChatAttachments/featureChatAttachments'
+import {
+  featureChatAttachmentUrl,
+  type OptimisticChatMessage,
+  writeAgentDraft,
+} from '@agent-center/modules/conversations/lib'
 import {
   ConversationThread,
   groupConversationItems,
   type ConversationGroup,
 } from '../../../components/ConversationThread/ConversationThread'
 import { AgentQuestionCard } from '../../../components/AgentInteractionCards/AgentInteractionCards'
-import { type OptimisticChatMessage } from '../../../hooks/useOptimisticMessages/useOptimisticMessages'
 import {
   attachmentLimitError,
   attachmentsFit,
-} from '../../../lib/chatAttachments/chatAttachments'
-import { useEffect, useMemo } from 'react'
-import type { ReactNode } from 'react'
+} from '@agent-center/modules/conversations/core'
+import { useEffect, useMemo, type ReactNode } from 'react'
 import { FeaturePlanNotice } from '../../../components/FeaturePlanNotice/FeaturePlanNotice'
-import { requestWorkspaceDiff } from '../../../lib/workspaceDiffRequest/workspaceDiffRequest'
-import { writeAgentDraft } from '../../../lib/agentDrafts'
+import { requestWorkspaceDiff } from '@agent-center/modules/sourceControl/lib'
 import type { useFeatureAgentSession } from '../useFeatureAgentSession/useFeatureAgentSession'
 import type { useFeatureAgentActions } from '../useFeatureAgentActions/useFeatureAgentActions'
 

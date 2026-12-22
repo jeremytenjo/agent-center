@@ -8,7 +8,7 @@ import {
   Volume2Icon,
 } from 'lucide-react'
 
-import { cn } from '../../../lib/utils'
+import { cn } from 'cn'
 import { markdownMediaKind } from '../utils/markdownMediaKind/markdownMediaKind'
 
 type MarkdownMediaContextValue = {

@@ -7,11 +7,14 @@ import { WebsitePanel } from '../../src/pages/WorkspacePage/WebsitePanel/Website
 import {
   subscribePreviewTerminalRun,
   takePreviewTerminalRun,
-} from '../../src/lib/previewTerminalRun'
+} from '../../src/modules/workspace/lib/previewTerminalRun/previewTerminalRun'
 
-vi.mock('../../src/hooks/useProjectConfigFileChange/useProjectConfigFileChange', () => ({
-  useProjectConfigFileChange: () => {},
-}))
+vi.mock(
+  '../../src/utils/project/useProjectConfigFileChange/useProjectConfigFileChange',
+  () => ({
+    useProjectConfigFileChange: () => {},
+  }),
+)
 
 afterEach(() => {
   takePreviewTerminalRun({ workspaceId: 'main' })

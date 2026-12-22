@@ -3,8 +3,8 @@ import { CheckIcon, Undo2Icon } from 'lucide-react'
 
 import type { FeatureDetailView } from '../../core/presentation/buildFeatureViews/buildFeatureViews'
 import type { FeatureSection } from '../../schemas/state.schema'
-import { useReviewerIdentity } from '../../hooks/useReviewerIdentity'
-import { apiPost } from '../../utils/api'
+import { useReviewerIdentity } from '@agent-center/utils/features/useReviewerIdentity/useReviewerIdentity'
+import { apiPost } from '@agent-center/utils/api/api/api'
 import {
   AlertDialog,
   AlertDialogAction,

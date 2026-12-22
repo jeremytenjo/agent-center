@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-import { apiPost } from '../../../../utils/api'
+import { apiPost } from '@agent-center/utils/api/api/api'
 
 /**
  * Marks the conversation read while it is actually on screen, including the

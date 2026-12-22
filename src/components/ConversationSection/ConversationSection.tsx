@@ -1,8 +1,8 @@
 import { Fragment, type ReactNode } from 'react'
 import { ChevronRightIcon } from 'lucide-react'
 
-import { splitPinnedConversations } from '../../lib/sidebarConversations'
-import { cn } from '../../lib/utils'
+import { splitPinnedConversations } from '@agent-center/modules/conversations/lib'
+import { cn } from 'cn'
 
 /**
  * A labelled group of `ConversationRow`s in an agents rail. The heading is

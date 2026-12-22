@@ -10,9 +10,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../ui/dialog'
-import { useProjectSetup } from '../../hooks/useProjectSetup/useProjectSetup'
-import { useSetupProvider } from '../../hooks/useSetupProvider/useSetupProvider'
-import { startProjectSetupChat } from '../../lib/projectSetup/projectSetup'
+import {
+  useProjectSetup,
+  useSetupProvider,
+  startProjectSetupChat,
+} from '@agent-center/modules/projectSetup/lib'
 
 export function ProjectSetupBanner() {
   const setup = useProjectSetup()

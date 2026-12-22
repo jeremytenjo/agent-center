@@ -1,9 +1,9 @@
 import { ChevronRightIcon, FolderGit2Icon, TerminalIcon } from 'lucide-react'
 
-import type { HandoffsPanelTab } from '../../../lib/handoffsPanel/handoffsPanel'
+import type { HandoffsPanelTab } from '@agent-center/modules/handoffs/lib'
 import type { HandoffEvent, HandoffRevision } from '../../../schemas/handoff.schema'
 import type { HandoffView } from '../../../schemas/handoffView.schema'
-import { cn } from '../../../lib/utils'
+import { cn } from 'cn'
 import { MessageText } from '../../ConversationMessage/ConversationMessage'
 import { Button } from '../../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible'

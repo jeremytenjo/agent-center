@@ -23,7 +23,7 @@ import {
 import { Textarea } from '../ui/textarea'
 import type { AgentModelSummary } from '../../schemas/agentModel.schema'
 import type { AgentType } from '../../schemas/agentType.schema'
-import { apiPost, apiUrl } from '../../utils/api'
+import { apiPost, apiUrl } from '@agent-center/utils/api/api/api'
 
 export type AgentTypeEditorProps = {
   open: boolean

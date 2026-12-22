@@ -2,7 +2,7 @@ import { scheduleActivityReconciliation } from '../core/activity/reconcileActivi
 import { createAgentPreviews } from './agents/agentPreviews/agentPreviews'
 import { createDevServers } from './workspaces/devServers'
 import { createWorkspaceRoots } from './workspaces/workspaceRoots'
-import { applyPreviewPort } from '../lib/mainAppUrl/mainAppUrl'
+import { applyPreviewPort } from '../utils/navigation/mainAppUrl/mainAppUrl'
 import {
   clearProjectConfigCache,
   readProjectConfig,

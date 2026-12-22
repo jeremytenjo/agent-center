@@ -13,7 +13,7 @@ import {
   type ViewUpdate,
 } from '@codemirror/view'
 
-import { apiPost } from '../../../utils/api'
+import { apiPost } from '@agent-center/utils/api/api/api'
 import type { FileEditSettings } from '../fileEditSettings'
 
 export function fileEditSettingsExtensions(settings: FileEditSettings): Extension[] {

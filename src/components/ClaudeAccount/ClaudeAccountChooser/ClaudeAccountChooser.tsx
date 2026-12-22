@@ -5,7 +5,7 @@ import { CheckIcon, LogInIcon } from 'lucide-react'
 import { Badge } from '../../ui/badge'
 import { Button } from '../../ui/button'
 import { Skeleton } from '../../ui/skeleton'
-import { apiGet, apiPost } from '../../../utils/api'
+import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
 import { useProviderScope } from '../../ProviderScope/ProviderScope'
 
 export type ClaudeAccountChoice = 'machine' | 'project'

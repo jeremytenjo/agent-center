@@ -4,11 +4,11 @@ import { PanelTitle } from '../../PanelTitle/PanelTitle'
 
 import { Badge } from '../../ui/Ui'
 import { useTabAccessibleName } from '../../DockableWorkspace/tabAccessibleName/tabAccessibleName'
-import { useActiveWorkspaceId } from '../../../lib/workspaceScope/workspaceScope'
 import {
+  useActiveWorkspaceId,
   getTerminalActivitySnapshot,
   subscribeTerminalActivity,
-} from '../../../lib/terminalActivity'
+} from '@agent-center/modules/workspace/lib'
 
 export function TerminalTabTitle() {
   const workspaceId = useActiveWorkspaceId()

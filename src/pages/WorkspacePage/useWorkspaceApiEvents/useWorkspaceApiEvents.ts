@@ -1,11 +1,11 @@
 import { useEffect } from 'react'
 
-import { subscribeApiEvents } from '../../../lib/apiEvents/subscribeApiEvents/subscribeApiEvents'
+import { subscribeApiEvents } from '@agent-center/utils/api/apiEvents/subscribeApiEvents/subscribeApiEvents'
 import {
   dispatchWorkspaceProjectFileChanged,
   dispatchWorkspaceProjectFilesChanged,
-} from '../../../lib/workspaceProjectFile/workspaceProjectFile'
-import { desktopBridge } from '../../../lib/host/host'
+} from '@agent-center/modules/workspace/lib'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 /**
  * Relays server file events to the workspace panels: project file changes, and

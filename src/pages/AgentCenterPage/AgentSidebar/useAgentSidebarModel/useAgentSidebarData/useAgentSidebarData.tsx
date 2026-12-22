@@ -1,22 +1,27 @@
 import { useAgentSidebarWidth } from '../../../useAgentSidebarWidth/useAgentSidebarWidth'
-import { useHostCapability } from '../../../../../lib/host/hostCapabilities'
+import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
 import {
   API_EVENTS_RECONNECTED,
   subscribeApiEvents,
-} from '../../../../../lib/apiEvents/subscribeApiEvents/subscribeApiEvents'
-import { useDraftAttachments } from '../../../../../hooks/useDraftAttachments/useDraftAttachments'
+} from '@agent-center/utils/api/apiEvents/subscribeApiEvents/subscribeApiEvents'
+import {
+  useDraftAttachments,
+  agentDraftKey,
+  useOptimisticSettle,
+  applyOptimisticConversationGroups,
+  applyOptimisticFeatureAgents,
+} from '@agent-center/modules/conversations/lib'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useConnectedModelLabel } from '../../../../../hooks/useConnectedModelLabel/useConnectedModelLabel'
+import { useConnectedModelLabel } from '@agent-center/modules/providers/lib'
 import useSWR from 'swr'
 import { SETUP_ASSISTANT_AGENT_TYPE_ID } from '../../../../../schemas/agentType.schema'
-import { agentDraftKey } from '../../../../../lib/agentDrafts'
 import {
   writeStoredAgentConversation,
   writeAgentCenterParams,
   writeAgentConversationParam,
-} from '../../../../../lib/agentFeatureUrl'
+} from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { useRailSelectionUrl } from '../../useRailSelectionUrl/useRailSelectionUrl'
-import { apiGet } from '../../../../../utils/api'
+import { apiGet } from '@agent-center/utils/api/api/api'
 import {
   type ListedAgent,
   type ListedAgentConversations,
@@ -24,11 +29,6 @@ import {
 } from '../../../agentCenterTypes'
 import { filterAgentConversationGroups } from '../../../utils/agentCenterFormat'
 import { type SettleTarget } from '../../../SettleToast/SettleToast'
-import { useOptimisticSettle } from '../../../../../hooks/useOptimisticSettle/useOptimisticSettle'
-import {
-  applyOptimisticConversationGroups,
-  applyOptimisticFeatureAgents,
-} from '../../../../../utils/optimisticSettle/optimisticSettle'
 
 export function useAgentSidebarData(props: AgentSidebarProps) {
   const canDeleteConversations = useHostCapability('conversations.delete')

@@ -4,8 +4,8 @@ import {
   IDLE_CONVERSATION_POLL_MS,
   LIVE_CONVERSATION_POLL_MS,
   useRefetchOnApiEvents,
-} from '../../../../hooks/useRefetchOnApiEvents/useRefetchOnApiEvents'
-import { apiGet } from '../../../../utils/api'
+} from '@agent-center/utils/api/useRefetchOnApiEvents/useRefetchOnApiEvents'
+import { apiGet } from '@agent-center/utils/api/api/api'
 
 /** What decides whether a conversation is live enough to poll fast. */
 type LiveState = {

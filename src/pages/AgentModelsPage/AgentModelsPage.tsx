@@ -11,10 +11,12 @@ import {
   AlertDialogTitle,
 } from '../../components/ui/alert-dialog'
 import { SetupProviderDialog } from '../../components/ProjectSetup/SetupProviderDialog/SetupProviderDialog'
-import { revalidateProviderUsage } from '../../hooks/useProviderUsage/useProviderUsage'
+import { revalidateProviderUsage } from '@agent-center/modules/providers/lib'
 import { AgentModelsSkeleton } from './AgentModelsSkeleton/AgentModelsSkeleton'
-import { useAgentModelsModel } from './useAgentModelsModel/useAgentModelsModel'
-import { type AgentModelsPageProps } from './useAgentModelsModel/useAgentModelsModel'
+import {
+  useAgentModelsModel,
+  type AgentModelsPageProps,
+} from './useAgentModelsModel/useAgentModelsModel'
 import { deriveAgentModelsView } from './deriveAgentModelsView/deriveAgentModelsView'
 import { RemoveProviderDialog } from './RemoveProviderDialog/RemoveProviderDialog'
 import { ModelDialog } from './ModelDialog/ModelDialog'

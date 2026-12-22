@@ -1,18 +1,18 @@
 import {
   attachmentLimitError,
   attachmentsFit,
-} from '../../../../lib/chatAttachments/chatAttachments'
+} from '@agent-center/modules/conversations/core'
 import { Button } from '../../../../components/ui/button'
 import { phoneListColumn } from '../../../../components/PhoneLayout/phoneInsets'
-import { usePhoneLayout } from '../../../../lib/host/usePhoneLayout'
-import { cn } from '../../../../lib/utils'
+import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
+import { cn } from 'cn'
 import {
   PinnedConversationSections,
   SettledConversations,
 } from '../../../../components/ConversationSection/ConversationSection'
 import { AgentComposer } from '../../../../components/AgentComposer/AgentComposer'
 import { ConversationSearchInput } from '../../../../components/ConversationSearchInput/ConversationSearchInput'
-import { handleSearchNavigation } from '../../../../utils/searchNavigation/searchNavigation'
+import { handleSearchNavigation } from '@agent-center/utils/navigation/searchNavigation/searchNavigation'
 import type { AgentSidebarModel } from '../useAgentSidebarModel/useAgentSidebarModel'
 
 export function FeatureAgentList({ model }: { model: AgentSidebarModel }) {

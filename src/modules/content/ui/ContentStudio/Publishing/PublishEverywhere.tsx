@@ -18,7 +18,7 @@ import {
   type PublicationPreview,
   type PublishingCatalog,
 } from './publishingApi'
-import { desktopBridge } from '../../../../../lib/host/host'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 type Account = PublishingCatalog['accounts'][number]
 type Prepared = {

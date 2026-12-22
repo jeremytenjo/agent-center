@@ -13,8 +13,8 @@ import { useState } from 'react'
 import {
   useHandoffRunArtifacts,
   useHandoffRunDiff,
-} from '../../../hooks/useHandoffs/useHandoffs'
-import { openWorkspaceBrowser } from '../../../lib/workspaceBrowser/workspaceBrowser'
+} from '@agent-center/modules/handoffs/lib'
+import { openWorkspaceBrowser } from '@agent-center/modules/workspace/lib'
 import type {
   HandoffArtifactFile,
   HandoffArtifactProvenance,

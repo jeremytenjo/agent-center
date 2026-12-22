@@ -12,7 +12,7 @@ import {
   defaultAgentModelSettings,
   findAgentModel,
   resolveAgentModel,
-} from '../src/lib/agentModels'
+} from '../src/modules/providers/core/agentModels/agentModels'
 import {
   applyDefaultModelEverywhere,
   clearAgentTypeDefault,

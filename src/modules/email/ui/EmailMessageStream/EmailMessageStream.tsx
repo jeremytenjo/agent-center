@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
 
 import { Skeleton } from '../../../../components/ui/skeleton'
-import { cn } from '../../../../lib/utils'
+import { cn } from 'cn'
 import type { EmailMessage } from '../../../../schemas/email.schema'
 import { EmailAttachments } from '../EmailAttachments/EmailAttachments'
 import { EmailContactAvatar } from '../EmailContactAvatar/EmailContactAvatar'

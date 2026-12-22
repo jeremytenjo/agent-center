@@ -34,7 +34,7 @@ phone allowlist; see `docs/phone-access.md`.
 - `MarkdownView` (`src/components/MarkdownView`) is the read-only renderer
   (react-markdown with GFM, raw HTML skipped). Chat messages keep their own
   renderer because they stream and link project files.
-- `markdownDocumentClass` (`src/lib/markdownDocumentClass`) is the one set of
+- `markdownDocumentClass` (`src/utils/lib/markdownDocumentClass`) is the one set of
   document styles; the editor and the view both use it, so a page looks the
   same while editing and reading.
 - CodeMirror stays the source editor in Files.

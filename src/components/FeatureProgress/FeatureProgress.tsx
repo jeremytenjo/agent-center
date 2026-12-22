@@ -1,5 +1,7 @@
-import type { FeatureTab } from '../../hooks/useHashRoute'
-import { FEATURE_TABS } from '../../hooks/useHashRoute'
+import {
+  type FeatureTab,
+  FEATURE_TABS,
+} from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
 import { Progress } from '../ui/progress'
 
 export type FeatureTabStatus = Record<FeatureTab, { detail: string; complete: boolean }>

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 
-import { codexSignInRequiredMessage } from '../../../lib/projectSetup/providerSetupSteps'
+import { codexSignInRequiredMessage } from '../../../modules/projectSetup/core'
 import {
   agentModelRuntimeError,
   connectedModelChoice,

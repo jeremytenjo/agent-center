@@ -8,7 +8,7 @@ import { CodexAccountChooser } from '../../CodexAccounts/CodexAccountChooser/Cod
 import { Alert, AlertDescription } from '../../ui/alert'
 import { Button } from '../../ui/button'
 import { Input } from '../../ui/input'
-import { apiPost } from '../../../utils/api'
+import { apiPost } from '@agent-center/utils/api/api/api'
 import type { AgentModelSettingsView } from '../../../schemas/agentModel.schema'
 import { useProviderScope } from '../../ProviderScope/ProviderScope'
 

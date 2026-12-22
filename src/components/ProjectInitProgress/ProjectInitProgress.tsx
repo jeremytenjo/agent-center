@@ -15,7 +15,7 @@ import { Progress } from '../ui/progress'
 import type {
   ProjectInitProgress as Progressing,
   ProjectInitStepStatus,
-} from '../../lib/projectInitialization/projectInitialization'
+} from '@agent-center/utils/project/projectInitialization/projectInitialization'
 
 const STATUS_ICON: Record<ProjectInitStepStatus, typeof CheckIcon> = {
   pending: CircleIcon,

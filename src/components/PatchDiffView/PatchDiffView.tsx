@@ -4,7 +4,7 @@ import { PatchDiff } from '@pierre/diffs/react'
 import { Button } from '../ui/button'
 import { registerAgentCenterDiffThemes } from '../SourceControl/pierreTheme'
 import { BinaryView, type BinarySide } from '../SourceControl/BinaryView'
-import type { ProjectMedia } from '../../lib/projectMedia/projectMedia'
+import type { ProjectMedia } from '@agent-center/utils/project/projectMedia/projectMedia'
 
 registerAgentCenterDiffThemes()
 

@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
-import type { MouseEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import useSWR from 'swr'
 
 import { Alert, AlertDescription, AlertTitle } from '../ui/alert'
@@ -22,10 +21,10 @@ import {
   SelectValue,
 } from '../ui/select'
 import { Textarea } from '../ui/textarea'
-import { oneLineDescription } from '../../lib/featureNaming'
-import { agentCenterSettingsLink } from '../../lib/agentFeatureUrl'
+import { oneLineDescription } from '@agent-center/utils/features/featureNaming/featureNaming'
+import { agentCenterSettingsLink } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import type { AgentModelSettingsView } from '../../schemas/agentModel.schema'
-import { apiGet, apiPost } from '../../utils/api'
+import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
 
 type CreateFeatureResponse = {
   featureId: string

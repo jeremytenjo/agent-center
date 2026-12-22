@@ -1,4 +1,4 @@
-import { agentModelShortName } from '../../../lib/agentModels'
+import { agentModelShortName } from '../../../modules/providers/core'
 import { addConfiguredProvider } from './utils/addConfiguredProvider/addConfiguredProvider'
 import {
   agentModelConfigSchema,

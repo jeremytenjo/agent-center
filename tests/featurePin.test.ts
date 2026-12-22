@@ -3,7 +3,7 @@ import test from 'node:test'
 
 import { setFeaturePinned } from '../src/core/features/setFeaturePinned/setFeaturePinned'
 import { readFeatureState } from '../src/core/repositories/stateRepository/stateRepository'
-import { sortFeaturesByStatus } from '../src/lib/featureSort'
+import { sortFeaturesByStatus } from '../src/utils/features/featureSort/featureSort'
 
 import { createTempRepository } from './helpers/fixtures'
 

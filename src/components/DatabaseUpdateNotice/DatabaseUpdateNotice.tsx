@@ -4,9 +4,9 @@ import { DatabaseIcon } from 'lucide-react'
 
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '../ui/alert'
 import { Button } from '../ui/button'
-import { useHostView } from '../../hooks/useHostView/useHostView'
+import { useHostView } from '@agent-center/modules/hostUpdate/lib'
 import type { HostView } from '../PreviewWorkspace/NativePreview'
-import { desktopBridge } from '../../lib/host/host'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 type Notice =
   | { visible: false }

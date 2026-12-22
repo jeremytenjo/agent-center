@@ -3,7 +3,7 @@ import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 import { PhoneGlobalShell } from '../../src/components/PhoneLayout/PhoneGlobalShell'
 import { AppSettingsPage } from '../../src/pages/AppSettingsPage/AppSettingsPage'
-import { resetHostCapabilities } from '../../src/lib/host/hostCapabilities'
+import { resetHostCapabilities } from '../../src/utils/host/host/hostCapabilities'
 import { phoneCapabilities } from '../../src/modules/phoneAccess/core'
 
 const originalUrl = window.location.href

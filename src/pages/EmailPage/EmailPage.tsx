@@ -1,4 +1,4 @@
-import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
+import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
 import { EmailClient } from '../../modules/email/ui'
 import { emailPageHash } from './emailPageHash/emailPageHash'
 

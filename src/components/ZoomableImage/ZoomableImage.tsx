@@ -6,7 +6,7 @@ import {
   useTransformComponent,
 } from 'react-zoom-pan-pinch'
 
-import { cn } from '../../lib/utils'
+import { cn } from 'cn'
 import { Button } from '../ui/button'
 
 export const MAX_ZOOM_SCALE = 8

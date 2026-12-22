@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ChevronDownIcon, Undo2Icon } from 'lucide-react'
 
 import { Button } from '../../ui/button'
-import { cn } from '../../../lib/utils'
+import { cn } from 'cn'
 import type { SourceControlFile } from '../useWorkingTree/useWorkingTree'
 
 const statusTone = (letter: string): string => {

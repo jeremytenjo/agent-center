@@ -4,20 +4,18 @@ import useSWRSubscription from 'swr/subscription'
 import {
   scopedProjectPath,
   useActiveWorkspaceId,
-} from '@agent-center/lib/workspaceScope/workspaceScope'
-import type { ProjectMedia } from '@agent-center/lib/projectMedia/projectMedia'
-import type { GitRemoteLink } from '@agent-center/lib/gitRemote/gitRemote'
-import { apiGet, apiPost } from '@agent-center/utils/api'
+  PROJECT_FILE_CHANGES_KEY,
+  sameProjectRelativePath,
+  subscribeProjectFileChanges,
+} from '@agent-center/modules/workspace/lib'
+import type { ProjectMedia } from '@agent-center/utils/project/projectMedia/projectMedia'
+import type { GitRemoteLink } from '@agent-center/modules/sourceControl/core'
+import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
 import {
   dispatchSourceControlChanged,
   SOURCE_CONTROL_CHANGES_KEY,
   subscribeSourceControlChanges,
-} from '@agent-center/lib/sourceControl/sourceControlEvents'
-import {
-  PROJECT_FILE_CHANGES_KEY,
-  sameProjectRelativePath,
-  subscribeProjectFileChanges,
-} from '@agent-center/lib/workspaceProjectFile/workspaceProjectFile'
+} from '@agent-center/modules/sourceControl/lib'
 
 export type SourceControlFile = {
   path: string

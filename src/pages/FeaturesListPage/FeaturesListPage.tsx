@@ -3,7 +3,7 @@ import useSWR from 'swr'
 import { useEffect, useState } from 'react'
 
 import type { FeatureSummaryView } from '../../core/presentation/buildFeatureViews/buildFeatureViews'
-import { apiGet, apiPost } from '../../utils/api'
+import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
 import { Button } from '../../components/ui/button'
 import {
   AlertDialog,
@@ -23,12 +23,10 @@ import {
   selectWorkspace,
   useWorkspaces,
   type WorkspaceSummary,
-} from '../../lib/workspaceServers'
-import {
   setActiveWorkspaceId,
   useActiveWorkspaceId,
-} from '../../lib/workspaceScope/workspaceScope'
-import { writeAgentCenterParams } from '../../lib/agentFeatureUrl'
+} from '@agent-center/modules/workspace/lib'
+import { writeAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import {
   Table,
   TableBody,
@@ -37,7 +35,7 @@ import {
   TableHeader,
   TableRow,
 } from '../../components/ui/table'
-import { desktopBridge } from '../../lib/host/host'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 type FeaturesResponse = { features: FeatureSummaryView[] }
 

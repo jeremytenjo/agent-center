@@ -11,7 +11,7 @@ import {
   type EmailSettingsView,
   type UpdateEmailSettings,
 } from '../../../../schemas/email.schema'
-import { apiGet, apiPost } from '../../../../utils/api'
+import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
 
 const SETTINGS_PATH = '/api/email/settings'
 

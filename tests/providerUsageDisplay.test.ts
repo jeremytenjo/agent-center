@@ -9,7 +9,7 @@ import {
   selectUsageProviders,
   visibleUsageWindows,
 } from '../src/components/ProviderUsageStatus/utils/providerUsageDisplay'
-import { defaultAgentModelSettings } from '../src/lib/agentModels'
+import { defaultAgentModelSettings } from '../src/modules/providers/core/agentModels/agentModels'
 import type { AgentModelSettingsView } from '../src/schemas/agentModel.schema'
 
 test('formats remaining usage and available balances', () => {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { sameProjectRelativePath } from '../src/lib/workspaceProjectFile/workspaceProjectFile'
+import { sameProjectRelativePath } from '../src/modules/workspace/lib/workspaceProjectFile/workspaceProjectFile'
 
 test('matches project file paths written with different roots', () => {
   assert.equal(

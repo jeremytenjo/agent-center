@@ -5,8 +5,8 @@ import {
   pushCommandBarRecent,
   readCommandBarRecents,
   recordCommandBarRecent,
-} from '../src/lib/commandBarRecents/commandBarRecents'
-import { setProjectStorageScope } from '../src/lib/projectStorage/projectStorage'
+} from '../src/utils/navigation/commandBarRecents/commandBarRecents'
+import { setProjectStorageScope } from '../src/utils/project/projectStorage/projectStorage'
 
 function memoryStorage() {
   const values = new Map<string, string>()

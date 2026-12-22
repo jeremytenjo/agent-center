@@ -15,7 +15,7 @@ import {
 import {
   claudeSignInRequiredMessage,
   providerSetupMessage,
-} from '../../../../lib/projectSetup/providerSetupSteps'
+} from '../../../../modules/projectSetup/core'
 import {
   isClaudeSignInFailure,
   resumableSessionId,

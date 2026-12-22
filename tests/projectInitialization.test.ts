@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 import { createProjectInitTracker } from '../desktop/projectInit/projectInit'
-import type { ProjectInitProgress } from '../src/lib/projectInitialization/projectInitialization'
+import type { ProjectInitProgress } from '../src/utils/project/projectInitialization/projectInitialization'
 import { setupProjectInspector } from '../src/server/inspector/projectInspectorSetup/projectInspectorSetup'
 
 const agentCenterUrl = 'http://127.0.0.1:5199'

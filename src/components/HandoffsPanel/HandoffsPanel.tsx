@@ -1,16 +1,16 @@
 import { ArrowRightLeftIcon } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 
-import { useActiveConversationId } from '../../hooks/useActiveConversationId/useActiveConversationId'
-import { useHandoffOverviewPages } from '../../hooks/useHandoffOverviewPages/useHandoffOverviewPages'
-import { useHandoffOverview } from '../../hooks/useHandoffs/useHandoffs'
+import { useActiveConversationId } from '@agent-center/modules/conversations/lib'
 import {
+  useHandoffOverviewPages,
+  useHandoffOverview,
   HANDOFFS_PANEL_REQUEST_EVENT,
   takeHandoffsPanelRequest,
   type HandoffsPanelRequest,
-} from '../../lib/handoffsPanel/handoffsPanel'
+} from '@agent-center/modules/handoffs/lib'
 import type { HandoffFilter, HandoffSummary } from '../../schemas/handoffView.schema'
-import { cn } from '../../lib/utils'
+import { cn } from 'cn'
 import { EmptyState } from '../ui/Ui'
 import { Button } from '../ui/button'
 import {

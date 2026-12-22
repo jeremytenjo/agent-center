@@ -3,7 +3,7 @@ import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
 
 import { HandoffsPanel } from '../../src/components/HandoffsPanel/HandoffsPanel'
-import { openHandoffsPanel } from '../../src/lib/handoffsPanel/handoffsPanel'
+import { openHandoffsPanel } from '../../src/modules/handoffs/lib/handoffsPanel/handoffsPanel'
 import fixtures from './fixtures/handoffs.json'
 
 const { ids } = fixtures

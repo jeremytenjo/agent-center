@@ -5,7 +5,7 @@ import {
   cleanGeneratedTitle,
   conversationTitlePrompt,
   deriveConversationTitle,
-} from '../src/lib/conversationTitle/conversationTitle'
+} from '../src/modules/conversations/core/conversationTitle/conversationTitle'
 
 test('uses the first meaningful line of the message', () => {
   assert.equal(

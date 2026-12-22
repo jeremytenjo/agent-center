@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useHostCapability } from '../../../lib/host/hostCapabilities'
+import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
 import useSWR from 'swr'
 import { GitBranchIcon } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
@@ -12,9 +12,9 @@ import {
   CardFooterHint,
   CardHeader,
 } from '../../../components/ui/card'
-import { useReviewerIdentity } from '../../../hooks/useReviewerIdentity'
-import { cn } from '../../../lib/utils'
-import { apiGet, apiPost } from '../../../utils/api'
+import { useReviewerIdentity } from '@agent-center/utils/features/useReviewerIdentity/useReviewerIdentity'
+import { cn } from 'cn'
+import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
 import { type MergeReviewActionResponse, type MergeReviewView } from '../agentCenterTypes'
 
 /** Resolve a notification to the agent conversation it belongs to. */

@@ -20,7 +20,7 @@ import {
   knownModelEfforts,
   defaultAgentModelSettings,
   connectedModelFor,
-} from '../../../../lib/agentModels'
+} from '../../../../modules/providers/core'
 import {
   type ModelWithCodexHome,
   codexHomeKey,

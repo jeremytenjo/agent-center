@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import useSWR from 'swr'
-import { useApiResource } from '../../../hooks/useApiResource'
-import { apiGet } from '../../../utils/api'
+import { useApiResource } from '@agent-center/utils/api/useApiResource/useApiResource'
+import { apiGet } from '@agent-center/utils/api/api/api'
 import { useStartImplementation } from '../useStartImplementation/useStartImplementation'
 import {
   type FeatureResponse,

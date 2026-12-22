@@ -1,7 +1,7 @@
 import { realpath, stat } from 'node:fs/promises'
 import { isAbsolute, relative, resolve } from 'node:path'
 
-import { getProjectMedia } from '../../../lib/projectMedia/projectMedia'
+import { getProjectMedia } from '../../../utils/project/projectMedia/projectMedia'
 
 export function normalizeProjectLogoPath(logoPath: string): string {
   return logoPath.trim().replace(/\\/g, '/')

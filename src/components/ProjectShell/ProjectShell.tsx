@@ -3,16 +3,15 @@ import { createContext, useContext, useEffect, type ReactNode } from 'react'
 import { AgentRailRevealHandle } from '../AgentRailRevealHandle/AgentRailRevealHandle'
 import { AgentSidebar } from '../../pages/AgentCenterPage/AgentSidebar/AgentSidebar'
 import { ProjectRightSidebar } from '../ProjectRightSidebar/ProjectRightSidebar'
-import { useAgentRailOpen } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
+import { useAgentRailOpen } from '@agent-center/modules/conversations/lib'
 import {
   composerViewWindowWidth,
   useComposerView,
-} from '../../hooks/useComposerView/useComposerView'
-import { useSetupConversationBootstrap } from '../../hooks/useSetupConversationBootstrap/useSetupConversationBootstrap'
-import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
-import { useWorkspaces } from '../../lib/workspaceServers'
-import { cn } from '../../lib/utils'
-import { desktopBridge } from '../../lib/host/host'
+} from '@agent-center/utils/host/useComposerView/useComposerView'
+import { useSetupConversationBootstrap } from '@agent-center/modules/projectSetup/lib'
+import { useActiveWorkspaceId, useWorkspaces } from '@agent-center/modules/workspace/lib'
+import { cn } from 'cn'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 const SetupConversation = createContext<string | null>(null)
 

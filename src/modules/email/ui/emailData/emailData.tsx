@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useRef, type ReactNode } from 're
 import useSWR, { type SWRConfiguration } from 'swr'
 import type { ZodType } from 'zod'
 
-import { apiGet } from '../../../../utils/api'
+import { apiGet } from '@agent-center/utils/api/api/api'
 
 /**
  * How one email shell reaches its data. The phone PWA and the desktop app run

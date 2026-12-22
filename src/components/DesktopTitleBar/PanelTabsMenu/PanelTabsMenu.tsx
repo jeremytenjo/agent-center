@@ -9,7 +9,7 @@ import {
   panelTabsMenuState,
   togglePanelTab,
   useHiddenPanels,
-} from '../../../hooks/useHiddenPanels/useHiddenPanels'
+} from '@agent-center/utils/navigation/useHiddenPanels/useHiddenPanels'
 
 /**
  * The project's panel tab checklist, opened from the title bar's More actions

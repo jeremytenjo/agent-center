@@ -5,8 +5,8 @@ import { motion, useReducedMotion } from 'motion/react'
 import {
   PULL_TRIGGER_PX,
   usePullToRefresh,
-} from '../../hooks/usePullToRefresh/usePullToRefresh'
-import { cn } from '../../lib/utils'
+} from '@agent-center/utils/lib/usePullToRefresh/usePullToRefresh'
+import { cn } from 'cn'
 import { phoneScrollUnder } from '../PhoneLayout/phoneInsets'
 
 /**

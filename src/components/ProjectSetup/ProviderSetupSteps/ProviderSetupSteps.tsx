@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 
-import { useProviderOwner } from '../../../hooks/useProviderOwner/useProviderOwner'
+import { useProviderOwner } from '@agent-center/modules/providers/lib'
 import type { QuestionAnswerRecord } from '../../../schemas/agentType.schema'
 import { Button } from '../../ui/button'
 import {

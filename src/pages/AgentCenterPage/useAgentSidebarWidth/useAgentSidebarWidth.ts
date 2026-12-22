@@ -5,7 +5,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 
-import { setAgentRailOpen } from '../../../hooks/useAgentRailOpen/useAgentRailOpen'
+import { setAgentRailOpen } from '@agent-center/modules/conversations/lib'
 import { agentSidebarWidthKey, clampAgentSidebarWidth } from '../utils/agentCenterFormat'
 
 /** Dragging the rail narrower than this hides it instead of resizing it. */

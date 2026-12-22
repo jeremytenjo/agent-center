@@ -1,6 +1,6 @@
 import { ChevronRightIcon } from 'lucide-react'
 
-import { openAgentRail } from '../../hooks/useAgentRailOpen/useAgentRailOpen'
+import { openAgentRail } from '@agent-center/modules/conversations/lib'
 
 /**
  * Half-round tab at the window's bottom-left edge that brings back a hidden agents

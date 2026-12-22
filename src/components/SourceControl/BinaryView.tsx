@@ -8,8 +8,8 @@ import {
 } from 'lucide-react'
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
 
-import type { ProjectMedia } from '../../lib/projectMedia/projectMedia'
-import { cn } from '../../lib/utils'
+import type { ProjectMedia } from '@agent-center/utils/project/projectMedia/projectMedia'
+import { cn } from 'cn'
 import { Button } from '../ui/button'
 
 export type BinarySide = 'working' | 'head'

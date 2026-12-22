@@ -9,7 +9,7 @@ import {
   HANDOFFS_PANEL_REQUEST_EVENT,
   openHandoffsPanel,
   registerHandoffsPanelHost,
-} from '../../src/lib/handoffsPanel/handoffsPanel'
+} from '../../src/modules/handoffs/lib/handoffsPanel/handoffsPanel'
 import fixtures from './fixtures/handoffs.json'
 
 /**

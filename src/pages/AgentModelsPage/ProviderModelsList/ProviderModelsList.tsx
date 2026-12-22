@@ -19,8 +19,8 @@ import {
   DropdownMenuTrigger,
 } from '../../../components/ui/dropdown-menu'
 import { DragHandle } from '../../../components/DragHandle/DragHandle'
-import { cn } from '../../../lib/utils'
-import { dragDropSensors } from '../../../lib/dragDropSensors/dragDropSensors'
+import { cn } from 'cn'
+import { dragDropSensors } from '@agent-center/utils/lib/dragDropSensors/dragDropSensors'
 import type { AgentModelSummary } from '../../../schemas/agentModel.schema'
 
 type ProviderModelsListProps = {

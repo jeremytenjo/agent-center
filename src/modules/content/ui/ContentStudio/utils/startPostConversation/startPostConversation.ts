@@ -1,4 +1,4 @@
-import { openConversation } from '../../../../../../lib/openConversation/openConversation'
+import { openConversation } from '@agent-center/modules/conversations/lib'
 import { contentApi } from '../../studioApi'
 
 /**

@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import { phoneListColumn } from '../../../components/PhoneLayout/phoneInsets'
-import { usePhoneLayout } from '../../../lib/host/usePhoneLayout'
-import { cn } from '../../../lib/utils'
+import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
+import { cn } from 'cn'
 import { ErrorState } from '../../../components/ui/Ui'
 import { AgentConversationPane } from '../../../components/AgentConversationPane/AgentConversationPane'
 import { AgentSidebarResizeHandle } from '../../../components/AgentSidebarResizeHandle/AgentSidebarResizeHandle'
@@ -11,8 +11,10 @@ import { FeatureListSkeleton } from '../AgentCenterSkeletons/AgentCenterSkeleton
 import { SettleToast } from '../SettleToast/SettleToast'
 import { AgentConversationErrors } from './AgentConversationErrors/AgentConversationErrors'
 import { AgentCenterPage } from './lazyAgentCenterPage/lazyAgentCenterPage'
-import { useAgentSidebarModel } from './useAgentSidebarModel/useAgentSidebarModel'
-import { type AgentSidebarProps } from './useAgentSidebarModel/useAgentSidebarModel'
+import {
+  useAgentSidebarModel,
+  type AgentSidebarProps,
+} from './useAgentSidebarModel/useAgentSidebarModel'
 import { RenameConversationDialog } from './RenameConversationDialog/RenameConversationDialog'
 import { DeleteAgentDialog } from './DeleteAgentDialog/DeleteAgentDialog'
 import { ArchiveFeatureDialog } from './ArchiveFeatureDialog/ArchiveFeatureDialog'

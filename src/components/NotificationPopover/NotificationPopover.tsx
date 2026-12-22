@@ -27,11 +27,11 @@ import {
 import { Button } from '../ui/button'
 import { Skeleton } from '../ui/skeleton'
 import { SwipeActionRow } from '../SwipeActionRow/SwipeActionRow'
-import { cn } from '../../lib/utils'
-import { apiGet, apiPost } from '../../utils/api'
+import { cn } from 'cn'
+import { apiGet, apiPost } from '../../utils/api/api/api'
 import { formatNotificationBody } from './utils/formatNotificationBody/formatNotificationBody'
-import { desktopBridge } from '../../lib/host/host'
-import { gatewayScope } from '../../lib/host/gatewayScope'
+import { desktopBridge } from '../../utils/host/host/host'
+import { gatewayScope } from '../../utils/host/host/gatewayScope'
 
 export type NotificationScopeView =
   | { kind: 'global' }

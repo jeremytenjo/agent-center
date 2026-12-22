@@ -23,8 +23,8 @@ import {
   phoneProjectId,
 } from '../src/modules/phoneAccess/server'
 import { sendJson } from '../src/server/api/http/http'
-import { apiGet, setApiBase } from '../src/utils/api'
-import { persistedSwrConfig } from '../src/lib/apiCache/persistedSwrCache'
+import { apiGet, setApiBase } from '../src/utils/api/api/api'
+import { persistedSwrConfig } from '../src/utils/api/apiCache/persistedSwrCache'
 
 const temporary = (): string => mkdtempSync(join(tmpdir(), 'ac-phone-perf-'))
 

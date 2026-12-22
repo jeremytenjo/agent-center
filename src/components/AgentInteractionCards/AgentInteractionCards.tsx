@@ -17,11 +17,11 @@ import {
 import { Button } from '../ui/button'
 import { Checkbox } from '../ui/checkbox'
 import { RadioGroup, RadioGroupItem } from '../ui/radio-group'
-import { cn } from '../../lib/utils'
+import { cn } from 'cn'
 import type {
   ConversationApproval,
   ConversationQuestion,
-} from '../../hooks/useConversation'
+} from '@agent-center/modules/conversations/lib'
 import type { QuestionAnswerRecord } from '../../schemas/agentType.schema'
 
 type QuestionItem = ConversationQuestion['questions'][number]

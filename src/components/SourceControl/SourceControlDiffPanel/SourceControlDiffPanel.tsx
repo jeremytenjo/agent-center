@@ -1,7 +1,7 @@
 import { PatchDiffView } from '../../PatchDiffView/PatchDiffView'
 import { Button } from '../../ui/button'
-import { apiUrl } from '../../../utils/api'
-import { firstChangedLine } from '../../../lib/sourceControl/diffLine'
+import { apiUrl } from '@agent-center/utils/api/api/api'
+import { firstChangedLine } from '@agent-center/modules/sourceControl/lib'
 import type { OpenDiff } from '../useWorkingTree/useWorkingTree'
 
 export type SourceControlDiffPanelProps = {

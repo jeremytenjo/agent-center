@@ -1,4 +1,4 @@
-import { projectStorageKey } from '../../lib/projectStorage/projectStorage'
+import { projectStorageKey } from '@agent-center/utils/project/projectStorage/projectStorage'
 import {
   createContext,
   lazy,
@@ -25,24 +25,22 @@ import { PanelTab } from '../PanelTab/DockPanelTab/DockPanelTab'
 import { forgetTerminalCommand } from './utils/terminalCommands/terminalCommands'
 import { useDockPanelVisibility } from '../DockableWorkspace/DockableWorkspace'
 import { Skeleton } from '../ui/skeleton'
-import { useDockviewTabNavigation } from '../../hooks/useDockviewTabNavigation/useDockviewTabNavigation'
-import { useDockTabCycle } from '../../hooks/useDockTabCycle/useDockTabCycle'
-import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
-import { readWorkspaceLayout } from '../../pages/WorkspacePage/utils/workspaceLayout'
-import { prepareTerminalLayout } from './utils/prepareTerminalLayout/prepareTerminalLayout'
+import { useDockviewTabNavigation } from '@agent-center/utils/navigation/useDockviewTabNavigation/useDockviewTabNavigation'
+import { useDockTabCycle } from '@agent-center/utils/navigation/useDockTabCycle/useDockTabCycle'
 import {
+  useActiveWorkspaceId,
   subscribePreviewTerminalRun,
   takePreviewTerminalRun,
-} from '../../lib/previewTerminalRun'
-import { resetPreviewTerminalOutput } from '../../lib/previewTerminalOutput/previewTerminalOutput'
-import { getTerminalActivitySnapshot } from '../../lib/terminalActivity'
-import { idleShellPanel } from './utils/idleShellPanel/idleShellPanel'
-import {
+  resetPreviewTerminalOutput,
+  getTerminalActivitySnapshot,
   getNpmScriptRun,
   startNpmScriptRun,
   stopNpmScriptRun,
-} from '../../lib/npmScriptRuns'
-import { desktopBridge } from '../../lib/host/host'
+} from '@agent-center/modules/workspace/lib'
+import { readWorkspaceLayout } from '../../pages/WorkspacePage/utils/workspaceLayout'
+import { prepareTerminalLayout } from './utils/prepareTerminalLayout/prepareTerminalLayout'
+import { idleShellPanel } from './utils/idleShellPanel/idleShellPanel'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 const WorkspaceTerminal = lazy(() =>
   import('./WorkspaceTerminal').then((module) => ({ default: module.WorkspaceTerminal })),

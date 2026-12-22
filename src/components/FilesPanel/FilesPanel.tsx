@@ -4,17 +4,15 @@ import useSWRSubscription from 'swr/subscription'
 import {
   PROJECT_FILE_CHANGES_KEY,
   subscribeProjectFileChanges,
-} from '../../lib/workspaceProjectFile/workspaceProjectFile'
+  scopedProjectPath,
+  useActiveWorkspaceId,
+} from '@agent-center/modules/workspace/lib'
 import { ChevronRightIcon } from 'lucide-react'
 import { Button } from '../ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../ui/collapsible'
-import { apiGet } from '../../utils/api'
-import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
-import { cn } from '../../lib/utils'
-import {
-  scopedProjectPath,
-  useActiveWorkspaceId,
-} from '../../lib/workspaceScope/workspaceScope'
+import { apiGet } from '@agent-center/utils/api/api/api'
+import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
+import { cn } from 'cn'
 
 type Entry = {
   name: string

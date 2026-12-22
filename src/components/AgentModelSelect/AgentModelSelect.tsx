@@ -1,5 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import type { Ref } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type Ref } from 'react'
 import { LayoutGroup, MotionConfig, motion } from 'motion/react'
 import * as PopoverPrimitive from '../ui/popover'
 import {
@@ -12,9 +11,9 @@ import {
 
 import { ProviderLogo } from '../ProviderLogo/ProviderLogo'
 import type { AgentModelSummary } from '../../schemas/agentModel.schema'
-import { groupAgentModels, resolveAgentModel } from '../../lib/agentModels'
-import { cn } from '../../lib/utils'
-import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
+import { groupAgentModels, resolveAgentModel } from '@agent-center/modules/providers/core'
+import { cn } from 'cn'
+import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 
 const effortLabel = (value: string): string =>
   value === 'xhigh'

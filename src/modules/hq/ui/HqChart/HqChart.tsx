@@ -13,7 +13,7 @@ import {
   YAxis,
 } from 'recharts'
 
-import { useApiResource } from '../../../../hooks/useApiResource'
+import { useApiResource } from '@agent-center/utils/api/useApiResource/useApiResource'
 import {
   ChartContainer,
   ChartTooltip,

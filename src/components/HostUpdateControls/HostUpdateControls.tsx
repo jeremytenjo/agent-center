@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowUpCircleIcon, GitCommitIcon, RotateCcwIcon } from 'lucide-react'
 
-import { cn } from '../../lib/utils'
+import { cn } from 'cn'
 import { Button } from '../ui/button'
 import {
   AlertDialog,
@@ -21,8 +21,8 @@ import {
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu'
 import type { HostView } from '../PreviewWorkspace/NativePreview'
-import { useHostView } from '../../hooks/useHostView/useHostView'
-import { desktopBridge } from '../../lib/host/host'
+import { useHostView } from '@agent-center/modules/hostUpdate/lib'
+import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 type Pending = 'update' | 'rollback'
 export type HostUpdateSummary =

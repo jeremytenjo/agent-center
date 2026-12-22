@@ -1,5 +1,10 @@
-import { useRef, useState } from 'react'
-import type { ClipboardEvent, MutableRefObject, ReactNode } from 'react'
+import {
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type MutableRefObject,
+  type ReactNode,
+} from 'react'
 import { ContextMenu as ContextMenuPrimitive } from 'radix-ui'
 import {
   ArrowUpIcon,
@@ -25,12 +30,12 @@ import { QueuedAttachments } from '../QueuedAttachments/QueuedAttachments'
 import { AgentModelSelect } from '../AgentModelSelect/AgentModelSelect'
 import { ComposerInput, type ComposerCommand } from '../ComposerInput/ComposerInput'
 import type { AgentModelSettingsView } from '../../schemas/agentModel.schema'
-import { cn } from '../../lib/utils'
-import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
-import { useHostCapability } from '../../lib/host/hostCapabilities'
-import { changedFilesLabel } from '../../lib/sourceControl/sourceControl'
+import { cn } from 'cn'
+import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
+import { changedFilesLabel } from '@agent-center/modules/sourceControl/lib'
 import { useFileDrop } from './useFileDrop'
-import { normalizeChatImages } from '../../lib/chatAttachments/normalizeChatImages/normalizeChatImages'
+import { normalizeChatImages } from '@agent-center/modules/conversations/lib'
 
 export type ComposerQueuedMessage = { id: string; text: string; files: File[] }
 

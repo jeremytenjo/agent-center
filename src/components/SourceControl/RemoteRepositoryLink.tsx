@@ -10,8 +10,11 @@ import {
 } from 'simple-icons'
 import { GlobeIcon } from 'lucide-react'
 
-import type { GitRemoteHost, GitRemoteLink } from '../../lib/gitRemote/gitRemote'
-import { openWorkspaceBrowser } from '../../lib/workspaceBrowser/workspaceBrowser'
+import type {
+  GitRemoteHost,
+  GitRemoteLink,
+} from '@agent-center/modules/sourceControl/core'
+import { openWorkspaceBrowser } from '@agent-center/modules/workspace/lib'
 import { Button } from '../ui/button'
 
 const hostIcons: Partial<Record<GitRemoteHost, SimpleIcon>> = {

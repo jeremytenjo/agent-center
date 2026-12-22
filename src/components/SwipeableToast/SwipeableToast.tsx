@@ -1,6 +1,6 @@
 import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
 
-import { cn } from '../../lib/utils'
+import { cn } from 'cn'
 import { motion, useReducedMotion } from 'motion/react'
 
 const LOCK_DISTANCE_PX = 8

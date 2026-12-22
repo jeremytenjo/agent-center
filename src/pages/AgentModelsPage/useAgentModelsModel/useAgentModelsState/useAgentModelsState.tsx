@@ -7,7 +7,7 @@ import type {
   AgentModelSummary,
 } from '../../../../schemas/agentModel.schema'
 import type { AgentType } from '../../../../schemas/agentType.schema'
-import { apiGet, apiPost } from '../../../../utils/api'
+import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
 import { useProviderScope } from '../../../../components/ProviderScope/ProviderScope'
 import { useProviderSource } from '../../../AgentSettingsPage/ProviderSourceSettings/ProviderSourceSettings'
 import {

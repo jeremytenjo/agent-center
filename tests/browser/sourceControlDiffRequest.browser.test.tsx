@@ -5,7 +5,7 @@ import { SourceControlPanel } from '../../src/components/SourceControl/SourceCon
 import {
   onWorkspaceDiffRequest,
   requestWorkspaceDiff,
-} from '../../src/lib/workspaceDiffRequest/workspaceDiffRequest'
+} from '../../src/modules/sourceControl/lib/workspaceDiffRequest/workspaceDiffRequest'
 
 afterEach(() => vi.unstubAllGlobals())
 

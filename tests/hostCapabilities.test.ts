@@ -5,7 +5,7 @@ import {
   hasHostCapability,
   readHostCapabilities,
   resetHostCapabilities,
-} from '../src/lib/host/hostCapabilities'
+} from '../src/utils/host/host/hostCapabilities'
 import {
   isPersonalPhoneApiRequestAllowed,
   isPhoneApiRequestAllowed,

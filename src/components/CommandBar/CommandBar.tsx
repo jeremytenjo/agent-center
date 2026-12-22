@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from 'react'
 import useSWR from 'swr'
-import { useHostCapability } from '../../lib/host/hostCapabilities'
+import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
 import {
   ArrowRightLeftIcon,
   BotIcon,
@@ -39,28 +39,28 @@ import {
   formatShortcut,
   isMacPlatform,
   resolveKeyboardShortcuts,
-} from '../../lib/keyboardShortcuts/keyboardShortcuts'
+} from '@agent-center/utils/navigation/keyboardShortcuts/keyboardShortcuts'
 import type { AgentType } from '../../schemas/agentType.schema'
-import type {
-  KeyboardShortcutActionId,
-  KeyboardShortcutsResponse,
+import {
+  type KeyboardShortcutActionId,
+  type KeyboardShortcutsResponse,
+  keyboardShortcutsResponseSchema,
 } from '../../schemas/keyboardShortcut.schema'
-import { apiGet } from '../../utils/api'
-import { keyboardShortcutsResponseSchema } from '../../schemas/keyboardShortcut.schema'
+import { apiGet } from '@agent-center/utils/api/api/api'
 import {
   readCommandBarRecents,
   recordCommandBarRecent,
-} from '../../lib/commandBarRecents/commandBarRecents'
+} from '@agent-center/utils/navigation/commandBarRecents/commandBarRecents'
 import { buildAgentTypeCommands } from './utils/buildAgentTypeCommands/buildAgentTypeCommands'
 import { listStudioPosts, requestOpenStudioPost } from '../../modules/content/ui'
 import {
   resolveTitleBarMenuActions,
   type TitleBarMenuIcon,
-} from '../../lib/titleBarMenuActions/titleBarMenuActions'
+} from '@agent-center/utils/host/titleBarMenuActions/titleBarMenuActions'
 import {
   dispatchTitleBarMenuAction,
   useTitleBarMenuState,
-} from '../../lib/titleBarMenuBridge/titleBarMenuBridge'
+} from '@agent-center/utils/host/titleBarMenuBridge/titleBarMenuBridge'
 
 const TITLE_BAR_MENU_ICONS: Record<TitleBarMenuIcon, typeof GlobeIcon> = {
   'panel-left': PanelLeftIcon,

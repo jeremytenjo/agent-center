@@ -22,7 +22,7 @@ import {
   TableRow,
 } from '@agent-center/components/ui/table'
 import type { FeatureDetailView } from '@agent-center/core/presentation/buildFeatureViews/buildFeatureViews'
-import { apiUrl } from '@agent-center/utils/api'
+import { apiUrl } from '@agent-center/utils/api/api/api'
 
 function formatLatency(ms: number): string {
   if (ms < 1_000) return `${Math.round(ms)}ms`

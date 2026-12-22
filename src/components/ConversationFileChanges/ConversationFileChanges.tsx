@@ -2,9 +2,11 @@ import { useState } from 'react'
 import { ChevronDownIcon, FileCodeIcon } from 'lucide-react'
 
 import { Button } from '../ui/button'
-import { cn } from '../../lib/utils'
-import { summarizeFileChanges } from '../../lib/fileChanges/fileChanges'
-import type { ConversationItem } from '../../hooks/useConversation'
+import { cn } from 'cn'
+import {
+  summarizeFileChanges,
+  type ConversationItem,
+} from '@agent-center/modules/conversations/lib'
 
 /**
  * The file changes a runtime reported for one stretch of work: how many files,

@@ -3,7 +3,7 @@ import { useEffect, useState, type RefObject } from 'react'
 import {
   conversationQueueKey,
   useConversationQueue,
-} from '../../../../hooks/useConversationQueue/useConversationQueue'
+} from '@agent-center/modules/conversations/lib'
 import type { ComposerQueuedMessage } from '../../../AgentComposer/AgentComposer'
 
 /**

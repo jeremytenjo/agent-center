@@ -25,8 +25,8 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from '../../../../components/ui/context-menu'
-import { cn } from '../../../../lib/utils'
-import { dragDropSensors } from '../../../../lib/dragDropSensors/dragDropSensors'
+import { cn } from 'cn'
+import { dragDropSensors } from '@agent-center/utils/lib/dragDropSensors/dragDropSensors'
 import type { HqPageSummary } from '../../../../schemas/hq.schema'
 
 export type HqView = { kind: 'page'; id: string } | { kind: 'journal' }

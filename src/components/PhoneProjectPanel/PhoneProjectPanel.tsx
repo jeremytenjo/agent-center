@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ChevronLeftIcon, SaveIcon } from 'lucide-react'
 
-import type { ProjectPanelId } from '../../hooks/useHashRoute'
+import type { ProjectPanelId } from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
 import { Button } from '../ui/button'
 import { Skeleton } from '../ui/skeleton'
 

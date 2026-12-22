@@ -14,8 +14,8 @@ import { ConversationFileChanges } from '../src/components/ConversationFileChang
 import {
   OPTIMISTIC_ATTACHMENTS_ONLY_TEXT,
   reconcileOptimisticMessages,
-} from '../src/hooks/useOptimisticMessages/useOptimisticMessages'
-import type { ConversationItem } from '../src/hooks/useConversation'
+} from '../src/modules/conversations/lib/useOptimisticMessages/useOptimisticMessages'
+import type { ConversationItem } from '../src/modules/conversations/lib/useConversation/useConversation'
 
 const actions = { featureId: 'sample-feature', agentId: null }
 

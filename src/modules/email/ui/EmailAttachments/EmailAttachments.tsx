@@ -3,7 +3,7 @@ import { PaperclipIcon } from 'lucide-react'
 
 import { attachmentPreviewKind } from '../../../../components/FilePreview/utils/attachmentPreviewKind/attachmentPreviewKind'
 import { Skeleton } from '../../../../components/ui/skeleton'
-import { cn } from '../../../../lib/utils'
+import { cn } from 'cn'
 import type { EmailMessage } from '../../../../schemas/email.schema'
 import { formatAttachmentSize, loadEmailAttachment } from '../utils/emailApi/emailApi'
 

@@ -1,6 +1,6 @@
-import { isMacOnlyMessage } from '../../../utils/api'
+import { isMacOnlyMessage } from '@agent-center/utils/api/api/api'
 import { MacOnlyNotice } from '../../ui/Ui'
-import { cn } from '../../../lib/utils'
+import { cn } from 'cn'
 import { ChangedFileList } from '../ChangedFileList/ChangedFileList'
 import { CommitMessageForm } from '../CommitMessageForm/CommitMessageForm'
 import { UnpushedCommits } from '../UnpushedCommits/UnpushedCommits'

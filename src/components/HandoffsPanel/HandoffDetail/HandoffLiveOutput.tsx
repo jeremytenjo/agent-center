@@ -7,14 +7,14 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import { useHandoffRunExecution } from '../../../hooks/useHandoffs/useHandoffs'
-import type {
-  ConversationApproval,
-  ConversationItem,
-  ConversationQuestion,
-} from '../../../hooks/useConversation'
-import { openConversation } from '../../../lib/openConversation/openConversation'
-import { answerAgentRequest } from '../../../lib/agentRequests/answerAgentRequest/answerAgentRequest'
+import { useHandoffRunExecution } from '@agent-center/modules/handoffs/lib'
+import {
+  type ConversationApproval,
+  type ConversationItem,
+  type ConversationQuestion,
+  openConversation,
+  answerAgentRequest,
+} from '@agent-center/modules/conversations/lib'
 import type { HandoffView } from '../../../schemas/handoffView.schema'
 import {
   AgentApprovalCard,

@@ -1,6 +1,6 @@
 import { MessageCircleMoreIcon } from 'lucide-react'
 import type { AgentConversationSummary } from '../../../../../core/agents/agentConversations/agentConversations'
-import { cn } from '../../../../../lib/utils'
+import { cn } from 'cn'
 
 export type PostChats = Record<
   string,

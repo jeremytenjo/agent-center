@@ -1,6 +1,6 @@
 import { observeCodexTurn } from '../../codexTurns/codexTurns'
 import type { AgentRunnerContext } from '../agentRunnerContext/agentRunnerContext'
-import { codexSignInRequiredMessage } from '../../../../lib/projectSetup/providerSetupSteps'
+import { codexSignInRequiredMessage } from '../../../../modules/projectSetup/core'
 import { prepareRuntimeCapabilities } from '../../agentCapabilities/runtimeCapabilityAdapters/runtimeCapabilityAdapters'
 import { translateProviderEvent } from '../../providerEvents/providerEvents'
 import { spawn } from 'node:child_process'

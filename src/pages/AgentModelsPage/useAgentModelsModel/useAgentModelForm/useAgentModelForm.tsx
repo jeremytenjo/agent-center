@@ -2,8 +2,8 @@ import type {
   AgentModelSettingsView,
   AgentModelSummary,
 } from '../../../../schemas/agentModel.schema'
-import { revalidateProviderUsage } from '../../../../hooks/useProviderUsage/useProviderUsage'
-import { apiPost } from '../../../../utils/api'
+import { revalidateProviderUsage } from '@agent-center/modules/providers/lib'
+import { apiPost } from '@agent-center/utils/api/api/api'
 import {
   type DiscoveredModel,
   type Provider,

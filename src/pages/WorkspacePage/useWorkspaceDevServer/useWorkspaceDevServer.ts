@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   startWorkspaceDevServer,
   type WorkspaceSummary,
-} from '../../../lib/workspaceServers'
+} from '@agent-center/modules/workspace/lib'
 
 /**
  * Starts the active worktree's development server once. Main is served by the

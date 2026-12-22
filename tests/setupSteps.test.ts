@@ -5,7 +5,7 @@ import test from 'node:test'
 
 import { ProviderSetupSteps } from '../src/components/ProjectSetup/ProviderSetupSteps/ProviderSetupSteps'
 import { SetupStepCard } from '../src/components/ProjectSetup/SetupStepCard/SetupStepCard'
-import { matchSetupOption } from '../src/lib/projectSetup/matchSetupOption'
+import { matchSetupOption } from '../src/modules/projectSetup/lib/projectSetup/matchSetupOption'
 
 const ways = [
   { id: 'subscription', label: 'A subscription' },

@@ -1,8 +1,8 @@
-import type { PersonalAssistantTab } from '../../hooks/useHashRoute'
+import type { PersonalAssistantTab } from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
 import { JobsPanel } from '../../modules/jobs/ui'
 import { phonePageScroller } from '../../components/PhoneLayout/phoneInsets'
-import { usePhoneLayout } from '../../lib/host/usePhoneLayout'
-import { cn } from '../../lib/utils'
+import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
+import { cn } from 'cn'
 
 /**
  * Global Personal Assistant page accessed from the Homepage: renders the Jobs

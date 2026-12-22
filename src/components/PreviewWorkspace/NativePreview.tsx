@@ -7,19 +7,19 @@ import {
   getBrowserProfilesSnapshot,
   loadBrowserProfiles,
   subscribeBrowserProfiles,
-} from '../../lib/browserProfiles/browserProfiles'
+  type BrowserHistoryEntry,
+} from '../../modules/browser/lib'
 import type { NotificationItem } from '../NotificationPopover/NotificationPopover'
-import type { BrowserHistoryEntry } from '../../lib/browserHistory'
 import type {
   ProjectCreationResult,
   ProjectDestination,
-} from '../../lib/projectCreation/projectCreation'
+} from '../../utils/project/projectCreation/projectCreation'
 
 import type {
   ProjectStartup,
   WorkspaceStartupSnapshot,
-} from '../../lib/projectStartup/projectStartup'
-import { desktopBridge } from '../../lib/host/host'
+} from '../../utils/project/projectStartup/projectStartup'
+import { desktopBridge } from '../../utils/host/host/host'
 
 type HostSnapshotView = { commit: string; path: string; createdAt: string }
 /** Agent Center Preview runs live from the checkout; Agent Center runs from a snapshot of main. */
@@ -289,7 +289,7 @@ declare global {
       /** Steps of adding or creating a project, while it initializes. */
       onProjectInitProgress?: (
         callback: (
-          progress: import('../../lib/projectInitialization/projectInitialization').ProjectInitProgress,
+          progress: import('../../utils/project/projectInitialization/projectInitialization').ProjectInitProgress,
         ) => void,
       ) => () => void
       createPreview: (props: { id: string; url: string }) => Promise<void>

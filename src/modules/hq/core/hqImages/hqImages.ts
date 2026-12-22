@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCenterError'
 import { checkMediaBytes } from '../../../content/core'
-import { uniqueMediaName } from '../../../../lib/uniqueMediaName/uniqueMediaName'
+import { uniqueMediaName } from '../../../../utils/project/uniqueMediaName/uniqueMediaName'
 import { hqPageIdSchema } from '../../../../schemas/hq.schema'
 import { resolveHqDirectory } from '../hqDirectory/hqDirectory'
 import { HQ_ASSETS_FOLDER } from '../migrateProjectNotes/migrateProjectNotes'

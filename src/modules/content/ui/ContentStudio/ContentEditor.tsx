@@ -32,8 +32,8 @@ import { GeneratedContentInspector } from './GeneratedContentInspector'
 import { listFields } from './utils/contentListFields/contentListFields'
 import { MarkdownEditor } from '../../../../components/MarkdownEditor/MarkdownEditor'
 import { CONTENT_ACCEPTED_MEDIA_TYPES } from '../../../../components/MarkdownEditor/utils/markdownMediaKind/markdownMediaKind'
-import { getProjectMedia } from '../../../../lib/projectMedia/projectMedia'
-import { uniqueMediaName } from '../../../../lib/uniqueMediaName/uniqueMediaName'
+import { getProjectMedia } from '@agent-center/utils/project/projectMedia/projectMedia'
+import { uniqueMediaName } from '@agent-center/utils/project/uniqueMediaName/uniqueMediaName'
 
 type EditFields = NonNullable<Extract<ContentMutation, { action: 'update' }>['fields']>
 type EditorialDraft = {

@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 
-import { cn } from '../../../lib/utils'
+import { cn } from 'cn'
 import type { SlashCommand } from '../utils/slashCommands/slashCommands'
 
 export type SlashMenuHandle = { onKeyDown: (event: KeyboardEvent) => boolean }

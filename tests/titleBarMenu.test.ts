@@ -4,11 +4,11 @@ import { buildTitleBarMenu } from '../desktop/buildTitleBarMenu/buildTitleBarMen
 import {
   TITLE_BAR_MENU_ACTIONS,
   resolveTitleBarMenuActions,
-} from '../src/lib/titleBarMenuActions/titleBarMenuActions'
+} from '../src/utils/host/titleBarMenuActions/titleBarMenuActions'
 import {
   dispatchTitleBarMenuAction,
   subscribeTitleBarMenuAction,
-} from '../src/lib/titleBarMenuBridge/titleBarMenuBridge'
+} from '../src/utils/host/titleBarMenuBridge/titleBarMenuBridge'
 import { phoneProjectId } from '../src/modules/phoneAccess/server'
 import { phoneProjectUrl } from '../src/modules/phoneAccess/ui/PhoneProjectQrDialog/PhoneProjectQrDialog'
 

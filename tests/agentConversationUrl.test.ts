@@ -6,7 +6,7 @@ import {
   readAgentConversationParam,
   withAgentCenterParams,
   writeAgentConversationParam,
-} from '../src/lib/agentFeatureUrl'
+} from '../src/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 
 type StubWindow = {
   location: { hash: string }

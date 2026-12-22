@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../ui/dialog'
-import { apiGet, apiPost } from '../../../utils/api'
+import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
 import {
   ClaudeAccountChooser,
   claudeAccountSource,

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { expect, test } from 'vitest'
 import { render } from 'vitest-browser-react'
 
-import { useStickToBottom } from '../../src/hooks/useStickToBottom/useStickToBottom'
+import { useStickToBottom } from '../../src/utils/lib/useStickToBottom/useStickToBottom'
 
 let grow: (() => void) | null = null
 

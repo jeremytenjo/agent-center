@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useHostCapability } from '../../../../lib/host/hostCapabilities'
+import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
 import { ChevronLeftIcon } from 'lucide-react'
 
 import {
@@ -23,9 +23,9 @@ import {
 } from '../../../../components/ui/dialog'
 import { Input } from '../../../../components/ui/input'
 import { Skeleton } from '../../../../components/ui/skeleton'
-import { useApiResource } from '../../../../hooks/useApiResource'
-import { usePhoneLayout } from '../../../../lib/host/usePhoneLayout'
-import { cn } from '../../../../lib/utils'
+import { useApiResource } from '@agent-center/utils/api/useApiResource/useApiResource'
+import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
+import { cn } from 'cn'
 import type { HqPageSummary } from '../../../../schemas/hq.schema'
 import { HqJournal } from '../HqJournal/HqJournal'
 import { HqPageView } from '../HqPageView/HqPageView'

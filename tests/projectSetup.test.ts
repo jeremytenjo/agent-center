@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { deriveProjectSetupIssues } from '../src/lib/projectSetup/projectSetup'
+import { deriveProjectSetupIssues } from '../src/modules/projectSetup/lib/projectSetup/projectSetup'
 import type { ProjectConfigView } from '../src/schemas/projectConfig.schema'
 
 const base: ProjectConfigView = {

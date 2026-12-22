@@ -1,14 +1,14 @@
 import { ChevronRightIcon, ListTreeIcon } from 'lucide-react'
 import { useSyncExternalStore, type ReactNode } from 'react'
 
-import { useHandoffView } from '../../../hooks/useHandoffs/useHandoffs'
-import type { HandoffProvenance } from '../../../lib/handoffProvenance/handoffProvenance'
 import {
+  useHandoffView,
+  type HandoffProvenance,
   handoffsPanelAvailable,
   openHandoffsPanel,
   subscribeHandoffsPanelHost,
   type HandoffsPanelTab,
-} from '../../../lib/handoffsPanel/handoffsPanel'
+} from '@agent-center/modules/handoffs/lib'
 import {
   conversationHandoffMarkerSchema,
   type ConversationHandoffMarker,

@@ -3,7 +3,7 @@ import test from 'node:test'
 import {
   stripTerminalAnsi,
   terminalFailureMessage,
-} from '../src/lib/terminalFailureMessage/terminalFailureMessage'
+} from '../src/modules/workspace/core/terminalFailureMessage/terminalFailureMessage'
 
 test('stripTerminalAnsi removes escape sequences', () => {
   assert.equal(stripTerminalAnsi('\u001b[31merror\u001b[0m'), 'error')
