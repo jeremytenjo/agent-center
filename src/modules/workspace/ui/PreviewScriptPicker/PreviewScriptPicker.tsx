@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@agent-center/components/ui/select'
-import { savePreviewScript } from '@agent-center/modules/workspace/lib'
+import { savePreviewScript } from '../../lib/savePreviewScript/savePreviewScript'
 import { suggestPreviewScript } from './utils/suggestPreviewScript/suggestPreviewScript'
 
 export type PreviewScriptOption = { name: string; command: string }

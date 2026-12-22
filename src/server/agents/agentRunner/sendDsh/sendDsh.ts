@@ -2,7 +2,7 @@ import type { AgentRunnerContext } from '../agentRunnerContext/agentRunnerContex
 import { antigravityTurn } from '../../antigravityTurn/antigravityTurn'
 import { createRuntimeActivity } from '../../runtimeActivity/runtimeActivity'
 import { FEATURE_AGENT_TYPE_ID } from '../../../../schemas/agentType.schema'
-import { claudeSignInRequiredMessage } from '../../../../modules/projectSetup/core'
+import { claudeSignInRequiredMessage } from '../../../../modules/projectSetup/core/providerSetupSteps/providerSetupSteps'
 import {
   isClaudeSignInFailure,
   resumableSessionId,

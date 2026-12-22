@@ -1,7 +1,7 @@
 import type { ZodType } from 'zod'
 
-import { getActiveProviderScope } from '../../../modules/providers/lib'
-import { getActiveWorkspaceId } from '../../../modules/workspace/lib'
+import { getActiveProviderScope } from '../../../modules/providers/lib/providerScope/providerScope'
+import { getActiveWorkspaceId } from '../../../modules/workspace/lib/workspaceScope/workspaceScope'
 
 export type ApiErrorBody = {
   error?: { code?: string; message?: string }

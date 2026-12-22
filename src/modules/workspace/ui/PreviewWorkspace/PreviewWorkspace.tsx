@@ -14,7 +14,7 @@ import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
 import { useDockviewTabNavigation } from '@agent-center/utils/navigation/useDockviewTabNavigation/useDockviewTabNavigation'
 import { Button } from '@agent-center/components/ui/button'
 import { ProcessLogsCard } from '../ProcessLogsCard/ProcessLogsCard'
-import { visibleOutputLines } from '@agent-center/modules/workspace/lib'
+import { visibleOutputLines } from '../../lib/previewTerminalOutput/previewTerminalOutput'
 import { Input } from '@agent-center/components/ui/input'
 import { desktopBridge } from '@agent-center/utils/host/host/host'
 

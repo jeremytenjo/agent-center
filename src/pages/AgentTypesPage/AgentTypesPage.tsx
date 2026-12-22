@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowLeftIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from 'lucide-react'
 
-import { AgentTypeEditor } from '@agent-center/modules/conversations/ui'
+import { AgentTypeEditor } from '@agent-center/modules/conversations/ui/AgentTypeEditor/AgentTypeEditor'
 import {
   AlertDialog,
   AlertDialogAction,

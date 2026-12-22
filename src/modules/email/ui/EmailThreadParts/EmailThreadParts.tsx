@@ -17,7 +17,7 @@ import { errorMessage, useEmailShell } from '../emailData/emailData'
 import type { EmailThread } from '../useEmailThread/useEmailThread'
 import { validateEmailAttachments } from '../utils/emailAttachments/emailAttachments'
 import { projectStorageKey } from '@agent-center/utils/project/projectStorage/projectStorage'
-import { useDraftAttachments } from '@agent-center/modules/conversations/lib'
+import { useDraftAttachments } from '@agent-center/modules/conversations/lib/useDraftAttachments/useDraftAttachments'
 import { useEmailDraftText } from '../utils/useEmailDraftText/useEmailDraftText'
 
 /** One action on an open thread. Every shell renders the same list its own way. */

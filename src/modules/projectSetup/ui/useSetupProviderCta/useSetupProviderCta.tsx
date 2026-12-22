@@ -4,7 +4,7 @@ import { SetupProviderDialog } from '@agent-center/modules/projectSetup/ui/Proje
 import { providerLabel } from '@agent-center/modules/projectSetup/ui/ProjectSetup/ProviderSetupSteps/ProviderSetupSteps'
 import type { SetupProviderChoice } from '@agent-center/modules/projectSetup/ui/ProjectSetup/SetupProviderConnect/SetupProviderConnect'
 import { finishProviderSetup } from '../../lib/projectSetup/projectSetup'
-import { requestComposerFocus } from '@agent-center/modules/conversations/lib'
+import { requestComposerFocus } from '@agent-center/modules/conversations/lib/composerFocus/composerFocus'
 import type {
   AgentConversationCta,
   QuestionAnswerRecord,

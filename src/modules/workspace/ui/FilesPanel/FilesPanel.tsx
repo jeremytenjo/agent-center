@@ -4,9 +4,11 @@ import useSWRSubscription from 'swr/subscription'
 import {
   PROJECT_FILE_CHANGES_KEY,
   subscribeProjectFileChanges,
+} from '../../lib/workspaceProjectFile/workspaceProjectFile'
+import {
   scopedProjectPath,
   useActiveWorkspaceId,
-} from '@agent-center/modules/workspace/lib'
+} from '../../lib/workspaceScope/workspaceScope'
 import { ChevronRightIcon } from 'lucide-react'
 import { Button } from '@agent-center/components/ui/button'
 import {

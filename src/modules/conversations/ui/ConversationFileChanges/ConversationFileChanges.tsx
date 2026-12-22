@@ -3,10 +3,8 @@ import { ChevronDownIcon, FileCodeIcon } from 'lucide-react'
 
 import { Button } from '@agent-center/components/ui/button'
 import { cn } from 'cn'
-import {
-  summarizeFileChanges,
-  type ConversationItem,
-} from '@agent-center/modules/conversations/lib'
+import { summarizeFileChanges } from '../../lib/fileChanges/fileChanges'
+import { type ConversationItem } from '../../lib/useConversation/useConversation'
 
 /**
  * The file changes a runtime reported for one stretch of work: how many files,

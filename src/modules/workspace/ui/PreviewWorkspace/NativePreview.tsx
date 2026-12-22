@@ -3,7 +3,7 @@ import {
   getBrowserProfilesSnapshot,
   loadBrowserProfiles,
   subscribeBrowserProfiles,
-} from '@agent-center/modules/browser/lib'
+} from '@agent-center/modules/browser/lib/browserProfiles/browserProfiles'
 import { desktopBridge } from '@agent-center/utils/host/host/host'
 import type { PreviewMetadata } from '@agent-center/utils/host/desktopBridgeTypes/desktopBridgeTypes'
 

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { WrenchIcon } from 'lucide-react'
 
-import { AgentConversationPane } from '@agent-center/modules/conversations/ui'
+import { AgentConversationPane } from '@agent-center/modules/conversations/ui/AgentConversationPane/AgentConversationPane'
 import { Button } from '@agent-center/components/ui/button'
 import {
   Dialog,
@@ -10,11 +10,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@agent-center/components/ui/dialog'
-import {
-  useProjectSetup,
-  useSetupProvider,
-  startProjectSetupChat,
-} from '@agent-center/modules/projectSetup/lib'
+import { useProjectSetup } from '../../lib/useProjectSetup/useProjectSetup'
+import { useSetupProvider } from '../../lib/useSetupProvider/useSetupProvider'
+import { startProjectSetupChat } from '../../lib/projectSetup/projectSetup'
 
 export function ProjectSetupBanner() {
   const setup = useProjectSetup()

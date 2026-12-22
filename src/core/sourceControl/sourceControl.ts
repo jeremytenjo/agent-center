@@ -9,7 +9,10 @@ import {
   getProjectMedia,
   type ProjectMedia,
 } from '../../utils/project/projectMedia/projectMedia'
-import { buildGitRemoteLink, type GitRemoteLink } from '../../modules/sourceControl/core'
+import {
+  buildGitRemoteLink,
+  type GitRemoteLink,
+} from '../../modules/sourceControl/core/gitRemote/gitRemote'
 
 const maxMediaBytes = 25 * 1024 * 1024
 

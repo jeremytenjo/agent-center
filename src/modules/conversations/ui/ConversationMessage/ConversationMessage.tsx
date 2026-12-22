@@ -25,26 +25,28 @@ import {
   TooltipTrigger,
 } from '@agent-center/components/ui/tooltip'
 import type { AgentConversationCta } from '@agent-center/schemas/agentType.schema'
+import { type ConversationItem } from '../../lib/useConversation/useConversation'
+import { type OptimisticChatMessage } from '../../lib/useOptimisticMessages/useOptimisticMessages'
 import {
-  type ConversationItem,
-  type OptimisticChatMessage,
   chatFileLink,
   chatMarkdownUrlTransform,
   openChatFileLink,
   type ChatFileLink,
+} from '../../lib/chatFileLinks/chatFileLinks'
+import {
   featureChatAttachmentToken,
   featureChatAttachmentUrl,
   parseFeatureChatAttachments,
+} from '../../lib/featureChatAttachments/featureChatAttachments'
+import {
   parseConversationError,
   type ConversationError,
-} from '@agent-center/modules/conversations/lib'
+} from '../../lib/parseConversationError/parseConversationError'
 import { cn } from 'cn'
 import { apiUrl } from '@agent-center/utils/api/api/api'
-import {
-  openWorkspaceBrowser,
-  useWorkspaces,
-  useActiveWorkspaceId,
-} from '@agent-center/modules/workspace/lib'
+import { openWorkspaceBrowser } from '@agent-center/modules/workspace/lib/workspaceBrowser/workspaceBrowser'
+import { useWorkspaces } from '@agent-center/modules/workspace/lib/workspaceServers/workspaceServers'
+import { useActiveWorkspaceId } from '@agent-center/modules/workspace/lib/workspaceScope/workspaceScope'
 import { HandoffMessageCard } from './HandoffMessageCard/HandoffMessageCard'
 
 export const conversationItemText = (item: ConversationItem): string =>

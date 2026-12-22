@@ -10,8 +10,8 @@ import {
   projectFileSwrKey,
   sameProjectRelativePath,
   subscribeProjectFileChanges,
-  getActiveWorkspaceId,
-} from '@agent-center/modules/workspace/lib'
+} from '../../../lib/workspaceProjectFile/workspaceProjectFile'
+import { getActiveWorkspaceId } from '../../../lib/workspaceScope/workspaceScope'
 import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
 import { fileEditLanguage } from '../fileEditLanguage'
 import { fileEditTheme } from '../fileEditTheme'

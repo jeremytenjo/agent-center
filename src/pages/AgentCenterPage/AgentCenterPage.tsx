@@ -20,8 +20,8 @@ import {
   DialogTitle,
 } from '../../components/ui/dialog'
 import { EmptyState, ErrorState, Section, StatusBadge } from '../../components/ui/Ui'
-import { SourceControlPanel } from '@agent-center/modules/sourceControl/ui'
-import { AgentComposer } from '@agent-center/modules/conversations/ui'
+import { LazySourceControlPanel } from '@agent-center/modules/sourceControl/ui/LazySourceControlPanel/LazySourceControlPanel'
+import { AgentComposer } from '@agent-center/modules/conversations/ui/AgentComposer/AgentComposer'
 import { type ListedFeature } from './agentCenterTypes'
 import { MergeReviewPanel } from './MergeReviewPanel/MergeReviewPanel'
 import {
@@ -201,7 +201,7 @@ export function AgentCenterPage(props: AgentCenterPageProps) {
             </SwipeableToast>
           </div>
         ) : null}
-        <SourceControlPanel
+        <LazySourceControlPanel
           {...sourceControlPanel.props}
           basePath={sourceControlBasePath}
         />
@@ -470,7 +470,7 @@ export function AgentCenterPage(props: AgentCenterPageProps) {
           </SwipeableToast>
         </div>
       ) : null}
-      <SourceControlPanel
+      <LazySourceControlPanel
         {...sourceControlPanel.props}
         basePath={sourceControlBasePath}
       />

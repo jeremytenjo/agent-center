@@ -8,7 +8,7 @@ import {
 import {
   scopedProjectPath,
   useActiveWorkspaceId,
-} from '@agent-center/modules/workspace/lib'
+} from '@agent-center/modules/workspace/lib/workspaceScope/workspaceScope'
 import { apiGet } from '@agent-center/utils/api/api/api'
 import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
 

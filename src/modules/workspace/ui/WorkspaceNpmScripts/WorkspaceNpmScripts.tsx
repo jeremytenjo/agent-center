@@ -8,11 +8,11 @@ import { PinStateIcon } from '@agent-center/components/ui/PinStateIcon'
 import { Input } from '@agent-center/components/ui/input'
 import { cn } from 'cn'
 import { apiGet } from '@agent-center/utils/api/api/api'
+import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import {
-  useActiveWorkspaceId,
   getNpmScriptRunsSnapshot,
   subscribeNpmScriptRuns,
-} from '@agent-center/modules/workspace/lib'
+} from '../../lib/npmScriptRuns/npmScriptRuns'
 
 type NpmScript = { name: string; command: string }
 

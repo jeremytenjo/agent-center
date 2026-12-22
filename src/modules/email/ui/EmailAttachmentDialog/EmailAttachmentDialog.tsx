@@ -7,7 +7,7 @@ import {
   FilePreviewSkeleton,
   type PreviewedFile,
   useFilePreview,
-} from '@agent-center/modules/workspace/ui'
+} from '@agent-center/modules/workspace/ui/FilePreview/FilePreview'
 import { Button } from '../../../../components/ui/button'
 import {
   Dialog,

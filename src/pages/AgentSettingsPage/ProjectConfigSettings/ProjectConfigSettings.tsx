@@ -33,7 +33,7 @@ import type {
   ProjectConfigPatch,
   ProjectConfigView,
 } from '../../../schemas/projectConfig.schema'
-import { dispatchWorkspaceProjectFileChanged } from '@agent-center/modules/workspace/lib'
+import { dispatchWorkspaceProjectFileChanged } from '@agent-center/modules/workspace/lib/workspaceProjectFile/workspaceProjectFile'
 import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { useProjectConfigFileChange } from '@agent-center/utils/project/useProjectConfigFileChange/useProjectConfigFileChange'
 import { ProjectLogoSettings } from '../ProjectLogoSettings/ProjectLogoSettings'

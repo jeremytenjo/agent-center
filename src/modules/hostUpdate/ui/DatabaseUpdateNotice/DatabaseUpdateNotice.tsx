@@ -9,7 +9,7 @@ import {
   AlertTitle,
 } from '@agent-center/components/ui/alert'
 import { Button } from '@agent-center/components/ui/button'
-import { useHostView } from '@agent-center/modules/hostUpdate/lib'
+import { useHostView } from '../../lib/useHostView/useHostView'
 import type { HostView } from '@agent-center/utils/host/desktopBridgeTypes/desktopBridgeTypes'
 import { desktopBridge } from '@agent-center/utils/host/host/host'
 

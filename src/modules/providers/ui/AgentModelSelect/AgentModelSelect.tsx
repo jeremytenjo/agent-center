@@ -11,7 +11,7 @@ import {
 
 import { ProviderLogo } from '../ProviderLogo/ProviderLogo'
 import type { AgentModelSummary } from '@agent-center/schemas/agentModel.schema'
-import { groupAgentModels, resolveAgentModel } from '@agent-center/modules/providers/core'
+import { groupAgentModels, resolveAgentModel } from '../../core/agentModels/agentModels'
 import { cn } from 'cn'
 import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 

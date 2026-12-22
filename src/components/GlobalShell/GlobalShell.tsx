@@ -8,13 +8,16 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 
-import { AgentRailRevealHandle } from '@agent-center/modules/conversations/ui'
+import { AgentRailRevealHandle } from '@agent-center/modules/conversations/ui/AgentRailRevealHandle/AgentRailRevealHandle'
 import { AppPageHeader, type AppPage } from '../AppPageHeader/AppPageHeader'
-import { PersonalAssistantSidebar } from '@agent-center/modules/conversations/ui'
+import { PersonalAssistantSidebar } from '@agent-center/modules/conversations/ui/PersonalAssistantSidebar/PersonalAssistantSidebar'
 import { PhoneGlobalShell } from '../PhoneLayout/PhoneGlobalShell'
 import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
 import { Skeleton } from '../ui/skeleton'
-import { openAgentRail, useAgentRailOpen } from '@agent-center/modules/conversations/lib'
+import {
+  openAgentRail,
+  useAgentRailOpen,
+} from '@agent-center/modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
 
 const GlobalHeaderActionsContext = createContext<HTMLDivElement | null>(null)
 

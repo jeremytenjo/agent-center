@@ -1,10 +1,8 @@
 import { useLayoutEffect, useState } from 'react'
 import { SWRConfig, mutate } from 'swr'
 
-import {
-  ProviderScopeProvider,
-  setActiveProviderScope,
-} from '@agent-center/modules/providers/lib'
+import { ProviderScopeProvider } from '@agent-center/modules/providers/lib/useProviderScope/useProviderScope'
+import { setActiveProviderScope } from '@agent-center/modules/providers/lib/providerScope/providerScope'
 import { useGlobalHeaderActionsTarget } from '../../components/GlobalShell/GlobalShell'
 import { PageHeaderTabs } from '../../components/PageHeader/PageHeader'
 import { Card, CardContent, CardFooter, CardHeader } from '../../components/ui/card'

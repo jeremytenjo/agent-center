@@ -35,7 +35,7 @@ import {
   screenAvailable,
   terminalScreenName,
 } from './screenSessions/screenSessions'
-import { summarizeTerminalOutputForFailure } from '../../modules/workspace/core'
+import { summarizeTerminalOutputForFailure } from '../../modules/workspace/core/terminalFailureMessage/terminalFailureMessage'
 
 const require = createRequire(import.meta.url)
 

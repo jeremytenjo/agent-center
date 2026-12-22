@@ -1,4 +1,7 @@
-import { clearAgentDraft, readAgentDraft } from '@agent-center/modules/conversations/lib'
+import {
+  clearAgentDraft,
+  readAgentDraft,
+} from '@agent-center/modules/conversations/lib/agentDrafts/agentDrafts'
 import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
 import type { ProjectConfigView } from '@agent-center/schemas/projectConfig.schema'
 import {

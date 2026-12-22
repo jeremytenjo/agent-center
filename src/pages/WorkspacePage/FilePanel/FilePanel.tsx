@@ -1,7 +1,7 @@
 import { lazy, Suspense, useContext, useEffect, useState } from 'react'
 import { type IDockviewPanelHeaderProps, type IDockviewPanelProps } from 'dockview-react'
 import { FileIcon, XIcon } from 'lucide-react'
-import { FileBreadcrumbs } from '@agent-center/modules/workspace/ui'
+import { FileBreadcrumbs } from '@agent-center/modules/workspace/ui/FileEdit/FileBreadcrumbs'
 import { Button } from '../../../components/ui/button'
 import { PinStateIcon } from '../../../components/ui/PinStateIcon'
 import { apiUrl } from '@agent-center/utils/api/api/api'

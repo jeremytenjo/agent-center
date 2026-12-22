@@ -1,7 +1,7 @@
 import { type ReactNode, useMemo, useState } from 'react'
 import { ListFilterIcon } from 'lucide-react'
 
-import { ConversationSection } from '@agent-center/modules/conversations/ui'
+import { ConversationSection } from '@agent-center/modules/conversations/ui/ConversationSection/ConversationSection'
 import { Button } from '../../../../components/ui/button'
 import {
   DropdownMenu,
@@ -17,7 +17,7 @@ import {
   type AgentTypeFilterOption,
   agentTypeFilterOptions,
   type SidebarConversationEntry,
-} from '@agent-center/modules/conversations/lib'
+} from '@agent-center/modules/conversations/lib/sidebarConversations/sidebarConversations'
 import { FEATURE_AGENT_TYPE_ID } from '../../../../schemas/agentType.schema'
 import type { ListedAgentConversation, ListedFeature } from '../../agentCenterTypes'
 

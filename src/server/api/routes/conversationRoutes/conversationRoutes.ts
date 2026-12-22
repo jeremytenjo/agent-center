@@ -1,5 +1,5 @@
 import { resolveAgentRuntimeRoot } from '../../../../core/agents/agentRuntimeRoot/resolveAgentRuntimeRoot'
-import { maxAttachmentRequestBytes } from '../../../../modules/conversations/core'
+import { maxAttachmentRequestBytes } from '../../../../modules/conversations/core/chatAttachments/chatAttachments'
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { extname, join } from 'node:path'

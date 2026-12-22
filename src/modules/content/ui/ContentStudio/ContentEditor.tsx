@@ -5,7 +5,10 @@ import { Button } from '../../../../components/ui/button'
 import { Textarea } from '../../../../components/ui/textarea'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { Tabs, TabsContent } from '../../../../components/ui/tabs'
-import { PanelTabList, PanelTabTrigger } from '@agent-center/modules/workspace/ui'
+import {
+  PanelTabList,
+  PanelTabTrigger,
+} from '@agent-center/components/ui/PanelTab/PanelTab'
 import { editorialStatusSchema } from '../../../../schemas/content.schema'
 import type { ContentMutation } from '../../core/content/contentRepository/contentRepository'
 import {

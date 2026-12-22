@@ -9,8 +9,8 @@ import {
   featureConversationTimestamp,
   sortSidebarConversations,
   type SidebarConversationEntry,
-  readAgentDraft,
-} from '@agent-center/modules/conversations/lib'
+} from '@agent-center/modules/conversations/lib/sidebarConversations/sidebarConversations'
+import { readAgentDraft } from '@agent-center/modules/conversations/lib/agentDrafts/agentDrafts'
 import { writeAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import type { AgentModelSettingsView } from '../../../../../schemas/agentModel.schema'
 import { apiGet, apiPost } from '@agent-center/utils/api/api/api'

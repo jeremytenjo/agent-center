@@ -1,7 +1,7 @@
 import {
   cleanGeneratedTitle,
   conversationTitlePrompt,
-} from '../../../modules/conversations/core'
+} from '../../../modules/conversations/core/conversationTitle/conversationTitle'
 import { readAgentModelSettings } from '../agentModelSettings/agentModelSettings'
 import { runModelPrompt } from '../runModelPrompt/runModelPrompt'
 

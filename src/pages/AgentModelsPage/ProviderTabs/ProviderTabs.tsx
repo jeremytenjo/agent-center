@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-import { PanelTabList, PanelTabTrigger } from '@agent-center/modules/workspace/ui'
-import { ProviderLogo } from '@agent-center/modules/providers/ui'
+import {
+  PanelTabList,
+  PanelTabTrigger,
+} from '@agent-center/components/ui/PanelTab/PanelTab'
+import { ProviderLogo } from '@agent-center/modules/providers/ui/ProviderLogo/ProviderLogo'
 import { Tabs, TabsContent } from '../../../components/ui/tabs'
 import type { ModelGroup } from '../agentModelsForm'
 

@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { claudeSignInRequiredMessage } from '../../../modules/projectSetup/core'
+import { claudeSignInRequiredMessage } from '../../../modules/projectSetup/core/providerSetupSteps/providerSetupSteps'
 import { isClaudeSignInFailure } from '../claudeAccounts/claudeAccounts'
 import type { AgentModelConnection } from '../agentModelSettings/agentModelSettings'
 

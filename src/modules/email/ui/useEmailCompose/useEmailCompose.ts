@@ -5,7 +5,7 @@ import { useApiResource } from '@agent-center/utils/api/useApiResource/useApiRes
 import { emailContactSearchSchema } from '../../../../schemas/email.schema'
 import { apiGet } from '@agent-center/utils/api/api/api'
 import { projectStorageKey } from '@agent-center/utils/project/projectStorage/projectStorage'
-import { useDraftAttachments } from '@agent-center/modules/conversations/lib'
+import { useDraftAttachments } from '@agent-center/modules/conversations/lib/useDraftAttachments/useDraftAttachments'
 import { useEmailDraftText } from '../utils/useEmailDraftText/useEmailDraftText'
 import {
   EMAIL_EVENTS,

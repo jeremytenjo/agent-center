@@ -7,7 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../../components/ui/select'
-import { agentTypeStartModel } from '@agent-center/modules/providers/core'
+import { agentTypeStartModel } from '@agent-center/modules/providers/core/agentTypeStartModel/agentTypeStartModel'
 import { capitalizeName } from '@agent-center/utils/lib/formatName/formatName'
 import type { AgentModelSettingsView } from '../../../schemas/agentModel.schema'
 import type { AgentType } from '../../../schemas/agentType.schema'

@@ -1,6 +1,6 @@
 import { createContext } from 'react'
 import { type IDockviewPanel } from 'dockview-react'
-import type { BrowserHistoryEntry } from '@agent-center/modules/browser/lib'
+import type { BrowserHistoryEntry } from '@agent-center/modules/browser/lib/browserHistory/browserHistory'
 import { type FileParams } from './FilePanel/FilePanel'
 import { desktopBridge } from '@agent-center/utils/host/host/host'
 

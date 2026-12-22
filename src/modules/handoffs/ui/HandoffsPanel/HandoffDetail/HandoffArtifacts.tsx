@@ -13,15 +13,18 @@ import { useState } from 'react'
 import {
   useHandoffRunArtifacts,
   useHandoffRunDiff,
-} from '@agent-center/modules/handoffs/lib'
-import { openWorkspaceBrowser } from '@agent-center/modules/workspace/lib'
+} from '../../../lib/useHandoffs/useHandoffs'
+import { openWorkspaceBrowser } from '@agent-center/modules/workspace/lib/workspaceBrowser/workspaceBrowser'
 import type {
   HandoffArtifactFile,
   HandoffArtifactProvenance,
   HandoffView,
 } from '@agent-center/schemas/handoffView.schema'
-import { ChatAttachment, ChatImage } from '@agent-center/modules/conversations/ui'
-import { PatchDiffView } from '@agent-center/modules/sourceControl/ui'
+import {
+  ChatAttachment,
+  ChatImage,
+} from '@agent-center/modules/conversations/ui/ChatAttachment/ChatAttachment'
+import { PatchDiffView } from '@agent-center/modules/sourceControl/ui/PatchDiffView/PatchDiffView'
 import { Badge } from '@agent-center/components/ui/badge'
 import { Button } from '@agent-center/components/ui/button'
 import {

@@ -20,23 +20,25 @@ import {
 import { PlusIcon, TerminalIcon } from 'lucide-react'
 import { Button } from '@agent-center/components/ui/button'
 import { cn } from 'cn'
-import { panelTabsClassName } from '../PanelTab/PanelTab'
-import { PanelTab } from '../PanelTab/DockPanelTab/DockPanelTab'
+import { panelTabsClassName } from '@agent-center/components/ui/PanelTab/PanelTab'
+import { PanelTab } from '@agent-center/components/ui/PanelTab/DockPanelTab/DockPanelTab'
 import { forgetTerminalCommand } from './utils/terminalCommands/terminalCommands'
 import { useDockPanelVisibility } from '../DockableWorkspace/DockableWorkspace'
 import { Skeleton } from '@agent-center/components/ui/skeleton'
 import { useDockviewTabNavigation } from '@agent-center/utils/navigation/useDockviewTabNavigation/useDockviewTabNavigation'
 import { useDockTabCycle } from '@agent-center/utils/navigation/useDockTabCycle/useDockTabCycle'
+import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import {
-  useActiveWorkspaceId,
   subscribePreviewTerminalRun,
   takePreviewTerminalRun,
-  resetPreviewTerminalOutput,
-  getTerminalActivitySnapshot,
+} from '../../lib/previewTerminalRun/previewTerminalRun'
+import { resetPreviewTerminalOutput } from '../../lib/previewTerminalOutput/previewTerminalOutput'
+import { getTerminalActivitySnapshot } from '../../lib/terminalActivity/terminalActivity'
+import {
   getNpmScriptRun,
   startNpmScriptRun,
   stopNpmScriptRun,
-} from '@agent-center/modules/workspace/lib'
+} from '../../lib/npmScriptRuns/npmScriptRuns'
 import { readWorkspaceLayout } from '@agent-center/pages/WorkspacePage/utils/workspaceLayout'
 import { prepareTerminalLayout } from './utils/prepareTerminalLayout/prepareTerminalLayout'
 import { idleShellPanel } from './utils/idleShellPanel/idleShellPanel'

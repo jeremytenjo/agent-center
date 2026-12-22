@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 
 import type { InitiativeScopeVersion } from '@agent-center/schemas/handoff.schema'
-import { useInitiativeDetails } from '@agent-center/modules/handoffs/lib'
+import { useInitiativeDetails } from '../../lib/useHandoffs/useHandoffs'
 import { Badge, formatStatusLabel, type Tone } from '@agent-center/components/ui/Ui'
 import { Button } from '@agent-center/components/ui/button'
 import {

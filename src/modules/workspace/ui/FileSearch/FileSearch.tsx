@@ -15,7 +15,7 @@ import { getProjectMedia } from '@agent-center/utils/project/projectMedia/projec
 import {
   scopedProjectPath,
   useActiveWorkspaceId,
-} from '@agent-center/modules/workspace/lib'
+} from '../../lib/workspaceScope/workspaceScope'
 import { rankFileSearch } from './rankFileSearch'
 
 /** A thumbnail for image files, the file icon for everything else. */

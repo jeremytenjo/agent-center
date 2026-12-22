@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
 import { ChevronRightIcon } from 'lucide-react'
 
-import { splitPinnedConversations } from '@agent-center/modules/conversations/lib'
+import { splitPinnedConversations } from '../../lib/sidebarConversations/sidebarConversations'
 import { cn } from 'cn'
 
 /**

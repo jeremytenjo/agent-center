@@ -4,15 +4,15 @@ import {
   API_EVENTS_RECONNECTED,
   subscribeApiEvents,
 } from '@agent-center/utils/api/apiEvents/subscribeApiEvents/subscribeApiEvents'
+import { useDraftAttachments } from '@agent-center/modules/conversations/lib/useDraftAttachments/useDraftAttachments'
+import { agentDraftKey } from '@agent-center/modules/conversations/lib/agentDrafts/agentDrafts'
+import { useOptimisticSettle } from '@agent-center/modules/conversations/lib/useOptimisticSettle/useOptimisticSettle'
 import {
-  useDraftAttachments,
-  agentDraftKey,
-  useOptimisticSettle,
   applyOptimisticConversationGroups,
   applyOptimisticFeatureAgents,
-} from '@agent-center/modules/conversations/lib'
+} from '@agent-center/modules/conversations/lib/optimisticSettle/optimisticSettle'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useConnectedModelLabel } from '@agent-center/modules/providers/lib'
+import { useConnectedModelLabel } from '@agent-center/modules/providers/lib/useConnectedModelLabel/useConnectedModelLabel'
 import useSWR from 'swr'
 import { SETUP_ASSISTANT_AGENT_TYPE_ID } from '../../../../../schemas/agentType.schema'
 import {

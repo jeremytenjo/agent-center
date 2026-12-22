@@ -15,7 +15,7 @@ import { cn } from 'cn'
 import {
   scopedProjectPath,
   useActiveWorkspaceId,
-} from '@agent-center/modules/workspace/lib'
+} from '../../lib/workspaceScope/workspaceScope'
 
 type Entry = { name: string; path: string; type: 'file' | 'directory' }
 function DirectoryItems(props: { path: string; currentPath: string }) {

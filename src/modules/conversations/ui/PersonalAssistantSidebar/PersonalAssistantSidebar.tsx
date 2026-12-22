@@ -13,13 +13,15 @@ import {
   agentDraftKey,
   readAgentDraft,
   writeAgentDraft,
-  saveDraftAttachments,
+} from '../../lib/agentDrafts/agentDrafts'
+import { saveDraftAttachments } from '../../lib/useDraftAttachments/useDraftAttachments'
+import {
   postConversationInboxAction,
   type ConversationInboxAction,
-  agentConversationTimestamp,
-  useOptimisticSettle,
-  applyOptimisticArchivedAt,
-} from '@agent-center/modules/conversations/lib'
+} from '../../lib/conversationInboxAction/conversationInboxAction'
+import { agentConversationTimestamp } from '../../lib/sidebarConversations/sidebarConversations'
+import { useOptimisticSettle } from '../../lib/useOptimisticSettle/useOptimisticSettle'
+import { applyOptimisticArchivedAt } from '../../lib/optimisticSettle/optimisticSettle'
 import { NativeShareButton } from '@agent-center/components/ui/NativeShareButton/NativeShareButton'
 import { PinnedConversationSections } from '../ConversationSection/ConversationSection'
 import { DeleteConversationDialog } from '../DeleteConversationDialog/DeleteConversationDialog'

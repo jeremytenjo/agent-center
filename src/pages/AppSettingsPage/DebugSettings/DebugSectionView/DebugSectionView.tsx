@@ -11,7 +11,7 @@ import { z } from 'zod'
 import {
   encodeAttachments,
   attachmentsFit,
-} from '@agent-center/modules/conversations/core'
+} from '@agent-center/modules/conversations/core/chatAttachments/chatAttachments'
 import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
 import {
   Badge,
@@ -48,7 +48,7 @@ import {
   type DebugSection,
 } from '../../../../schemas/debug.schema'
 import { PERSONAL_ASSISTANT_TYPE_ID } from '../../../../schemas/agentType.schema'
-import { openAgentRail } from '@agent-center/modules/conversations/lib'
+import { openAgentRail } from '@agent-center/modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
 import { cn } from 'cn'
 import { DebugRowsTable } from '../DebugRowsTable/DebugRowsTable'
 import { globalPageHref } from '@agent-center/utils/host/host/gatewayScope'

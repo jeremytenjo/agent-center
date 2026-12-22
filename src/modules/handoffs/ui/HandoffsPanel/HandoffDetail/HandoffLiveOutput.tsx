@@ -7,29 +7,29 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-import { useHandoffRunExecution } from '@agent-center/modules/handoffs/lib'
+import { useHandoffRunExecution } from '../../../lib/useHandoffs/useHandoffs'
 import {
   type ConversationApproval,
   type ConversationItem,
   type ConversationQuestion,
-  openConversation,
-  answerAgentRequest,
-} from '@agent-center/modules/conversations/lib'
+} from '@agent-center/modules/conversations/lib/useConversation/useConversation'
+import { openConversation } from '@agent-center/modules/conversations/lib/openConversation/openConversation'
+import { answerAgentRequest } from '@agent-center/modules/conversations/lib/agentRequests/answerAgentRequest/answerAgentRequest'
 import type { HandoffView } from '@agent-center/schemas/handoffView.schema'
 import {
   AgentApprovalCard,
   AgentQuestionCard,
   AnsweredQuestionLines,
-} from '@agent-center/modules/conversations/ui'
+} from '@agent-center/modules/conversations/ui/AgentInteractionCards/AgentInteractionCards'
 import {
   AgentPlanCard,
   type AgentPlanCardItem,
-} from '@agent-center/modules/conversations/ui'
-import { MessageText } from '@agent-center/modules/conversations/ui'
+} from '@agent-center/modules/conversations/ui/AgentPlanCard/AgentPlanCard'
+import { MessageText } from '@agent-center/modules/conversations/ui/ConversationMessage/ConversationMessage'
 import {
   ConversationActivity,
   LiveAgentWork,
-} from '@agent-center/modules/conversations/ui'
+} from '@agent-center/modules/conversations/ui/ConversationThread/ConversationThread'
 import { Button } from '@agent-center/components/ui/button'
 import {
   Collapsible,

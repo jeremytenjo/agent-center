@@ -1,31 +1,43 @@
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { type IDockviewPanelProps } from 'dockview-react'
 import { PlayIcon } from 'lucide-react'
-import { NativePreview } from '@agent-center/modules/workspace/ui'
+import { NativePreview } from '@agent-center/modules/workspace/ui/PreviewWorkspace/NativePreview'
 import {
   PreviewScriptPicker,
   type PreviewScriptOption,
-} from '@agent-center/modules/workspace/ui'
+} from '@agent-center/modules/workspace/ui/PreviewScriptPicker/PreviewScriptPicker'
+import {
+  PortConflictNotice,
+  type PortConflict,
+} from '@agent-center/modules/workspace/ui/PortConflictNotice/PortConflictNotice'
+import {
+  ProcessLogsCard,
+  type ProcessLogStep,
+} from '@agent-center/modules/workspace/ui/ProcessLogsCard/ProcessLogsCard'
 import { Button } from '../../../components/ui/button'
 import { ProjectPreviewEmpty } from './ProjectPreviewEmpty/ProjectPreviewEmpty'
 import { useProjectConfigFileChange } from '@agent-center/utils/project/useProjectConfigFileChange/useProjectConfigFileChange'
 import { apiGet } from '@agent-center/utils/api/api/api'
+import { workspaceHasNpmScriptRun } from '@agent-center/modules/workspace/lib/npmScriptRuns/npmScriptRuns'
 import {
-  workspaceHasNpmScriptRun,
   getTerminalActivitySnapshot,
   subscribeTerminalActivity,
+} from '@agent-center/modules/workspace/lib/terminalActivity/terminalActivity'
+import {
   moveMainPreviewPort,
   restartWorkspaceDevServer,
+} from '@agent-center/modules/workspace/lib/workspaceServers/workspaceServers'
+import {
   MAIN_WORKSPACE_ID,
   useActiveWorkspaceId,
-  requestPreviewTerminalRun,
+} from '@agent-center/modules/workspace/lib/workspaceScope/workspaceScope'
+import { requestPreviewTerminalRun } from '@agent-center/modules/workspace/lib/previewTerminalRun/previewTerminalRun'
+import {
   getPreviewTerminalOutputSnapshot,
   subscribePreviewTerminalOutput,
-  savePreviewScript,
-} from '@agent-center/modules/workspace/lib'
-import { PortConflictNotice, type PortConflict } from '@agent-center/modules/workspace/ui'
+} from '@agent-center/modules/workspace/lib/previewTerminalOutput/previewTerminalOutput'
+import { savePreviewScript } from '@agent-center/modules/workspace/lib/savePreviewScript/savePreviewScript'
 import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
-import { ProcessLogsCard, type ProcessLogStep } from '@agent-center/modules/workspace/ui'
 import { WebsiteToolbar } from '../WebsiteToolbar'
 import { resolvePreviewScript, type PreviewStatus } from '../utils/previewScript'
 import { probePreviewUrl } from '../utils/probePreviewUrl/probePreviewUrl'

@@ -18,14 +18,16 @@ import {
 import { ErrorState, StatusBadge } from '../../components/ui/Ui'
 import { Badge } from '../../components/ui/badge'
 import { Skeleton } from '../../components/ui/skeleton'
-import { WorkspacesSkeletonRows } from '@agent-center/modules/workspace/ui'
+import { WorkspacesSkeletonRows } from '@agent-center/modules/workspace/ui/WorkspacesSkeleton/WorkspacesSkeleton'
 import {
   selectWorkspace,
   useWorkspaces,
   type WorkspaceSummary,
+} from '@agent-center/modules/workspace/lib/workspaceServers/workspaceServers'
+import {
   setActiveWorkspaceId,
   useActiveWorkspaceId,
-} from '@agent-center/modules/workspace/lib'
+} from '@agent-center/modules/workspace/lib/workspaceScope/workspaceScope'
 import { writeAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import {
   Table,

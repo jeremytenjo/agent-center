@@ -8,7 +8,7 @@ import {
   selectWorkspace,
   type WorkspaceSummary,
   type WorkspacesResponse,
-} from '@agent-center/modules/workspace/lib'
+} from '@agent-center/modules/workspace/lib/workspaceServers/workspaceServers'
 
 export type WorkspaceFeatureRoute = Extract<
   Route,

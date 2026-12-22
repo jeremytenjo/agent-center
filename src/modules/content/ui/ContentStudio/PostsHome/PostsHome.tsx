@@ -27,7 +27,10 @@ import {
   TableHeader,
   TableRow,
 } from '../../../../../components/ui/table'
-import { PanelTabList, PanelTabTrigger } from '@agent-center/modules/workspace/ui'
+import {
+  PanelTabList,
+  PanelTabTrigger,
+} from '@agent-center/components/ui/PanelTab/PanelTab'
 import { Tabs } from '../../../../../components/ui/tabs'
 import { EmptyState } from '../../../../../components/ui/Ui'
 import { handleSearchNavigation } from '@agent-center/utils/navigation/searchNavigation/searchNavigation'

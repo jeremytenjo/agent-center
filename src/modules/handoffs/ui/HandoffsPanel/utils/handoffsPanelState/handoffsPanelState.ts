@@ -1,5 +1,5 @@
 import { projectStorageKey } from '@agent-center/utils/project/projectStorage/projectStorage'
-import type { HandoffsPanelTab } from '@agent-center/modules/handoffs/lib'
+import type { HandoffsPanelTab } from '../../../../lib/handoffsPanel/handoffsPanel'
 import {
   handoffFilterSchema,
   type HandoffFilter,

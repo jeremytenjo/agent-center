@@ -3,8 +3,8 @@ import { useEffect, useState, type RefObject } from 'react'
 import {
   conversationQueueKey,
   useConversationQueue,
-} from '@agent-center/modules/conversations/lib'
-import type { ComposerQueuedMessage } from '../../../../lib/useConversationQueue/useConversationQueue'
+  type ComposerQueuedMessage,
+} from '../../../../lib/useConversationQueue/useConversationQueue'
 
 /**
  * Messages written while the agent is busy. The queue sends its first message

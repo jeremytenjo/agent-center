@@ -8,7 +8,7 @@ import type {
 import { apiGet } from '@agent-center/utils/api/api/api'
 import { agentCenterSettingsLink } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { useNow } from '@agent-center/utils/lib/useNow/useNow'
-import { useProviderUsage } from '@agent-center/modules/providers/lib'
+import { useProviderUsage } from '../../lib/useProviderUsage/useProviderUsage'
 import { ProviderLogo } from '../ProviderLogo/ProviderLogo'
 import {
   formatProviderUsage,

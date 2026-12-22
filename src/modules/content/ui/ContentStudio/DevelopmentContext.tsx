@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../../../components/ui/dialog'
-import { openAgentRail } from '@agent-center/modules/conversations/lib'
+import { openAgentRail } from '@agent-center/modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
 import { writeAgentConversationParam } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { KnowledgeRecords } from './ContentEvidenceInspector'
 import {

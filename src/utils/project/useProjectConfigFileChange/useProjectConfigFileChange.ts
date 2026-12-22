@@ -5,7 +5,7 @@ import {
   PROJECT_FILE_CHANGES_KEY,
   sameProjectRelativePath,
   subscribeProjectFileChanges,
-} from '@agent-center/modules/workspace/lib'
+} from '@agent-center/modules/workspace/lib/workspaceProjectFile/workspaceProjectFile'
 
 /** Revalidates project settings when the on-disk config file changes elsewhere. */
 export function useProjectConfigFileChange(

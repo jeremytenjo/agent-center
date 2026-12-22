@@ -14,11 +14,11 @@ import 'dockview-react/dist/styles/dockview.css'
 import { PlusIcon } from 'lucide-react'
 import { Button } from '../../components/ui/button'
 import { cn } from 'cn'
-import { panelTabsClassName } from '@agent-center/modules/workspace/ui'
+import { panelTabsClassName } from '@agent-center/components/ui/PanelTab/PanelTab'
 import { useDockviewTabNavigation } from '@agent-center/utils/navigation/useDockviewTabNavigation/useDockviewTabNavigation'
 import { useDockTabCycle } from '@agent-center/utils/navigation/useDockTabCycle/useDockTabCycle'
 import { getPersistablePreviewUrl, readWorkspaceLayout } from './utils/workspaceLayout'
-import { pendingWorkspaceBrowserUrlKey } from '@agent-center/modules/workspace/lib'
+import { pendingWorkspaceBrowserUrlKey } from '@agent-center/modules/workspace/lib/workspaceBrowser/workspaceBrowser'
 import { mainPreviewFavorite } from './utils/mainPreviewFavorite'
 import {
   AddWebsiteContext,
@@ -28,7 +28,10 @@ import {
   previewIdFor,
 } from './workspaceDockContext'
 import { WebsitePanel, type WebsiteParams, WebsiteTab } from './WebsitePanel/WebsitePanel'
-import { newTabGroup, tabToClose } from '@agent-center/modules/browser/lib'
+import {
+  newTabGroup,
+  tabToClose,
+} from '@agent-center/modules/browser/lib/browserNewTab/browserNewTab'
 import { FilePanel, FileTab } from './FilePanel/FilePanel'
 import { desktopBridge } from '@agent-center/utils/host/host/host'
 

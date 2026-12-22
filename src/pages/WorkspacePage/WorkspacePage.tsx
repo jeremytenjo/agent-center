@@ -12,39 +12,38 @@ import {
   MailIcon,
 } from 'lucide-react'
 
-import { TerminalDock } from '@agent-center/modules/workspace/ui'
-import { TerminalTabTitle } from '@agent-center/modules/workspace/ui'
-import { SourceControlTabTitle } from '@agent-center/modules/sourceControl/ui'
-import { HandoffsTabTitle } from '@agent-center/modules/handoffs/ui'
+import { TerminalDock } from '@agent-center/modules/workspace/ui/WorkspaceTerminal/TerminalDock'
+import { TerminalTabTitle } from '@agent-center/modules/workspace/ui/WorkspaceTerminal/TerminalTabTitle/TerminalTabTitle'
+import DockableWorkspace, {
+  type DockableWorkspacePanel,
+} from '@agent-center/modules/workspace/ui/DockableWorkspace/DockableWorkspace'
+import {
+  loadDockableWorkspaceLayout,
+  normalizeDockableWorkspaceLayout,
+} from '@agent-center/modules/workspace/ui/DockableWorkspace/layoutStorage'
+import { SourceControlTabTitle } from '@agent-center/modules/sourceControl/ui/SourceControl/SourceControlTabTitle'
+import { HandoffsTabTitle } from '@agent-center/modules/handoffs/ui/HandoffsPanel/HandoffsTabTitle/HandoffsTabTitle'
 import { PanelTitle } from '@agent-center/components/ui/PanelTitle/PanelTitle'
 import {
   HANDOFFS_PANEL_ID,
   registerHandoffsPanelHost,
-} from '@agent-center/modules/handoffs/lib'
-import {
-  DockableWorkspace,
-  type DockableWorkspacePanel,
-} from '@agent-center/modules/workspace/ui'
+} from '@agent-center/modules/handoffs/lib/handoffsPanel/handoffsPanel'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from '../../components/ui/dialog'
+import { useWorkspaces } from '@agent-center/modules/workspace/lib/workspaceServers/workspaceServers'
 import {
-  useWorkspaces,
   setActiveWorkspaceId,
   useActiveWorkspaceId,
-} from '@agent-center/modules/workspace/lib'
-import { onWorkspaceDiffRequest } from '@agent-center/modules/sourceControl/lib'
+} from '@agent-center/modules/workspace/lib/workspaceScope/workspaceScope'
+import { onWorkspaceDiffRequest } from '@agent-center/modules/sourceControl/lib/workspaceDiffRequest/workspaceDiffRequest'
 import { StatusBadge } from '../../components/ui/Ui'
 import { FeatureDetailSkeleton } from '../FeatureDetailPage/FeatureDetailSkeleton/FeatureDetailSkeleton'
 import type { AgentSettingsTab } from '../AgentSettingsPage/AgentSettingsPage'
 import { getProjectStartup } from '@agent-center/utils/project/projectStartup/projectStartup'
-import {
-  loadDockableWorkspaceLayout,
-  normalizeDockableWorkspaceLayout,
-} from '@agent-center/modules/workspace/ui'
 import {
   publishPanelTabs,
   useHiddenPanels,

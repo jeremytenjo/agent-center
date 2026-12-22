@@ -1,14 +1,14 @@
 import { ArrowRightLeftIcon } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 
-import { useActiveConversationId } from '@agent-center/modules/conversations/lib'
+import { useActiveConversationId } from '@agent-center/modules/conversations/lib/useActiveConversationId/useActiveConversationId'
+import { useHandoffOverviewPages } from '../../lib/useHandoffOverviewPages/useHandoffOverviewPages'
+import { useHandoffOverview } from '../../lib/useHandoffs/useHandoffs'
 import {
-  useHandoffOverviewPages,
-  useHandoffOverview,
   HANDOFFS_PANEL_REQUEST_EVENT,
   takeHandoffsPanelRequest,
   type HandoffsPanelRequest,
-} from '@agent-center/modules/handoffs/lib'
+} from '../../lib/handoffsPanel/handoffsPanel'
 import type {
   HandoffFilter,
   HandoffSummary,
@@ -24,7 +24,10 @@ import {
   SelectValue,
 } from '@agent-center/components/ui/select'
 import { Skeleton } from '@agent-center/components/ui/skeleton'
-import { PanelTabList, PanelTabTrigger } from '@agent-center/modules/workspace/ui'
+import {
+  PanelTabList,
+  PanelTabTrigger,
+} from '@agent-center/components/ui/PanelTab/PanelTab'
 import { Tabs } from '@agent-center/components/ui/tabs'
 import { HandoffDetail } from './HandoffDetail/HandoffDetail'
 import { HandoffsList } from './HandoffsList/HandoffsList'

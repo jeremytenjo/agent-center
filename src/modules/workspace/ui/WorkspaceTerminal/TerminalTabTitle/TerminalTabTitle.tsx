@@ -3,12 +3,12 @@ import { TerminalIcon } from 'lucide-react'
 import { PanelTitle } from '@agent-center/components/ui/PanelTitle/PanelTitle'
 
 import { Badge } from '@agent-center/components/ui/Ui'
-import { useTabAccessibleName } from '../../DockableWorkspace/tabAccessibleName/tabAccessibleName'
+import { useTabAccessibleName } from '@agent-center/utils/lib/tabAccessibleName/tabAccessibleName'
+import { useActiveWorkspaceId } from '../../../lib/workspaceScope/workspaceScope'
 import {
-  useActiveWorkspaceId,
   getTerminalActivitySnapshot,
   subscribeTerminalActivity,
-} from '@agent-center/modules/workspace/lib'
+} from '../../../lib/terminalActivity/terminalActivity'
 
 export function TerminalTabTitle() {
   const workspaceId = useActiveWorkspaceId()

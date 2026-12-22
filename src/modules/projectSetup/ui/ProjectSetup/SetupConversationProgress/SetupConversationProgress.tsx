@@ -1,12 +1,12 @@
 import { useState, type MutableRefObject } from 'react'
 
+import { useProjectSetup } from '../../../lib/useProjectSetup/useProjectSetup'
+import { useSetupProvider } from '../../../lib/useSetupProvider/useSetupProvider'
+import { appendSetupMessages } from '../../../lib/projectSetup/projectSetup'
 import {
-  useProjectSetup,
-  useSetupProvider,
-  appendSetupMessages,
   deferSetupStep,
   useSetupDeferrals,
-} from '@agent-center/modules/projectSetup/lib'
+} from '../../../lib/projectSetup/setupDeferrals'
 import type { QuestionAnswerRecord } from '@agent-center/schemas/agentType.schema'
 import { apiPost } from '@agent-center/utils/api/api/api'
 import { Button } from '@agent-center/components/ui/button'

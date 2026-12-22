@@ -7,7 +7,7 @@ import {
   updateAgentConversationRuntime,
 } from '../../../../../core/agents/agentConversations/agentConversations'
 import type { AgentModelConnection } from '../../../../../core/agents/agentModelSettings/agentModelSettings'
-import { codexSignInRequiredMessage } from '../../../../../modules/projectSetup/core'
+import { codexSignInRequiredMessage } from '../../../../../modules/projectSetup/core/providerSetupSteps/providerSetupSteps'
 import type { AgentMcpServerSpec } from '../../../agentCapabilities/resolveAgentCapabilities/resolveAgentCapabilities'
 import { prepareRuntimeCapabilities } from '../../../agentCapabilities/runtimeCapabilityAdapters/runtimeCapabilityAdapters'
 import {

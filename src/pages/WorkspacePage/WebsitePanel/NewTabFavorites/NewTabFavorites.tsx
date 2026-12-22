@@ -7,11 +7,13 @@ import {
   loadBrowserFavorites,
   setBrowserFavorite,
   subscribeBrowserFavorites,
+} from '@agent-center/modules/browser/lib/browserFavorites/browserFavorites'
+import {
   getBrowserHistorySnapshot,
   loadBrowserHistory,
   safeFavicon,
   subscribeBrowserHistory,
-} from '@agent-center/modules/browser/lib'
+} from '@agent-center/modules/browser/lib/browserHistory/browserHistory'
 import { includeMainPreviewFavorite } from '../../utils/mainPreviewFavorite'
 import { MainPreviewFavoriteContext } from '../../workspaceDockContext'
 import { desktopBridge } from '@agent-center/utils/host/host/host'

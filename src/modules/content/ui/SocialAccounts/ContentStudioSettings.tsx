@@ -1,4 +1,7 @@
-import { PanelTabList, PanelTabTrigger } from '@agent-center/modules/workspace/ui'
+import {
+  PanelTabList,
+  PanelTabTrigger,
+} from '@agent-center/components/ui/PanelTab/PanelTab'
 import { Tabs, TabsContent } from '../../../../components/ui/tabs'
 import type { ContentStudioSection } from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
 import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'

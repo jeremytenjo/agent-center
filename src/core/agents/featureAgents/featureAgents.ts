@@ -5,13 +5,13 @@ import { randomUUID } from 'node:crypto'
 import { ERROR_CODES, AgentCenterError } from '../../errors/AgentCenterError'
 import { loadFeatureBundle } from '../../features/loadFeatureBundle/loadFeatureBundle'
 import { mutateFeatureState } from '../../repositories/stateRepository/stateRepository'
-import { agentNameFromGoal } from '../../../modules/conversations/core'
+import { agentNameFromGoal } from '../../../modules/conversations/core/agentName/agentName'
 import {
   connectedModelChoice,
   listAgentModelSettings,
   readAgentModelSettings,
 } from '../agentModelSettings/agentModelSettings'
-import { followDefaultModelId } from '../../../modules/providers/core'
+import { followDefaultModelId } from '../../../modules/providers/core/agentModels/agentModels'
 import { FEATURE_AGENT_TYPE_ID } from '../../../schemas/agentType.schema'
 import type {
   FeatureAgent,

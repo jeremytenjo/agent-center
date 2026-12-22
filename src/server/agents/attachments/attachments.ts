@@ -1,7 +1,7 @@
 import {
   attachmentLimitError,
   maxAttachmentBytes,
-} from '../../../modules/conversations/core'
+} from '../../../modules/conversations/core/chatAttachments/chatAttachments'
 
 export type PendingAttachment = { name: string; data: string }
 

@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import useSWR from 'swr'
 
-import { ProviderSetupSteps, providerLabel } from '@agent-center/modules/projectSetup/ui'
-import { ProviderScopeProvider } from '@agent-center/modules/providers/lib'
+import {
+  ProviderSetupSteps,
+  providerLabel,
+} from '@agent-center/modules/projectSetup/ui/ProjectSetup/ProviderSetupSteps/ProviderSetupSteps'
+import { ProviderScopeProvider } from '@agent-center/modules/providers/lib/useProviderScope/useProviderScope'
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
 import {
@@ -12,7 +15,7 @@ import {
   CardHeader,
   CardTitle,
 } from '../../../components/ui/card'
-import { readSetupProvider } from '@agent-center/modules/projectSetup/lib'
+import { readSetupProvider } from '@agent-center/modules/projectSetup/lib/projectSetup/projectSetup'
 import type { AgentModelSettingsView } from '../../../schemas/agentModel.schema'
 import { apiGet } from '@agent-center/utils/api/api/api'
 import { desktopBridge } from '@agent-center/utils/host/host/host'

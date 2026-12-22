@@ -133,9 +133,10 @@ const moduleLayerOf = (file: string): { module: string; layer: string } | null =
   return match ? { module: match[1]!, layer: match[2]! } : null
 }
 
-test('modules are reached from outside only through their layer entry points', () => {
-  // The content module has its own list of entry points below. A lazy import()
-  // may name one component file, so it stays a separate chunk.
+test('a module layer with an index is reached through it', () => {
+  // Layers without an index.ts are imported file by file. The content module
+  // has its own list of entry points below. A lazy import() may name one
+  // component file, so it stays a separate chunk.
   const offenders = sourceFiles({ prefixes: ['src', 'desktop'] }).flatMap((file) =>
     staticImports(file)
       .filter((target) => {
@@ -143,10 +144,11 @@ test('modules are reached from outside only through their layer entry points', (
         if (!layer || layer.module === 'content') return false
         if (file.startsWith(`src/modules/${layer.module}/`)) return false
         const layerRoot = `src/modules/${layer.module}/${layer.layer}/`
+        const indexes = [`${layerRoot}index.ts`, `${layerRoot}index.tsx`]
+        if (!indexes.some((index) => existsSync(index))) return false
         // core/databaseSchemas.ts is the database registry's entry point.
         const entryPoints = [
-          `${layerRoot}index.ts`,
-          `${layerRoot}index.tsx`,
+          ...indexes,
           `src/modules/${layer.module}/core/databaseSchemas.ts`,
         ]
         return !entryPoints.includes(target)
@@ -154,6 +156,17 @@ test('modules are reached from outside only through their layer entry points', (
       .map((target) => `${file} -> ${target}`),
   )
   assert.deepEqual(offenders, [], 'Import a module layer from its index.')
+})
+
+test('barrels never chain: an index file never re-exports another index file', () => {
+  const offenders = sourceFiles({ prefixes: ['src'] })
+    .filter((file) => /\/index\.tsx?$/.test(file))
+    .flatMap((file) =>
+      localImports(file)
+        .filter((target) => /\/index\.tsx?$/.test(target))
+        .map((target) => `${file} -> ${target}`),
+    )
+  assert.deepEqual(offenders, [], 'Re-export from the defining file, not another index.')
 })
 
 test('a module lib never imports its UI, server or CLI layers', () => {

@@ -1,5 +1,5 @@
 import { resolveFeaturesRoot } from '../../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
-import { maxAttachmentRequestBytes } from '../../../../modules/conversations/core'
+import { maxAttachmentRequestBytes } from '../../../../modules/conversations/core/chatAttachments/chatAttachments'
 import { createReadStream } from 'node:fs'
 import { readdir, realpath, stat } from 'node:fs/promises'
 import { basename, extname, isAbsolute, join, relative } from 'node:path'

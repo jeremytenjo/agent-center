@@ -1,6 +1,6 @@
 import { resolveCodexAccount } from '../codexAccounts/codexAccounts'
 import { resolveProviderRoot } from '../providerSource/providerSource'
-import { claudeModels } from '../../../modules/providers/core'
+import { claudeModels } from '../../../modules/providers/core/agentModels/agentModels'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 

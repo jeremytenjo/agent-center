@@ -1,24 +1,24 @@
 import { ChevronRightIcon, ListTreeIcon } from 'lucide-react'
 import { useSyncExternalStore, type ReactNode } from 'react'
 
+import { useHandoffView } from '@agent-center/modules/handoffs/lib/useHandoffs/useHandoffs'
+import { type HandoffProvenance } from '@agent-center/modules/handoffs/lib/handoffProvenance/handoffProvenance'
 import {
-  useHandoffView,
-  type HandoffProvenance,
   handoffsPanelAvailable,
   openHandoffsPanel,
   subscribeHandoffsPanelHost,
   type HandoffsPanelTab,
-} from '@agent-center/modules/handoffs/lib'
+} from '@agent-center/modules/handoffs/lib/handoffsPanel/handoffsPanel'
 import {
   conversationHandoffMarkerSchema,
   type ConversationHandoffMarker,
 } from '@agent-center/schemas/handoff.schema'
-import { HandoffReportView } from '@agent-center/modules/handoffs/ui'
-import { StatusText } from '@agent-center/modules/handoffs/ui'
+import { HandoffReportView } from '@agent-center/modules/handoffs/ui/HandoffsPanel/HandoffReportView/HandoffReportView'
+import { StatusText } from '@agent-center/modules/handoffs/ui/HandoffsPanel/StatusText/StatusText'
 import {
   clarificationStatusLabels,
   handoffStatusLabels,
-} from '@agent-center/modules/handoffs/ui'
+} from '@agent-center/modules/handoffs/ui/HandoffsPanel/utils/handoffLabels/handoffLabels'
 import { Button } from '@agent-center/components/ui/button'
 import {
   Collapsible,

@@ -5,8 +5,8 @@ import {
   clearAgentDraft,
   readAgentDraft,
   writeAgentDraft,
-  useDraftAttachments,
-} from '@agent-center/modules/conversations/lib'
+} from '../../../../lib/agentDrafts/agentDrafts'
+import { useDraftAttachments } from '../../../../lib/useDraftAttachments/useDraftAttachments'
 
 /**
  * The composer's unsent text and files for one conversation. Both survive a

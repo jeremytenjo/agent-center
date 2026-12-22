@@ -7,18 +7,22 @@ import { Button } from '@agent-center/components/ui/button'
 import {
   startNpmScriptRun,
   stopNpmScriptRun,
+} from '../../lib/npmScriptRuns/npmScriptRuns'
+import {
   clearTerminalActivity,
   setTerminalActivity,
+} from '../../lib/terminalActivity/terminalActivity'
+import {
   resetPreviewTerminalOutput,
   setPreviewTerminalOutput,
   visibleOutputLines,
-  useActiveWorkspaceId,
-  useWorkspaces,
-} from '@agent-center/modules/workspace/lib'
+} from '../../lib/previewTerminalOutput/previewTerminalOutput'
+import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
+import { useWorkspaces } from '../../lib/workspaceServers/workspaceServers'
 import {
   terminalFailureMessage,
   terminalTerminatedMessage,
-} from '@agent-center/modules/workspace/core'
+} from '../../core/terminalFailureMessage/terminalFailureMessage'
 import { estimateTerminalSize } from './utils/estimateTerminalSize/estimateTerminalSize'
 import { findTerminalFileLinks } from './terminalFileLinks/terminalFileLinks'
 import { gatewayApiBase, gatewayScope } from '@agent-center/utils/host/host/gatewayScope'

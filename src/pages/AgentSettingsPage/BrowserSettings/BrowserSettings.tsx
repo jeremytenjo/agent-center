@@ -52,7 +52,7 @@ import {
   selectBrowserProfile,
   subscribeBrowserProfiles,
   type BrowserProfileItem,
-} from '@agent-center/modules/browser/lib'
+} from '@agent-center/modules/browser/lib/browserProfiles/browserProfiles'
 import { desktopBridge } from '@agent-center/utils/host/host/host'
 
 export function BrowserSettings() {

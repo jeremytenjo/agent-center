@@ -37,15 +37,13 @@ import type {
   AgentModelSettingsView,
   AgentModelTypeDefault,
 } from '@agent-center/schemas/agentModel.schema'
-import { connectedModelFor } from '@agent-center/modules/providers/core'
+import { connectedModelFor } from '@agent-center/modules/providers/core/agentModels/agentModels'
 import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
 import { capitalizeName } from '@agent-center/utils/lib/formatName/formatName'
 import { cn } from 'cn'
-import {
-  writeAgentDraft,
-  enqueueConversationMessage,
-  composerAttachmentHandlers,
-} from '@agent-center/modules/conversations/lib'
+import { writeAgentDraft } from '../../lib/agentDrafts/agentDrafts'
+import { enqueueConversationMessage } from '../../lib/useConversationQueue/useConversationQueue'
+import { composerAttachmentHandlers } from '../../lib/composerAttachmentHandlers/composerAttachmentHandlers'
 
 export type NewAgentComposerProps = {
   onStarted: (props: { conversationId: string }) => void

@@ -8,7 +8,7 @@ import {
   writeAgentModelSettings,
   settingsView,
 } from '../agentModelSettingsStore/agentModelSettingsStore'
-import { agentTypeStartModel } from '../../../../modules/providers/core'
+import { agentTypeStartModel } from '../../../../modules/providers/core/agentTypeStartModel/agentTypeStartModel'
 
 export async function setPlanningModel(props: {
   root: string

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { attachmentsFit } from '@agent-center/modules/conversations/core'
+import { attachmentsFit } from '@agent-center/modules/conversations/core/chatAttachments/chatAttachments'
 
 const cacheName = 'agent-center-phone-shares-v1'
 export type PhoneSharedContent = { id: string; text: string; files: File[] }

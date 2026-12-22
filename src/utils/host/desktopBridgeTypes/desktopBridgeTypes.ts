@@ -3,7 +3,7 @@ import type {
   PromotionCandidate,
   PromotionSelection,
 } from '../../../core/git/previewPromotion/previewPromotion'
-import type { BrowserHistoryEntry } from '../../../modules/browser/lib'
+import type { BrowserHistoryEntry } from '../../../modules/browser/lib/browserHistory/browserHistory'
 import type { NotificationItem } from '../../../components/NotificationPopover/NotificationPopover'
 import type {
   ProjectCreationResult,

@@ -1,6 +1,6 @@
 import { ArrowUpRightIcon, WorkflowIcon } from 'lucide-react'
 
-import type { HandoffProvenance } from '@agent-center/modules/handoffs/lib'
+import type { HandoffProvenance } from '@agent-center/modules/handoffs/lib/handoffProvenance/handoffProvenance'
 import {
   writeAgentCenterParams,
   writeAgentConversationParam,

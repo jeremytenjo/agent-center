@@ -12,7 +12,7 @@ import {
   LIVE_CONVERSATION_POLL_MS,
   useRefetchOnApiEvents,
 } from '@agent-center/utils/api/useRefetchOnApiEvents/useRefetchOnApiEvents'
-import type { HandoffProvenance } from '@agent-center/modules/handoffs/lib'
+import type { HandoffProvenance } from '@agent-center/modules/handoffs/lib/handoffProvenance/handoffProvenance'
 
 export type ConversationItem = {
   id: string

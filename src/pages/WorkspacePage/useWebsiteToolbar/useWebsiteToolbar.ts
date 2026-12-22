@@ -1,16 +1,18 @@
+import { requestNewTab } from '@agent-center/modules/browser/lib/browserNewTab/browserNewTab'
 import {
-  requestNewTab,
   getBrowserHistorySnapshot,
   loadBrowserHistory,
   recordBrowserHistory,
   safeFavicon,
   subscribeBrowserHistory,
   type BrowserHistoryEntry,
+} from '@agent-center/modules/browser/lib/browserHistory/browserHistory'
+import {
   getBrowserFavoritesSnapshot,
   loadBrowserFavorites,
   setBrowserFavorite,
   subscribeBrowserFavorites,
-} from '@agent-center/modules/browser/lib'
+} from '@agent-center/modules/browser/lib/browserFavorites/browserFavorites'
 import {
   useEffect,
   useId,
@@ -20,7 +22,7 @@ import {
   useSyncExternalStore,
 } from 'react'
 import type { PreviewState } from '@agent-center/utils/host/desktopBridgeTypes/desktopBridgeTypes'
-import { isSearchSuggestionQuery } from '@agent-center/modules/browser/core'
+import { isSearchSuggestionQuery } from '@agent-center/modules/browser/core/addressSuggestions/addressSuggestions'
 import { apiGet } from '@agent-center/utils/api/api/api'
 import { browserAddress } from '../utils/websiteAddress'
 import { desktopBridge } from '@agent-center/utils/host/host/host'

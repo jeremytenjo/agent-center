@@ -4,18 +4,20 @@ import { CodeIcon } from 'lucide-react'
 import { PanelTitle } from '@agent-center/components/ui/PanelTitle/PanelTitle'
 
 import { Badge } from '@agent-center/components/ui/Ui'
-import { useTabAccessibleName } from '@agent-center/modules/workspace/ui'
+import { useTabAccessibleName } from '@agent-center/utils/lib/tabAccessibleName/tabAccessibleName'
 import { apiGet } from '@agent-center/utils/api/api/api'
 import {
   scopedProjectPath,
   useActiveWorkspaceId,
+} from '@agent-center/modules/workspace/lib/workspaceScope/workspaceScope'
+import {
   PROJECT_FILE_CHANGES_KEY,
   subscribeProjectFileChanges,
-} from '@agent-center/modules/workspace/lib'
+} from '@agent-center/modules/workspace/lib/workspaceProjectFile/workspaceProjectFile'
 import {
   SOURCE_CONTROL_CHANGES_KEY,
   subscribeSourceControlChanges,
-} from '@agent-center/modules/sourceControl/lib'
+} from '../../lib/sourceControl/sourceControlEvents'
 
 type StatusSummary = { isRepo: boolean; changedFiles: number }
 

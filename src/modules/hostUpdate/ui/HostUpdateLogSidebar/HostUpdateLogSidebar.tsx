@@ -8,7 +8,7 @@ import type {
   HostUpdateSummary,
   HostView,
 } from '@agent-center/utils/host/desktopBridgeTypes/desktopBridgeTypes'
-import { useHostView } from '@agent-center/modules/hostUpdate/lib'
+import { useHostView } from '../../lib/useHostView/useHostView'
 
 export type UpdateLogPanel =
   | { visible: false }

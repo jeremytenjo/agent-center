@@ -1,20 +1,20 @@
 import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
 import { useFeatureRuns } from '../useFeatureRuns/useFeatureRuns'
+import { featureConversationItems } from '@agent-center/modules/conversations/lib/featureConversationItems/featureConversationItems'
+import { useConversationQueue } from '@agent-center/modules/conversations/lib/useConversationQueue/useConversationQueue'
+import { useOptimisticMessages } from '@agent-center/modules/conversations/lib/useOptimisticMessages/useOptimisticMessages'
+import { useDraftAttachments } from '@agent-center/modules/conversations/lib/useDraftAttachments/useDraftAttachments'
+import { useConversation } from '@agent-center/modules/conversations/lib/useConversation/useConversation'
 import {
-  featureConversationItems,
-  useConversationQueue,
-  useOptimisticMessages,
-  useDraftAttachments,
-  useConversation,
   agentDraftKey,
   readAgentDraft,
-  composerFocusEvent,
-} from '@agent-center/modules/conversations/lib'
-import { conversationItemText } from '@agent-center/modules/conversations/ui'
+} from '@agent-center/modules/conversations/lib/agentDrafts/agentDrafts'
+import { composerFocusEvent } from '@agent-center/modules/conversations/lib/composerFocus/composerFocus'
+import { conversationItemText } from '@agent-center/modules/conversations/ui/ConversationMessage/ConversationMessage'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useSWR from 'swr'
 import { SwipeableToast } from '@agent-center/components/ui/SwipeableToast/SwipeableToast'
-import { useSourceControlPanel } from '@agent-center/modules/sourceControl/lib'
+import { useSourceControlPanel } from '@agent-center/modules/sourceControl/lib/useSourceControlPanel/useSourceControlPanel'
 import { useFeatureTaskPlan } from '@agent-center/utils/features/useFeatureTaskPlan/useFeatureTaskPlan'
 import type { AgentModelSettingsView } from '../../../schemas/agentModel.schema'
 import { apiGet, apiPost } from '@agent-center/utils/api/api/api'

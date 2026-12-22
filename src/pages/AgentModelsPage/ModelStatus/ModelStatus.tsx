@@ -8,10 +8,10 @@ import {
   formatResetCountdown,
   usageWindowLabel,
   visibleUsageWindows,
-} from '@agent-center/modules/providers/ui'
+} from '@agent-center/modules/providers/ui/ProviderUsageStatus/utils/providerUsageDisplay'
 import type { AgentModelSummary } from '../../../schemas/agentModel.schema'
 import { useNow } from '@agent-center/utils/lib/useNow/useNow'
-import { useProviderUsage } from '@agent-center/modules/providers/lib'
+import { useProviderUsage } from '@agent-center/modules/providers/lib/useProviderUsage/useProviderUsage'
 
 export function ModelStatus(props: { model: AgentModelSummary }) {
   if (!props.model.enabled) return <Badge tone='neutral'>Hidden</Badge>

@@ -6,11 +6,8 @@ import {
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import {
-  useHandoffHistory,
-  useHandoffView,
-  type HandoffsPanelTab,
-} from '@agent-center/modules/handoffs/lib'
+import { useHandoffHistory, useHandoffView } from '../../../lib/useHandoffs/useHandoffs'
+import { type HandoffsPanelTab } from '../../../lib/handoffsPanel/handoffsPanel'
 import { InitiativeControls } from '../../InitiativeControls/InitiativeControls'
 import { Button } from '@agent-center/components/ui/button'
 import {
@@ -26,7 +23,10 @@ import {
   SelectValue,
 } from '@agent-center/components/ui/select'
 import { Skeleton } from '@agent-center/components/ui/skeleton'
-import { PanelTabList, PanelTabTrigger } from '@agent-center/modules/workspace/ui'
+import {
+  PanelTabList,
+  PanelTabTrigger,
+} from '@agent-center/components/ui/PanelTab/PanelTab'
 import { Tabs, TabsContent } from '@agent-center/components/ui/tabs'
 import { ConversationLink } from '../ConversationLink/ConversationLink'
 import { StatusText } from '../StatusText/StatusText'

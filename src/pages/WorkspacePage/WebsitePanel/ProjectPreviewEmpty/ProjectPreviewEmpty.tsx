@@ -5,7 +5,7 @@ import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatu
 import {
   PreviewScriptPicker,
   type PreviewScriptOption,
-} from '@agent-center/modules/workspace/ui'
+} from '@agent-center/modules/workspace/ui/PreviewScriptPicker/PreviewScriptPicker'
 
 export function ProjectPreviewEmpty(props: {
   scripts?: PreviewScriptOption[]

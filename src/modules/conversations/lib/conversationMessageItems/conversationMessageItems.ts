@@ -1,6 +1,6 @@
 import type { ConversationItem } from '../useConversation/useConversation'
-import { handoffProvenance } from '@agent-center/modules/handoffs/lib'
-import { isProviderSetupMessage } from '@agent-center/modules/projectSetup/lib'
+import { handoffProvenance } from '@agent-center/modules/handoffs/lib/handoffProvenance/handoffProvenance'
+import { isProviderSetupMessage } from '@agent-center/modules/projectSetup/lib/projectSetup/projectSetup'
 import type { AgentConversationMessage } from '@agent-center/schemas/agentType.schema'
 
 /**

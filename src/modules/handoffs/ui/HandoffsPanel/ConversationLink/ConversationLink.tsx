@@ -1,6 +1,6 @@
 import { ArrowUpRightIcon } from 'lucide-react'
 
-import { openConversation } from '@agent-center/modules/conversations/lib'
+import { openConversation } from '@agent-center/modules/conversations/lib/openConversation/openConversation'
 import type { HandoffConversationRef } from '@agent-center/schemas/handoffView.schema'
 import { cn } from 'cn'
 import { Button } from '@agent-center/components/ui/button'

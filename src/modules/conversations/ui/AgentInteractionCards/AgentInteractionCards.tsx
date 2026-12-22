@@ -21,7 +21,7 @@ import { cn } from 'cn'
 import type {
   ConversationApproval,
   ConversationQuestion,
-} from '@agent-center/modules/conversations/lib'
+} from '../../lib/useConversation/useConversation'
 import type { QuestionAnswerRecord } from '@agent-center/schemas/agentType.schema'
 
 type QuestionItem = ConversationQuestion['questions'][number]

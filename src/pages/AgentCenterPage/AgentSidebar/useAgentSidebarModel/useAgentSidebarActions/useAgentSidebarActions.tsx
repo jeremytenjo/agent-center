@@ -1,21 +1,21 @@
 import {
   attachmentLimitError,
   attachmentsFit,
-} from '@agent-center/modules/conversations/core'
+} from '@agent-center/modules/conversations/core/chatAttachments/chatAttachments'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   postConversationInboxAction,
   type ConversationInboxAction,
+} from '@agent-center/modules/conversations/lib/conversationInboxAction/conversationInboxAction'
+import {
   clearAgentDraft,
   readAgentDraft,
   writeAgentDraft,
-  requestComposerFocus,
-} from '@agent-center/modules/conversations/lib'
-import {
-  useProjectSetup,
-  useSetupProvider,
-  startProjectSetupChat,
-} from '@agent-center/modules/projectSetup/lib'
+} from '@agent-center/modules/conversations/lib/agentDrafts/agentDrafts'
+import { requestComposerFocus } from '@agent-center/modules/conversations/lib/composerFocus/composerFocus'
+import { useProjectSetup } from '@agent-center/modules/projectSetup/lib/useProjectSetup/useProjectSetup'
+import { useSetupProvider } from '@agent-center/modules/projectSetup/lib/useSetupProvider/useSetupProvider'
+import { startProjectSetupChat } from '@agent-center/modules/projectSetup/lib/projectSetup/projectSetup'
 import { type NotificationItem } from '../../../../../components/NotificationPopover/NotificationPopover'
 import {
   OPEN_NOTIFICATION_EVENT,

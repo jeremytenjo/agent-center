@@ -18,7 +18,7 @@ import {
   type AgentModelConnection,
 } from '../../../../core/agents/agentModelSettings/agentModelSettings'
 import { loadFeatureBundle } from '../../../../core/features/loadFeatureBundle/loadFeatureBundle'
-import { agentNameFromMessage } from '../../../../modules/conversations/core'
+import { agentNameFromMessage } from '../../../../modules/conversations/core/agentName/agentName'
 import { assertFeatureWritable } from '../../../../core/features/assertFeatureWritable/assertFeatureWritable'
 import type { AgentRun } from '../../../../schemas/state.schema'
 import { agentRunId } from '../utils/agentRunIds/agentRunIds'

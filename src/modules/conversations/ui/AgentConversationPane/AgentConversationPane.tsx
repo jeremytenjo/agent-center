@@ -14,13 +14,15 @@ import {
   type ConversationApproval,
   type ConversationQuestion,
   type ConversationItem,
+} from '../../lib/useConversation/useConversation'
+import {
   useOptimisticMessages,
   type OptimisticChatMessage,
-  composerAttachmentHandlers,
-  composerFocusEvent,
-  conversationMessageItems,
-} from '@agent-center/modules/conversations/lib'
-import { requestWorkspaceDiff } from '@agent-center/modules/sourceControl/lib'
+} from '../../lib/useOptimisticMessages/useOptimisticMessages'
+import { composerAttachmentHandlers } from '../../lib/composerAttachmentHandlers/composerAttachmentHandlers'
+import { composerFocusEvent } from '../../lib/composerFocus/composerFocus'
+import { conversationMessageItems } from '../../lib/conversationMessageItems/conversationMessageItems'
+import { requestWorkspaceDiff } from '@agent-center/modules/sourceControl/lib/workspaceDiffRequest/workspaceDiffRequest'
 import type { ComposerCommand } from '../ComposerInput/ComposerInput'
 import { generalCommands } from './utils/generalCommands/generalCommands'
 import {
@@ -47,14 +49,12 @@ import { useConversationSourceControl } from './utils/useConversationSourceContr
 import { useConversationInspection } from './utils/useConversationInspection/useConversationInspection'
 import { useConversationDraft } from './utils/useConversationDraft/useConversationDraft'
 import { useConversationSendQueue } from './utils/useConversationSendQueue/useConversationSendQueue'
-import { encodeAttachments } from '@agent-center/modules/conversations/core'
+import { encodeAttachments } from '../../core/chatAttachments/chatAttachments'
 import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
-import {
-  useSetupProviderCta,
-  SetupConversationProgress,
-} from '@agent-center/modules/projectSetup/ui'
-import { InitiativeAuthorizationCard } from '@agent-center/modules/handoffs/ui'
-import { aiProviderRequiredMessage } from '@agent-center/modules/projectSetup/core'
+import { useSetupProviderCta } from '@agent-center/modules/projectSetup/ui/useSetupProviderCta/useSetupProviderCta'
+import { SetupConversationProgress } from '@agent-center/modules/projectSetup/ui/ProjectSetup/SetupConversationProgress/SetupConversationProgress'
+import { InitiativeAuthorizationCard } from '@agent-center/modules/handoffs/ui/InitiativeAuthorizationCard/InitiativeAuthorizationCard'
+import { aiProviderRequiredMessage } from '@agent-center/modules/projectSetup/core/providerSetupSteps/providerSetupSteps'
 import { ConversationAlerts } from './ConversationAlerts/ConversationAlerts'
 import { ConversationLoadError } from './ConversationLoadError/ConversationLoadError'
 import { useConversationPending } from './utils/useConversationPending/useConversationPending'

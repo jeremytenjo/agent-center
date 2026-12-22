@@ -10,7 +10,7 @@ import {
 import {
   matchSetupOption,
   type SetupStepOption,
-} from '@agent-center/modules/projectSetup/lib'
+} from '../../../lib/projectSetup/matchSetupOption'
 import { Badge } from '@agent-center/components/ui/badge'
 import { Button } from '@agent-center/components/ui/button'
 

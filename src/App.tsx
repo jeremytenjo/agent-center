@@ -1,4 +1,4 @@
-import type { PreviewTarget } from '@agent-center/modules/workspace/ui'
+import type { PreviewTarget } from '@agent-center/modules/workspace/ui/PreviewWorkspace/PreviewWorkspace'
 import { lazy, Suspense, useEffect, useState, type ComponentProps } from 'react'
 
 import { AgentSidebar } from './pages/AgentCenterPage/AgentSidebar/AgentSidebar'
@@ -19,8 +19,8 @@ import {
 import {
   openAgentRail,
   toggleAgentRail,
-  requestComposerFocus,
-} from '@agent-center/modules/conversations/lib'
+} from '@agent-center/modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
+import { requestComposerFocus } from '@agent-center/modules/conversations/lib/composerFocus/composerFocus'
 import { resolveMainAppUrl } from '@agent-center/utils/navigation/mainAppUrl/mainAppUrl'
 import { NEW_FEATURE_EVENT } from '@agent-center/utils/features/newFeatureEvent/newFeatureEvent'
 import { apiPost } from '@agent-center/utils/api/api/api'

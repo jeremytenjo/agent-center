@@ -1,4 +1,4 @@
-import { openConversation } from '@agent-center/modules/conversations/lib'
+import { openConversation } from '@agent-center/modules/conversations/lib/openConversation/openConversation'
 import { apiDelete, apiPost } from '@agent-center/utils/api/api/api'
 
 type Seen = { name: string; habit?: string }

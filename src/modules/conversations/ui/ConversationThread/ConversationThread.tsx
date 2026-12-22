@@ -21,15 +21,15 @@ import {
   MessageText,
   OptimisticConversationMessage,
 } from '../ConversationMessage/ConversationMessage'
-import { DiffLines } from '@agent-center/modules/sourceControl/ui'
+import { DiffLines } from '@agent-center/modules/sourceControl/ui/DiffLines/DiffLines'
 import { StickyConversationMessage } from './StickyConversationMessage/StickyConversationMessage'
 import { cn } from 'cn'
 import type {
   ConversationApproval,
   ConversationItem,
   ConversationQuestion,
-  OptimisticChatMessage,
-} from '@agent-center/modules/conversations/lib'
+} from '../../lib/useConversation/useConversation'
+import type { OptimisticChatMessage } from '../../lib/useOptimisticMessages/useOptimisticMessages'
 import type { AgentConversationCta } from '@agent-center/schemas/agentType.schema'
 import { fileChangeKindLabel } from '@agent-center/schemas/providerEvent.schema'
 

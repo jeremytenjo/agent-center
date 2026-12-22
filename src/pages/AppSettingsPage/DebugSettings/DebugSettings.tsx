@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import useSWR from 'swr'
-import { PanelTabList, PanelTabTrigger } from '@agent-center/modules/workspace/ui'
+import {
+  PanelTabList,
+  PanelTabTrigger,
+} from '@agent-center/components/ui/PanelTab/PanelTab'
 import { Tabs, TabsContent } from '../../../components/ui/tabs'
 import {
   Select,

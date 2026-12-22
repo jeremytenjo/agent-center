@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { capitalizeName } from '@agent-center/utils/lib/formatName/formatName'
-import { ConversationRow } from '@agent-center/modules/conversations/ui'
-import { noAiProviderLabel } from '@agent-center/modules/providers/lib'
+import { ConversationRow } from '@agent-center/modules/conversations/ui/ConversationRow/ConversationRow'
+import { noAiProviderLabel } from '@agent-center/modules/providers/lib/useConnectedModelLabel/useConnectedModelLabel'
 import { ArchiveIcon, ChevronRightIcon, GitBranchIcon } from 'lucide-react'
 import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
 import { PinStateIcon } from '../../../../../components/ui/PinStateIcon'
@@ -11,8 +11,8 @@ import {
   agentConversationTimestamp,
   featureConversationTimestamp,
   type SidebarConversationEntry,
-  clearAgentDraft,
-} from '@agent-center/modules/conversations/lib'
+} from '@agent-center/modules/conversations/lib/sidebarConversations/sidebarConversations'
+import { clearAgentDraft } from '@agent-center/modules/conversations/lib/agentDrafts/agentDrafts'
 import { cn } from 'cn'
 import {
   type ListedAgentConversation,

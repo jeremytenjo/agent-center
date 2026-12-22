@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 
 import type { HandoffClarification } from '@agent-center/schemas/handoffClarification.schema'
-import { openHandoffsPanel } from '@agent-center/modules/handoffs/lib'
+import { openHandoffsPanel } from '../../lib/handoffsPanel/handoffsPanel'
 import { Alert, AlertDescription } from '@agent-center/components/ui/alert'
 import { Badge } from '@agent-center/components/ui/badge'
 import { Button } from '@agent-center/components/ui/button'

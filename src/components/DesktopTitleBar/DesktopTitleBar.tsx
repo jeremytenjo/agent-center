@@ -8,12 +8,10 @@ import {
   PlusIcon,
 } from 'lucide-react'
 import { PinStateIcon } from '../ui/PinStateIcon'
-import { ProviderUsageStatus } from '@agent-center/modules/providers/ui'
-import {
-  HostUpdateControls,
-  HostUpdateButton,
-  BuildBadge,
-} from '@agent-center/modules/hostUpdate/ui'
+import { ProviderUsageStatus } from '@agent-center/modules/providers/ui/ProviderUsageStatus/ProviderUsageStatus'
+import { HostUpdateControls } from '@agent-center/modules/hostUpdate/ui/HostUpdateControls/HostUpdateControls'
+import { HostUpdateButton } from '@agent-center/modules/hostUpdate/ui/HostUpdateButton/HostUpdateButton'
+import { BuildBadge } from '@agent-center/modules/hostUpdate/ui/BuildBadge/BuildBadge'
 import useSWR from 'swr'
 
 import { useHashRoute } from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
@@ -27,14 +25,12 @@ import {
   selectWorkspace,
   useWorkspaces,
   type WorkspaceSummary,
-  useActiveWorkspaceId,
-} from '@agent-center/modules/workspace/lib'
+} from '@agent-center/modules/workspace/lib/workspaceServers/workspaceServers'
+import { useActiveWorkspaceId } from '@agent-center/modules/workspace/lib/workspaceScope/workspaceScope'
 import { Button } from '../ui/button'
-import {
-  useAgentRailOpen,
-  usePendingConversation,
-  usePendingPersonalAssistant,
-} from '@agent-center/modules/conversations/lib'
+import { useAgentRailOpen } from '@agent-center/modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
+import { usePendingConversation } from '@agent-center/modules/conversations/lib/usePendingConversation/usePendingConversation'
+import { usePendingPersonalAssistant } from '@agent-center/modules/conversations/lib/usePendingPersonalAssistant/usePendingPersonalAssistant'
 import { useComposerView } from '@agent-center/utils/host/useComposerView/useComposerView'
 import { getProjectStartup } from '@agent-center/utils/project/projectStartup/projectStartup'
 import { NEW_FEATURE_EVENT } from '@agent-center/utils/features/newFeatureEvent/newFeatureEvent'
