@@ -1,24 +1,29 @@
 ---
-title: Cascading Project Wheels
+title: Cascading project wheels
 type: development-update
 status: draft
 id: dba8a7f4-f246-4191-a149-53a9f21d298e
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-19T23:56:13.946Z
-description: Hovering "More projects" on the Project Wheel now spawns another
-  radial wheel beside it, with edge-avoidance and full keyboard traversal.
+updatedAt: 2026-12-22T00:47:19.000Z
+description: Hovering "More projects" on the Project Wheel now opens another
+  wheel beside it, kept clear of the screen edges and reachable by keyboard.
 tags:
   - agent-center
   - macos
   - project-wheel
   - ux
+media:
+  - path: cascading-project-wheels.mp4
+    alt: The Project Wheel over a macOS desktop with fictional projects. Hovering More projects opens a second wheel, then a third, and a project is picked from the last one.
 ---
 
 A radial switcher feels fast until you have more projects than wedges.
 
-In Agent Center's Project Wheel, hover the **More projects** wedge and a second wheel opens right beside the first, positioned in the direction that wedge points. If you have even more projects, that wheel's own **More projects** wedge chains into a third.
+![More projects opening a second and third wheel](cascading-project-wheels.mp4)
 
-Every wheel you open stays visible until you pick a project or dismiss the overlay. Move your pointer over any open wheel to shift selection to it, or use `Tab` and the arrow keys to step cleanly across every open wheel in sequence.
+In Agent Center's Project Wheel, hover the **More projects** wedge and a second wheel opens right beside the first, in the direction that wedge points. If you have even more projects, that wheel's own **More projects** wedge opens a third.
 
-When a wedge points too close to the edge of your screen, the new wheel automatically turns toward the nearest open direction that keeps it clear of the screen edge and the other wheels. **Add project** stays anchored on the first wheel's center hub.
+Every wheel stays open until you pick a project or dismiss them. Point at any open wheel to move the selection there, or use Tab and the arrow keys to step through all of them in order.
+
+When a wedge points too close to the edge of your screen, the new wheel turns toward the nearest direction that keeps it clear of the edge and the other wheels. **Add project** stays in the center of the first wheel.

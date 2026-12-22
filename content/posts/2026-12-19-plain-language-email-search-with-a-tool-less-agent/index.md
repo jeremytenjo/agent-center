@@ -1,36 +1,37 @@
 ---
-title: Email search in your own words
+title: Letting an agent search my email safely
 type: development-update
 status: draft
 id: 662b3a85-30eb-4e87-b270-28d2174970d3
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-21T02:00:00.000Z
-description: Added full-screen email search to the phone PWA, including a
-  locked-down "Ask the agent" mode that turns plain-language requests into Gmail
-  queries.
+updatedAt: 2026-12-22T00:47:19.000Z
+description: Email search in Agent Center can now take a plain-language question,
+  answered by an agent with no tools that treats every email as untrusted.
 tags:
   - agent-center
   - email
-  - pwa
   - ai
+  - security
 media:
   - path: ask-about-a-receipt.mp4
     alt: 'On a phone, asking the email agent how much was paid for hosting, then opening the matching receipt. The mailbox, receipt and agent answer are fictional and staged.'
 ---
 
-I added full-screen email search to Agent Center's phone PWA, plus a plain-language **Ask the agent** mode for when you can't remember the exact subject line or sender.
+I wanted to ask my inbox "how much did I pay for hosting?" instead of guessing at subject lines. But letting a model read email means letting strangers write part of its prompt.
 
 ![Asking the email agent about a receipt on the phone](ask-about-a-receipt.mp4)
 
-Tap the search button next to the email menu and you get instant matches from the loaded inbox, Gmail query support across all mail or just the inbox, people suggestions, filter chips, highlighted terms, recent searches, and paging. Open a thread, hit back, and your search state is still right where you left it.
+Email search now has an **Ask the agent** mode. The model turns your question into Gmail searches, Agent Center runs them, and the model reads the top 12 threads in full. You get the matching threads, a short reason for each, and a one-sentence answer. If nothing matches, it broadens the search once.
 
-For fuzzier lookups — like finding a receipt or a half-remembered thread — tapping **Ask the agent** hits `/api/email/agent-search`. The model turns your question into Gmail queries, the account runs them, reads the top 12 threads in full, and returns the matching threads with a short reason and a one-sentence answer. If the first pass finds nothing, it broadens the query once.
+Because any email could contain instructions aimed at the model, I kept it on a short leash:
 
-Email bodies are full of untrusted text, so I locked the agent down tightly. Email content is framed as untrusted data, the model has zero tools to call, and it can only pick from thread IDs the account actually returned.
+- Email content is marked as untrusted data, never as instructions.
+- The model has no tools, so there's nothing it can be tricked into running.
+- It can only point at threads the search actually returned, so it can't invent a result.
 
-You can pick which model and effort level the email agent uses under **Settings → Email** (`#/settings/email`), saved in `.agent-center/email-settings.json` with a reset back to the main default.
+The worst a hostile email can do is skew the answer you get.
 
-I also rounded out the rest of the mobile email flow: recipient autocomplete from recent threads and Google Contacts, contact photos in desktop and phone lists, infinite scroll, a dedicated full-page mobile composer, and working previews for PDFs, videos, and pinch-to-zoom images.
+You can pick the model and effort the email agent uses in Settings → Email.
 
-How are you handling prompt injection when you let models read untrusted data like email or web pages?
+Regular search is still there for exact lookups, with Gmail search syntax, people suggestions, filters and recent searches.

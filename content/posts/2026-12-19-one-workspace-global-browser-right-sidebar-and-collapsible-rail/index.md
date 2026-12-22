@@ -5,22 +5,26 @@ status: draft
 id: 1eb08c39-33f4-41f8-8078-b159e2a45009
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-21T01:04:06.957Z
-description: Added a global Browser page using the default profile, a resizable
-  right sidebar for global apps inside projects, and drag-to-hide for the Agents
+updatedAt: 2026-12-22T00:47:19.000Z
+description: Added a global Browser page, a resizable right sidebar for Email,
+  Browser and the assistant inside projects, and drag-to-hide for the Agents
   rail.
 tags:
   - agent-center
   - workspace
   - browser
   - ui
+media:
+  - path: email-beside-a-project.mp4
+    alt: A project window in Agent Center with fictional data. Email opens in a right sidebar beside the project, the sidebar is resized, and the Agents rail is dragged closed and brought back.
 ---
-I made a set of layout updates in Agent Center so you can stay in one window instead of bouncing between Chrome, Gmail, and project tabs all day.
 
-First, there's a global **Browser** page that runs on the shared Default browser profile. Click a link inside an email and it opens right inside Agent Center's global Browser instead of kicking you out to an external window.
+I was bouncing between Chrome, Gmail and Agent Center all day. Now email and a browser can sit right next to the project I'm working on.
 
-Inside any project window, you can now open a resizable right sidebar that pulls in your global root pages — Email, Browser, Personal Assistant, and Settings — right next to your project work. The sidebar stays synced with the root pages, so you can check an email or open a link without losing your place.
+![Email open beside a project](email-beside-a-project.mp4)
 
-On the left side, drag the Agents rail all the way in and it hides completely. When it's tucked away, a small edge handle sits at the bottom left so you can pull it back out with a click.
+Inside any project window you can open a resizable right sidebar with Email, Browser, Personal Assistant or Settings. It's the same page as the full-size one, so you can answer an email or check a link without losing your place in the project.
 
-The command menu also works on global pages now, with the Agents sidebar toggle included, and arrow keys wrap cleanly from the bottom of the list back to the top.
+The Browser is new too. It uses your shared Default profile, so you're already signed in, and links you click in an email open there instead of in another app.
+
+To make room, drag the Agents rail on the left all the way in and it hides. A small handle at the bottom left brings it back.

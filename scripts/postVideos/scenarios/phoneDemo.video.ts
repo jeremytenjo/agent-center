@@ -5,7 +5,7 @@ import { fakeMailbox } from '../utils/fakeMailbox/fakeMailbox'
 import { launchDemoApp } from '../utils/launchDemoApp/launchDemoApp'
 import { recordPostVideo } from '../utils/recordPostVideo/recordPostVideo'
 
-test('Agent Center on my phone', async () => {
+test('one app on my Mac and phone', async () => {
   const { launched } = await launchDemoApp({
     replies: [
       {
@@ -28,7 +28,7 @@ test('Agent Center on my phone', async () => {
     await recordPostVideo({
       launched,
       phone: true,
-      post: '2026-12-19-taking-agent-center-with-me-on-my-phone',
+      post: '2026-12-20-one-app-on-my-mac-and-phone',
       fileName: 'agent-center-phone-demo.mp4',
       prepare: async ({ page }) => fakeMailbox({ page, ...demoMailbox() }),
       setup: async ({ page }) => {
