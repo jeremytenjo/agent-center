@@ -14,7 +14,7 @@ import {
 
 import { TerminalDock } from '../../components/WorkspaceTerminal/TerminalDock'
 import { TerminalTabTitle } from '../../components/WorkspaceTerminal/TerminalTabTitle/TerminalTabTitle'
-import { SourceControlTabTitle } from '../../components/SourceControl/SourceControlTabTitle'
+import { SourceControlTabTitle } from '@agent-center/modules/sourceControl/ui'
 import { HandoffsTabTitle } from '@agent-center/modules/handoffs/ui'
 import { PanelTitle } from '../../components/PanelTitle/PanelTitle'
 import {
@@ -103,9 +103,11 @@ const EmailClient = lazy(() =>
   })),
 )
 const SourceControlPanel = lazy(() =>
-  import('../../components/SourceControl/SourceControlPanel').then((module) => ({
-    default: module.SourceControlPanel,
-  })),
+  import('@agent-center/modules/sourceControl/ui/SourceControl/SourceControlPanel').then(
+    (module) => ({
+      default: module.SourceControlPanel,
+    }),
+  ),
 )
 const WorkspaceNpmScripts = lazy(() =>
   import('../../components/WorkspaceNpmScripts/WorkspaceNpmScripts').then((module) => ({

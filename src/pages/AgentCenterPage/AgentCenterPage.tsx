@@ -20,7 +20,7 @@ import {
   DialogTitle,
 } from '../../components/ui/dialog'
 import { EmptyState, ErrorState, Section, StatusBadge } from '../../components/ui/Ui'
-import { SourceControlPanel } from '../../components/SourceControl/SourceControlPanel'
+import { SourceControlPanel } from '@agent-center/modules/sourceControl/ui'
 import { AgentComposer } from '../../components/AgentComposer/AgentComposer'
 import { type ListedFeature } from './agentCenterTypes'
 import { MergeReviewPanel } from './MergeReviewPanel/MergeReviewPanel'

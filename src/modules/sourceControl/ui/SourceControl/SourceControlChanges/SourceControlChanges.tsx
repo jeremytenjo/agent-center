@@ -1,5 +1,5 @@
 import { isMacOnlyMessage } from '@agent-center/utils/api/api/api'
-import { MacOnlyNotice } from '../../ui/Ui'
+import { MacOnlyNotice } from '@agent-center/components/ui/Ui'
 import { cn } from 'cn'
 import { ChangedFileList } from '../ChangedFileList/ChangedFileList'
 import { CommitMessageForm } from '../CommitMessageForm/CommitMessageForm'

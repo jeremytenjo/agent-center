@@ -15,7 +15,7 @@ import type {
   GitRemoteLink,
 } from '@agent-center/modules/sourceControl/core'
 import { openWorkspaceBrowser } from '@agent-center/modules/workspace/lib'
-import { Button } from '../ui/button'
+import { Button } from '@agent-center/components/ui/button'
 
 const hostIcons: Partial<Record<GitRemoteHost, SimpleIcon>> = {
   github: siGithub,

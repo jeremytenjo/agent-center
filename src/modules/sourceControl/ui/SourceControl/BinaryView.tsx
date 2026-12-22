@@ -10,7 +10,7 @@ import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
 
 import type { ProjectMedia } from '@agent-center/utils/project/projectMedia/projectMedia'
 import { cn } from 'cn'
-import { Button } from '../ui/button'
+import { Button } from '@agent-center/components/ui/button'
 
 export type BinarySide = 'working' | 'head'
 type PreviewMode = 'compare' | 'working' | 'head'

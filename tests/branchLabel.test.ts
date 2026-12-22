@@ -3,7 +3,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import test from 'node:test'
 
-import { BranchLabel } from '../src/components/SourceControl/BranchLabel'
+import { BranchLabel } from '../src/modules/sourceControl/ui/SourceControl/BranchLabel'
 
 test('renders the checked-out branch as static text', () => {
   const html = renderToStaticMarkup(

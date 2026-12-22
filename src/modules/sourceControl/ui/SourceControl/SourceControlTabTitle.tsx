@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import useSWRSubscription from 'swr/subscription'
 import { CodeIcon } from 'lucide-react'
-import { PanelTitle } from '../PanelTitle/PanelTitle'
+import { PanelTitle } from '@agent-center/components/PanelTitle/PanelTitle'
 
-import { Badge } from '../ui/Ui'
-import { useTabAccessibleName } from '../DockableWorkspace/tabAccessibleName/tabAccessibleName'
+import { Badge } from '@agent-center/components/ui/Ui'
+import { useTabAccessibleName } from '@agent-center/components/DockableWorkspace/tabAccessibleName/tabAccessibleName'
 import { apiGet } from '@agent-center/utils/api/api/api'
 import {
   scopedProjectPath,

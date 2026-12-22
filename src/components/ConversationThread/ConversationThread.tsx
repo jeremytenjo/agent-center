@@ -21,7 +21,7 @@ import {
   MessageText,
   OptimisticConversationMessage,
 } from '../ConversationMessage/ConversationMessage'
-import { DiffLines } from '../DiffLines/DiffLines'
+import { DiffLines } from '@agent-center/modules/sourceControl/ui'
 import { StickyConversationMessage } from './StickyConversationMessage/StickyConversationMessage'
 import { cn } from 'cn'
 import type {

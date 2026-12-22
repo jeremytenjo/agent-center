@@ -11,9 +11,11 @@ const PreviewWorkspace = lazy(() =>
   })),
 )
 const SourceControlPanel = lazy(() =>
-  import('../SourceControl/SourceControlPanel').then((module) => ({
-    default: module.SourceControlPanel,
-  })),
+  import('@agent-center/modules/sourceControl/ui/SourceControl/SourceControlPanel').then(
+    (module) => ({
+      default: module.SourceControlPanel,
+    }),
+  ),
 )
 const FilesPanel = lazy(() =>
   import('../FilesPanel/FilesPanel').then((module) => ({

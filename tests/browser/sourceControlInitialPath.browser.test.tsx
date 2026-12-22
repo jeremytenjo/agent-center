@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 
-import { SourceControlPanel } from '../../src/components/SourceControl/SourceControlPanel'
+import { SourceControlPanel } from '../../src/modules/sourceControl/ui/SourceControl/SourceControlPanel'
 
 afterEach(() => vi.unstubAllGlobals())
 

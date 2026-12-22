@@ -15,15 +15,15 @@ import {
 import { useWorkingTree } from './useWorkingTree/useWorkingTree'
 import { SourceControlChanges } from './SourceControlChanges/SourceControlChanges'
 import { SourceControlDiffPanel } from './SourceControlDiffPanel/SourceControlDiffPanel'
-import { ConfirmDialog } from '../ConfirmDialog/ConfirmDialog'
-import { Button } from '../ui/button'
+import { ConfirmDialog } from '@agent-center/components/ConfirmDialog/ConfirmDialog'
+import { Button } from '@agent-center/components/ui/button'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '../ui/dialog'
+} from '@agent-center/components/ui/dialog'
 
 function diffName(path: string): string {
   return path.split('/').pop() ?? path

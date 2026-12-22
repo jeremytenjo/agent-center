@@ -1,7 +1,7 @@
 import { useId, type ComponentType, type ReactNode } from 'react'
 import { CheckIcon, RefreshCwIcon, SparklesIcon, UploadIcon } from 'lucide-react'
 
-import { Button } from '../../ui/button'
+import { Button } from '@agent-center/components/ui/button'
 import type {
   SourceControlBusy,
   SourceControlStatus,

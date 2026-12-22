@@ -24,7 +24,7 @@ import {
   ChatAttachment,
   ChatImage,
 } from '@agent-center/components/ChatAttachment/ChatAttachment'
-import { PatchDiffView } from '@agent-center/components/PatchDiffView/PatchDiffView'
+import { PatchDiffView } from '@agent-center/modules/sourceControl/ui'
 import { Badge } from '@agent-center/components/ui/badge'
 import { Button } from '@agent-center/components/ui/button'
 import {

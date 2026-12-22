@@ -3,7 +3,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import test from 'node:test'
 
-import { RemoteRepositoryLink } from '../src/components/SourceControl/RemoteRepositoryLink'
+import { RemoteRepositoryLink } from '../src/modules/sourceControl/ui/SourceControl/RemoteRepositoryLink'
 import type { GitRemoteLink } from '../src/modules/sourceControl/core/gitRemote/gitRemote'
 
 const link: GitRemoteLink = {

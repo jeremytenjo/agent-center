@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronDownIcon, Undo2Icon } from 'lucide-react'
 
-import { Button } from '../../ui/button'
+import { Button } from '@agent-center/components/ui/button'
 import { cn } from 'cn'
 import type { SourceControlFile } from '../useWorkingTree/useWorkingTree'
 

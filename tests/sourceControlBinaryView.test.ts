@@ -3,7 +3,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import test from 'node:test'
 
-import { BinaryView } from '../src/components/SourceControl/BinaryView'
+import { BinaryView } from '../src/modules/sourceControl/ui/SourceControl/BinaryView'
 
 const mediaUrl = (side: 'working' | 'head'): string =>
   `/api/source-control/media?path=art%2Fphoto.png&side=${side}`
