@@ -1,11 +1,11 @@
 ---
 title: Cascading project wheels
 type: development-update
-status: scheduled
+status: published
 id: dba8a7f4-f246-4191-a149-53a9f21d298e
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-22T01:34:53.677Z
+updatedAt: 2026-12-22T18:05:02.000Z
 description: Hovering "More projects" on the Project Wheel now opens another
   wheel beside it, kept clear of the screen edges and reachable by keyboard.
 tags:
@@ -18,6 +18,12 @@ media:
     alt: The Project Wheel over a macOS desktop with fictional projects. Hovering
       More projects opens a second wheel, then a third, and a project is picked
       from the last one.
+publications:
+  - destination: portfolio
+    status: published
+    publishedAt: 2026-12-22T18:05:02.000Z
+    url: https://www.jeremytenjo.com/build-log/cascading-project-wheels
+    verification: verified
 ---
 
 A radial switcher feels fast until you have more projects than wedges.
