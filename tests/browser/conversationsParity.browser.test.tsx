@@ -46,8 +46,23 @@ const conversation = (props: { id: string; title: string; pinnedAt?: string }) =
 
 type Call = { method: string; path: string; body: unknown }
 
-function stubApi(props: { gateway?: boolean } = {}) {
+const feature = {
+  id: 'project-onboarding',
+  title: 'In-thread project onboarding',
+  description: 'Onboard projects inside the setup conversation.',
+  status: 'verified',
+  tags: [],
+  taskProgress: { total: 1, verified: 1 },
+  blockerCount: 1,
+  agentCount: 0,
+  activeAgentName: null,
+  agents: [],
+  updatedAt: '2026-12-20T08:00:00.000Z',
+}
+
+function stubApi(props: { gateway?: boolean; features?: unknown[] } = {}) {
   const calls: Call[] = []
+  let archived = false
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string, init?: RequestInit) => {
@@ -61,9 +76,15 @@ function stubApi(props: { gateway?: boolean } = {}) {
         return props.gateway
           ? Response.json(phoneCapabilities())
           : new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html' } })
+      if (url.pathname === '/api/identity')
+        return Response.json({ identity: { handle: 'Sam Reviewer' } })
+      if (url.pathname === '/api/features/project-onboarding/archive') {
+        archived = true
+        return Response.json({ featureId: 'project-onboarding', status: 'archived' })
+      }
       if (url.pathname === '/api/agents/sidebar')
         return Response.json({
-          features: [],
+          features: archived ? [] : (props.features ?? []),
           agentConversations: {
             groups: [
               {
@@ -205,6 +226,30 @@ describe.each(shells)('$name conversations', (shell) => {
         )?.body,
       ).toMatchObject({ action: 'pin' }),
     )
+  })
+
+  test('archiving a feature from its row records the reason and drops the row', async () => {
+    const api = stubApi({ features: [feature] })
+    const screen = await shell.render()
+    await expect.element(screen.getByText('In-thread project onboarding')).toBeVisible()
+    await screen.getByRole('button', { name: 'Archive feature' }).click()
+    const dialog = screen.getByRole('dialog', { name: 'Archive feature' })
+    await expect.element(dialog).toBeVisible()
+    await expect.element(dialog.getByRole('button', { name: 'Archive' })).toBeDisabled()
+    await dialog.getByRole('textbox', { name: 'Reason' }).fill('Superseded by setup v2')
+    await dialog.getByRole('button', { name: 'Archive' }).click()
+    await vi.waitFor(() =>
+      expect(
+        api.calls.find(
+          (call) =>
+            call.method === 'POST' &&
+            call.path === '/api/features/project-onboarding/archive',
+        )?.body,
+      ).toEqual({ by: 'Sam Reviewer', reason: 'Superseded by setup v2' }),
+    )
+    await expect
+      .poll(() => screen.getByText('In-thread project onboarding').query())
+      .toBeNull()
   })
 })
 

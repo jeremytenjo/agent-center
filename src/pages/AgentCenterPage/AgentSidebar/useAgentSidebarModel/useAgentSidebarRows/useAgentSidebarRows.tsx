@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { capitalizeName } from '../../../../../lib/formatName'
 import { ConversationRow } from '../../../../../components/ConversationRow/ConversationRow'
 import { noAiProviderLabel } from '../../../../../hooks/useConnectedModelLabel/useConnectedModelLabel'
-import { ChevronRightIcon, GitBranchIcon } from 'lucide-react'
+import { ArchiveIcon, ChevronRightIcon, GitBranchIcon } from 'lucide-react'
+import { useHostCapability } from '../../../../../lib/host/hostCapabilities'
 import { PinStateIcon } from '../../../../../components/ui/PinStateIcon'
 import { formatStatusLabel } from '../../../../../components/ui/Ui'
 import { titleBarOwnsNotifications } from '../../../../../lib/openNotificationEvent'
@@ -47,6 +49,10 @@ export function useAgentSidebarRows(previous: ReturnType<typeof useAgentSidebarA
     features,
     agentConversations,
   } = previous
+  // Archiving records a human author, like approvals, so it follows the same capability.
+  const canArchiveFeatures = useHostCapability('featureApprovals')
+  const [pendingArchiveFeature, setPendingArchiveFeature] =
+    useState<ListedFeature | null>(null)
   const showNotificationBell = !titleBarOwnsNotifications()
   const statusLabel = {
     working: 'Working',
@@ -252,6 +258,17 @@ export function useAgentSidebarRows(previous: ReturnType<typeof useAgentSidebarA
           >
             <PinStateIcon pinned={Boolean(feature.pinnedAt)} className='size-3' />
           </button>
+          {canArchiveFeatures ? (
+            <button
+              type='button'
+              aria-label='Archive feature'
+              title='Archive feature'
+              className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground'
+              onClick={() => setPendingArchiveFeature(feature)}
+            >
+              <ArchiveIcon aria-hidden='true' className='size-3' />
+            </button>
+          ) : null}
         </div>
       </div>
     </li>
@@ -278,6 +295,8 @@ export function useAgentSidebarRows(previous: ReturnType<typeof useAgentSidebarA
     renderConversationRow,
     renderFeatureRow,
     renderConversationEntry,
+    pendingArchiveFeature,
+    setPendingArchiveFeature,
     activeFeatureId,
     showNewAgent,
     railIsEmpty,

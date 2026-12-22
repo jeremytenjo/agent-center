@@ -15,6 +15,7 @@ import { useAgentSidebarModel } from './useAgentSidebarModel/useAgentSidebarMode
 import { type AgentSidebarProps } from './useAgentSidebarModel/useAgentSidebarModel'
 import { RenameConversationDialog } from './RenameConversationDialog/RenameConversationDialog'
 import { DeleteAgentDialog } from './DeleteAgentDialog/DeleteAgentDialog'
+import { ArchiveFeatureDialog } from './ArchiveFeatureDialog/ArchiveFeatureDialog'
 import { ConversationList } from './ConversationList/ConversationList'
 import { FeatureAgentList } from './FeatureAgentList/FeatureAgentList'
 import { AgentSidebarHeader } from './AgentSidebarHeader/AgentSidebarHeader'
@@ -53,6 +54,8 @@ export function AgentSidebar(props: AgentSidebarProps) {
     undoSettle,
     showNewAgent,
     railIsEmpty,
+    pendingArchiveFeature,
+    setPendingArchiveFeature,
   } = model
   const phone = usePhoneLayout()
   const listing =
@@ -127,6 +130,11 @@ export function AgentSidebar(props: AgentSidebarProps) {
       ) : null}
       <DeleteAgentDialog model={model} />
       <RenameConversationDialog model={model} />
+      <ArchiveFeatureDialog
+        feature={pendingArchiveFeature}
+        onClose={() => setPendingArchiveFeature(null)}
+        onArchived={() => load()}
+      />
       <DeleteConversationDialog
         open={Boolean(pendingDeleteConversation)}
         title={pendingDeleteConversation?.title}
