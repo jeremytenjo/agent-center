@@ -44,7 +44,8 @@ export const notificationKey = (props: { projectPath: string; id: string }): str
 
 /**
  * Inbox entries not seen in an earlier poll. The first poll only records a
- * baseline so opening the app never replays old notifications.
+ * baseline so opening the app never replays old notifications, and an entry
+ * already read in chat is never announced.
  */
 export function findNewNotifications(props: {
   seen: Set<string> | null
@@ -54,7 +55,7 @@ export function findNewNotifications(props: {
   if (!props.seen) return { fresh: [], seen: next }
   const previous = props.seen
   const fresh = props.notifications.filter(
-    (item) => !item.archivedAt && !previous.has(notificationKey(item)),
+    (item) => !item.archivedAt && !item.readAt && !previous.has(notificationKey(item)),
   )
   // Keep earlier keys so an entry archived and restored is not announced twice.
   previous.forEach((key) => next.add(key))

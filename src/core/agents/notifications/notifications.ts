@@ -236,6 +236,11 @@ export async function upsertNotifications(props: {
   root: string
   notifications: NewNotification[]
   now?: string
+  /**
+   * Entries the person has already seen in chat. Matching inbox records,
+   * including ones this call creates, are marked read.
+   */
+  isRead?: (notification: AgentNotification) => boolean
 }): Promise<{ created: AgentNotification[]; store: NotificationStore }> {
   const now = props.now ?? new Date().toISOString()
   return withLocalStoreLock({
@@ -284,7 +289,20 @@ export async function upsertNotifications(props: {
         byKey.set(candidate.dedupeKey, notification)
         created.push(notification)
       })
-      const notifications = prune({ notifications: [...byKey.values()] })
+      const isRead = props.isRead
+      const merged = [...byKey.values()].map((notification) =>
+        isRead && !notification.readAt && !notification.archivedAt && isRead(notification)
+          ? { ...notification, readAt: now }
+          : notification,
+      )
+      const readIds = new Set(
+        merged.filter((notification) => notification.readAt).map((item) => item.id),
+      )
+      created.forEach((notification, index) => {
+        if (readIds.has(notification.id))
+          created[index] = { ...notification, readAt: now }
+      })
+      const notifications = prune({ notifications: merged })
       const next = {
         schemaVersion: storeSchemaVersion,
         notifications,
@@ -418,6 +436,7 @@ export async function syncAgentActivityNotifications(props: {
     ? discovered.features.filter((feature) => feature.id === boundFeatureId)
     : discovered.features
   const pending: NewNotification[] = []
+  const readAgents = new Set<string>()
   await Promise.all(
     features.map(async (feature) => {
       try {
@@ -434,6 +453,8 @@ export async function syncAgentActivityNotifications(props: {
         }).agents
         agents.forEach((agent) => {
           if (agent.archivedAt || agent.workingSince || !agent.lastAgentActivityAt) return
+          if (agent.lastReadAt && agent.lastAgentActivityAt <= agent.lastReadAt)
+            readAgents.add(`${feature.id}\u0000${agent.id}`)
           const failed = Boolean(agent.lastError)
           pending.push({
             kind: 'agent-activity',
@@ -455,7 +476,13 @@ export async function syncAgentActivityNotifications(props: {
     }),
   )
   if (pending.length === 0) return { created: [] }
-  const result = await upsertNotifications({ root: props.root, notifications: pending })
+  const result = await upsertNotifications({
+    root: props.root,
+    notifications: pending,
+    isRead: (notification) =>
+      notification.kind === 'agent-activity' &&
+      readAgents.has(`${notification.featureId}\u0000${notification.agentId ?? ''}`),
+  })
   return { created: result.created }
 }
 
@@ -522,6 +549,18 @@ export async function syncConversationActivityNotifications(props: {
       }
     }),
   )
-  const result = await upsertNotifications({ root: props.root, notifications: pending })
+  // Reading a conversation's latest message in chat settles every activity
+  // entry for it, so the inbox does not keep turns the person already saw.
+  const readConversations = new Set(
+    candidates.filter((summary) => !summary.unread).map((summary) => summary.id),
+  )
+  const result = await upsertNotifications({
+    root: props.root,
+    notifications: pending,
+    isRead: (notification) =>
+      notification.kind === 'conversation-activity' &&
+      Boolean(notification.conversationId) &&
+      readConversations.has(notification.conversationId!),
+  })
   return { created: result.created }
 }

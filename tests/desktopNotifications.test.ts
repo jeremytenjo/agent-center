@@ -102,6 +102,25 @@ const fakeWorker = (props: {
   }
 }
 
+test('an entry already read in chat is never reported as new', () => {
+  const tag = (item: ReturnType<typeof entry>): HostNotification => ({
+    ...item,
+    projectName: 'alpha',
+    projectPath: '/alpha',
+  })
+  const first = findNewNotifications({ seen: null, notifications: [] })
+  const read = {
+    ...tag(entry({ id: 'r1', createdAt: '2026-11-03T00:00:00.000Z' })),
+    readAt: '2026-11-03T00:00:01.000Z',
+  }
+  const unread = tag(entry({ id: 'u1', createdAt: '2026-11-03T00:00:00.000Z' }))
+  const next = findNewNotifications({ seen: first.seen, notifications: [read, unread] })
+  assert.deepEqual(
+    next.fresh.map((item) => item.id),
+    ['u1'],
+  )
+})
+
 test('the hub announces new entries only while the window is in the background', async () => {
   const requests: NotificationWorkerRequest[] = []
   let inbox = [entry({ id: 'n1', createdAt: '2026-11-01T00:00:00.000Z' })]
