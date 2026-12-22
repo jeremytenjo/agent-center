@@ -57,6 +57,7 @@ export function AgentSidebarHeader({ model }: { model: AgentSidebarModel }) {
     selectedAgent,
     selectedAgentSettling,
     completeSelectedAgent,
+    conversationInbox,
   } = model
   return (
     <div className='relative flex min-w-0 items-start justify-between gap-2'>
@@ -159,6 +160,13 @@ export function AgentSidebarHeader({ model }: { model: AgentSidebarModel }) {
                 <ConversationActionsMenu
                   canRename={canRenameConversations}
                   canDelete={canDeleteConversations}
+                  pinned={Boolean(selectedConversation?.pinnedAt)}
+                  onTogglePin={() =>
+                    void conversationInbox(
+                      selectedConversationId,
+                      selectedConversation?.pinnedAt ? 'unpin' : 'pin',
+                    )
+                  }
                   onRename={() => {
                     setConversationName(selectedConversation?.title ?? '')
                     setConversationNameError(null)

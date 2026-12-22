@@ -1,5 +1,6 @@
 import { MoreHorizontalIcon } from 'lucide-react'
 
+import { PinStateIcon } from '../../../../components/ui/PinStateIcon'
 import { Button } from '../../../../components/ui/button'
 import {
   DropdownMenu,
@@ -15,8 +16,12 @@ export function ConversationActionsMenu(props: {
   canDelete: boolean
   onRename: () => void
   onDelete: () => void
+  /** Shows Pin or Unpin when given. */
+  pinned?: boolean
+  onTogglePin?: () => void
 }) {
-  if (!props.canRename && !props.canDelete) return null
+  const canPin = Boolean(props.onTogglePin)
+  if (!props.canRename && !props.canDelete && !canPin) return null
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -32,10 +37,18 @@ export function ConversationActionsMenu(props: {
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end'>
+        {canPin ? (
+          <DropdownMenuItem onSelect={props.onTogglePin}>
+            <PinStateIcon pinned={props.pinned === true} />
+            {props.pinned ? 'Unpin' : 'Pin'}
+          </DropdownMenuItem>
+        ) : null}
         {props.canRename ? (
           <DropdownMenuItem onSelect={props.onRename}>Rename</DropdownMenuItem>
         ) : null}
-        {props.canRename && props.canDelete ? <DropdownMenuSeparator /> : null}
+        {(props.canRename || canPin) && props.canDelete ? (
+          <DropdownMenuSeparator />
+        ) : null}
         {props.canDelete ? (
           <DropdownMenuItem variant='destructive' onSelect={props.onDelete}>
             Delete conversation

@@ -377,6 +377,13 @@ export function PersonalAssistantSidebar(props: {
                     canDelete={canDelete}
                     onRename={() => undefined}
                     onDelete={() => setPendingDelete(selectedConversation)}
+                    pinned={Boolean(selectedConversation.pinnedAt)}
+                    onTogglePin={() =>
+                      void inboxAction(
+                        selectedConversation.id,
+                        selectedConversation.pinnedAt ? 'unpin' : 'pin',
+                      )
+                    }
                   />
                   {/* An email conversation can't be settled; one settled earlier can still be un-settled. */}
                   {(!isEmailConversationId(selectedConversation.id) ||
