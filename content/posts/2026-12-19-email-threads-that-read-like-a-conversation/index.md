@@ -5,7 +5,7 @@ status: scheduled
 id: 1a8b0b56-2736-4290-95ba-f3bdfa07fb74
 schemaVersion: 1
 createdAt: 2026-12-19T02:16:37.257Z
-updatedAt: 2026-12-22T01:34:53.879Z
+updatedAt: 2026-12-22T19:04:26.776Z
 description: Redesigned Agent Center's desktop email thread view with chat
   bubbles, collapsible quoted replies, and a pinned reply bar.
 tags:
@@ -16,6 +16,11 @@ media:
   - path: email-threads-conversation-demo.mp4
     alt: Fictional email thread showing conversation bubbles, expanded quoted text,
       and the reply composer.
+publications:
+  - destination: x
+    accountId: 7061baeb-e02b-4231-aa2e-1d1ad181a987
+    status: scheduled
+    scheduledAt: 2026-12-29T14:00:00.000Z
 ---
 Long email threads usually bury the actual reply under ten layers of quoted history and repeated headers. I redesigned Agent Center's desktop email thread view so back-and-forth threads read like a text conversation instead.
 

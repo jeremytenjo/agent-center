@@ -5,7 +5,7 @@ status: scheduled
 id: cc4e0824-daab-489b-9e0b-b9782140f653
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-22T01:34:53.842Z
+updatedAt: 2026-12-22T19:04:26.784Z
 description: Refactored Agent Center's Electron main process into a 417-line
   composition root with Zod-validated IPC route tables and contract tests.
 tags:
@@ -19,6 +19,11 @@ media:
       editor: the registerIpcRoutes call in main.ts, the notifications:read
       route, and the sender and Zod argument checks. Shown in a temporary demo
       project.'
+publications:
+  - destination: x
+    accountId: 7061baeb-e02b-4231-aa2e-1d1ad181a987
+    status: scheduled
+    scheduledAt: 2026-12-28T22:00:00.000Z
 ---
 
 If you've maintained an Electron app for more than a few months, `main.ts` has probably turned into a junk drawer of window helpers and `ipcMain.handle` calls. Agent Center's hit 2,091 lines, so I split it down to a 417-line composition root and moved every desktop IPC handler into declarative route tables.

@@ -1,0 +1,3 @@
+I used to maintain separate phone screens for Agent Center. Now my Mac and phone share the same inbox and agent chats.
+
+On my phone I can swipe a chat to settle it, tap Undo if I got the wrong one, then head back to my inbox.

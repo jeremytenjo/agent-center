@@ -5,7 +5,7 @@ status: 'scheduled'
 id: 'ad4b1cdf-1d82-4bac-b056-e5751fa754b5'
 schemaVersion: 1
 createdAt: '2026-12-20T21:20:48.548Z'
-updatedAt: 2026-12-22T01:34:53.914Z
+updatedAt: 2026-12-22T19:04:26.787Z
 description: 'Added floating Email, Assistant, Browser and Settings shortcuts
   above the Project Wheel.'
 tags:
@@ -17,6 +17,11 @@ media:
     alt: 'The Project Wheel open over a macOS desktop with fictional projects.
       Clicking the floating Personal Assistant and Email buttons above it opens
       those pages in the Agent Center window.'
+publications:
+  - destination: x
+    accountId: 7061baeb-e02b-4231-aa2e-1d1ad181a987
+    status: scheduled
+    scheduledAt: 2026-12-29T18:00:00.000Z
 ---
 
 Half the time I open the Project Wheel, I don't want a project at all. I want my email or the assistant.

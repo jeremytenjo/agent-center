@@ -1,0 +1,3 @@
+Sometimes I open Agent Center’s Project Wheel just to check my email.
+
+Now you can hold Shift+Space and press E to open Email from any app. A opens Personal Assistant, B opens Browser and S opens Settings.

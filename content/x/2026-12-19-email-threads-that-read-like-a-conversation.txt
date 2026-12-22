@@ -1,0 +1,3 @@
+I redesigned email threads in Agent Center so you can read the back-and-forth without scrolling past the same quoted replies.
+
+On desktop, click a timestamp to see the headers or press R to jump straight to the reply box.

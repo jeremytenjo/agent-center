@@ -5,7 +5,7 @@ status: scheduled
 id: 662b3a85-30eb-4e87-b270-28d2174970d3
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-22T01:34:53.749Z
+updatedAt: 2026-12-22T19:04:26.783Z
 description: Email search in Agent Center can now take a plain-language
   question, answered by an agent with no tools that treats every email as
   untrusted.
@@ -19,6 +19,11 @@ media:
     alt: 'On a phone, asking the email agent how much was paid for hosting, then
       opening the matching receipt. The mailbox, receipt and agent answer are
       fictional and staged.'
+publications:
+  - destination: x
+    accountId: 7061baeb-e02b-4231-aa2e-1d1ad181a987
+    status: scheduled
+    scheduledAt: 2026-12-23T18:00:00.000Z
 ---
 
 I wanted to ask my inbox "how much did I pay for hosting?" instead of guessing at subject lines. But letting a model read email means letting strangers write part of its prompt.

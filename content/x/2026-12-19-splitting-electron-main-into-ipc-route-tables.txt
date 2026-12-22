@@ -1,0 +1,3 @@
+Agent Center’s Electron main.ts grew to 2,091 lines. Moving IPC handlers into route tables cut it to 417 lines.
+
+Each route declares which window can call it and a Zod schema for the arguments. One place checks both before the handler runs.

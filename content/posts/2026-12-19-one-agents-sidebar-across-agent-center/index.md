@@ -5,7 +5,7 @@ status: scheduled
 id: a32871da-cc55-443f-8653-f5cf410df0bb
 schemaVersion: 1
 createdAt: 2026-12-19T02:16:37.289Z
-updatedAt: 2026-12-22T01:34:53.993Z
+updatedAt: 2026-12-22T19:04:26.781Z
 description: Keeping the Agents sidebar and top navigation mounted across
   Projects, Personal Assistant, Email, and Settings.
 tags:
@@ -18,6 +18,11 @@ media:
     alt: A synthetic Personal Assistant conversation stays open as Agent Center
       switches from Projects to Email and Settings, then the Agents rail
       collapses and reopens.
+publications:
+  - destination: x
+    accountId: 7061baeb-e02b-4231-aa2e-1d1ad181a987
+    status: scheduled
+    scheduledAt: 2026-12-30T14:00:00.000Z
 ---
 
 Switching tabs shouldn't kick you out of an active agent conversation. So the top nav and the Agents sidebar now stay put across all of Agent Center's global pages: Projects, Personal Assistant, Email, and Settings.

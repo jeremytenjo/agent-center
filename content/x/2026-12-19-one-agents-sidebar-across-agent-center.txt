@@ -1,0 +1,3 @@
+I kept losing my place in a chat whenever I switched pages in Agent Center.
+
+Now I can leave a conversation open while I check Email or go into Settings. The Agents sidebar keeps the same thread open, right down to the width I set.

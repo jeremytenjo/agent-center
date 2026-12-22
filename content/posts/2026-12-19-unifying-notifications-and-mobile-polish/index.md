@@ -5,7 +5,7 @@ status: scheduled
 id: de6103bc-9dc6-44d3-952f-72ebcceca112
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-22T01:34:53.959Z
+updatedAt: 2026-12-22T19:04:26.785Z
 description: One notification inbox on Mac and phone, with unread email, read
   state that badges actually respect, and no pings while you're already using
   it.
@@ -19,6 +19,11 @@ media:
     alt: 'Opening an email notification marks it read, then Read all clears the
       unread count and Archive all asks for confirmation. The account, emails
       and project are fictional.'
+publications:
+  - destination: x
+    accountId: 7061baeb-e02b-4231-aa2e-1d1ad181a987
+    status: scheduled
+    scheduledAt: 2026-12-29T22:00:00.000Z
 ---
 
 A notification badge is useless when it counts everything you haven't archived. So I rebuilt how alerts work in Agent Center, on the Mac and on the phone.

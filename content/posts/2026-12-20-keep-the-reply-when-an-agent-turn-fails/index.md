@@ -5,7 +5,7 @@ status: 'scheduled'
 id: 'bc81fa3d-fc2a-4af5-8704-547836522ba6'
 schemaVersion: 1
 createdAt: '2026-12-20T21:20:48.548Z'
-updatedAt: 2026-12-22T01:34:53.727Z
+updatedAt: 2026-12-22T19:04:26.787Z
 description: 'Agent Center keeps the text an agent already wrote when its turn
   ends in an error.'
 tags:
@@ -17,6 +17,11 @@ media:
     alt: 'An agent conversation in Agent Center with fictional data. The agent
       writes part of a reply before its turn fails, and the partial reply is
       still there after leaving the conversation and coming back.'
+publications:
+  - destination: x
+    accountId: 7061baeb-e02b-4231-aa2e-1d1ad181a987
+    status: scheduled
+    scheduledAt: 2026-12-23T14:00:00.000Z
 ---
 
 You watch an agent write something useful, then the provider errors out and the whole reply disappears. That used to happen in Agent Center. Now the text survives.

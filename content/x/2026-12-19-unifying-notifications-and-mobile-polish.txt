@@ -1,0 +1,3 @@
+The badge used to count alerts I’d already read. Agent Center now counts unread alerts across my Mac and phone.
+
+Open an email alert and it takes you to the thread. Once you read it, the alert archives itself.

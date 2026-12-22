@@ -5,7 +5,7 @@ status: 'scheduled'
 id: '43548952-bdaf-438e-bca3-87a59077164a'
 schemaVersion: 1
 createdAt: '2026-12-20T21:20:48.548Z'
-updatedAt: 2026-12-22T01:34:53.772Z
+updatedAt: 2026-12-22T19:04:26.787Z
 description: 'The phone now runs the same Agent Center app as my Mac, in a
   one-screen-at-a-time layout.'
 tags:
@@ -17,6 +17,11 @@ media:
     alt: Agent Center on a phone with fictional data, showing project navigation, an
       email thread handed to the assistant, and swiping a conversation to settle
       it.
+publications:
+  - destination: x
+    accountId: 7061baeb-e02b-4231-aa2e-1d1ad181a987
+    status: scheduled
+    scheduledAt: 2026-12-23T22:00:00.000Z
 ---
 
 When agents are running and I step away from my desk, I want to check in from my phone without it feeling like a second, worse app. So the phone now runs the same Agent Center app as my Mac.

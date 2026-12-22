@@ -1,0 +1,3 @@
+I wanted agents to keep working if I hit ⌘Q by accident.
+
+Now ⌘Q closes Agent Center’s windows and leaves it running in the menu bar. To shut it down, choose Quit there. You can also keep the Mac awake while the display sleeps.

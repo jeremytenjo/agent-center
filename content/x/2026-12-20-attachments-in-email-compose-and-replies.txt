@@ -1,0 +1,3 @@
+I used to open Gmail just to attach a file. Now I can send it from Agent Center on my Mac or phone, even when I'm replying to a thread.
+
+You can attach up to 10 files, 25 MB total. The composer tells you if you go over before you hit Send.

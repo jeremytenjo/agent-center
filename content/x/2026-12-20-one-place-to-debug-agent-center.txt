@@ -1,0 +1,3 @@
+When a local server stops responding, I want to know which project owns the port.
+
+I added a project picker in Agent Center’s Debug settings. You can check response times and restart a server without switching projects.

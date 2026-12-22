@@ -1,0 +1,3 @@
+I got tired of signing in to the same dashboard in every Agent Center project.
+
+Projects now share a browser profile by default. You can switch a few to a separate Work profile or pick Isolated to keep one project’s cookies to itself.

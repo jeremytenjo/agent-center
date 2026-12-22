@@ -1,0 +1,3 @@
+I added a resizable sidebar on the right of Agent Center so you can read email or open a browser beside your project.
+
+Click a link in an email and it opens in the built-in browser. Your agent chat stays open on the left.
