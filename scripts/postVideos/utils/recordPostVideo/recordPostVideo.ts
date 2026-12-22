@@ -8,6 +8,7 @@ import type { LaunchedApp } from '../../../../e2e/fixtures/launchApp/launchApp'
 import { composeMacVideo } from '../composeMacVideo/composeMacVideo'
 import { composePhoneVideo } from '../composePhoneVideo/composePhoneVideo'
 import { demoActions } from '../demoActions/demoActions'
+import { mirrorNativeViews } from '../mirrorNativeViews/mirrorNativeViews'
 import { prepareMacWindow } from '../prepareMacWindow/prepareMacWindow'
 import { recordScreencast } from '../recordScreencast/recordScreencast'
 import { showCursor } from '../showCursor/showCursor'
@@ -32,6 +33,8 @@ export async function recordPostVideo(props: {
   fileName: string
   /** Record the phone layout instead of the desktop window. */
   phone?: boolean
+  /** Capture the Browser panel's pages, which are native views the screencast misses. */
+  nativeViews?: boolean
   /** Called with the page before setup, for example to stage fictional email. */
   prepare?: (props: { page: Page }) => Promise<void>
   /** Puts the app in its first frame before recording starts. */
@@ -75,6 +78,10 @@ export async function recordPostVideo(props: {
       await page.screenshot({ path: join(peek, `${props.post}.png`) })
       return { video: '' }
     }
+    const mirror =
+      props.nativeViews && !props.phone
+        ? await mirrorNativeViews({ app: props.launched.app, page })
+        : undefined
     const { screencast } = await recordScreencast({
       page,
       directory: join(workDirectory, 'frames'),
@@ -91,9 +98,11 @@ export async function recordPostVideo(props: {
           ),
         })
         .catch(() => undefined)
+      await mirror?.stop()
       throw error
     })
     const { frames, endedAt } = await screencast.stop()
+    await mirror?.stop()
     const { video } = windowShot
       ? await composeMacVideo({ frames, endedAt, windowShot, workDirectory, output })
       : await composePhoneVideo({

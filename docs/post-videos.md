@@ -27,6 +27,13 @@ test that:
    `composePhoneVideo` frames the phone layout (`recordPostVideo({ phone: true })`,
    a 390x844 browser on the same Agent Center server).
 
+Browser panel pages are native views drawn over the app page, so the page
+screencast misses them. A scenario that shows a loaded page passes
+`nativeViews: true` to `recordPostVideo`: `mirrorNativeViews` captures each
+visible view and paints it at its bounds in an overlay the screencast records.
+`demoStorefront` serves a fictional shop for such scenarios, and a scripted
+reply's `browser` steps drive the panel through the real browser control bridge.
+
 The recording opens a real window on your screen for a minute or two, and
 `screencapture` needs Screen Recording permission for the terminal.
 

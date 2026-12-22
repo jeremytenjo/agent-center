@@ -7,6 +7,8 @@ import { launchApp } from '../../../../e2e/fixtures/launchApp/launchApp'
 export type DemoReply = {
   match: string
   title?: string
+  /** Browser panel actions the agent takes before replying, through the real bridge. */
+  browser?: Array<{ action: string; afterMs?: number } & Record<string, unknown>>
 } & (
   | { reply: string }
   /** A reply streamed in parts, optionally ending in a provider error. */
