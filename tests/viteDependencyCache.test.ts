@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import test from 'node:test'
 import { loadConfigFromFile } from 'vite'
 
-test('project servers isolate optimized dependencies and prebundle SWR entry points', async (t) => {
+test('project servers isolate optimized dependencies and prebundle shared entry points', async (t) => {
   const directory = await mkdtemp(join(tmpdir(), 'ac-vite-cache-'))
   const previous = process.env.AC_ROOT
   t.after(async () => {
@@ -30,5 +30,10 @@ test('project servers isolate optimized dependencies and prebundle SWR entry poi
     'swr',
     'swr/infinite',
     'swr/subscription',
+    '@dnd-kit/react',
+    '@dnd-kit/react/sortable',
+    '@dnd-kit/dom',
+    '@dnd-kit/helpers',
+    '@dnd-kit/collision',
   ])
 })
