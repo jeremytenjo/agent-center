@@ -32,17 +32,23 @@ vi.mock('../../src/pages/GlobalBrowserPage/GlobalBrowserPage', () => ({
   ),
 }))
 
-vi.mock('../../src/components/PersonalAssistantSidebar/PersonalAssistantSidebar', () => ({
-  PersonalAssistantSidebar: (props: { embedded?: boolean; conversationId?: string }) => (
-    <div
-      data-testid='mock-pa-sidebar'
-      data-embedded={String(Boolean(props.embedded))}
-      data-conversation={props.conversationId ?? ''}
-    >
-      Personal Assistant chat
-    </div>
-  ),
-}))
+vi.mock(
+  '../../src/modules/conversations/ui/PersonalAssistantSidebar/PersonalAssistantSidebar',
+  () => ({
+    PersonalAssistantSidebar: (props: {
+      embedded?: boolean
+      conversationId?: string
+    }) => (
+      <div
+        data-testid='mock-pa-sidebar'
+        data-embedded={String(Boolean(props.embedded))}
+        data-conversation={props.conversationId ?? ''}
+      >
+        Personal Assistant chat
+      </div>
+    ),
+  }),
+)
 
 vi.mock('../../src/pages/PersonalAssistantPage/PersonalAssistantPage', () => ({
   PersonalAssistantPage: (props: { onOpenConversation?: (id: string) => void }) => (

@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { PenSquareIcon } from 'lucide-react'
 
-import { PullToRefresh } from '../../../../components/PullToRefresh/PullToRefresh'
+import { PullToRefresh } from '@agent-center/components/ui/PullToRefresh/PullToRefresh'
 import { Button } from '../../../../components/ui/button'
 import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
 import { handleSearchNavigation } from '@agent-center/utils/navigation/searchNavigation/searchNavigation'

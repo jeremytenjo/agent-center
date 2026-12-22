@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useState, type ComponentProps } from 'react'
 
 import { AgentSidebar } from './pages/AgentCenterPage/AgentSidebar/AgentSidebar'
 import type { WorkspaceTabPanelId } from './components/CommandBar/CommandBar'
-import { NewFeatureDialog } from './components/NewFeatureDialog/NewFeatureDialog'
+import { NewFeatureDialog } from '@agent-center/components/plan/NewFeatureDialog/NewFeatureDialog'
 import { AppShell } from './components/AppShell/AppShell'
 import { GlobalShell } from './components/GlobalShell/GlobalShell'
 import { ProjectShell } from './components/ProjectShell/ProjectShell'

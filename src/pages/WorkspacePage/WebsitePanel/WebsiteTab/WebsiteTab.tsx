@@ -3,7 +3,7 @@ import { type IDockviewPanelHeaderProps } from 'dockview-react'
 
 import { PanelTab } from '@agent-center/modules/workspace/ui'
 import { PinStateIcon } from '../../../../components/ui/PinStateIcon'
-import { WorkingBorder } from '../../../../components/WorkingBorder/WorkingBorder'
+import { WorkingBorder } from '@agent-center/components/ui/WorkingBorder/WorkingBorder'
 import { useBrowserAgentActive } from '@agent-center/modules/browser/lib'
 import { desktopBridge } from '@agent-center/utils/host/host/host'
 import { WorkspaceIdentityContext, previewIdFor } from '../../workspaceDockContext'

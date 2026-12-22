@@ -1,13 +1,13 @@
 import { encodeAttachments } from '@agent-center/modules/conversations/core'
 import { useEffect, useRef } from 'react'
-import type { ComposerCommand } from '../../../components/ComposerInput/ComposerInput'
-import { type ComposerQueuedMessage } from '../../../components/AgentComposer/AgentComposer'
-import { resolveAgentModel } from '@agent-center/modules/providers/core'
+import type { ComposerCommand } from '@agent-center/modules/conversations/ui'
 import {
+  type ComposerQueuedMessage,
   clearAgentDraft,
   writeAgentDraft,
   requestComposerFocus,
 } from '@agent-center/modules/conversations/lib'
+import { resolveAgentModel } from '@agent-center/modules/providers/core'
 import { writeAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import type { AgentModelSummary } from '../../../schemas/agentModel.schema'
 import { apiDelete, apiPost } from '@agent-center/utils/api/api/api'

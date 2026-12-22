@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { capitalizeName } from '@agent-center/utils/lib/formatName/formatName'
-import { ConversationRow } from '../../../../../components/ConversationRow/ConversationRow'
+import { ConversationRow } from '@agent-center/modules/conversations/ui'
 import { noAiProviderLabel } from '@agent-center/modules/providers/lib'
 import { ArchiveIcon, ChevronRightIcon, GitBranchIcon } from 'lucide-react'
 import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'

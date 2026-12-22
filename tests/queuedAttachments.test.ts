@@ -3,7 +3,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import test from 'node:test'
 
-import { QueuedAttachments } from '../src/components/QueuedAttachments/QueuedAttachments'
+import { QueuedAttachments } from '../src/modules/conversations/ui/QueuedAttachments/QueuedAttachments'
 
 const file = (name: string, type: string) => new File(['x'], name, { type })
 

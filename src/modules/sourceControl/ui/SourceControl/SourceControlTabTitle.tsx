@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import useSWRSubscription from 'swr/subscription'
 import { CodeIcon } from 'lucide-react'
-import { PanelTitle } from '@agent-center/components/PanelTitle/PanelTitle'
+import { PanelTitle } from '@agent-center/components/ui/PanelTitle/PanelTitle'
 
 import { Badge } from '@agent-center/components/ui/Ui'
 import { useTabAccessibleName } from '@agent-center/modules/workspace/ui'

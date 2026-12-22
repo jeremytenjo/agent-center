@@ -16,7 +16,7 @@ import { TerminalDock } from '@agent-center/modules/workspace/ui'
 import { TerminalTabTitle } from '@agent-center/modules/workspace/ui'
 import { SourceControlTabTitle } from '@agent-center/modules/sourceControl/ui'
 import { HandoffsTabTitle } from '@agent-center/modules/handoffs/ui'
-import { PanelTitle } from '../../components/PanelTitle/PanelTitle'
+import { PanelTitle } from '@agent-center/components/ui/PanelTitle/PanelTitle'
 import {
   HANDOFFS_PANEL_ID,
   registerHandoffsPanelHost,

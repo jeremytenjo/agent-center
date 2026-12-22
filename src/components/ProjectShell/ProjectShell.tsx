@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, type ReactNode } from 'react'
 
-import { AgentRailRevealHandle } from '../AgentRailRevealHandle/AgentRailRevealHandle'
+import { AgentRailRevealHandle } from '@agent-center/modules/conversations/ui'
 import { AgentSidebar } from '../../pages/AgentCenterPage/AgentSidebar/AgentSidebar'
 import { ProjectRightSidebar } from '../ProjectRightSidebar/ProjectRightSidebar'
 import { useAgentRailOpen } from '@agent-center/modules/conversations/lib'

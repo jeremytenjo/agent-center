@@ -3,8 +3,8 @@ import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
 import { SWRConfig } from 'swr'
 
-import { AgentConversationPane } from '../../src/components/AgentConversationPane/AgentConversationPane'
-import { MessageText } from '../../src/components/ConversationMessage/ConversationMessage'
+import { AgentConversationPane } from '../../src/modules/conversations/ui/AgentConversationPane/AgentConversationPane'
+import { MessageText } from '../../src/modules/conversations/ui/ConversationMessage/ConversationMessage'
 import { enqueueConversationMessage } from '../../src/modules/conversations/lib/useConversationQueue/useConversationQueue'
 import {
   aiProviderRequiredMessage,

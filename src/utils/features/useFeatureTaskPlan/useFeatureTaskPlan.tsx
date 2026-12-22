@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 
-import type { AgentPlanCardItem } from '@agent-center/components/AgentPlanCard/AgentPlanCard'
-import type { ConversationPlan } from '@agent-center/components/ConversationThread/ConversationThread'
+import type { AgentPlanCardItem } from '@agent-center/modules/conversations/ui'
+import type { ConversationPlan } from '@agent-center/modules/conversations/ui'
 import { TaskStatusBadge } from '@agent-center/components/ui/Ui'
 import { useApiResource } from '@agent-center/utils/api/useApiResource/useApiResource'
 

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { WrenchIcon } from 'lucide-react'
 
-import { AgentConversationPane } from '@agent-center/components/AgentConversationPane/AgentConversationPane'
+import { AgentConversationPane } from '@agent-center/modules/conversations/ui'
 import { Button } from '@agent-center/components/ui/button'
 import {
   Dialog,

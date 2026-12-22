@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
 
-import { AgentTypeEditor } from '../../components/AgentTypeEditor/AgentTypeEditor'
+import { AgentTypeEditor } from '@agent-center/modules/conversations/ui'
 import { Badge, ErrorState, Section } from '../../components/ui/Ui'
 import { Button } from '../../components/ui/button'
 import { Card, CardContent, CardHeader } from '../../components/ui/card'

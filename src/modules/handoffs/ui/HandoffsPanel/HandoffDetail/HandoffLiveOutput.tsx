@@ -20,16 +20,16 @@ import {
   AgentApprovalCard,
   AgentQuestionCard,
   AnsweredQuestionLines,
-} from '@agent-center/components/AgentInteractionCards/AgentInteractionCards'
+} from '@agent-center/modules/conversations/ui'
 import {
   AgentPlanCard,
   type AgentPlanCardItem,
-} from '@agent-center/components/AgentPlanCard/AgentPlanCard'
-import { MessageText } from '@agent-center/components/ConversationMessage/ConversationMessage'
+} from '@agent-center/modules/conversations/ui'
+import { MessageText } from '@agent-center/modules/conversations/ui'
 import {
   ConversationActivity,
   LiveAgentWork,
-} from '@agent-center/components/ConversationThread/ConversationThread'
+} from '@agent-center/modules/conversations/ui'
 import { Button } from '@agent-center/components/ui/button'
 import {
   Collapsible,

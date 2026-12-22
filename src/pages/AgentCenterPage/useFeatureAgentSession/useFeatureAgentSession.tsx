@@ -10,10 +10,10 @@ import {
   readAgentDraft,
   composerFocusEvent,
 } from '@agent-center/modules/conversations/lib'
-import { conversationItemText } from '../../../components/ConversationMessage/ConversationMessage'
+import { conversationItemText } from '@agent-center/modules/conversations/ui'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useSWR from 'swr'
-import { SwipeableToast } from '../../../components/SwipeableToast/SwipeableToast'
+import { SwipeableToast } from '@agent-center/components/ui/SwipeableToast/SwipeableToast'
 import { useSourceControlPanel } from '@agent-center/modules/sourceControl/lib'
 import { useFeatureTaskPlan } from '@agent-center/utils/features/useFeatureTaskPlan/useFeatureTaskPlan'
 import type { AgentModelSettingsView } from '../../../schemas/agentModel.schema'

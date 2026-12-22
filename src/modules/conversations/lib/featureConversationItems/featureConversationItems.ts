@@ -1,4 +1,4 @@
-import { conversationItemImage } from '@agent-center/components/ConversationMessage/ConversationMessage'
+import { conversationItemImage } from '../conversationItemImage/conversationItemImage'
 import type { ConversationItem } from '../useConversation/useConversation'
 
 const threadItemTypes = [

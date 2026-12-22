@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
 
-import { NewAgentComposer } from '../../../../components/NewAgentComposer/NewAgentComposer'
+import { NewAgentComposer } from '@agent-center/modules/conversations/ui'
 import { Button } from '../../../../components/ui/button'
 
 export type NewAgentPaneProps = {

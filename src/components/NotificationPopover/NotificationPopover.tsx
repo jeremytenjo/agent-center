@@ -26,7 +26,7 @@ import {
 } from '../ui/alert-dialog'
 import { Button } from '../ui/button'
 import { Skeleton } from '../ui/skeleton'
-import { SwipeActionRow } from '../SwipeActionRow/SwipeActionRow'
+import { SwipeActionRow } from '../ui/SwipeActionRow/SwipeActionRow'
 import { cn } from 'cn'
 import { apiGet, apiPost } from '../../utils/api/api/api'
 import { formatNotificationBody } from './utils/formatNotificationBody/formatNotificationBody'

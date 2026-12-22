@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
 
-import { ConversationRow } from '../../src/components/ConversationRow/ConversationRow'
+import { ConversationRow } from '../../src/modules/conversations/ui/ConversationRow/ConversationRow'
 
 async function renderRow(props: { settling?: boolean } = {}) {
   const handlers = {

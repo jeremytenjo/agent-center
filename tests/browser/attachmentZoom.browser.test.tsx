@@ -2,9 +2,9 @@ import { expect, test } from 'vitest'
 import { page } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 
-import { ChatImage } from '../../src/components/ChatAttachment/ChatAttachment'
-import { AttachmentPreview } from '../../src/components/AttachmentPreview/AttachmentPreview'
-import { QueuedAttachments } from '../../src/components/QueuedAttachments/QueuedAttachments'
+import { ChatImage } from '../../src/modules/conversations/ui/ChatAttachment/ChatAttachment'
+import { AttachmentPreview } from '../../src/modules/conversations/ui/AttachmentPreview/AttachmentPreview'
+import { QueuedAttachments } from '../../src/modules/conversations/ui/QueuedAttachments/QueuedAttachments'
 
 /** A plain white PNG, so a stroke shows up as the only coloured pixels. */
 async function whitePng(name: string): Promise<File> {

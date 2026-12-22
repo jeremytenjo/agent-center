@@ -1,6 +1,6 @@
 import { CircleAlertIcon, CircleCheckIcon } from 'lucide-react'
 import { Button } from '../../components/ui/button'
-import { SwipeableToast } from '../../components/SwipeableToast/SwipeableToast'
+import { SwipeableToast } from '@agent-center/components/ui/SwipeableToast/SwipeableToast'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,7 +21,7 @@ import {
 } from '../../components/ui/dialog'
 import { EmptyState, ErrorState, Section, StatusBadge } from '../../components/ui/Ui'
 import { SourceControlPanel } from '@agent-center/modules/sourceControl/ui'
-import { AgentComposer } from '../../components/AgentComposer/AgentComposer'
+import { AgentComposer } from '@agent-center/modules/conversations/ui'
 import { type ListedFeature } from './agentCenterTypes'
 import { MergeReviewPanel } from './MergeReviewPanel/MergeReviewPanel'
 import {

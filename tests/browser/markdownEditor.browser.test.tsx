@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { render } from 'vitest-browser-react'
 
-import { MarkdownEditor } from '../../src/components/MarkdownEditor/MarkdownEditor'
+import { MarkdownEditor } from '../../src/components/markdown/MarkdownEditor/MarkdownEditor'
 
 test('the editor displays images, videos, audio and attachments inline', async () => {
   const media = (name: string) => `/media/${name}`

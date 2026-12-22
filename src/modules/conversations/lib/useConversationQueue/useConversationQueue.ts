@@ -1,6 +1,8 @@
 import { projectStorageKey } from '@agent-center/utils/project/projectStorage/projectStorage'
 import { useCallback, useEffect, useRef, useState, type SetStateAction } from 'react'
-import type { ComposerQueuedMessage } from '@agent-center/components/AgentComposer/AgentComposer'
+
+/** A message waiting in the composer queue until the agent is free. */
+export type ComposerQueuedMessage = { id: string; text: string; files: File[] }
 
 type StoredFile = { name: string; type: string; lastModified: number; blob: Blob }
 type StoredMessage = { id: string; text: string; files: StoredFile[] }

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { render } from 'vitest-browser-react'
 
-import { ComposerInput } from '../../src/components/ComposerInput/ComposerInput'
+import { ComposerInput } from '../../src/modules/conversations/ui/ComposerInput/ComposerInput'
 
 /** An auto-focused composer next to an open dialog, as the title bar popovers render. */
 function Harness(props: { disabled: boolean }) {

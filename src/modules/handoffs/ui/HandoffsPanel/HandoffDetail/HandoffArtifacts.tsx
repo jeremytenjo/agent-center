@@ -20,10 +20,7 @@ import type {
   HandoffArtifactProvenance,
   HandoffView,
 } from '@agent-center/schemas/handoffView.schema'
-import {
-  ChatAttachment,
-  ChatImage,
-} from '@agent-center/components/ChatAttachment/ChatAttachment'
+import { ChatAttachment, ChatImage } from '@agent-center/modules/conversations/ui'
 import { PatchDiffView } from '@agent-center/modules/sourceControl/ui'
 import { Badge } from '@agent-center/components/ui/badge'
 import { Button } from '@agent-center/components/ui/button'

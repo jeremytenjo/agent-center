@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { MarkdownManager } from '@tiptap/markdown'
 
-import { markdownExtensions } from '../src/components/MarkdownEditor/utils/markdownExtensions'
+import { markdownExtensions } from '../src/components/markdown/MarkdownEditor/utils/markdownExtensions'
 import {
   CONTENT_ACCEPTED_MEDIA_TYPES,
   DEFAULT_ACCEPTED_MEDIA_TYPES,
   markdownMediaKind,
   matchesAcceptedMedia,
-} from '../src/components/MarkdownEditor/utils/markdownMediaKind/markdownMediaKind'
+} from '../src/components/markdown/MarkdownEditor/utils/markdownMediaKind/markdownMediaKind'
 
 const manager = () =>
   new MarkdownManager({ extensions: markdownExtensions({}).extensions })

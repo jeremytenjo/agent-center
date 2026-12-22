@@ -4,7 +4,7 @@ import { render } from 'vitest-browser-react'
 import {
   ConversationThread,
   groupConversationItems,
-} from '../../src/components/ConversationThread/ConversationThread'
+} from '../../src/modules/conversations/ui/ConversationThread/ConversationThread'
 import type { ConversationItem } from '../../src/modules/conversations/lib/useConversation/useConversation'
 
 const replies: ConversationItem[] = Array.from({ length: 20 }, (_, index) => ({

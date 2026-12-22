@@ -7,14 +7,14 @@ import {
   ConversationThread,
   groupConversationItems,
   type ConversationGroup,
-} from '../../../components/ConversationThread/ConversationThread'
-import { AgentQuestionCard } from '../../../components/AgentInteractionCards/AgentInteractionCards'
+} from '@agent-center/modules/conversations/ui'
+import { AgentQuestionCard } from '@agent-center/modules/conversations/ui'
 import {
   attachmentLimitError,
   attachmentsFit,
 } from '@agent-center/modules/conversations/core'
 import { useEffect, useMemo, type ReactNode } from 'react'
-import { FeaturePlanNotice } from '../../../components/FeaturePlanNotice/FeaturePlanNotice'
+import { FeaturePlanNotice } from '@agent-center/components/plan/FeaturePlanNotice/FeaturePlanNotice'
 import { requestWorkspaceDiff } from '@agent-center/modules/sourceControl/lib'
 import type { useFeatureAgentSession } from '../useFeatureAgentSession/useFeatureAgentSession'
 import type { useFeatureAgentActions } from '../useFeatureAgentActions/useFeatureAgentActions'

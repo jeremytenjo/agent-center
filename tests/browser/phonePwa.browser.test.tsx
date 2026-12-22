@@ -3,8 +3,8 @@ import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 import { SWRConfig } from 'swr'
 import { PhoneGlobalShell } from '../../src/components/PhoneLayout/PhoneGlobalShell'
-import { NativeShareButton } from '../../src/components/NativeShareButton/NativeShareButton'
-import { PersonalAssistantSidebar } from '../../src/components/PersonalAssistantSidebar/PersonalAssistantSidebar'
+import { NativeShareButton } from '../../src/components/ui/NativeShareButton/NativeShareButton'
+import { PersonalAssistantSidebar } from '../../src/modules/conversations/ui/PersonalAssistantSidebar/PersonalAssistantSidebar'
 import {
   agentDraftKey,
   readAgentDraft,

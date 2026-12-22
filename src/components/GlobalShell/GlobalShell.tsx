@@ -8,9 +8,9 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 
-import { AgentRailRevealHandle } from '../AgentRailRevealHandle/AgentRailRevealHandle'
+import { AgentRailRevealHandle } from '@agent-center/modules/conversations/ui'
 import { AppPageHeader, type AppPage } from '../AppPageHeader/AppPageHeader'
-import { PersonalAssistantSidebar } from '../PersonalAssistantSidebar/PersonalAssistantSidebar'
+import { PersonalAssistantSidebar } from '@agent-center/modules/conversations/ui'
 import { PhoneGlobalShell } from '../PhoneLayout/PhoneGlobalShell'
 import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
 import { Skeleton } from '../ui/skeleton'

@@ -29,9 +29,9 @@ phone allowlist; see `docs/phone-access.md`.
 
 ## Rich text standard
 
-- Tiptap (`src/components/MarkdownEditor`) is the only rich-text editor. It
+- Tiptap (`src/components/markdown/MarkdownEditor`) is the only rich-text editor. It
   stores Markdown, never editor JSON, and offers a `/` command menu.
-- `MarkdownView` (`src/components/MarkdownView`) is the read-only renderer
+- `MarkdownView` (`src/components/markdown/MarkdownView`) is the read-only renderer
   (react-markdown with GFM, raw HTML skipped). Chat messages keep their own
   renderer because they stream and link project files.
 - `markdownDocumentClass` (`src/utils/lib/markdownDocumentClass`) is the one set of

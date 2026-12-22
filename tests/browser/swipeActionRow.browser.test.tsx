@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 
-import { SwipeActionRow } from '../../src/components/SwipeActionRow/SwipeActionRow'
+import { SwipeActionRow } from '../../src/components/ui/SwipeActionRow/SwipeActionRow'
 
 function touch(target: Element, type: string, x: number) {
   const point = new Touch({ identifier: 1, target, clientX: x, clientY: 100 })

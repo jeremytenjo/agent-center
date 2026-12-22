@@ -10,7 +10,7 @@ import {
 } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
 import { formatStatusLabel } from '../../../../components/ui/Ui'
-import { SettleConversationButton } from '../../../../components/SettleConversationButton/SettleConversationButton'
+import { SettleConversationButton } from '@agent-center/modules/conversations/ui'
 import { NewAgentHeader } from '../NewAgentPane/NewAgentPane'
 import { AgentTypeFilterMenu } from '../AgentTypeFilter/AgentTypeFilter'
 import { NotificationPopover } from '../../../../components/NotificationPopover/NotificationPopover'

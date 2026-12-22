@@ -2,7 +2,7 @@ import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { ListChecksIcon, MessageCircleMoreIcon } from 'lucide-react'
 
 import type { AppPage } from '../AppPageHeader/AppPageHeader'
-import { PersonalAssistantSidebar } from '../PersonalAssistantSidebar/PersonalAssistantSidebar'
+import { PersonalAssistantSidebar } from '@agent-center/modules/conversations/ui'
 import { Skeleton } from '../ui/skeleton'
 import { cn } from 'cn'
 import { phoneScrollUnder } from './phoneInsets'

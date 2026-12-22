@@ -40,7 +40,7 @@ import { callHqTool } from '../src/modules/hq/server'
 import {
   filterSlashCommands,
   type SlashCommand,
-} from '../src/components/MarkdownEditor/utils/slashCommands/slashCommands'
+} from '../src/components/markdown/MarkdownEditor/utils/slashCommands/slashCommands'
 import {
   hqMediaPath,
   hqPageHref,

@@ -3,7 +3,7 @@ import { render } from 'vitest-browser-react'
 
 import { page, userEvent } from 'vitest/browser'
 
-import { AgentRailRevealHandle } from '../../src/components/AgentRailRevealHandle/AgentRailRevealHandle'
+import { AgentRailRevealHandle } from '../../src/modules/conversations/ui/AgentRailRevealHandle/AgentRailRevealHandle'
 import { useAgentRailOpen } from '../../src/modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
 import { useAgentSidebarWidth } from '../../src/pages/AgentCenterPage/useAgentSidebarWidth/useAgentSidebarWidth'
 

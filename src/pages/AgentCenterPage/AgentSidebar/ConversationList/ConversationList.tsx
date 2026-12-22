@@ -3,8 +3,8 @@ import { Button } from '../../../../components/ui/button'
 import { phoneListColumn } from '../../../../components/PhoneLayout/phoneInsets'
 import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
 import { cn } from 'cn'
-import { PinnedConversationSections } from '../../../../components/ConversationSection/ConversationSection'
-import { ConversationSearchInput } from '../../../../components/ConversationSearchInput/ConversationSearchInput'
+import { PinnedConversationSections } from '@agent-center/modules/conversations/ui'
+import { ConversationSearchInput } from '@agent-center/modules/conversations/ui'
 import { handleSearchNavigation } from '@agent-center/utils/navigation/searchNavigation/searchNavigation'
 import {
   AgentTypeFilterEmpty,

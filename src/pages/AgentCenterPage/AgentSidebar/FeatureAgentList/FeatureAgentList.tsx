@@ -9,9 +9,9 @@ import { cn } from 'cn'
 import {
   PinnedConversationSections,
   SettledConversations,
-} from '../../../../components/ConversationSection/ConversationSection'
-import { AgentComposer } from '../../../../components/AgentComposer/AgentComposer'
-import { ConversationSearchInput } from '../../../../components/ConversationSearchInput/ConversationSearchInput'
+} from '@agent-center/modules/conversations/ui'
+import { AgentComposer } from '@agent-center/modules/conversations/ui'
+import { ConversationSearchInput } from '@agent-center/modules/conversations/ui'
 import { handleSearchNavigation } from '@agent-center/utils/navigation/searchNavigation/searchNavigation'
 import type { AgentSidebarModel } from '../useAgentSidebarModel/useAgentSidebarModel'
 

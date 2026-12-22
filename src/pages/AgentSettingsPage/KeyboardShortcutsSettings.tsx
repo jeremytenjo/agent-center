@@ -5,7 +5,7 @@ import { KeyboardIcon, Undo2Icon } from 'lucide-react'
 import {
   KeyboardPreviewDialog,
   KeyboardShortcutRecorder,
-} from '../../components/KeyboardShortcutRecorder/KeyboardShortcutRecorder'
+} from '@agent-center/components/ui/KeyboardShortcutRecorder/KeyboardShortcutRecorder'
 import { Badge } from '../../components/ui/Ui'
 import { Button } from '../../components/ui/button'
 import { Card, CardContent } from '../../components/ui/card'

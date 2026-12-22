@@ -29,9 +29,11 @@ const GlobalBrowserPage = lazy(() =>
   })),
 )
 const PersonalAssistantSidebar = lazy(() =>
-  import('../PersonalAssistantSidebar/PersonalAssistantSidebar').then((module) => ({
-    default: module.PersonalAssistantSidebar,
-  })),
+  import('@agent-center/modules/conversations/ui/PersonalAssistantSidebar/PersonalAssistantSidebar').then(
+    (module) => ({
+      default: module.PersonalAssistantSidebar,
+    }),
+  ),
 )
 const PersonalAssistantPage = lazy(() =>
   import('../../pages/PersonalAssistantPage/PersonalAssistantPage').then((module) => ({

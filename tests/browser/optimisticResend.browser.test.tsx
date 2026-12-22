@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 
-import { OptimisticConversationMessage } from '../../src/components/ConversationMessage/ConversationMessage'
+import { OptimisticConversationMessage } from '../../src/modules/conversations/ui/ConversationMessage/ConversationMessage'
 
 const message = {
   id: 'optimistic-1',

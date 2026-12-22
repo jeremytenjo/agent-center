@@ -19,7 +19,10 @@ import useSWR from 'swr'
 import { useHashRoute } from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
 import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { cn } from 'cn'
-import { Breadcrumbs, type BreadcrumbItem } from '../Breadcrumbs/Breadcrumbs'
+import {
+  Breadcrumbs,
+  type BreadcrumbItem,
+} from '@agent-center/components/ui/Breadcrumbs/Breadcrumbs'
 import {
   selectWorkspace,
   useWorkspaces,

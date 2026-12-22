@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 
-import { SwipeableToast } from '../../src/components/SwipeableToast/SwipeableToast'
+import { SwipeableToast } from '../../src/components/ui/SwipeableToast/SwipeableToast'
 
 const drag = async (element: HTMLElement, steps: number[]): Promise<void> => {
   const box = element.getBoundingClientRect()

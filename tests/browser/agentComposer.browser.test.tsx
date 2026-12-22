@@ -3,8 +3,8 @@ import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 
-import { AgentComposer } from '../../src/components/AgentComposer/AgentComposer'
-import type { ComposerCommand } from '../../src/components/ComposerInput/ComposerInput'
+import { AgentComposer } from '../../src/modules/conversations/ui/AgentComposer/AgentComposer'
+import type { ComposerCommand } from '../../src/modules/conversations/ui/ComposerInput/ComposerInput'
 
 type Handlers = {
   onSend: (value: string) => void

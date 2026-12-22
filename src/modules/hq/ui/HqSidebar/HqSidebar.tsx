@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
-import { DragHandle } from '../../../../components/DragHandle/DragHandle'
+import { DragHandle } from '@agent-center/components/ui/DragHandle/DragHandle'
 import {
   ContextMenu,
   ContextMenuContent,

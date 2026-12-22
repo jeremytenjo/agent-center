@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 import { Button } from '../../components/ui/button'
 import { Badge, ErrorState, StatusBadge } from '../../components/ui/Ui'
-import { SectionApprovalBar } from '../../components/SectionApprovalBar/SectionApprovalBar'
+import { SectionApprovalBar } from '@agent-center/components/plan/SectionApprovalBar/SectionApprovalBar'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs'
 import type { FeatureTab } from '@agent-center/utils/navigation/useHashRoute/useHashRoute'
 import { featureTabView } from './featureTabView/featureTabView'

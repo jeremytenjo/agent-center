@@ -112,7 +112,7 @@ Run each phase while few agent worktrees are open: moves rewrite imports widely 
 ## Follow-ups each phase must cover
 
 - `tests/architecture.test.ts`: the desktop bridge rule names `src/lib/host`, which becomes `src/utils/host`. Module entry-point lists gain `lib/index.ts`.
-- `AGENTS.md`, `docs/desktop-host.md`, `docs/hq.md` and `docs/phone-access.md` name moved paths, such as `src/lib/host`, `src/utils/api`, `src/hooks/`, `src/components/PhoneLayout` and `src/components/PersonalAssistantSidebar/...`.
+- `AGENTS.md`, `docs/desktop-host.md`, `docs/hq.md` and `docs/phone-access.md` name moved paths, such as `src/lib/host`, `src/utils/api`, `src/hooks/`, `src/components/PhoneLayout` and `src/modules/conversations/ui/PersonalAssistantSidebar/...`.
 - `components.json`: its `utils`, `lib` and `hooks` aliases point at the old folders, so `npx shadcn add` puts files there until they are updated.
 - `desktop/`: 8 files import `src/lib/...` with relative paths. Confirm the host bundle resolves the alias before switching them, or keep them relative.
 - Check that the `tsx` test runner resolves `@agent-center/*` from `tsconfig.json` before relying on it in Node tests.

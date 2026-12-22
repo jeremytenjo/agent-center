@@ -71,3 +71,4 @@ export type { OptimisticChatMessage } from './useOptimisticMessages/useOptimisti
 export { useOptimisticSettle } from './useOptimisticSettle/useOptimisticSettle'
 export { usePendingConversation } from './usePendingConversation/usePendingConversation'
 export { usePendingPersonalAssistant } from './usePendingPersonalAssistant/usePendingPersonalAssistant'
+export type { ComposerQueuedMessage } from './useConversationQueue/useConversationQueue'

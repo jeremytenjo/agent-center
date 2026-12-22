@@ -10,8 +10,8 @@ import {
   StarIcon,
 } from 'lucide-react'
 
-import { SwipeActionRow } from '../../../../components/SwipeActionRow/SwipeActionRow'
-import { PinnedConversationSections } from '../../../../components/ConversationSection/ConversationSection'
+import { SwipeActionRow } from '@agent-center/components/ui/SwipeActionRow/SwipeActionRow'
+import { PinnedConversationSections } from '@agent-center/modules/conversations/ui'
 import { Button } from '../../../../components/ui/button'
 import { ErrorState } from '../../../../components/ui/Ui'
 import { cn } from 'cn'

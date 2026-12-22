@@ -1,5 +1,5 @@
 import { DownloadIcon } from 'lucide-react'
-import { NativeShareButton } from '../../../../components/NativeShareButton/NativeShareButton'
+import { NativeShareButton } from '@agent-center/components/ui/NativeShareButton/NativeShareButton'
 
 import {
   downloadFile,

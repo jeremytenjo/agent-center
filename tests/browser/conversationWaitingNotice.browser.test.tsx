@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
 
-import { AgentConversationPane } from '../../src/components/AgentConversationPane/AgentConversationPane'
+import { AgentConversationPane } from '../../src/modules/conversations/ui/AgentConversationPane/AgentConversationPane'
 
 afterEach(() => vi.unstubAllGlobals())
 

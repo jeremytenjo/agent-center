@@ -7,10 +7,10 @@ import {
   ConversationThread,
   agentPlanFromItems,
   groupConversationItems,
-} from '../src/components/ConversationThread/ConversationThread'
-import { AgentQuestionCard } from '../src/components/AgentInteractionCards/AgentInteractionCards'
-import { ConversationMessage } from '../src/components/ConversationMessage/ConversationMessage'
-import { ConversationFileChanges } from '../src/components/ConversationFileChanges/ConversationFileChanges'
+} from '../src/modules/conversations/ui/ConversationThread/ConversationThread'
+import { AgentQuestionCard } from '../src/modules/conversations/ui/AgentInteractionCards/AgentInteractionCards'
+import { ConversationMessage } from '../src/modules/conversations/ui/ConversationMessage/ConversationMessage'
+import { ConversationFileChanges } from '../src/modules/conversations/ui/ConversationFileChanges/ConversationFileChanges'
 import {
   OPTIMISTIC_ATTACHMENTS_ONLY_TEXT,
   reconcileOptimisticMessages,

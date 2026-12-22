@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button } from '@agent-center/components/ui/button'
 import { Section } from '@agent-center/components/ui/Ui'
 import { apiPost } from '@agent-center/utils/api/api/api'
-import { TaskDetails } from '@agent-center/components/TaskDetails/TaskDetails'
+import { TaskDetails } from '@agent-center/components/plan/TaskDetails/TaskDetails'
 import type { FeatureDetailView } from '@agent-center/core/presentation/buildFeatureViews/buildFeatureViews'
 
 export function TasksTab(props: {

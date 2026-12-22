@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 
-import { PullToRefresh } from '../../src/components/PullToRefresh/PullToRefresh'
+import { PullToRefresh } from '../../src/components/ui/PullToRefresh/PullToRefresh'
 
 const touchAt = (target: Element, x: number, y: number): Touch =>
   new Touch({ identifier: 1, target, clientX: x, clientY: y })

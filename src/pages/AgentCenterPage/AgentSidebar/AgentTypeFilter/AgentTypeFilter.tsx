@@ -1,7 +1,7 @@
 import { type ReactNode, useMemo, useState } from 'react'
 import { ListFilterIcon } from 'lucide-react'
 
-import { ConversationSection } from '../../../../components/ConversationSection/ConversationSection'
+import { ConversationSection } from '@agent-center/modules/conversations/ui'
 import { Button } from '../../../../components/ui/button'
 import {
   DropdownMenu,

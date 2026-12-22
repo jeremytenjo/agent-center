@@ -3,7 +3,7 @@ import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
 import { SWRConfig } from 'swr'
 
-import { AgentConversationPane } from '../../src/components/AgentConversationPane/AgentConversationPane'
+import { AgentConversationPane } from '../../src/modules/conversations/ui/AgentConversationPane/AgentConversationPane'
 
 const initiativeId = '11111111-1111-4111-8111-111111111111'
 const implementationId = '22222222-2222-4222-8222-222222222222'

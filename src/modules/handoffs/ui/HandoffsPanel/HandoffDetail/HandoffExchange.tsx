@@ -4,7 +4,7 @@ import type { HandoffsPanelTab } from '@agent-center/modules/handoffs/lib'
 import type { HandoffEvent, HandoffRevision } from '@agent-center/schemas/handoff.schema'
 import type { HandoffView } from '@agent-center/schemas/handoffView.schema'
 import { cn } from 'cn'
-import { MessageText } from '@agent-center/components/ConversationMessage/ConversationMessage'
+import { MessageText } from '@agent-center/modules/conversations/ui'
 import { Button } from '@agent-center/components/ui/button'
 import {
   Collapsible,
