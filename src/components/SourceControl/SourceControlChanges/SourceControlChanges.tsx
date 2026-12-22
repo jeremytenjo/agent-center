@@ -9,7 +9,7 @@ import type {
   SourceControlFeedback,
   SourceControlFile,
   SourceControlStatus,
-} from '../useSourceControlPanel/useSourceControlPanel'
+} from '../useWorkingTree/useWorkingTree'
 
 export type SourceControlChangesProps = {
   status: SourceControlStatus | null

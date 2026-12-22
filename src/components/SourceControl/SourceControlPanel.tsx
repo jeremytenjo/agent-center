@@ -12,7 +12,7 @@ import {
   sourceControlMinWidth,
   useSourceControlWidth,
 } from './useSourceControlWidth/useSourceControlWidth'
-import { useSourceControlPanel } from './useSourceControlPanel/useSourceControlPanel'
+import { useWorkingTree } from './useWorkingTree/useWorkingTree'
 import { SourceControlChanges } from './SourceControlChanges/SourceControlChanges'
 import { SourceControlDiffPanel } from './SourceControlDiffPanel/SourceControlDiffPanel'
 import { ConfirmDialog } from '../ConfirmDialog/ConfirmDialog'
@@ -40,7 +40,7 @@ export function SourceControlPanel(props: {
   diffRequest?: { path: string; id: number } | null
 }) {
   const drawerWidth = useSourceControlWidth()
-  const sourceControl = useSourceControlPanel({
+  const sourceControl = useWorkingTree({
     open: props.open,
     basePath: props.basePath,
     inline: props.inline,

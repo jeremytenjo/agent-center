@@ -1,11 +1,11 @@
-import type { FeatureDetailView } from '../../../core/presentation/buildFeatureViews/buildFeatureViews'
-import { ConfirmDialog } from '../../../components/ConfirmDialog/ConfirmDialog'
+import type { FeatureDetailView } from '@agent-center/core/presentation/buildFeatureViews/buildFeatureViews'
+import { ConfirmDialog } from '@agent-center/components/ConfirmDialog/ConfirmDialog'
 
-import { DecisionApprovalSection } from './DecisionsTab/DecisionApprovalSection/DecisionApprovalSection'
-import { DecisionCard } from './DecisionsTab/DecisionCard/DecisionCard'
-import { DecisionDraftsSection } from './DecisionsTab/DecisionDraftsSection/DecisionDraftsSection'
-import { OpenQuestionsSection } from './DecisionsTab/OpenQuestionsSection/OpenQuestionsSection'
-import { useDecisionReview } from './DecisionsTab/useDecisionReview/useDecisionReview'
+import { DecisionApprovalSection } from './DecisionApprovalSection/DecisionApprovalSection'
+import { DecisionCard } from './DecisionCard/DecisionCard'
+import { DecisionDraftsSection } from './DecisionDraftsSection/DecisionDraftsSection'
+import { OpenQuestionsSection } from './OpenQuestionsSection/OpenQuestionsSection'
+import { useDecisionReview } from './useDecisionReview/useDecisionReview'
 
 export type DecisionsTabProps = {
   detail: FeatureDetailView

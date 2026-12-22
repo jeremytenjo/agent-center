@@ -2,7 +2,7 @@ import { PatchDiffView } from '../../PatchDiffView/PatchDiffView'
 import { Button } from '../../ui/button'
 import { apiUrl } from '../../../utils/api'
 import { firstChangedLine } from '../../../lib/sourceControl/diffLine'
-import type { OpenDiff } from '../useSourceControlPanel/useSourceControlPanel'
+import type { OpenDiff } from '../useWorkingTree/useWorkingTree'
 
 export type SourceControlDiffPanelProps = {
   diff: OpenDiff

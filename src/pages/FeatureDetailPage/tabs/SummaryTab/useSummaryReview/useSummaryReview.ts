@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { apiGet, apiPost } from '../../../../../utils/api'
 import { useReviewerIdentity } from '../../../../../hooks/useReviewerIdentity'
 import { summarizePlanDiff } from '../utils/summaryDetails/summaryDetails'
-import type { SummaryTabProps } from '../../SummaryTab'
+import type { SummaryTabProps } from '../SummaryTab'
 
 export function useSummaryReview(props: SummaryTabProps) {
   const detail = props.detail

@@ -4,20 +4,20 @@ import useSWRSubscription from 'swr/subscription'
 import {
   scopedProjectPath,
   useActiveWorkspaceId,
-} from '../../../lib/workspaceScope/workspaceScope'
-import type { ProjectMedia } from '../../../lib/projectMedia/projectMedia'
-import type { GitRemoteLink } from '../../../lib/gitRemote/gitRemote'
-import { apiGet, apiPost } from '../../../utils/api'
+} from '@agent-center/lib/workspaceScope/workspaceScope'
+import type { ProjectMedia } from '@agent-center/lib/projectMedia/projectMedia'
+import type { GitRemoteLink } from '@agent-center/lib/gitRemote/gitRemote'
+import { apiGet, apiPost } from '@agent-center/utils/api'
 import {
   dispatchSourceControlChanged,
   SOURCE_CONTROL_CHANGES_KEY,
   subscribeSourceControlChanges,
-} from '../../../lib/sourceControl/sourceControlEvents'
+} from '@agent-center/lib/sourceControl/sourceControlEvents'
 import {
   PROJECT_FILE_CHANGES_KEY,
   sameProjectRelativePath,
   subscribeProjectFileChanges,
-} from '../../../lib/workspaceProjectFile/workspaceProjectFile'
+} from '@agent-center/lib/workspaceProjectFile/workspaceProjectFile'
 
 export type SourceControlFile = {
   path: string
@@ -68,7 +68,7 @@ export type OpenDiff = {
 const failureText = (failure: unknown): string =>
   failure instanceof Error ? failure.message : String(failure)
 
-export type UseSourceControlPanelProps = {
+export type UseWorkingTreeProps = {
   open: boolean
   basePath?: string
   inline?: boolean
@@ -81,7 +81,7 @@ export type UseSourceControlPanelProps = {
  * tabs, and the generate, commit, push, and discard actions. Status and open
  * diffs refresh when project files or the repository change.
  */
-export function useSourceControlPanel(props: UseSourceControlPanelProps) {
+export function useWorkingTree(props: UseWorkingTreeProps) {
   const [status, setStatus] = useState<SourceControlStatus | null>(null)
   const [message, setMessage] = useState('')
   const [feedback, setFeedback] = useState<SourceControlFeedback | null>(null)

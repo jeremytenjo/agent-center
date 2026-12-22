@@ -5,7 +5,7 @@ import { Button } from '../../ui/button'
 import type {
   SourceControlBusy,
   SourceControlStatus,
-} from '../useSourceControlPanel/useSourceControlPanel'
+} from '../useWorkingTree/useWorkingTree'
 
 export type CommitMessageFormProps = {
   status: SourceControlStatus

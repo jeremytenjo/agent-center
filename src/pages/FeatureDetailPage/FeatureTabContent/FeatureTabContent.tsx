@@ -2,23 +2,23 @@ import { Suspense, lazy } from 'react'
 
 import type { FeatureDetailView } from '../../../core/presentation/buildFeatureViews/buildFeatureViews'
 import type { FeatureTab } from '../../../hooks/useHashRoute'
-import { DecisionsTab } from '../tabs/DecisionsTab'
-import { EvalsTab } from '../tabs/EvalsTab'
-import { ImplementTab } from '../tabs/ImplementTab'
-import { RubricsTab } from '../tabs/RubricsTab'
-import { SummaryTab } from '../tabs/SummaryTab'
+import { DecisionsTab } from '../tabs/DecisionsTab/DecisionsTab'
+import { EvalsTab } from '../tabs/EvalsTab/EvalsTab'
+import { ImplementTab } from '../tabs/ImplementTab/ImplementTab'
+import { RubricsTab } from '../tabs/RubricsTab/RubricsTab'
+import { SummaryTab } from '../tabs/SummaryTab/SummaryTab'
 import { TabLoadingSkeleton } from '../FeatureDetailSkeleton/FeatureDetailSkeleton'
 
 const FlowTab = lazy(() =>
-  import('../tabs/FlowTab').then((module) => ({ default: module.FlowTab })),
+  import('../tabs/FlowTab/FlowTab').then((module) => ({ default: module.FlowTab })),
 )
 const ArchitectureTab = lazy(() =>
-  import('../tabs/ArchitectureTab').then((module) => ({
+  import('../tabs/ArchitectureTab/ArchitectureTab').then((module) => ({
     default: module.ArchitectureTab,
   })),
 )
 const TasksTab = lazy(() =>
-  import('../tabs/TasksTab').then((module) => ({ default: module.TasksTab })),
+  import('../tabs/TasksTab/TasksTab').then((module) => ({ default: module.TasksTab })),
 )
 
 export type FeatureTabContentProps = {

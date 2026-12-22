@@ -3,7 +3,7 @@ import { ChevronDownIcon, Undo2Icon } from 'lucide-react'
 
 import { Button } from '../../ui/button'
 import { cn } from '../../../lib/utils'
-import type { SourceControlFile } from '../useSourceControlPanel/useSourceControlPanel'
+import type { SourceControlFile } from '../useWorkingTree/useWorkingTree'
 
 const statusTone = (letter: string): string => {
   if (letter === 'D') return 'text-destructive'

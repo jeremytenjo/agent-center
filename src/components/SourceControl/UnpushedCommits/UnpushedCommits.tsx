@@ -1,4 +1,4 @@
-import type { SourceControlCommit } from '../useSourceControlPanel/useSourceControlPanel'
+import type { SourceControlCommit } from '../useWorkingTree/useWorkingTree'
 
 /** Commits on the branch that the upstream does not have yet. */
 export function UnpushedCommits(props: { commits: SourceControlCommit[] }) {
