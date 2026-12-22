@@ -158,3 +158,15 @@ test('dropping a file onto the composer attaches it and highlights the drop targ
   await expect.poll(() => form.dataset.dragging).toBeUndefined()
   await expect.element(screen.getByRole('button', { name: 'Send message' })).toBeEnabled()
 })
+
+test('a dropped empty file is ignored', async () => {
+  const { input, handlers } = await renderComposer()
+  const form = input.element().closest('form')!
+  const data = new DataTransfer()
+  data.items.add(new File([], 'promised.png', { type: 'image/png' }))
+  form.dispatchEvent(
+    new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }),
+  )
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(handlers.onAddAttachments).not.toHaveBeenCalled()
+})

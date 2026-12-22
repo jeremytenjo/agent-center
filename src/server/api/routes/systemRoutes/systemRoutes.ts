@@ -20,12 +20,30 @@ import {
   writeComputerUseSettings,
 } from '../../../../core/agents/computerUse/computerUse'
 import { updateComputerUseSchema } from '../../../../schemas/computerUse.schema'
+import { convertImageToJpeg } from '../../../attachments/convertImageToJpeg/convertImageToJpeg'
 import { readBody, sendJson } from '../../http/http'
 import type { Route } from '../../routeContext/routeContext'
 
 const agentCenterHome = (): string => process.env.AGENT_CENTER_HOME ?? process.cwd()
 
+const convertImageSchema = z.object({ data: z.base64().min(1) })
+const maxConvertImageBytes = 64 * 1024 * 1024
+
 export const systemRoutes: Route[] = [
+  {
+    method: 'POST',
+    path: '/api/attachments/convert-image',
+    handle: async ({ request, response }) => {
+      const { data } = convertImageSchema.parse(
+        await readBody({
+          request,
+          maxBytes: Math.ceil(maxConvertImageBytes / 3) * 4 + 1024,
+        }),
+      )
+      const jpeg = await convertImageToJpeg({ data: Buffer.from(data, 'base64') })
+      sendJson({ response, status: 200, body: { data: jpeg.toString('base64') } })
+    },
+  },
   {
     method: 'GET',
     path: '/api/computer-use',

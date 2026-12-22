@@ -30,6 +30,7 @@ import { withAgentCenterParams } from '../../lib/agentFeatureUrl'
 import { useHostCapability } from '../../lib/host/hostCapabilities'
 import { changedFilesLabel } from '../../lib/sourceControl/sourceControl'
 import { useFileDrop } from './useFileDrop'
+import { normalizeChatImages } from '../../lib/chatAttachments/normalizeChatImages/normalizeChatImages'
 
 export type ComposerQueuedMessage = { id: string; text: string; files: File[] }
 
@@ -286,8 +287,9 @@ export function AgentComposer(props: AgentComposerProps) {
     />
   )
   const addFiles = (files: File[]): void => {
-    const valid = files.filter(Boolean)
-    if (valid.length > 0) props.onAddAttachments(valid)
+    void normalizeChatImages(files.filter(Boolean)).then((valid) => {
+      if (valid.length > 0) props.onAddAttachments(valid)
+    })
   }
   const pasteAttachments = (event: ClipboardEvent<HTMLFormElement>): void => {
     if (props.composerDisabled || props.attachmentsDisabled) return
