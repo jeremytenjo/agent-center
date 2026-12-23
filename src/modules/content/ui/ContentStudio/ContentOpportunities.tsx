@@ -31,7 +31,7 @@ import {
   generationFormats,
   opportunityStatus,
 } from '../../../../schemas/contentGeneration.schema'
-import type { Opportunity } from '../../core/content/discoverContentOpportunities/discoverContentOpportunities'
+import type { Opportunity } from '../../core/content/discoverContentOpportunities/opportunityStore/opportunityStore'
 import { StudioError, StudioSelect, StudioText } from './StudioControls'
 import { generationApi } from './studioApi'
 import type { GenerationTarget } from './ContentGeneration'

@@ -5,7 +5,7 @@ import type { ActivityProject } from '../../../../../core/activity/projectActivi
 import { getDatabase } from '../../../../../core/database/databaseConnection/databaseConnection'
 import { runTransaction } from '../../../../../core/database/runTransaction/runTransaction'
 import { checkWritingCredentials } from '../../writing/checkWritingCredentials/checkWritingCredentials'
-import { contentEditFieldsSchema } from '../contentRepository/contentRepository'
+import { contentEditFieldsSchema } from '../contentRepository/contentMutationSchemas/contentMutationSchemas'
 import { loadContent } from '../contentIndex/contentIndex'
 import { contentError } from '../contentRepository/utils/contentFiles'
 

@@ -14,11 +14,9 @@ import { featureIdSchema } from '../../../../../schemas/ids'
 import { resolveContentProjects } from '../resolveContentProjects/resolveContentProjects'
 import { getDatabase } from '../../../../../core/database/databaseConnection/databaseConnection'
 import { ERROR_CODES } from '../../../../../core/errors/AgentCenterError'
-import {
-  discoverContentOpportunities,
-  listTrackedConversations,
-  opportunityFromRow,
-} from '../discoverContentOpportunities/discoverContentOpportunities'
+import { discoverContentOpportunities } from '../discoverContentOpportunities/discoverContentOpportunities'
+import { listTrackedConversations } from '../discoverContentOpportunities/conversationOpportunities/conversationOpportunities'
+import { opportunityFromRow } from '../discoverContentOpportunities/opportunityStore/opportunityStore'
 import { generateContentDraft } from '../generateContentDraft/generateContentDraft'
 import {
   readContentGeneration,

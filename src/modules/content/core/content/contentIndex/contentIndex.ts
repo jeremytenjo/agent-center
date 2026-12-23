@@ -17,16 +17,16 @@ import { runTransaction } from '../../../../../core/database/runTransaction/runT
 import { resolveFeaturesRoot } from '../../../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { ERROR_CODES } from '../../../../../core/errors/AgentCenterError'
 import {
-  contentMutationSchema,
   contentPath,
   discoverContent,
   inspectContentFiles,
   loadContentDirectory,
-  mutateContentFiles,
   type ContentCandidate,
   type ContentLayout,
   type ContentMutation,
 } from '../contentRepository/contentRepository'
+import { mutateContentFiles } from '../contentRepository/mutateContentFiles/mutateContentFiles'
+import { contentMutationSchema } from '../contentRepository/contentMutationSchemas/contentMutationSchemas'
 import { contentError } from '../contentRepository/utils/contentFiles'
 import { readBoundFeature } from '../../../../../core/runtime/boundFeature/boundFeature'
 

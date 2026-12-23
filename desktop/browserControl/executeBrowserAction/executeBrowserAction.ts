@@ -3,39 +3,25 @@ import type {
   BrowserControlWebContents,
   BrowserControlWindow,
 } from '../browserControlTypes'
-import {
-  buildAccessibilitySnapshot,
-  findSnapshotLines,
-  limitSnapshot,
-  type AXNode,
-} from '../buildAccessibilitySnapshot/buildAccessibilitySnapshot'
+
 import type { AgentTabScope } from '../createAgentTabScope/createAgentTabScope'
 import type { TabDebugger } from '../createTabDebugger/createTabDebugger'
-import {
-  clickAt,
-  dragBetween,
-  insertText,
-  moveMouse,
-  pressKey,
-  wheelAt,
-  type MouseButton,
-} from './utils/dispatchInput/dispatchInput'
-import {
-  callOnNode,
-  resolveBackendNodeId,
-  resolveElementPoint,
-} from './utils/resolveElement/resolveElement'
+
+import { resolveBackendNodeId } from './utils/resolveElement/resolveElement'
 import {
   openTabs,
   listScopedTabs,
   resolveTab,
 } from './utils/scopedBrowserTabs/scopedBrowserTabs'
+
+import { runPageAction } from './runPageAction/runPageAction'
+import { runInputAction } from './runInputAction/runInputAction'
 import {
-  clickElement,
-  typeInto,
-  READ_CHECKED,
-  SELECT_OPTIONS,
-} from './utils/domInput/domInput'
+  readString,
+  readNumber,
+  readWebUrl,
+  waitForLoad,
+} from './browserActionArgs/browserActionArgs'
 
 /** Calls that only look at a tab. Every other tab call acts on it and is refused once when the user changed the tab. */
 const LOOK_ACTIONS = new Set([
@@ -69,83 +55,11 @@ const TAB_ACTIONS = new Set([
   'eval',
   'close_tab',
 ])
-const DEFAULT_SNAPSHOT_CHARS = 24_000
 const DEFAULT_WAIT_TIMEOUT_MS = 5_000
 const MAX_WAIT_MS = 10_000
-const MAX_FORM_FIELDS = 50
 
 /** Every action the control server accepts. */
 export const BROWSER_ACTIONS = ['list_tabs', 'open_tab', ...TAB_ACTIONS]
-
-function readString(props: { value: unknown }): string | undefined {
-  return typeof props.value === 'string' && props.value.trim()
-    ? props.value.trim()
-    : undefined
-}
-
-function readNumber(props: { value: unknown }): number | undefined {
-  const value = Number(props.value)
-  return props.value !== undefined &&
-    props.value !== null &&
-    props.value !== '' &&
-    Number.isFinite(value)
-    ? Math.round(value)
-    : undefined
-}
-
-function readButton(props: { value: unknown }): MouseButton {
-  return props.value === 'right' || props.value === 'middle' ? props.value : 'left'
-}
-
-function readWebUrl(props: { value: unknown }): string {
-  const raw = readString({ value: props.value })
-  if (!raw) throw new Error('url is required.')
-  const parsed = new URL(raw)
-  if (!['http:', 'https:'].includes(parsed.protocol))
-    throw new Error('Only http:// and https:// URLs are allowed.')
-  return parsed.href
-}
-
-function waitForLoad(props: {
-  webContents: BrowserControlWebContents
-  timeoutMs: number
-}): Promise<void> {
-  return new Promise((resolve) => {
-    let settled = false
-    const done = (): void => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      props.webContents.off('did-finish-load', done)
-      props.webContents.off('did-fail-load', done)
-      resolve()
-    }
-    const timer = setTimeout(done, props.timeoutMs)
-    props.webContents.once('did-finish-load', done)
-    props.webContents.once('did-fail-load', done)
-  })
-}
-
-function readPngSize(props: { png: Buffer }): { width: number; height: number } {
-  if (props.png.length < 24 || props.png.toString('ascii', 12, 16) !== 'IHDR')
-    return { width: 0, height: 0 }
-  return { width: props.png.readUInt32BE(16), height: props.png.readUInt32BE(20) }
-}
-
-async function readElement(props: {
-  tab: TabDebugger
-  payload: Record<string, unknown>
-}): Promise<{ backendNodeId: number; label: string }> {
-  return resolveBackendNodeId({
-    tab: props.tab,
-    ...(readString({ value: props.payload.ref })
-      ? { ref: readString({ value: props.payload.ref }) }
-      : {}),
-    ...(readString({ value: props.payload.selector })
-      ? { selector: readString({ value: props.payload.selector }) }
-      : {}),
-  })
-}
 
 async function evaluate(props: {
   tab: TabDebugger
@@ -179,13 +93,6 @@ async function evaluate(props: {
     : (result.unserializableValue ?? result.description)
 }
 
-async function readSnapshotLines(props: {
-  tab: TabDebugger
-}): Promise<{ lines: string[] }> {
-  const tree = await props.tab.send({ method: 'Accessibility.getFullAXTree', params: {} })
-  return buildAccessibilitySnapshot({ nodes: (tree.nodes ?? []) as AXNode[] })
-}
-
 async function waitUntil(props: {
   check: () => Promise<boolean>
   timeoutMs: number
@@ -210,262 +117,11 @@ async function runTabAction(props: {
   const webContents = props.view.webContents
   const payload = props.payload
 
-  if (props.action === 'navigate') {
-    const url = readWebUrl({ value: payload.url })
-    const loaded = waitForLoad({ webContents, timeoutMs: 10_000 })
-    await webContents.loadURL(url)
-    await loaded
-    return {}
-  }
-  if (props.action === 'reload') {
-    const loaded = waitForLoad({ webContents, timeoutMs: 10_000 })
-    webContents.reload()
-    await loaded
-    return {}
-  }
-  if (props.action === 'back' || props.action === 'forward') {
-    const history = webContents.navigationHistory
-    const navigated =
-      props.action === 'back' ? history.canGoBack() : history.canGoForward()
-    if (navigated) {
-      const loaded = waitForLoad({ webContents, timeoutMs: 5_000 })
-      if (props.action === 'back') history.goBack()
-      else history.goForward()
-      await loaded
-    }
-    return { navigated }
-  }
-  if (props.action === 'screenshot') {
-    const bounds = props.view.getBounds()
-    const png = await props.tab
-      .send({ method: 'Page.captureScreenshot', params: { format: 'png' } })
-      .then((result) => Buffer.from(String(result.data ?? ''), 'base64'))
-      .catch(async () => (await webContents.capturePage()).toPNG())
-    const imageSize = readPngSize({ png })
-    return {
-      width: bounds.width || imageSize.width,
-      height: bounds.height || imageSize.height,
-      imageWidth: imageSize.width,
-      imageHeight: imageSize.height,
-      mimeType: 'image/png',
-      dataBase64: png.toString('base64'),
-    }
-  }
-  if (props.action === 'snapshot') {
-    const requested = readNumber({ value: payload.maxChars ?? payload.maxTextLength })
-    const maxChars = requested
-      ? Math.min(Math.max(requested, 2_000), 60_000)
-      : DEFAULT_SNAPSHOT_CHARS
-    const { lines } = await readSnapshotLines({ tab: props.tab })
-    const limited = limitSnapshot({ lines, maxChars })
-    return { snapshot: limited.text, truncated: limited.truncated }
-  }
-  if (props.action === 'find') {
-    const query = readString({ value: payload.query })
-    if (!query) throw new Error('query is required.')
-    const limit = Math.min(Math.max(readNumber({ value: payload.limit }) ?? 30, 1), 100)
-    const { lines } = await readSnapshotLines({ tab: props.tab })
-    const found = findSnapshotLines({ lines, query, limit })
-    return { query, matches: found.matches, total: found.total }
-  }
-  if (props.action === 'console_messages') {
-    const onlyErrors = payload.onlyErrors === true
-    const limit = Math.min(Math.max(readNumber({ value: payload.limit }) ?? 100, 1), 300)
-    const messages = props.tab
-      .consoleMessages()
-      .filter((entry) => !onlyErrors || ['error', 'assert'].includes(entry.type))
-      .slice(-limit)
-    if (payload.clear === true) props.tab.clearConsole()
-    return { messages }
-  }
-  if (props.action === 'network_requests') {
-    const filter = readString({ value: payload.filter })?.toLowerCase()
-    const limit = Math.min(Math.max(readNumber({ value: payload.limit }) ?? 100, 1), 300)
-    const onlyFailed = payload.onlyFailed === true
-    const requests = props.tab
-      .networkRequests()
-      .filter((entry) => !filter || entry.url.toLowerCase().includes(filter))
-      .filter(
-        (entry) => !onlyFailed || Boolean(entry.failed) || (entry.status ?? 0) >= 400,
-      )
-      .slice(-limit)
-    return { requests }
-  }
-  if (props.action === 'handle_dialog') {
-    const dialog = props.tab.dialog()
-    if (!dialog) throw new Error('No dialog is open in this tab.')
-    const promptText =
-      typeof payload.promptText === 'string' ? payload.promptText : undefined
-    await props.tab.send({
-      method: 'Page.handleJavaScriptDialog',
-      params: {
-        accept: payload.accept !== false,
-        ...(promptText !== undefined ? { promptText } : {}),
-      },
-    })
-    return { handled: dialog }
-  }
-  if (props.action === 'click') {
-    const button = readButton({ value: payload.button })
-    const clickCount = Math.min(
-      Math.max(readNumber({ value: payload.clickCount }) ?? 1, 1),
-      3,
-    )
-    if (!readString({ value: payload.ref }) && !readString({ value: payload.selector })) {
-      const x = readNumber({ value: payload.x })
-      const y = readNumber({ value: payload.y })
-      if (x === undefined || y === undefined)
-        throw new Error(
-          'Provide an element ref from browser_snapshot, or x and y coordinates.',
-        )
-      await clickAt({ tab: props.tab, x, y, button, clickCount })
-      return { x, y }
-    }
-    const element = await readElement({ tab: props.tab, payload })
-    return clickElement({ tab: props.tab, element, button, clickCount })
-  }
-  if (props.action === 'hover') {
-    const element = await readElement({ tab: props.tab, payload })
-    const point = await resolveElementPoint({
-      tab: props.tab,
-      backendNodeId: element.backendNodeId,
-      label: element.label,
-    })
-    await moveMouse({ tab: props.tab, x: point.x, y: point.y })
-    return point
-  }
-  if (props.action === 'type') {
-    const text = typeof payload.text === 'string' ? payload.text : ''
-    const hasTarget = Boolean(
-      readString({ value: payload.ref }) ?? readString({ value: payload.selector }),
-    )
-    if (hasTarget) {
-      const element = await readElement({ tab: props.tab, payload })
-      await typeInto({ tab: props.tab, element, text, clear: payload.clear === true })
-    } else if (text) await insertText({ tab: props.tab, text })
-    if (payload.submit === true) await pressKey({ tab: props.tab, key: 'Enter' })
-    return { typedLength: text.length, submitted: payload.submit === true }
-  }
-  if (props.action === 'fill_form') {
-    const fields = Array.isArray(payload.fields)
-      ? payload.fields.slice(0, MAX_FORM_FIELDS)
-      : []
-    if (!fields.length) throw new Error('fields is required.')
-    const filled = await fields.reduce<Promise<{ ref: string; kind: string }[]>>(
-      (previous, raw) =>
-        previous.then(async (done) => {
-          const field = (raw ?? {}) as Record<string, unknown>
-          const ref = readString({ value: field.ref })
-          if (!ref) throw new Error('Every field needs a ref from browser_snapshot.')
-          const element = await resolveBackendNodeId({ tab: props.tab, ref })
-          const kind = readString({ value: field.type }) ?? 'textbox'
-          if (kind === 'checkbox' || kind === 'radio') {
-            const wanted = field.value === true || field.value === 'true'
-            const checked = await callOnNode({
-              tab: props.tab,
-              backendNodeId: element.backendNodeId,
-              label: element.label,
-              functionDeclaration: READ_CHECKED,
-            })
-            if (checked !== wanted)
-              await clickElement({
-                tab: props.tab,
-                element,
-                button: 'left',
-                clickCount: 1,
-              })
-          } else if (kind === 'combobox' || kind === 'select') {
-            await callOnNode({
-              tab: props.tab,
-              backendNodeId: element.backendNodeId,
-              label: element.label,
-              functionDeclaration: SELECT_OPTIONS,
-              args: [[String(field.value ?? '')]],
-            })
-          } else {
-            await typeInto({
-              tab: props.tab,
-              element,
-              text: String(field.value ?? ''),
-              clear: true,
-            })
-          }
-          return [...done, { ref, kind }]
-        }),
-      Promise.resolve([]),
-    )
-    return { filled }
-  }
-  if (props.action === 'select_option') {
-    const values = (
-      Array.isArray(payload.values) ? payload.values : [payload.value]
-    ).filter((value): value is string => typeof value === 'string')
-    if (!values.length) throw new Error('values is required.')
-    const element = await readElement({ tab: props.tab, payload })
-    const selected = await callOnNode({
-      tab: props.tab,
-      backendNodeId: element.backendNodeId,
-      label: element.label,
-      functionDeclaration: SELECT_OPTIONS,
-      args: [values],
-    })
-    return { selected }
-  }
-  if (props.action === 'press_key') {
-    const key = readString({ value: payload.key })
-    if (!key) throw new Error('key is required.')
-    const modifiers = Array.isArray(payload.modifiers)
-      ? payload.modifiers.filter((item): item is string => typeof item === 'string')
-      : undefined
-    return pressKey({ tab: props.tab, key, ...(modifiers?.length ? { modifiers } : {}) })
-  }
-  if (props.action === 'scroll' || props.action === 'mouse_wheel') {
-    const bounds = props.view.getBounds()
-    const x =
-      readNumber({ value: payload.x }) ??
-      Math.max(1, Math.round((bounds.width || 800) / 2))
-    const y =
-      readNumber({ value: payload.y }) ??
-      Math.max(1, Math.round((bounds.height || 600) / 2))
-    const deltaX = readNumber({ value: payload.deltaX }) ?? 0
-    const deltaY = readNumber({ value: payload.deltaY }) ?? 400
-    await wheelAt({ tab: props.tab, x, y, deltaX, deltaY })
-    return { x, y, deltaX, deltaY }
-  }
-  if (props.action === 'mouse_move_xy' || props.action === 'mouse_click_xy') {
-    const x = readNumber({ value: payload.x })
-    const y = readNumber({ value: payload.y })
-    if (x === undefined || y === undefined) throw new Error('x and y are required.')
-    if (props.action === 'mouse_move_xy') await moveMouse({ tab: props.tab, x, y })
-    else
-      await clickAt({
-        tab: props.tab,
-        x,
-        y,
-        button: readButton({ value: payload.button }),
-        clickCount: Math.min(
-          Math.max(readNumber({ value: payload.clickCount }) ?? 1, 1),
-          3,
-        ),
-      })
-    return { x, y }
-  }
-  if (props.action === 'mouse_drag_xy') {
-    const startX = readNumber({ value: payload.startX })
-    const startY = readNumber({ value: payload.startY })
-    const endX = readNumber({ value: payload.endX })
-    const endY = readNumber({ value: payload.endY })
-    if ([startX, startY, endX, endY].some((value) => value === undefined))
-      throw new Error('startX, startY, endX, and endY are required.')
-    await dragBetween({
-      tab: props.tab,
-      startX: startX!,
-      startY: startY!,
-      endX: endX!,
-      endY: endY!,
-    })
-    return { startX, startY, endX, endY }
-  }
+  const page = await runPageAction(props)
+  if (page) return page
+  const input = await runInputAction(props)
+  if (input) return input
+
   if (props.action === 'eval') {
     const expression = typeof payload.expression === 'string' ? payload.expression : ''
     if (!expression.trim()) throw new Error('expression is required.')

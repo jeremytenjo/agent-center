@@ -1,7 +1,7 @@
 import { listConversationContext } from '../../../../../core/activity/conversationContext/conversationContext'
 import type { ActivityProject } from '../../../../../core/activity/projectActivity/projectActivity'
 import { getDatabase } from '../../../../../core/database/databaseConnection/databaseConnection'
-import { evaluateConversation } from '../discoverContentOpportunities/discoverContentOpportunities'
+import { evaluateConversation } from '../discoverContentOpportunities/conversationOpportunities/conversationOpportunities'
 import { contentError } from '../contentRepository/utils/contentFiles'
 
 const maxBriefCharacters = 400_000

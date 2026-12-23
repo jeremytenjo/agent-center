@@ -18,10 +18,8 @@ import { contentDraftRecovery } from '../src/modules/content/core/content/conten
 import { generateContentDraft } from '../src/modules/content/core/content/generateContentDraft/generateContentDraft'
 import { saveContentGeneration } from '../src/modules/content/core/content/generateContentDraft/saveContentGeneration/saveContentGeneration'
 import { previewContentGeneration } from '../src/modules/content/core/content/generateContentDraft/prepareContentGeneration/prepareContentGeneration'
-import {
-  discoverContentOpportunities,
-  isSmallChangeTitle,
-} from '../src/modules/content/core/content/discoverContentOpportunities/discoverContentOpportunities'
+import { discoverContentOpportunities } from '../src/modules/content/core/content/discoverContentOpportunities/discoverContentOpportunities'
+import { isSmallChangeTitle } from '../src/modules/content/core/content/discoverContentOpportunities/opportunitySignals/opportunitySignals'
 import {
   loadContent,
   mutateContent,

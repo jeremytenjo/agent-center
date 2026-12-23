@@ -26,10 +26,8 @@ import { readKnowledge } from '../../../../../core/knowledge/readKnowledge/readK
 import { relative, sep } from 'node:path'
 import { resolveFeaturesRoot } from '../../../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { loadContent } from '../contentIndex/contentIndex'
-import {
-  opportunityFromRow,
-  discoverContentOpportunities,
-} from '../discoverContentOpportunities/discoverContentOpportunities'
+import { discoverContentOpportunities } from '../discoverContentOpportunities/discoverContentOpportunities'
+import { opportunityFromRow } from '../discoverContentOpportunities/opportunityStore/opportunityStore'
 import { contentError } from '../contentRepository/utils/contentFiles'
 
 export async function assembleGenerationEvidence(props: {

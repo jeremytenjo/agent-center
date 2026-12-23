@@ -14,7 +14,7 @@ import {
   queryContentIndex,
   reconcileContent,
 } from '../contentIndex/contentIndex'
-import { contentMutationSchema } from '../contentRepository/contentRepository'
+import { contentMutationSchema } from '../contentRepository/contentMutationSchemas/contentMutationSchemas'
 import { contentError } from '../contentRepository/utils/contentFiles'
 import { mediaWarning } from '../contentRepository/utils/contentMarkdown'
 import { postConversation, postConversations } from '../postConversation/postConversation'

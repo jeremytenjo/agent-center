@@ -12,10 +12,8 @@ import {
   TableRow,
 } from '../../../../components/ui/table'
 import { Badge, EmptyState, type Tone } from '../../../../components/ui/Ui'
-import type {
-  ConversationOutcome,
-  TrackedConversation,
-} from '../../core/content/discoverContentOpportunities/discoverContentOpportunities'
+import type { ConversationOutcome } from '../../core/content/discoverContentOpportunities/opportunitySignals/opportunitySignals'
+import type { TrackedConversation } from '../../core/content/discoverContentOpportunities/conversationOpportunities/conversationOpportunities'
 import { StudioError } from './StudioControls'
 import { generationApi, type StudioProject } from './studioApi'
 import { apiPost } from '../../../../utils/api/api/api'

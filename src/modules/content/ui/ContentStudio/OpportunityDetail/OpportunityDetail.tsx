@@ -31,7 +31,7 @@ import {
   type GenerationFact,
   type GenerationFactSource,
 } from '../../../../../schemas/contentGeneration.schema'
-import type { Opportunity } from '../../../core/content/discoverContentOpportunities/discoverContentOpportunities'
+import type { Opportunity } from '../../../core/content/discoverContentOpportunities/opportunityStore/opportunityStore'
 import { StudioError, StudioMarkdown, StudioSelect } from '../StudioControls'
 import { generationApi } from '../studioApi'
 
