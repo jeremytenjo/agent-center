@@ -7,11 +7,9 @@ import {
   resolveActivityProject,
 } from '../../src/core/activity/projectActivity/projectActivity'
 import { createAgentModel } from '../../src/core/agents/agentModelSettings/agentModelSettings'
-import {
-  generateContentDraft,
-  previewContentGeneration,
-  readContentGeneration,
-} from '../../src/modules/content/core/content/generateContentDraft/generateContentDraft'
+import { generateContentDraft } from '../../src/modules/content/core/content/generateContentDraft/generateContentDraft'
+import { readContentGeneration } from '../../src/modules/content/core/content/generateContentDraft/saveContentGeneration/saveContentGeneration'
+import { previewContentGeneration } from '../../src/modules/content/core/content/generateContentDraft/prepareContentGeneration/prepareContentGeneration'
 import {
   closeAllDatabases,
   getDatabase,

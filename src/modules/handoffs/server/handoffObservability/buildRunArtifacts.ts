@@ -1,10 +1,10 @@
-import { existsSync, realpathSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { basename } from 'node:path'
 
 import { getAgentConversation } from '../../../../core/agents/agentConversations/agentConversations'
 import { ERROR_CODES, AgentCenterError } from '../../../../core/errors/AgentCenterError'
 import { runGit } from '../../../../core/git/runGit/runGit'
-import { projectWorkspaceId } from '../../../../core/repositories/listProjectWorkspaces/listProjectWorkspaces'
+
 import type {
   HandoffArtifactFile,
   HandoffArtifactMedia,
@@ -13,12 +13,11 @@ import type {
   HandoffBrowserPreview,
   HandoffOtherArtifact,
   HandoffRunArtifacts,
-  HandoffRunDiff,
 } from '../../../../schemas/handoffView.schema'
 import { getHandoffView } from '../../core/handoffViews/handoffViews'
 import { openHandoffStore } from '../../core/handoffWork/handoffWork'
 import { readHandoffRunSnapshot } from '../../core/handoffRunSnapshots/handoffRunSnapshots'
-import { resolveConversationWorkspaceDir } from '../handoffCoordinator/utils/runCorrelation'
+
 import {
   isImagePath,
   parseDiffLineCounts,
@@ -26,33 +25,12 @@ import {
   validatePreviewUrl,
 } from './artifactSecurity'
 import { attributeRunMessages } from './runAttribution'
-
-const MAX_DIFF_CHARS = 250_000
-const SHA_RE = /^[0-9a-f]{7,64}$/i
-
-const normalizeChangeType = (
-  kind: string | undefined,
-): HandoffArtifactFile['changeType'] => {
-  const lower = (kind ?? '').toLowerCase()
-  if (
-    lower.startsWith('add') ||
-    lower === 'a' ||
-    lower === 'create' ||
-    lower === 'created'
-  )
-    return 'added'
-  if (
-    lower.startsWith('del') ||
-    lower === 'd' ||
-    lower === 'remove' ||
-    lower === 'removed'
-  )
-    return 'deleted'
-  if (lower.startsWith('ren') || lower.startsWith('r')) return 'renamed'
-  if (lower.startsWith('mod') || lower === 'm' || lower === 'edit' || lower === 'update')
-    return 'modified'
-  return 'unknown'
-}
+import {
+  resolveRunWorkspace,
+  readCommitRangeSummary,
+  normalizeChangeType,
+} from './runWorkspace/runWorkspace'
+import { SHA_RE } from './runWorkspace/runWorkspace'
 
 const normalizeCommand = (cmd: string): string => cmd.trim().replace(/\s+/g, ' ')
 
@@ -60,125 +38,6 @@ const addProvenance = (
   list: HandoffArtifactProvenance[],
   next: HandoffArtifactProvenance,
 ): HandoffArtifactProvenance[] => (list.includes(next) ? list : [...list, next])
-
-/** Resolves the workspace metadata and safe directory for a handoff run. */
-export async function resolveRunWorkspace(props: {
-  root: string
-  conversation: Awaited<ReturnType<typeof getAgentConversation>> | null
-  workspaceBranch: string | null
-}): Promise<{
-  directory: string | null
-  workspace: HandoffRunArtifacts['workspace']
-}> {
-  if (!props.conversation) {
-    return {
-      directory: null,
-      workspace: {
-        kind: 'unavailable',
-        workspaceId: null,
-        branch: props.workspaceBranch,
-        exists: false,
-        label: 'Implementation conversation unavailable',
-      },
-    }
-  }
-  const { directory, worktree } = resolveConversationWorkspaceDir({
-    root: props.root,
-    conversation: props.conversation,
-  })
-  const exists = existsSync(directory)
-  let workspaceId: string | null = null
-  if (exists) {
-    try {
-      workspaceId = projectWorkspaceId({
-        path: realpathSync(directory),
-        main: !worktree,
-      })
-    } catch {
-      workspaceId = worktree ? null : 'main'
-    }
-  }
-  return {
-    directory: exists ? directory : null,
-    workspace: {
-      kind: !exists ? 'unavailable' : worktree ? 'worktree' : 'shared',
-      workspaceId,
-      branch: props.workspaceBranch ?? props.conversation.workspaceBranch ?? null,
-      exists,
-      label: !exists
-        ? 'Worktree no longer exists on disk'
-        : worktree
-          ? `Isolated worktree (${props.workspaceBranch ?? props.conversation.workspaceBranch ?? 'worktree'})`
-          : 'Shared project checkout',
-    },
-  }
-}
-
-async function readCommitRangeSummary(props: {
-  directory: string
-  baseSha: string
-  headSha: string
-}): Promise<
-  Map<
-    string,
-    {
-      changeType: HandoffArtifactFile['changeType']
-      addedLines: number | null
-      removedLines: number | null
-    }
-  >
-> {
-  const map = new Map<
-    string,
-    {
-      changeType: HandoffArtifactFile['changeType']
-      addedLines: number | null
-      removedLines: number | null
-    }
-  >()
-  const [statusRes, numstatRes] = await Promise.all([
-    runGit({
-      root: props.directory,
-      args: ['diff', '--name-status', `${props.baseSha}..${props.headSha}`],
-    }),
-    runGit({
-      root: props.directory,
-      args: ['diff', '--numstat', `${props.baseSha}..${props.headSha}`],
-    }),
-  ])
-  if (!statusRes.ok) return map
-  statusRes.stdout
-    .split('\n')
-    .filter(Boolean)
-    .forEach((line) => {
-      const parts = line.split('\t')
-      const status = parts[0] ?? ''
-      const filePath = parts.at(-1)?.trim()
-      if (!filePath) return
-      map.set(filePath, {
-        changeType: normalizeChangeType(status),
-        addedLines: null,
-        removedLines: null,
-      })
-    })
-  if (numstatRes.ok) {
-    numstatRes.stdout
-      .split('\n')
-      .filter(Boolean)
-      .forEach((line) => {
-        const [addedRaw, removedRaw, ...pathParts] = line.split('\t')
-        const filePath = pathParts.at(-1)?.trim()
-        if (!filePath) return
-        const existing = map.get(filePath)
-        if (!existing) return
-        const added = /^\d+$/.test(addedRaw ?? '') ? Number(addedRaw) : null
-        const removed = /^\d+$/.test(removedRaw ?? '') ? Number(removedRaw) : null
-        existing.addedLines = added
-        existing.removedLines = removed
-      })
-  }
-  return map
-}
 
 export async function buildRunArtifacts(props: {
   root: string
@@ -515,148 +374,6 @@ export async function buildRunArtifacts(props: {
       attachments,
       browserPreviews,
       otherArtifacts,
-    },
-  }
-}
-
-/** Lazy-loads a single file's diff for a run from the requested authoritative source. */
-export async function buildRunFileDiff(props: {
-  root: string
-  handoffId: string
-  runId: string
-  path: string
-  source: 'turn_diff' | 'commit_range' | 'current_worktree'
-}): Promise<{ diff: HandoffRunDiff }> {
-  const view = await getHandoffView({ root: props.root, handoffId: props.handoffId })
-  const run = view.runs.find((item) => item.id === props.runId)
-  if (!run)
-    throw new AgentCenterError({
-      code: ERROR_CODES.selectionNotFound,
-      message: 'This execution attempt does not exist on this handoff.',
-    })
-  const conversation = await getAgentConversation({
-    root: props.root,
-    id: run.destinationConversationId,
-  }).catch(() => null)
-  const { directory } = await resolveRunWorkspace({
-    root: props.root,
-    conversation,
-    workspaceBranch: run.workspaceBranch,
-  })
-  if (directory) {
-    const safe = resolveSafeWorkspaceFile({
-      workspaceDir: directory,
-      rawPath: props.path,
-    })
-    if (!safe.ok)
-      throw new AgentCenterError({
-        code: ERROR_CODES.invalidArguments,
-        message: safe.message,
-      })
-  } else if (props.path.includes('..') || props.path.startsWith('/')) {
-    throw new AgentCenterError({
-      code: ERROR_CODES.invalidArguments,
-      message: 'Invalid file path.',
-    })
-  }
-
-  if (props.source === 'turn_diff') {
-    const attributed = attributeRunMessages({ conversation, run })
-    const entry = attributed.changesByPath.get(props.path)
-    const raw = entry?.diff ?? ''
-    const truncated = raw.length > MAX_DIFF_CHARS
-    return {
-      diff: {
-        runId: run.id,
-        path: props.path,
-        source: 'turn_diff',
-        label: 'Execution-attributed turn diff recorded by Agent Center',
-        isCurrentWorktree: false,
-        diff: truncated ? raw.slice(0, MAX_DIFF_CHARS) : raw,
-        truncated,
-        unavailableReason: raw
-          ? null
-          : 'No recorded turn diff is available for this file.',
-      },
-    }
-  }
-
-  if (!directory) {
-    return {
-      diff: {
-        runId: run.id,
-        path: props.path,
-        source: props.source,
-        label: 'Workspace unavailable',
-        isCurrentWorktree: props.source === 'current_worktree',
-        diff: '',
-        truncated: false,
-        unavailableReason: 'The implementation workspace is no longer available on disk.',
-      },
-    }
-  }
-
-  if (props.source === 'commit_range') {
-    if (
-      !run.baseCommitSha ||
-      !run.headCommitSha ||
-      !SHA_RE.test(run.baseCommitSha) ||
-      !SHA_RE.test(run.headCommitSha)
-    ) {
-      return {
-        diff: {
-          runId: run.id,
-          path: props.path,
-          source: 'commit_range',
-          label: 'Git commit range unavailable',
-          isCurrentWorktree: false,
-          diff: '',
-          truncated: false,
-          unavailableReason: 'Base and head commit SHAs were not recorded for this run.',
-        },
-      }
-    }
-    const res = await runGit({
-      root: directory,
-      args: ['diff', `${run.baseCommitSha}..${run.headCommitSha}`, '--', props.path],
-      trim: false,
-    })
-    const raw = res.ok ? res.stdout : ''
-    const truncated = raw.length > MAX_DIFF_CHARS
-    return {
-      diff: {
-        runId: run.id,
-        path: props.path,
-        source: 'commit_range',
-        label: `Git commit range ${run.baseCommitSha.slice(0, 7)}..${run.headCommitSha.slice(0, 7)}`,
-        isCurrentWorktree: false,
-        diff: truncated ? raw.slice(0, MAX_DIFF_CHARS) : raw,
-        truncated,
-        unavailableReason: raw ? null : 'No commit-range diff found for this file.',
-      },
-    }
-  }
-
-  // Explicitly labeled current worktree diff (may contain changes from other work).
-  const res = await runGit({
-    root: directory,
-    args: ['diff', 'HEAD', '--', props.path],
-    trim: false,
-  })
-  const raw = res.ok ? res.stdout : ''
-  const truncated = raw.length > MAX_DIFF_CHARS
-  return {
-    diff: {
-      runId: run.id,
-      path: props.path,
-      source: 'current_worktree',
-      label: 'Current worktree diff (may include changes outside this attempt)',
-      isCurrentWorktree: true,
-      diff: truncated ? raw.slice(0, MAX_DIFF_CHARS) : raw,
-      truncated,
-      unavailableReason: raw
-        ? null
-        : 'No uncommitted changes in the current worktree for this file.',
     },
   }
 }

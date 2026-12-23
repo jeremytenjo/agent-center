@@ -13,7 +13,7 @@ import {
   checkMediaBytes,
   mediaLimit,
 } from '../../content/contentRepository/utils/contentMarkdown'
-import { readContentGeneration } from '../../content/generateContentDraft/generateContentDraft'
+import { readContentGeneration } from '../../content/generateContentDraft/saveContentGeneration/saveContentGeneration'
 import { inspectReleaseAssertions } from '../../content/validateGeneratedClaims/validateGeneratedClaims'
 import { checkWritingCredentials } from '../../writing/checkWritingCredentials/checkWritingCredentials'
 import type {

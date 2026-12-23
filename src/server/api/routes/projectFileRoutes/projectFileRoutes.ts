@@ -1,15 +1,19 @@
 import {
   diagnoseProjectFile,
-  findProjectCodeActions,
-  findProjectCompletions,
-  findProjectDefinition,
-  findProjectDocumentSymbols,
-  findProjectHover,
-  findProjectSignatureHelp,
   formatAndSaveProjectFile,
   formatProjectFileText,
-  organizeProjectImports,
 } from '../../../fileEditing/fileEditing'
+import {
+  findProjectCodeActions,
+  findProjectDocumentSymbols,
+  organizeProjectImports,
+} from '../../../fileEditing/projectTypeScriptService/projectTypeScriptService'
+import {
+  findProjectCompletions,
+  findProjectDefinition,
+  findProjectHover,
+  findProjectSignatureHelp,
+} from '../../../fileEditing/projectTypeScriptService/typeScriptQueries/typeScriptQueries'
 import { searchProjectFiles } from '../../../../core/repositories/searchProjectFiles/searchProjectFiles'
 import { readProjectFile } from '../../../../core/repositories/projectFiles/projectFiles'
 import { z } from 'zod'

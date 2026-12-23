@@ -37,10 +37,8 @@ import {
   safeArtifactMime,
   validatePreviewUrl,
 } from '../src/modules/handoffs/server/handoffObservability/artifactSecurity'
-import {
-  buildRunArtifacts,
-  buildRunFileDiff,
-} from '../src/modules/handoffs/server/handoffObservability/buildRunArtifacts'
+import { buildRunArtifacts } from '../src/modules/handoffs/server/handoffObservability/buildRunArtifacts'
+import { buildRunFileDiff } from '../src/modules/handoffs/server/handoffObservability/buildRunFileDiff/buildRunFileDiff'
 import { buildRunExecution } from '../src/modules/handoffs/server/handoffObservability/buildRunExecution'
 import {
   canonicalWorkspaceKey,

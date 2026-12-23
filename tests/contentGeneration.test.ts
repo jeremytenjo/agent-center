@@ -15,11 +15,9 @@ import {
 import { createAgentModel } from '../src/core/agents/agentModelSettings/agentModelSettings'
 import { contentGenerationRequest } from '../src/modules/content/core/content/contentGenerationRequest/contentGenerationRequest'
 import { contentDraftRecovery } from '../src/modules/content/core/content/contentDraftRecovery/contentDraftRecovery'
-import {
-  generateContentDraft,
-  previewContentGeneration,
-  saveContentGeneration,
-} from '../src/modules/content/core/content/generateContentDraft/generateContentDraft'
+import { generateContentDraft } from '../src/modules/content/core/content/generateContentDraft/generateContentDraft'
+import { saveContentGeneration } from '../src/modules/content/core/content/generateContentDraft/saveContentGeneration/saveContentGeneration'
+import { previewContentGeneration } from '../src/modules/content/core/content/generateContentDraft/prepareContentGeneration/prepareContentGeneration'
 import {
   discoverContentOpportunities,
   isSmallChangeTitle,

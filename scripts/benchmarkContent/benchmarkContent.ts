@@ -23,12 +23,12 @@ import {
 import { createAgentModel } from '../../src/core/agents/agentModelSettings/agentModelSettings'
 import { discoverContentOpportunities } from '../../src/modules/content/core/content/discoverContentOpportunities/discoverContentOpportunities'
 import { contentDraftRecovery } from '../../src/modules/content/core/content/contentDraftRecovery/contentDraftRecovery'
+import { generateContentDraft } from '../../src/modules/content/core/content/generateContentDraft/generateContentDraft'
 import {
-  generateContentDraft,
-  previewContentGeneration,
   saveContentGeneration,
   readContentGeneration,
-} from '../../src/modules/content/core/content/generateContentDraft/generateContentDraft'
+} from '../../src/modules/content/core/content/generateContentDraft/saveContentGeneration/saveContentGeneration'
+import { previewContentGeneration } from '../../src/modules/content/core/content/generateContentDraft/prepareContentGeneration/prepareContentGeneration'
 import { createKnowledgeContext } from '../../src/core/knowledge/manageKnowledgeContext/manageKnowledgeContext'
 import { writeKnowledgeRecord } from '../../src/core/knowledge/writeKnowledgeRecord/writeKnowledgeRecord'
 import { writingRequest } from '../../src/modules/content/core/writing/writingRequest/writingRequest'

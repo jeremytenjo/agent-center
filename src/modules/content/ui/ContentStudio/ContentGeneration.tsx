@@ -17,10 +17,8 @@ import {
   type GenerationInput,
 } from '../../../../schemas/contentGeneration.schema'
 import type { AgentModelSettingsView } from '../../../../schemas/agentModel.schema'
-import type {
-  GeneratedDraft,
-  previewContentGeneration,
-} from '../../core/content/generateContentDraft/generateContentDraft'
+import type { GeneratedDraft } from '../../core/content/generateContentDraft/saveContentGeneration/saveContentGeneration'
+import type { previewContentGeneration } from '../../core/content/generateContentDraft/prepareContentGeneration/prepareContentGeneration'
 import type { Profile } from '../../core/writing/writingProfiles/writingProfiles'
 import type { listStrategies } from '../../core/writing/writingStrategies/writingStrategies'
 import { generationApi, writingApi } from './studioApi'

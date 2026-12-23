@@ -11,7 +11,7 @@ import { checkWritingCredentials } from '../../writing/checkWritingCredentials/c
 import { assembleGenerationEvidence } from '../assembleGenerationEvidence/assembleGenerationEvidence'
 import { loadContent } from '../contentIndex/contentIndex'
 import { contentError } from '../contentRepository/utils/contentFiles'
-import { readContentGeneration } from '../generateContentDraft/generateContentDraft'
+import { readContentGeneration } from '../generateContentDraft/saveContentGeneration/saveContentGeneration'
 import { readBoundFeature } from '../../../../../core/runtime/boundFeature/boundFeature'
 
 const claimNotes = z.strictObject({

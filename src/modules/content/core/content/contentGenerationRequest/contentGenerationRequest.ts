@@ -19,13 +19,13 @@ import {
   listTrackedConversations,
   opportunityFromRow,
 } from '../discoverContentOpportunities/discoverContentOpportunities'
+import { generateContentDraft } from '../generateContentDraft/generateContentDraft'
 import {
-  generateContentDraft,
-  previewContentGeneration,
   readContentGeneration,
   recoverGeneratedEdits,
   saveContentGeneration,
-} from '../generateContentDraft/generateContentDraft'
+} from '../generateContentDraft/saveContentGeneration/saveContentGeneration'
+import { previewContentGeneration } from '../generateContentDraft/prepareContentGeneration/prepareContentGeneration'
 import {
   contentDraftRecovery,
   recoveryRequest,

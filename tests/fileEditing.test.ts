@@ -8,12 +8,16 @@ import { tmpdir } from 'node:os'
 import { readProjectFile } from '../src/core/repositories/projectFiles/projectFiles'
 import {
   diagnoseProjectFile,
+  formatAndSaveProjectFile,
+} from '../src/server/fileEditing/fileEditing'
+import {
   findProjectCodeActions,
+  organizeProjectImports,
+} from '../src/server/fileEditing/projectTypeScriptService/projectTypeScriptService'
+import {
   findProjectCompletions,
   findProjectDefinition,
-  formatAndSaveProjectFile,
-  organizeProjectImports,
-} from '../src/server/fileEditing/fileEditing'
+} from '../src/server/fileEditing/projectTypeScriptService/typeScriptQueries/typeScriptQueries'
 
 test('definition lookup resolves imports and unsaved edits within the workspace', async () => {
   const root = await mkdtemp(join(tmpdir(), 'file-definition-'))

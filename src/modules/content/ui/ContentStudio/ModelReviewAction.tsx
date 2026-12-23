@@ -4,7 +4,7 @@ import { Button } from '../../../../components/ui/button'
 import { Checkbox } from '../../../../components/ui/checkbox'
 import type { AgentModelSettingsView } from '../../../../schemas/agentModel.schema'
 import type { WritingPreferenceInput } from '../../../../schemas/writing.schema'
-import type { GeneratedDraft } from '../../core/content/generateContentDraft/generateContentDraft'
+import type { GeneratedDraft } from '../../core/content/generateContentDraft/saveContentGeneration/saveContentGeneration'
 import { generationApi } from './studioApi'
 import { StudioError, StudioSection, StudioSelect } from './StudioControls'
 

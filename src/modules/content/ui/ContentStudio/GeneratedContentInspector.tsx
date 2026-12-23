@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import useSWR from 'swr'
 import { Button } from '../../../../components/ui/button'
-import type { GeneratedDraft } from '../../core/content/generateContentDraft/generateContentDraft'
+import type { GeneratedDraft } from '../../core/content/generateContentDraft/saveContentGeneration/saveContentGeneration'
 import type { WritingPreferenceInput } from '../../../../schemas/writing.schema'
 import { ModelReviewAction } from './ModelReviewAction'
 import { GenerationValidation } from './ContentGeneration'

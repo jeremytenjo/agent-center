@@ -14,11 +14,9 @@ import { getHandoffOverview } from '../../core/handoffOverview/handoffOverview'
 import { getHandoffView } from '../../core/handoffViews/handoffViews'
 import { runEvidence } from '../handoffCoordinator/utils/threadEvidence'
 import { buildRunExecution } from '../handoffObservability/buildRunExecution'
-import {
-  buildRunArtifacts,
-  buildRunFileDiff,
-  resolveRunWorkspace,
-} from '../handoffObservability/buildRunArtifacts'
+import { buildRunArtifacts } from '../handoffObservability/buildRunArtifacts'
+import { resolveRunWorkspace } from '../handoffObservability/runWorkspace/runWorkspace'
+import { buildRunFileDiff } from '../handoffObservability/buildRunFileDiff/buildRunFileDiff'
 import {
   resolveSafeWorkspaceFile,
   safeArtifactMime,
