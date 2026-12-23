@@ -6,6 +6,7 @@ import { readKnowledge } from '../../../../../core/knowledge/readKnowledge/readK
 import { readKnowledgeSnapshot } from '../../../../../core/knowledge/writeKnowledgeSnapshot/writeKnowledgeSnapshot'
 import { loadContent } from '../contentIndex/contentIndex'
 import { readBoundFeature } from '../../../../../core/runtime/boundFeature/boundFeature'
+import type { DatabaseSync } from 'node:sqlite'
 
 export async function contentEvidence(props: { project: ActivityProject; id: string }) {
   const { entry } = await loadContent(props)
@@ -96,23 +97,7 @@ export async function contentEvidence(props: { project: ActivityProject; id: str
   ]
   const revisionIds = revisions.slice(0, limit)
   const featureIds = features.slice(0, limit).filter((id) => !bound || id === bound)
-  const revisionEvidence = database
-    .prepare(`
-    SELECT DISTINCT oid AS revision, classification, committed_at AS committedAt
-    FROM activity_git_commits WHERE project_id = ?
-    AND oid IN (SELECT value FROM json_each(?))
-    AND (? IS NULL OR EXISTS (
-      SELECT 1 FROM activity_git_feature_evidence f WHERE f.project_id = activity_git_commits.project_id
-      AND f.oid = activity_git_commits.oid AND f.feature_id = ?
-    ))
-    ORDER BY committed_at DESC LIMIT 31
-  `)
-    .all(
-      props.project.projectId,
-      JSON.stringify(revisionIds),
-      bound ?? null,
-      bound ?? null,
-    )
+  const revisionEvidence = findRevisionEvidence({ database, props, revisionIds, bound })
   revisionIds
     .filter((id) => !revisionEvidence.some((item) => item.revision === id))
     .forEach((id) => report('revision', id, 'unavailable-in-project-activity'))
@@ -166,4 +151,34 @@ export async function contentEvidence(props: { project: ActivityProject; id: str
         metadata.contexts.length > contextIds.length,
     },
   }
+}
+
+function findRevisionEvidence({
+  database,
+  props,
+  revisionIds,
+  bound,
+}: {
+  database: DatabaseSync
+  props: { project: ActivityProject; id: string }
+  revisionIds: string[]
+  bound: string | undefined
+}) {
+  return database
+    .prepare(`
+    SELECT DISTINCT oid AS revision, classification, committed_at AS committedAt
+    FROM activity_git_commits WHERE project_id = ?
+    AND oid IN (SELECT value FROM json_each(?))
+    AND (? IS NULL OR EXISTS (
+      SELECT 1 FROM activity_git_feature_evidence f WHERE f.project_id = activity_git_commits.project_id
+      AND f.oid = activity_git_commits.oid AND f.feature_id = ?
+    ))
+    ORDER BY committed_at DESC LIMIT 31
+  `)
+    .all(
+      props.project.projectId,
+      JSON.stringify(revisionIds),
+      bound ?? null,
+      bound ?? null,
+    )
 }

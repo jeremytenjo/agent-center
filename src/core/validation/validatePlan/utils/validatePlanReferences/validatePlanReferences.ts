@@ -1,6 +1,13 @@
 import type { FeatureDefinition } from '../../../../../schemas/feature.schema'
 import { FINDING_CODES, type Finding } from '../../../../../schemas/finding.schema'
 
+type ReferenceCheck = (params: {
+  ids: string[]
+  target: Set<string>
+  ownerType: Finding['entityType']
+  ownerId: string
+  label: string
+}) => void
 export function validatePlanReferences(props: { feature: FeatureDefinition }): {
   findings: Finding[]
 } {
@@ -51,6 +58,16 @@ export function validatePlanReferences(props: { feature: FeatureDefinition }): {
     }
   }
 
+  checkFeatureReferences({ feature, add })
+  return { findings }
+}
+function checkFeatureReferences({
+  feature,
+  add,
+}: {
+  feature: FeatureDefinition
+  add: (finding: Omit<Finding, 'featureId'>) => void
+}) {
   const taskIds = new Set(feature.tasks.map((task) => task.id))
   const requirementIds = new Set(
     feature.requirements.map((requirement) => requirement.id),
@@ -109,6 +126,84 @@ export function validatePlanReferences(props: { feature: FeatureDefinition }): {
       label: 'requirements',
     }),
   )
+  checkTaskReferences({
+    feature,
+    checkReferences,
+    taskIds,
+    criterionIds,
+    requirementIds,
+    screenIds,
+    decisionIds,
+    rubricCriterionIds,
+  })
+  feature.flows.forEach((flow) => {
+    checkReferences({
+      ids: flow.screenIds,
+      target: screenIds,
+      ownerType: 'feature',
+      ownerId: `flow:${flow.id}`,
+      label: 'screens',
+    })
+    for (const step of flow.steps) {
+      const invalid = [step.from, step.to].filter((screen) => !screenIds.has(screen))
+      if (invalid.length > 0) {
+        add({
+          code: FINDING_CODES.invalidScreenTransition,
+          severity: 'error',
+          source: 'plan',
+          entityType: 'feature',
+          entityId: flow.id,
+          message: `Flow ${flow.id} transition ${step.from} → ${step.to} references missing screens: ${invalid.join(', ')}.`,
+          hint: 'Every transition must connect authored screens.',
+        })
+      } else if (
+        !flow.screenIds.includes(step.from) ||
+        !flow.screenIds.includes(step.to)
+      ) {
+        add({
+          code: FINDING_CODES.invalidScreenTransition,
+          severity: 'warning',
+          source: 'plan',
+          entityType: 'feature',
+          entityId: flow.id,
+          message: `Flow ${flow.id} transition ${step.from} → ${step.to} uses a screen that is not listed in the flow.`,
+          hint: 'Include both endpoints in the flow screen list so each step references a defined screen.',
+        })
+      }
+    }
+  })
+  checkEvidenceReferences({
+    feature,
+    checkReferences,
+    requirementIds,
+    taskIds,
+    decisionIds,
+    rubricCriterionIds,
+    businessOutcomeIds,
+    successMetricIds,
+    add,
+  })
+}
+
+function checkTaskReferences({
+  feature,
+  checkReferences,
+  taskIds,
+  criterionIds,
+  requirementIds,
+  screenIds,
+  decisionIds,
+  rubricCriterionIds,
+}: {
+  feature: FeatureDefinition
+  checkReferences: ReferenceCheck
+  taskIds: Set<string>
+  criterionIds: Set<string>
+  requirementIds: Set<string>
+  screenIds: Set<string>
+  decisionIds: Set<string>
+  rubricCriterionIds: Set<string>
+}) {
   feature.tasks.forEach((task) => {
     checkReferences({
       ids: task.dependsOn,
@@ -153,42 +248,28 @@ export function validatePlanReferences(props: { feature: FeatureDefinition }): {
       label: 'rubric criteria',
     })
   })
-  feature.flows.forEach((flow) => {
-    checkReferences({
-      ids: flow.screenIds,
-      target: screenIds,
-      ownerType: 'feature',
-      ownerId: `flow:${flow.id}`,
-      label: 'screens',
-    })
-    for (const step of flow.steps) {
-      const invalid = [step.from, step.to].filter((screen) => !screenIds.has(screen))
-      if (invalid.length > 0) {
-        add({
-          code: FINDING_CODES.invalidScreenTransition,
-          severity: 'error',
-          source: 'plan',
-          entityType: 'feature',
-          entityId: flow.id,
-          message: `Flow ${flow.id} transition ${step.from} → ${step.to} references missing screens: ${invalid.join(', ')}.`,
-          hint: 'Every transition must connect authored screens.',
-        })
-      } else if (
-        !flow.screenIds.includes(step.from) ||
-        !flow.screenIds.includes(step.to)
-      ) {
-        add({
-          code: FINDING_CODES.invalidScreenTransition,
-          severity: 'warning',
-          source: 'plan',
-          entityType: 'feature',
-          entityId: flow.id,
-          message: `Flow ${flow.id} transition ${step.from} → ${step.to} uses a screen that is not listed in the flow.`,
-          hint: 'Include both endpoints in the flow screen list so each step references a defined screen.',
-        })
-      }
-    }
-  })
+}
+function checkEvidenceReferences({
+  feature,
+  checkReferences,
+  requirementIds,
+  taskIds,
+  decisionIds,
+  rubricCriterionIds,
+  businessOutcomeIds,
+  successMetricIds,
+  add,
+}: {
+  feature: FeatureDefinition
+  checkReferences: ReferenceCheck
+  requirementIds: Set<string>
+  taskIds: Set<string>
+  decisionIds: Set<string>
+  rubricCriterionIds: Set<string>
+  businessOutcomeIds: Set<string>
+  successMetricIds: Set<string>
+  add: (finding: Omit<Finding, 'featureId'>) => void
+}) {
   feature.decisions.forEach((decision) => {
     checkReferences({
       ids: decision.affectedRequirementIds,
@@ -279,6 +360,4 @@ export function validatePlanReferences(props: { feature: FeatureDefinition }): {
       })
     }
   })
-
-  return { findings }
 }

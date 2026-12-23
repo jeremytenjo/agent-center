@@ -1,4 +1,4 @@
-import type { Nodes, Parents } from 'mdast'
+import type { Image, Nodes, Parents, Root } from 'mdast'
 import { fromMarkdown } from 'mdast-util-from-markdown'
 import { gfmFromMarkdown } from 'mdast-util-gfm'
 import { gfm } from 'micromark-extension-gfm'
@@ -47,6 +47,50 @@ export function markdownToWebsiteMdx(props: {
     return start === undefined || end === undefined ? undefined : { start, end }
   }
 
+  collectMarkdownEdits({
+    tree,
+    warnings,
+    source,
+    edits,
+    range,
+    errors,
+    line,
+    props,
+    images,
+  })
+
+  const mdx = edits
+    .sort((left, right) => right.start - left.start || right.end - left.end)
+    .reduce(
+      (current, edit) =>
+        current.slice(0, edit.start) + edit.value + current.slice(edit.end),
+      source,
+    )
+    .trim()
+  return { mdx: mdx + '\n', errors: [...new Set(errors)], warnings, images }
+}
+
+function collectMarkdownEdits({
+  tree,
+  warnings,
+  source,
+  edits,
+  range,
+  errors,
+  line,
+  props,
+  images,
+}: {
+  tree: Root
+  warnings: string[]
+  source: string
+  edits: Edit[]
+  range: (node: Nodes) => { start: number; end: number } | undefined
+  errors: string[]
+  line: (node: Nodes) => string
+  props: Parameters<typeof markdownToWebsiteMdx>[0]
+  images: string[]
+}) {
   let demote = false
   const findH1 = (node: Nodes): void => {
     if (node.type === 'heading' && node.depth === 1) demote = true
@@ -133,26 +177,7 @@ export function markdownToWebsiteMdx(props: {
         if (!alt)
           errors.push(`Add alternative text to the image "${node.url}"${line(node)}.`)
         let src: string | undefined
-        if (/^[a-z][a-z\d+.-]*:/i.test(node.url) || node.url.startsWith('//')) {
-          let host = ''
-          try {
-            const url = new URL(node.url)
-            host = url.protocol === 'https:' ? url.hostname : ''
-          } catch {}
-          if (host && (props.imageHosts ?? []).includes(host)) src = node.url
-          else
-            errors.push(
-              `Attach "${node.url}" to the entry so it is published with the post${line(node)}.`,
-            )
-        } else {
-          const name = decodeURIComponent(node.url.replace(/^\.\//, ''))
-          src = props.media[name]
-          if (!src)
-            errors.push(
-              `Select the image "${name}" as an attachment so it is published with the post${line(node)}.`,
-            )
-          else images.push(name)
-        }
+        src = resolveImageSource({ node, props, src, errors, line, images })
         if (src)
           edits.push({
             ...at,
@@ -186,14 +211,48 @@ export function markdownToWebsiteMdx(props: {
       node.children.forEach((child) => visit(child as Nodes, node as Parents))
   }
   visit(tree as Nodes)
+}
 
-  const mdx = edits
-    .sort((left, right) => right.start - left.start || right.end - left.end)
-    .reduce(
-      (current, edit) =>
-        current.slice(0, edit.start) + edit.value + current.slice(edit.end),
-      source,
-    )
-    .trim()
-  return { mdx: mdx + '\n', errors: [...new Set(errors)], warnings, images }
+function resolveImageSource({
+  node,
+  props,
+  src,
+  errors,
+  line,
+  images,
+}: {
+  node: Image
+  props: {
+    markdown: string
+    /** Published URL for each local media name the body may reference. */
+    media: Record<string, string>
+    /** Hosts allowed for absolute image URLs, besides the site itself. */
+    imageHosts?: string[]
+  }
+  src: string | undefined
+  errors: string[]
+  line: (node: Nodes) => string
+  images: string[]
+}) {
+  if (/^[a-z][a-z\d+.-]*:/i.test(node.url) || node.url.startsWith('//')) {
+    let host = ''
+    try {
+      const url = new URL(node.url)
+      host = url.protocol === 'https:' ? url.hostname : ''
+    } catch {}
+    if (host && (props.imageHosts ?? []).includes(host)) src = node.url
+    else
+      errors.push(
+        `Attach "${node.url}" to the entry so it is published with the post${line(node)}.`,
+      )
+  } else {
+    const name = decodeURIComponent(node.url.replace(/^\.\//, ''))
+    src = props.media[name]
+    if (!src)
+      errors.push(
+        `Select the image "${name}" as an attachment so it is published with the post${line(node)}.`,
+      )
+    else images.push(name)
+  }
+  return src
 }

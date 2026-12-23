@@ -27,8 +27,13 @@ import {
   validateProjectedActivity,
 } from '../activityProjection/activityProjection'
 import { ingestActivity } from '../activityStorage/activityStorage'
-import { resolveActivityProject } from '../projectActivity/projectActivity'
+import {
+  ActivityProject,
+  resolveActivityProject,
+} from '../projectActivity/projectActivity'
 import { readBoundFeature } from '../../runtime/boundFeature/boundFeature'
+import type { DatabaseSync } from 'node:sqlite'
+import type { Dirent } from 'node:fs'
 
 async function sourceStamp(props: {
   root: string
@@ -106,7 +111,256 @@ export async function reconcileActivity(props: {
   })
   const knownSources = new Set<string>()
   let scanComplete = true
-  const importSource = async (args: {
+  const importSource = createSourceImporter({
+    project,
+    relativePaths,
+    knownSources,
+    checkpoints,
+    unavailableSources,
+    result,
+    database,
+    owner,
+    processor,
+  })
+  const entries = async (args: { directory: string }) =>
+    readdir(args.directory, { withFileTypes: true }).catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code !== 'ENOENT') {
+          result.failures++
+          scanComplete = false
+        }
+        return []
+      },
+    )
+  const boundFeature = readBoundFeature().featureId
+  try {
+    await reconcileConversations({
+      boundFeature,
+      project,
+      relativePaths,
+      entries,
+      importSource,
+      database,
+    })
+    if (!boundFeature)
+      await importSource({
+        path: join(project.repositoryRoot, '.agent-center', 'merge-reviews.json'),
+        projectEvents: async () => {
+          const { readMergeReviewStore } =
+            await import('../../agents/mergeReview/mergeReviewStore/mergeReviewStore')
+          const { reviews } = await readMergeReviewStore({ root: project.repositoryRoot })
+          return {
+            events: [],
+            sessions: [],
+            gitEvidence: projectGitMergeEvidence({ reviews, featureId: boundFeature })
+              .evidence,
+          }
+        },
+      })
+    const features = await resolveFeaturesRoot({ root: project.repositoryRoot }).catch(
+      () => {
+        scanComplete = false
+        result.failures++
+        return null
+      },
+    )
+    await reconcileFeatures({
+      features,
+      project,
+      relativePaths,
+      entries,
+      boundFeature,
+      importSource,
+    })
+    if (scanComplete)
+      database
+        .prepare(`
+      UPDATE activity_coverage SET source_status = 'missing', reason = 'source-missing'
+      WHERE project_id = ? AND source_key IS NOT NULL AND source_status != 'missing'
+        AND (? IS NULL OR feature_scope = ?)
+        AND (? IS NULL OR source_key IN (SELECT value FROM json_each(?)))
+        AND source_key NOT IN (SELECT value FROM json_each(?))
+    `)
+        .run(
+          project.projectId,
+          boundFeature ?? null,
+          boundFeature ?? null,
+          relativePaths ? 1 : null,
+          JSON.stringify(relativePaths ?? []),
+          JSON.stringify([...knownSources]),
+        )
+    return result
+  } finally {
+    database
+      .prepare('DELETE FROM activity_reconcile_leases WHERE project_id = ? AND owner = ?')
+      .run(project.projectId, owner)
+  }
+}
+
+async function reconcileConversations({
+  boundFeature,
+  project,
+  relativePaths,
+  entries,
+  importSource,
+  database,
+}: {
+  boundFeature: string | undefined
+  project: ActivityProject
+  relativePaths: string[] | undefined
+  entries: (args: { directory: string }) => Promise<Dirent<string>[]>
+  importSource: ReturnType<typeof createSourceImporter>
+  database: DatabaseSync
+}) {
+  if (!boundFeature) {
+    const directory = join(project.repositoryRoot, '.agent-center', 'conversations')
+    const conversations = relativePaths
+      ? relativePaths
+          .filter((path) => /^\.agent-center\/conversations\/[^/]+\.json$/.test(path))
+          .map((path) => path.split('/').at(-1)!)
+      : (await entries({ directory }))
+          .filter((item) => item.isFile() && item.name.endsWith('.json'))
+          .map((item) => item.name)
+    for (const entry of conversations) {
+      await importSource({
+        path: join(directory, entry),
+        projectEvents: async (sourceKey) => {
+          const conversation = await getAgentConversation({
+            root: project.repositoryRoot,
+            id: entry.slice(0, -5),
+          })
+          const retained = JSON.stringify(
+            conversation.messages.map((message) =>
+              conversationMessageKey({
+                conversationId: conversation.id,
+                messageId: message.id,
+              }),
+            ),
+          )
+          const preservedSourceIds = new Set(
+            database
+              .prepare(`
+              SELECT message.source_id FROM activity_messages AS message
+              JOIN activity_events AS event USING (project_id, source, source_id)
+              WHERE message.project_id = ? AND message.source = 'standalone-conversation'
+                AND message.source_id IN (SELECT value FROM json_each(?))
+            `)
+              .all(project.projectId, retained)
+              .map((row) => String(row.source_id)),
+          )
+          return validateProjectedActivity(
+            projectConversationActivity({
+              sourceKey,
+              conversation,
+              preservedSourceIds,
+            }),
+          )
+        },
+      })
+    }
+  }
+}
+async function reconcileFeatures({
+  features,
+  project,
+  relativePaths,
+  entries,
+  boundFeature,
+  importSource,
+}: {
+  features: { root: string; featuresRoot: string; featuresPath: string } | null
+  project: ActivityProject
+  relativePaths: string[] | undefined
+  entries: (args: { directory: string }) => Promise<Dirent<string>[]>
+  boundFeature: string | undefined
+  importSource: ReturnType<typeof createSourceImporter>
+}) {
+  if (features) {
+    const featurePrefix =
+      relative(project.repositoryRoot, features.featuresRoot).split(sep).join('/') + '/'
+    const candidates = relativePaths
+      ? [
+          ...new Set(
+            relativePaths
+              .filter((path) => path.startsWith(featurePrefix))
+              .map((path) => path.slice(featurePrefix.length).split('/')[0]!),
+          ),
+        ]
+      : (await entries({ directory: features.featuresRoot }))
+          .filter((item) => item.isDirectory())
+          .map((item) => item.name)
+    for (const candidate of candidates.filter(
+      (id) => featureIdSchema.safeParse(id).success,
+    )) {
+      if (boundFeature && candidate !== boundFeature) continue
+      const feature = await resolveFeatureDirectory({
+        featuresRoot: features.featuresRoot,
+        featureId: candidate,
+      }).catch(() => null)
+      if (!feature) continue
+      await importSource({
+        path: feature.stateFile,
+        projectEvents: async (sourceKey) => {
+          const { state, exists } = await readFeatureState(feature)
+          return exists
+            ? {
+                ...validateProjectedActivity(
+                  projectFeatureActivity({ state, sourceKey }),
+                ),
+                gitEvidence: projectGitFeatureEvidence({ state, sourceKey }).evidence,
+              }
+            : undefined
+        },
+      })
+      const definitionEntries = await entries({ directory: feature.featureDirectory })
+      const entry =
+        definitionEntries.find((item) => item.name === 'feature.ts') ??
+        definitionEntries.find((item) => item.name === 'index.ts')
+      if (!entry) continue
+      await importSource({
+        path: join(feature.featureDirectory, entry.name),
+        projectEvents: async () => {
+          const loaded = await loadFeatureDefinition({
+            featuresRoot: features.featuresRoot,
+            featureId: candidate,
+          })
+          if (!loaded.feature) throw new Error('Could not read feature definition')
+          return validateProjectedActivity(
+            projectFeatureCreation({ feature: loaded.feature }),
+          )
+        },
+      })
+    }
+  }
+}
+function createSourceImporter({
+  project,
+  relativePaths,
+  knownSources,
+  checkpoints,
+  unavailableSources,
+  result,
+  database,
+  owner,
+  processor,
+}: {
+  project: ActivityProject
+  relativePaths: string[] | undefined
+  knownSources: Set<string>
+  checkpoints: Map<string, string>
+  unavailableSources: Set<string>
+  result: {
+    imported: number
+    processed: number
+    skipped: number
+    failures: number
+    coverage: 'retained-records-only'
+  }
+  database: DatabaseSync
+  owner: string
+  processor: string
+}) {
+  return async (args: {
     path: string
     projectEvents: (sourceKey: string) => Promise<
       | (ReturnType<typeof validateProjectedActivity> & {
@@ -137,7 +391,7 @@ export async function reconcileActivity(props: {
           .prepare(`
         UPDATE activity_reconcile_leases SET expires_at = ? WHERE project_id = ? AND owner = ?
       `)
-          .run(time + 30_000, project.projectId, owner).changes
+          .run(time + 30000, project.projectId, owner).changes
       )
         return
       result.imported += ingestActivity({
@@ -173,169 +427,7 @@ export async function reconcileActivity(props: {
         .run(project.projectId, sourceKey)
     }
   }
-  const entries = async (args: { directory: string }) =>
-    readdir(args.directory, { withFileTypes: true }).catch(
-      (error: NodeJS.ErrnoException) => {
-        if (error.code !== 'ENOENT') {
-          result.failures++
-          scanComplete = false
-        }
-        return []
-      },
-    )
-  const boundFeature = readBoundFeature().featureId
-  try {
-    if (!boundFeature) {
-      const directory = join(project.repositoryRoot, '.agent-center', 'conversations')
-      const conversations = relativePaths
-        ? relativePaths
-            .filter((path) => /^\.agent-center\/conversations\/[^/]+\.json$/.test(path))
-            .map((path) => path.split('/').at(-1)!)
-        : (await entries({ directory }))
-            .filter((item) => item.isFile() && item.name.endsWith('.json'))
-            .map((item) => item.name)
-      for (const entry of conversations) {
-        await importSource({
-          path: join(directory, entry),
-          projectEvents: async (sourceKey) => {
-            const conversation = await getAgentConversation({
-              root: project.repositoryRoot,
-              id: entry.slice(0, -5),
-            })
-            const retained = JSON.stringify(
-              conversation.messages.map((message) =>
-                conversationMessageKey({
-                  conversationId: conversation.id,
-                  messageId: message.id,
-                }),
-              ),
-            )
-            const preservedSourceIds = new Set(
-              database
-                .prepare(`
-              SELECT message.source_id FROM activity_messages AS message
-              JOIN activity_events AS event USING (project_id, source, source_id)
-              WHERE message.project_id = ? AND message.source = 'standalone-conversation'
-                AND message.source_id IN (SELECT value FROM json_each(?))
-            `)
-                .all(project.projectId, retained)
-                .map((row) => String(row.source_id)),
-            )
-            return validateProjectedActivity(
-              projectConversationActivity({
-                sourceKey,
-                conversation,
-                preservedSourceIds,
-              }),
-            )
-          },
-        })
-      }
-    }
-    if (!boundFeature)
-      await importSource({
-        path: join(project.repositoryRoot, '.agent-center', 'merge-reviews.json'),
-        projectEvents: async () => {
-          const { readMergeReviewStore } =
-            await import('../../agents/mergeReview/mergeReviewStore/mergeReviewStore')
-          const { reviews } = await readMergeReviewStore({ root: project.repositoryRoot })
-          return {
-            events: [],
-            sessions: [],
-            gitEvidence: projectGitMergeEvidence({ reviews, featureId: boundFeature })
-              .evidence,
-          }
-        },
-      })
-    const features = await resolveFeaturesRoot({ root: project.repositoryRoot }).catch(
-      () => {
-        scanComplete = false
-        result.failures++
-        return null
-      },
-    )
-    if (features) {
-      const featurePrefix =
-        relative(project.repositoryRoot, features.featuresRoot).split(sep).join('/') + '/'
-      const candidates = relativePaths
-        ? [
-            ...new Set(
-              relativePaths
-                .filter((path) => path.startsWith(featurePrefix))
-                .map((path) => path.slice(featurePrefix.length).split('/')[0]!),
-            ),
-          ]
-        : (await entries({ directory: features.featuresRoot }))
-            .filter((item) => item.isDirectory())
-            .map((item) => item.name)
-      for (const candidate of candidates.filter(
-        (id) => featureIdSchema.safeParse(id).success,
-      )) {
-        if (boundFeature && candidate !== boundFeature) continue
-        const feature = await resolveFeatureDirectory({
-          featuresRoot: features.featuresRoot,
-          featureId: candidate,
-        }).catch(() => null)
-        if (!feature) continue
-        await importSource({
-          path: feature.stateFile,
-          projectEvents: async (sourceKey) => {
-            const { state, exists } = await readFeatureState(feature)
-            return exists
-              ? {
-                  ...validateProjectedActivity(
-                    projectFeatureActivity({ state, sourceKey }),
-                  ),
-                  gitEvidence: projectGitFeatureEvidence({ state, sourceKey }).evidence,
-                }
-              : undefined
-          },
-        })
-        const definitionEntries = await entries({ directory: feature.featureDirectory })
-        const entry =
-          definitionEntries.find((item) => item.name === 'feature.ts') ??
-          definitionEntries.find((item) => item.name === 'index.ts')
-        if (!entry) continue
-        await importSource({
-          path: join(feature.featureDirectory, entry.name),
-          projectEvents: async () => {
-            const loaded = await loadFeatureDefinition({
-              featuresRoot: features.featuresRoot,
-              featureId: candidate,
-            })
-            if (!loaded.feature) throw new Error('Could not read feature definition')
-            return validateProjectedActivity(
-              projectFeatureCreation({ feature: loaded.feature }),
-            )
-          },
-        })
-      }
-    }
-    if (scanComplete)
-      database
-        .prepare(`
-      UPDATE activity_coverage SET source_status = 'missing', reason = 'source-missing'
-      WHERE project_id = ? AND source_key IS NOT NULL AND source_status != 'missing'
-        AND (? IS NULL OR feature_scope = ?)
-        AND (? IS NULL OR source_key IN (SELECT value FROM json_each(?)))
-        AND source_key NOT IN (SELECT value FROM json_each(?))
-    `)
-        .run(
-          project.projectId,
-          boundFeature ?? null,
-          boundFeature ?? null,
-          relativePaths ? 1 : null,
-          JSON.stringify(relativePaths ?? []),
-          JSON.stringify([...knownSources]),
-        )
-    return result
-  } finally {
-    database
-      .prepare('DELETE FROM activity_reconcile_leases WHERE project_id = ? AND owner = ?')
-      .run(project.projectId, owner)
-  }
 }
-
 export function scheduleActivityReconciliation(props: {
   root: string
   initialDelayMs?: number

@@ -117,7 +117,47 @@ export function mdxWebsiteRepository(transport: ReturnType<typeof publishingTran
   }
 
   /** One atomic commit; returns the new head, or the current head when nothing changed. */
-  const commit = async (props: {
+  const commit = createWebsiteCommit({ github })
+
+  const locate = (manifest: WebsiteManifest, url: string | undefined) => {
+    if (!url?.startsWith(manifest.siteUrl + '/')) return undefined
+    const path = url.slice(manifest.siteUrl.length)
+    for (const [collection, value] of Object.entries(manifest.collections)) {
+      const match = new RegExp('^' + value.route + '/([a-z0-9-]+)$').exec(path)
+      if (match) return { collection, slug: match[1]! }
+    }
+    return undefined
+  }
+  const documentPath = (manifest: WebsiteManifest, collection: string, slug: string) =>
+    `${manifest.contentRoot}/${collection}/${slug}/index.mdx`
+  return {
+    github,
+    contentsPath,
+    readFile,
+    readManifest,
+    readSearchIndex,
+    commit,
+    locate,
+    documentPath,
+  }
+}
+
+export type MdxWebsiteRepository = ReturnType<typeof mdxWebsiteRepository>
+
+function createWebsiteCommit({
+  github,
+}: {
+  github: <T>(props: {
+    token: string
+    path: string
+    schema: z.ZodType<T>
+    method?: 'GET' | 'POST' | 'PATCH'
+    body?: unknown
+    mutation?: boolean
+    allowMissing?: boolean
+  }) => Promise<T | undefined>
+}) {
+  return async (props: {
     token: string
     target: string
     branch: string
@@ -183,28 +223,4 @@ export function mdxWebsiteRepository(transport: ReturnType<typeof publishingTran
     }
     return { sha: next!.sha, changed: true }
   }
-
-  const locate = (manifest: WebsiteManifest, url: string | undefined) => {
-    if (!url?.startsWith(manifest.siteUrl + '/')) return undefined
-    const path = url.slice(manifest.siteUrl.length)
-    for (const [collection, value] of Object.entries(manifest.collections)) {
-      const match = new RegExp('^' + value.route + '/([a-z0-9-]+)$').exec(path)
-      if (match) return { collection, slug: match[1]! }
-    }
-    return undefined
-  }
-  const documentPath = (manifest: WebsiteManifest, collection: string, slug: string) =>
-    `${manifest.contentRoot}/${collection}/${slug}/index.mdx`
-  return {
-    github,
-    contentsPath,
-    readFile,
-    readManifest,
-    readSearchIndex,
-    commit,
-    locate,
-    documentPath,
-  }
 }
-
-export type MdxWebsiteRepository = ReturnType<typeof mdxWebsiteRepository>

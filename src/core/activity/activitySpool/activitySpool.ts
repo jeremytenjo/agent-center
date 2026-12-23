@@ -22,6 +22,7 @@ import {
   maxBytes,
 } from './spoolStore/spoolStore'
 import { rootFilter, matchLocation } from './spoolStore/spoolStore'
+import type { DatabaseSync } from 'node:sqlite'
 
 export function stageActivity(props: {
   location: ProjectLocation
@@ -101,59 +102,7 @@ export function stageActivity(props: {
         }),
       )
       const size = Buffer.byteLength(payload)
-      if (props.deletion) {
-        database
-          .prepare(`
-          INSERT INTO intake_deletions (root, checkout_witness, git_witness, feature_scope, conversation_id)
-          SELECT ?, ?, ?, ?, ?
-          WHERE NOT EXISTS (SELECT 1 FROM intake_deletions WHERE ${rootFilter}
-            AND feature_scope = ? AND conversation_id = ?)
-        `)
-          .run(
-            props.location.root,
-            props.location.checkoutWitness ?? null,
-            props.location.gitWitness ?? null,
-            props.deletion.featureId ?? '',
-            props.deletion.conversationId,
-            ...matchLocation(props),
-            props.deletion.featureId ?? '',
-            props.deletion.conversationId,
-          )
-        const pending = database
-          .prepare(`
-          SELECT seq, payload, bytes FROM intake WHERE ${rootFilter}
-            AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(payload) THEN payload ELSE '{}' END, '$.batch.messages') AS message
-              WHERE json_extract(message.value, '$.conversationId') = ?
-              AND (? LIKE 'external:%' OR COALESCE(json_extract(message.value, '$.featureId'), '') = ?))
-        `)
-          .all(
-            ...matchLocation(props),
-            props.deletion.conversationId,
-            props.deletion.conversationId,
-            props.deletion.featureId ?? '',
-          )
-        pending.forEach((row) => {
-          const envelope = envelopeSchema.parse(JSON.parse(String(row.payload)))
-          if (!envelope.batch || !props.deletion) return
-          const messages = envelope.batch.messages?.filter(
-            (message) =>
-              message.conversationId !== props.deletion?.conversationId ||
-              (!message.conversationId.startsWith('external:') &&
-                (message.featureId ?? '') !== (props.deletion?.featureId ?? '')),
-          )
-          const payload = JSON.stringify({
-            ...envelope,
-            batch: { ...envelope.batch, messages },
-          })
-          const bytes = Buffer.byteLength(payload)
-          database
-            .prepare('UPDATE intake SET payload = ?, bytes = ? WHERE seq = ?')
-            .run(payload, bytes, row.seq!)
-          database
-            .prepare('UPDATE intake_totals SET bytes = bytes + ? WHERE id = 1')
-            .run(bytes - Number(row.bytes))
-        })
-      }
+      updatePendingActivity({ props, database })
       if (
         !props.deletion &&
         !props.batch?.checkpoint &&
@@ -214,6 +163,72 @@ export function stageActivity(props: {
   }).result
 }
 
+function updatePendingActivity({
+  props,
+  database,
+}: {
+  props: {
+    location: ProjectLocation
+    batch?: ActivityBatch
+    deletion?: ConversationScope
+    projectId?: string
+  }
+  database: DatabaseSync
+}) {
+  if (props.deletion) {
+    database
+      .prepare(`
+          INSERT INTO intake_deletions (root, checkout_witness, git_witness, feature_scope, conversation_id)
+          SELECT ?, ?, ?, ?, ?
+          WHERE NOT EXISTS (SELECT 1 FROM intake_deletions WHERE ${rootFilter}
+            AND feature_scope = ? AND conversation_id = ?)
+        `)
+      .run(
+        props.location.root,
+        props.location.checkoutWitness ?? null,
+        props.location.gitWitness ?? null,
+        props.deletion.featureId ?? '',
+        props.deletion.conversationId,
+        ...matchLocation(props),
+        props.deletion.featureId ?? '',
+        props.deletion.conversationId,
+      )
+    const pending = database
+      .prepare(`
+          SELECT seq, payload, bytes FROM intake WHERE ${rootFilter}
+            AND EXISTS (SELECT 1 FROM json_each(CASE WHEN json_valid(payload) THEN payload ELSE '{}' END, '$.batch.messages') AS message
+              WHERE json_extract(message.value, '$.conversationId') = ?
+              AND (? LIKE 'external:%' OR COALESCE(json_extract(message.value, '$.featureId'), '') = ?))
+        `)
+      .all(
+        ...matchLocation(props),
+        props.deletion.conversationId,
+        props.deletion.conversationId,
+        props.deletion.featureId ?? '',
+      )
+    pending.forEach((row) => {
+      const envelope = envelopeSchema.parse(JSON.parse(String(row.payload)))
+      if (!envelope.batch || !props.deletion) return
+      const messages = envelope.batch.messages?.filter(
+        (message) =>
+          message.conversationId !== props.deletion?.conversationId ||
+          (!message.conversationId.startsWith('external:') &&
+            (message.featureId ?? '') !== (props.deletion?.featureId ?? '')),
+      )
+      const payload = JSON.stringify({
+        ...envelope,
+        batch: { ...envelope.batch, messages },
+      })
+      const bytes = Buffer.byteLength(payload)
+      database
+        .prepare('UPDATE intake SET payload = ?, bytes = ? WHERE seq = ?')
+        .run(payload, bytes, row.seq!)
+      database
+        .prepare('UPDATE intake_totals SET bytes = bytes + ? WHERE id = 1')
+        .run(bytes - Number(row.bytes))
+    })
+  }
+}
 export function checkpointActivitySpool(props: { root: string }): void {
   const { database } = openSpool(props)
   // An active reader can keep WAL frames until its transaction ends.

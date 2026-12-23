@@ -157,58 +157,79 @@ function InputOptions(props: {
               className='h-8 w-full rounded-lg bg-transparent pr-2 pl-8 text-sm outline-none placeholder:text-muted-foreground'
             />
           </div>
-          <ul
-            ref={listRef}
-            id={listId}
-            role='listbox'
-            aria-label='Options'
-            className='min-h-0 flex-1 overflow-y-auto p-1'
-          >
-            {matches.length === 0 ? (
-              <li className='px-2 py-6 text-center text-xs text-muted-foreground'>
-                No matches
-              </li>
-            ) : (
-              matches.map((option, index) => (
-                <li
-                  key={option.value}
-                  id={`${listId}-${index}`}
-                  data-index={index}
-                  role='option'
-                  aria-selected={option.value === props.current}
-                  onMouseMove={() => setActive(index)}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => choose(option.value)}
-                  className={cn(
-                    'flex cursor-default items-center gap-2 rounded-lg px-2 py-1.5 text-sm select-none',
-                    index === active && 'bg-muted text-foreground',
-                  )}
-                >
-                  <span className='flex min-w-0 flex-1 flex-col'>
-                    <span className='truncate'>{option.label}</span>
-                    {option.description ? (
-                      <span className='truncate text-xs text-muted-foreground'>
-                        {option.description}
-                      </span>
-                    ) : null}
-                  </span>
-                  <CheckIcon
-                    aria-hidden='true'
-                    className={cn(
-                      'size-3.5 shrink-0',
-                      option.value === props.current ? 'opacity-100' : 'opacity-0',
-                    )}
-                  />
-                </li>
-              ))
-            )}
-          </ul>
+          {renderOptions({ listRef, listId, matches, props, setActive, choose, active })}
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>
     </PopoverPrimitive.Root>
   )
 }
 
+function renderOptions({
+  listRef,
+  listId,
+  matches,
+  props,
+  setActive,
+  choose,
+  active,
+}: {
+  listRef: React.RefObject<HTMLUListElement | null>
+  listId: string
+  matches: { value: string; label: string; description?: string }[]
+  props: Parameters<typeof InputOptions>[0]
+  setActive: React.Dispatch<React.SetStateAction<number>>
+  choose: (value: string) => void
+  active: number
+}) {
+  return (
+    <ul
+      ref={listRef}
+      id={listId}
+      role='listbox'
+      aria-label='Options'
+      className='min-h-0 flex-1 overflow-y-auto p-1'
+    >
+      {matches.length === 0 ? (
+        <li className='px-2 py-6 text-center text-xs text-muted-foreground'>
+          No matches
+        </li>
+      ) : (
+        matches.map((option, index) => (
+          <li
+            key={option.value}
+            id={`${listId}-${index}`}
+            data-index={index}
+            role='option'
+            aria-selected={option.value === props.current}
+            onMouseMove={() => setActive(index)}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => choose(option.value)}
+            className={cn(
+              'flex cursor-default items-center gap-2 rounded-lg px-2 py-1.5 text-sm select-none',
+              index === active && 'bg-muted text-foreground',
+            )}
+          >
+            <span className='flex min-w-0 flex-1 flex-col'>
+              <span className='truncate'>{option.label}</span>
+              {option.description ? (
+                <span className='truncate text-xs text-muted-foreground'>
+                  {option.description}
+                </span>
+              ) : null}
+            </span>
+            <CheckIcon
+              aria-hidden='true'
+              className={cn(
+                'size-3.5 shrink-0',
+                option.value === props.current ? 'opacity-100' : 'opacity-0',
+              )}
+            />
+          </li>
+        ))
+      )}
+    </ul>
+  )
+}
 /**
  * A text input. With `options`, a button inside the field's end opens a list
  * of suggestions; choosing one replaces the field's value. Typing still works.

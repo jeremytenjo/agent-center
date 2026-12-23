@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { RefObject, useEffect, useMemo, useRef, useState } from 'react'
 import { CheckIcon, KeyboardIcon, Undo2Icon } from 'lucide-react'
 
 import { cn } from 'cn'
@@ -299,6 +299,37 @@ export function KeyboardShortcutRecorder(props: {
     if (saved) props.onClose()
   }
 
+  return renderShortcutEditor({
+    onClose,
+    props,
+    inspector,
+    candidate,
+    pressed,
+    conflict,
+    save,
+    canSave,
+  })
+}
+
+function renderShortcutEditor({
+  onClose,
+  props,
+  inspector,
+  candidate,
+  pressed,
+  conflict,
+  save,
+  canSave,
+}: {
+  onClose: RefObject<() => void>
+  props: Parameters<typeof KeyboardShortcutRecorder>[0]
+  inspector: boolean
+  candidate: string
+  pressed: Set<string>
+  conflict: ShortcutAction | null
+  save: (binding: string) => Promise<void>
+  canSave: boolean
+}) {
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose.current())}>
       <DialogContent className='max-h-[90vh] max-w-3xl overflow-y-auto sm:max-w-3xl'>

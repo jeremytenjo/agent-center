@@ -120,6 +120,52 @@ export function comparePlanToRepository(props: {
     }
   }
 
+  const {
+    unplannedFiles,
+    nodes,
+    uniqueEdges,
+  }: {
+    unplannedFiles: Set<string>
+    nodes: ArchitectureNode[]
+    uniqueEdges: ArchitectureEdge[]
+  } = compareScannedPaths({
+    props,
+    findings,
+    plannedByPath,
+    plannedPaths,
+    scannedByPath,
+  })
+
+  return {
+    comparison: {
+      plannedFiles: [...plannedByPath.values()].sort((left, right) =>
+        left.path.localeCompare(right.path),
+      ),
+      unplannedFiles: [...unplannedFiles].sort(),
+      missingPaths: props.scan.missingPaths,
+      directories: props.scan.directories,
+      unexpectedPaths: [...plannedByPath.values()]
+        .filter((file) => file.status === 'unexpected_present')
+        .map((file) => file.path),
+    },
+    architecture: { nodes, edges: uniqueEdges },
+    findings,
+  }
+}
+
+function compareScannedPaths({
+  props,
+  findings,
+  plannedByPath,
+  plannedPaths,
+  scannedByPath,
+}: {
+  props: { feature: FeatureDefinition; scan: RepositoryScan }
+  findings: Finding[]
+  plannedByPath: Map<string, PlannedFileComparison>
+  plannedPaths: Set<string>
+  scannedByPath: Map<string, ScannedFile>
+}) {
   for (const path of props.scan.boundaryViolations) {
     findings.push({
       code: FINDING_CODES.repositoryBoundaryViolation,
@@ -226,20 +272,5 @@ export function comparePlanToRepository(props: {
     (edge, index, all) =>
       all.findIndex((candidate) => candidate.id === edge.id) === index,
   )
-
-  return {
-    comparison: {
-      plannedFiles: [...plannedByPath.values()].sort((left, right) =>
-        left.path.localeCompare(right.path),
-      ),
-      unplannedFiles: [...unplannedFiles].sort(),
-      missingPaths: props.scan.missingPaths,
-      directories: props.scan.directories,
-      unexpectedPaths: [...plannedByPath.values()]
-        .filter((file) => file.status === 'unexpected_present')
-        .map((file) => file.path),
-    },
-    architecture: { nodes, edges: uniqueEdges },
-    findings,
-  }
+  return { unplannedFiles, nodes, uniqueEdges }
 }

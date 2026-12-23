@@ -302,6 +302,44 @@ export async function acceptDecisionDraft(props: {
   path: string
   approved: boolean
 }> {
+  const { acceptedBy, accepted } = await prepareDraftAcceptance(props)
+
+  let approved = false
+  if (props.approve) {
+    const reloaded = await loadFeatureBundle({
+      root: props.root,
+      featureId: props.featureId,
+    })
+    await mutateFeatureState({
+      activityRoot: props.root,
+      featureId: props.featureId,
+      stateFile: reloaded.stateFile,
+      mutate: (state) => {
+        const result = approveDecision({
+          feature: reloaded.feature,
+          state,
+          decisionId: props.draftId,
+          approvedBy: acceptedBy,
+          ...(props.note ? { note: props.note } : {}),
+          ...(props.now ? { now: props.now } : {}),
+        })
+        return { state: result.state, result: result.approval }
+      },
+    })
+    approved = true
+  }
+
+  return {
+    featureId: props.featureId,
+    draftId: accepted.result.draftId,
+    planVersion: accepted.result.planVersion,
+    changedSections: accepted.result.changedSections,
+    path: accepted.result.path,
+    approved,
+  }
+}
+
+async function prepareDraftAcceptance(props: Parameters<typeof acceptDecisionDraft>[0]) {
   const acceptedBy = props.acceptedBy.trim()
   if (!acceptedBy) {
     throw new AgentCenterError({
@@ -410,38 +448,5 @@ export async function acceptDecisionDraft(props: {
       }
     },
   })
-
-  let approved = false
-  if (props.approve) {
-    const reloaded = await loadFeatureBundle({
-      root: props.root,
-      featureId: props.featureId,
-    })
-    await mutateFeatureState({
-      activityRoot: props.root,
-      featureId: props.featureId,
-      stateFile: reloaded.stateFile,
-      mutate: (state) => {
-        const result = approveDecision({
-          feature: reloaded.feature,
-          state,
-          decisionId: props.draftId,
-          approvedBy: acceptedBy,
-          ...(props.note ? { note: props.note } : {}),
-          ...(props.now ? { now: props.now } : {}),
-        })
-        return { state: result.state, result: result.approval }
-      },
-    })
-    approved = true
-  }
-
-  return {
-    featureId: props.featureId,
-    draftId: accepted.result.draftId,
-    planVersion: accepted.result.planVersion,
-    changedSections: accepted.result.changedSections,
-    path: accepted.result.path,
-    approved,
-  }
+  return { acceptedBy, accepted }
 }

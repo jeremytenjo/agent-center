@@ -84,6 +84,118 @@ export function buildTaskContext(props: {
   taskId: string
   allowUnapproved?: boolean
 }): { context: TaskContextPackage } {
+  const {
+    task,
+    evaluations,
+    planApproval,
+    taskReadiness,
+    taskState,
+    userNeedIds,
+    requirementIds,
+    relevantDecisions,
+    rubricCriteria,
+  } = resolveTaskContext(props)
+
+  const dependencies = task.dependsOn
+    .map((dependencyId) => {
+      const dependency = props.feature.tasks.find(
+        (candidate) => candidate.id === dependencyId,
+      )
+      const dependencyState = props.state.tasks[dependencyId]
+      return {
+        id: dependencyId,
+        title: dependency?.title ?? dependencyId,
+        status: dependencyState?.status ?? 'todo',
+        description: dependency?.description ?? '',
+      }
+    })
+    .sort((left, right) => left.id.localeCompare(right.id))
+
+  const screens = props.feature.screens
+    .filter(
+      (screen) =>
+        task.screenIds.includes(screen.id) ||
+        evaluations.some(
+          (evaluation) => evaluation.figma?.nodeId === screen.figma?.nodeId,
+        ),
+    )
+    .sort((left, right) => left.id.localeCompare(right.id))
+
+  const { stopPolicy } = buildTaskStopPolicy({
+    feature: props.feature,
+    state: props.state,
+    planVersion: props.planVersion,
+    taskId: task.id,
+  })
+
+  const context: TaskContextPackage = {
+    packageVersion: 1,
+    generatedFor: {
+      featureId: props.feature.id,
+      taskId: task.id,
+      planVersion: props.planVersion,
+      planApproved: planApproval.approved,
+      taskStatus: taskReadiness?.effectiveStatus ?? taskState.status,
+    },
+    feature: {
+      id: props.feature.id,
+      title: props.feature.title,
+      status: props.feature.status,
+      description: props.feature.description,
+      problem: props.feature.discovery.problem,
+      targetUsers: props.feature.discovery.targetUsers,
+      desiredOutcome: props.feature.discovery.desiredOutcome,
+      userNeeds: props.feature.discovery.userNeeds
+        .filter((need) => userNeedIds.size === 0 || userNeedIds.has(need.id))
+        .sort((left, right) => left.id.localeCompare(right.id)),
+      successMetrics: props.feature.discovery.successMetrics
+        .slice()
+        .sort((left, right) => left.id.localeCompare(right.id)),
+      businessOutcomes: props.feature.discovery.businessOutcomes
+        .slice()
+        .sort((left, right) => left.id.localeCompare(right.id)),
+      constraints: props.feature.discovery.constraints,
+      nonGoals: props.feature.discovery.nonGoals,
+      assumptions: props.feature.discovery.assumptions
+        .filter((assumption) => assumption.status === 'unvalidated')
+        .sort((left, right) => left.id.localeCompare(right.id)),
+    },
+    task: {
+      ...task,
+      status: taskReadiness?.effectiveStatus ?? taskState.status,
+      blockers: taskReadiness?.blockers ?? [],
+    },
+    dependencies,
+    acceptanceCriteria: props.feature.acceptanceCriteria
+      .filter((criterion) => task.acceptanceCriteria.includes(criterion.id))
+      .sort((left, right) => left.id.localeCompare(right.id)),
+    requirements: props.feature.requirements
+      .filter((requirement) => requirementIds.has(requirement.id))
+      .sort((left, right) => left.id.localeCompare(right.id)),
+    screens,
+    files: task.files,
+    decisions: relevantDecisions,
+    rubricCriteria,
+    evaluations,
+    figma: {
+      feature: props.feature.figma,
+      task: task.figma,
+      screens,
+    },
+    repositoryConstraints: props.feature.repositoryConstraints,
+    repositoryFiles: {
+      planned: task.files,
+    },
+    ...(planApproval.currentApproval?.note
+      ? { planNotes: planApproval.currentApproval.note }
+      : {}),
+    stopPolicy,
+  }
+
+  return { context }
+}
+
+function resolveTaskContext(props: Parameters<typeof buildTaskContext>[0]) {
   const task = props.feature.tasks.find((candidate) => candidate.id === props.taskId)
   if (!task) {
     throw new AgentCenterError({
@@ -189,102 +301,15 @@ export function buildTaskContext(props: {
         evaluation.requirements.some((id) => requirementIds.has(id)),
     )
     .sort((left, right) => left.id.localeCompare(right.id))
-
-  const dependencies = task.dependsOn
-    .map((dependencyId) => {
-      const dependency = props.feature.tasks.find(
-        (candidate) => candidate.id === dependencyId,
-      )
-      const dependencyState = props.state.tasks[dependencyId]
-      return {
-        id: dependencyId,
-        title: dependency?.title ?? dependencyId,
-        status: dependencyState?.status ?? 'todo',
-        description: dependency?.description ?? '',
-      }
-    })
-    .sort((left, right) => left.id.localeCompare(right.id))
-
-  const screens = props.feature.screens
-    .filter(
-      (screen) =>
-        task.screenIds.includes(screen.id) ||
-        evaluations.some(
-          (evaluation) => evaluation.figma?.nodeId === screen.figma?.nodeId,
-        ),
-    )
-    .sort((left, right) => left.id.localeCompare(right.id))
-
-  const { stopPolicy } = buildTaskStopPolicy({
-    feature: props.feature,
-    state: props.state,
-    planVersion: props.planVersion,
-    taskId: task.id,
-  })
-
-  const context: TaskContextPackage = {
-    packageVersion: 1,
-    generatedFor: {
-      featureId: props.feature.id,
-      taskId: task.id,
-      planVersion: props.planVersion,
-      planApproved: planApproval.approved,
-      taskStatus: taskReadiness?.effectiveStatus ?? taskState.status,
-    },
-    feature: {
-      id: props.feature.id,
-      title: props.feature.title,
-      status: props.feature.status,
-      description: props.feature.description,
-      problem: props.feature.discovery.problem,
-      targetUsers: props.feature.discovery.targetUsers,
-      desiredOutcome: props.feature.discovery.desiredOutcome,
-      userNeeds: props.feature.discovery.userNeeds
-        .filter((need) => userNeedIds.size === 0 || userNeedIds.has(need.id))
-        .sort((left, right) => left.id.localeCompare(right.id)),
-      successMetrics: props.feature.discovery.successMetrics
-        .slice()
-        .sort((left, right) => left.id.localeCompare(right.id)),
-      businessOutcomes: props.feature.discovery.businessOutcomes
-        .slice()
-        .sort((left, right) => left.id.localeCompare(right.id)),
-      constraints: props.feature.discovery.constraints,
-      nonGoals: props.feature.discovery.nonGoals,
-      assumptions: props.feature.discovery.assumptions
-        .filter((assumption) => assumption.status === 'unvalidated')
-        .sort((left, right) => left.id.localeCompare(right.id)),
-    },
-    task: {
-      ...task,
-      status: taskReadiness?.effectiveStatus ?? taskState.status,
-      blockers: taskReadiness?.blockers ?? [],
-    },
-    dependencies,
-    acceptanceCriteria: props.feature.acceptanceCriteria
-      .filter((criterion) => task.acceptanceCriteria.includes(criterion.id))
-      .sort((left, right) => left.id.localeCompare(right.id)),
-    requirements: props.feature.requirements
-      .filter((requirement) => requirementIds.has(requirement.id))
-      .sort((left, right) => left.id.localeCompare(right.id)),
-    screens,
-    files: task.files,
-    decisions: relevantDecisions,
-    rubricCriteria,
+  return {
+    task,
     evaluations,
-    figma: {
-      feature: props.feature.figma,
-      task: task.figma,
-      screens,
-    },
-    repositoryConstraints: props.feature.repositoryConstraints,
-    repositoryFiles: {
-      planned: task.files,
-    },
-    ...(planApproval.currentApproval?.note
-      ? { planNotes: planApproval.currentApproval.note }
-      : {}),
-    stopPolicy,
+    planApproval,
+    taskReadiness,
+    taskState,
+    userNeedIds,
+    requirementIds,
+    relevantDecisions,
+    rubricCriteria,
   }
-
-  return { context }
 }

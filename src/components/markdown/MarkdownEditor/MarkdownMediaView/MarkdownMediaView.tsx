@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import {
+  createContext,
+  SetStateAction,
+  Dispatch,
+  useContext,
+  useEffect,
+  useState,
+} from 'react'
 import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
 import {
   ExternalLinkIcon,
@@ -52,47 +59,16 @@ export function MarkdownMediaView(props: NodeViewProps) {
   const selectedRing = props.selected && 'ring-2 ring-ring'
 
   if (kind === 'video') {
-    return (
-      <NodeViewWrapper
-        as='figure'
-        contentEditable={false}
-        data-markdown-src={src}
-        data-media-kind='video'
-        className='my-3 max-w-full select-none'
-      >
-        {failed ? (
-          <div
-            className={cn(
-              'flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs text-muted-foreground',
-              selectedRing,
-            )}
-          >
-            <FilmIcon aria-hidden='true' className='size-4 shrink-0' />
-            <span className='truncate font-medium text-foreground'>{label}</span>
-            <span className='shrink-0'>Video unavailable</span>
-          </div>
-        ) : (
-          <video
-            src={resolvedSrc}
-            controls
-            preload='metadata'
-            width={640}
-            height={360}
-            aria-label={label}
-            title={title || undefined}
-            onError={() => setFailed(true)}
-            className={cn(
-              'h-auto max-h-96 w-full max-w-2xl rounded-lg bg-muted',
-              selectedRing,
-            )}
-            {...lazyMediaAttributes}
-          />
-        )}
-        {alt && (
-          <figcaption className='mt-1 text-xs text-muted-foreground'>{alt}</figcaption>
-        )}
-      </NodeViewWrapper>
-    )
+    return renderVideoPreview({
+      src,
+      failed,
+      selectedRing,
+      label,
+      resolvedSrc,
+      title,
+      setFailed,
+      alt,
+    })
   }
 
   if (kind === 'audio') {
@@ -207,6 +183,68 @@ export function MarkdownMediaView(props: NodeViewProps) {
           onError={() => setFailed(true)}
           className={cn('max-h-80 max-w-full rounded-lg object-contain', selectedRing)}
         />
+      )}
+    </NodeViewWrapper>
+  )
+}
+
+function renderVideoPreview({
+  src,
+  failed,
+  selectedRing,
+  label,
+  resolvedSrc,
+  title,
+  setFailed,
+  alt,
+}: {
+  src: string
+  failed: boolean
+  selectedRing: string | boolean
+  label: string
+  resolvedSrc: string
+  title: string
+  setFailed: Dispatch<SetStateAction<boolean>>
+  alt: string
+}) {
+  return (
+    <NodeViewWrapper
+      as='figure'
+      contentEditable={false}
+      data-markdown-src={src}
+      data-media-kind='video'
+      className='my-3 max-w-full select-none'
+    >
+      {failed ? (
+        <div
+          className={cn(
+            'flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs text-muted-foreground',
+            selectedRing,
+          )}
+        >
+          <FilmIcon aria-hidden='true' className='size-4 shrink-0' />
+          <span className='truncate font-medium text-foreground'>{label}</span>
+          <span className='shrink-0'>Video unavailable</span>
+        </div>
+      ) : (
+        <video
+          src={resolvedSrc}
+          controls
+          preload='metadata'
+          width={640}
+          height={360}
+          aria-label={label}
+          title={title || undefined}
+          onError={() => setFailed(true)}
+          className={cn(
+            'h-auto max-h-96 w-full max-w-2xl rounded-lg bg-muted',
+            selectedRing,
+          )}
+          {...lazyMediaAttributes}
+        />
+      )}
+      {alt && (
+        <figcaption className='mt-1 text-xs text-muted-foreground'>{alt}</figcaption>
       )}
     </NodeViewWrapper>
   )

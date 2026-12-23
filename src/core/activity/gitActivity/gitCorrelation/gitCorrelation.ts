@@ -1,4 +1,4 @@
-import { activityKey } from '../../projectActivity/projectActivity'
+import { activityKey, ActivityProject } from '../../projectActivity/projectActivity'
 import { getDatabase } from '../../../database/databaseConnection/databaseConnection'
 import { runTransaction } from '../../../database/runTransaction/runTransaction'
 import type { DevelopmentSession } from '../../../../schemas/activity.schema'
@@ -9,6 +9,7 @@ import {
   type GitObservation,
 } from '../contract'
 import type { AuthorizedGitRepository } from '../reconcileGitActivity/reconcileGitActivity'
+import type { StatementSync, SQLOutputValue, DatabaseSync } from 'node:sqlite'
 
 export const visibleGitSession = `NOT EXISTS (
   SELECT 1 FROM activity_conversation_deletions AS deleted
@@ -72,45 +73,8 @@ export async function correlateGitActivity(props: {
       previous.feature !== stamp.feature)
   if (!commits.length && !changedInputs) return { correlations: 0 }
   const rows = new Map(commits.map((row) => [String(row.oid), row]))
-  if (changedInputs) {
-    // Recent ref and file evidence can arrive after the commit was indexed.
-    database
-      .prepare(`
-      SELECT rowid, oid, paths_json, session_tokens FROM activity_git_commits
-      WHERE project_id = ? AND repository_id = ? ORDER BY committed_at DESC LIMIT 250
-    `)
-      .all(project.projectId, props.repositoryId)
-      .forEach((row) => rows.set(String(row.oid), row))
-    if (previous.sessions !== stamp.sessions) {
-      // Parsed trailers are indexed only once. Revisit older declarations that
-      // an incoming session can resolve, regardless of the commit's age.
-      database
-        .prepare(`
-        WITH new_tokens(token) AS (
-          SELECT id FROM activity_sessions WHERE project_id = ? AND rowid > ?
-          UNION SELECT json_extract(identity_json, '$.conversationId')
-            FROM activity_sessions WHERE project_id = ? AND rowid > ?
-          UNION SELECT json_extract(identity_json, '$.harness') || ':' || json_extract(identity_json, '$.nativeSessionId')
-            FROM activity_sessions WHERE project_id = ? AND rowid > ?
-        )
-        SELECT commit_row.rowid, oid, paths_json, session_tokens
-        FROM activity_git_commits AS commit_row
-        WHERE project_id = ? AND repository_id = ? AND session_tokens <> '[]'
-          AND EXISTS (SELECT 1 FROM json_each(session_tokens) WHERE value IN (SELECT token FROM new_tokens))
-      `)
-        .all(
-          project.projectId,
-          previous.sessions,
-          project.projectId,
-          previous.sessions,
-          project.projectId,
-          previous.sessions,
-          project.projectId,
-          props.repositoryId,
-        )
-        .forEach((row) => rows.set(String(row.oid), row))
-    }
-  }
+  if (changedInputs)
+    refreshCorrelationInputs({ database, project, props, rows, previous, stamp })
   const byToken = database.prepare(`
     SELECT id FROM activity_sessions AS session WHERE project_id = ? AND ${visibleGitSession}
     AND (session.id = ? OR json_extract(identity_json, '$.conversationId') = ?)
@@ -170,27 +134,7 @@ export async function correlateGitActivity(props: {
   for (const [oid, row] of rows) {
     const candidates = new Map<string, Candidate>()
     const tokens = JSON.parse(String(row.session_tokens)) as string[]
-    tokens.forEach((token) => {
-      const native = /^(codex|claude-code):(.+)$/.exec(token)
-      const matches = native
-        ? byNative.all(project.projectId, native[1], native[2])
-        : byToken.all(project.projectId, token, token)
-      if (matches.length === 1) {
-        const id = String(matches[0].id)
-        candidates.set(id, {
-          id,
-          confidence: 'explicit',
-          evidence: [
-            {
-              source: 'git-commit',
-              reference: oid,
-              detail: 'Agent-Center-Session trailer',
-            },
-            { source: 'development-session', reference: id },
-          ],
-        })
-      }
-    })
+    matchSessionTokens({ tokens, byNative, project, byToken, candidates, oid })
     evaluationSessions.all(project.projectId, oid).forEach((match) => {
       const id = String(match.id)
       const evidence: GitCorrelationEvidence = {
@@ -203,88 +147,153 @@ export async function correlateGitActivity(props: {
       if (prior) prior.evidence.push(evidence)
       else candidates.set(id, { id, confidence: 'observed', evidence: [evidence] })
     })
-    operations.all(project.projectId, props.repositoryId, oid).forEach((operation) => {
-      const event = JSON.parse(String(operation.evidence_json)) as GitObservation
-      const workspace =
-        event.checkoutId ??
-        (event.ref?.startsWith('refs/heads/') ? event.ref.slice(11) : undefined)
-      if (!workspace) return
-      const time = Date.parse(event.occurredAt)
-      const recent = new Date(time - 8 * 3600_000).toISOString()
-      const after = new Date(time + 15 * 60_000).toISOString()
-      const paths = String(row.paths_json ?? '[]')
-      const fingerprints = JSON.stringify(
-        (JSON.parse(paths) as string[]).map((path) => activityKey({ parts: [path] })),
-      )
-      workspaceCandidates
-        .all(
-          recent,
-          after,
-          paths,
-          fingerprints,
-          project.projectId,
-          workspace,
-          recent,
-          event.occurredAt,
-        )
-        .forEach((match) => {
-          const session = JSON.parse(String(match.identity_json)) as DevelopmentSession
-          const id = String(match.id)
-          const claim =
-            session.featureId && session.taskId && session.planVersion
-              ? taskClaim.get(
-                  project.projectId,
-                  session.featureId,
-                  recent,
-                  event.occurredAt,
-                  session.taskId,
-                  session.planVersion,
-                  id,
-                  session.runId ?? '',
-                  session.nativeSessionId ?? '',
-                  session.agentId ?? '',
-                  session.agentId ?? '',
-                  workspace,
-                )
-              : undefined
-          if (!match.file_event && !claim) return
-          if (candidates.has(id) && candidates.get(id)?.confidence !== 'suggested') return
-          const evidence: GitCorrelationEvidence[] = [
-            {
-              source: 'git-reflog',
-              reference: String(operation.id),
-              detail: 'Commit operation in the same checkout or branch',
-            },
-            { source: 'development-session', reference: id },
-          ]
-          if (match.file_event)
-            evidence.push({
-              source: 'activity-event',
-              reference: String(match.file_event),
-              detail: 'Changed file overlap',
-              activity: 'implementation',
-            })
-          if (claim)
-            evidence.push({
-              source: 'feature-state',
-              reference: String(claim.source_ref),
-              detail: 'Matching task claim and plan version',
-              activity: 'implementation',
-            })
-          candidates.set(id, {
-            id,
-            confidence:
-              claim || (match.file_event && !event.checkoutId)
-                ? 'strongly-inferred'
-                : 'suggested',
-            evidence,
-          })
-        })
+    matchOperationEvidence({
+      operations,
+      project,
+      props,
+      oid,
+      row,
+      workspaceCandidates,
+      taskClaim,
+      candidates,
     })
     if (candidates.size) batches.set(oid, [...candidates.values()])
   }
 
-  const { result } = runTransaction({
+  const { result } = persistCorrelations({
+    database,
+    checkpoint,
+    project,
+    props,
+    raw,
+    batches,
+    stamp,
+    commits,
+    previous,
+  })
+  return { correlations: result }
+}
+
+function matchSessionTokens({
+  tokens,
+  byNative,
+  project,
+  byToken,
+  candidates,
+  oid,
+}: {
+  tokens: string[]
+  byNative: StatementSync
+  project: ActivityProject
+  byToken: StatementSync
+  candidates: Map<string, Candidate>
+  oid: string
+}) {
+  tokens.forEach((token) => {
+    const native = /^(codex|claude-code):(.+)$/.exec(token)
+    const matches = native
+      ? byNative.all(project.projectId, native[1], native[2])
+      : byToken.all(project.projectId, token, token)
+    if (matches.length === 1) {
+      const id = String(matches[0].id)
+      candidates.set(id, {
+        id,
+        confidence: 'explicit',
+        evidence: [
+          {
+            source: 'git-commit',
+            reference: oid,
+            detail: 'Agent-Center-Session trailer',
+          },
+          { source: 'development-session', reference: id },
+        ],
+      })
+    }
+  })
+}
+function refreshCorrelationInputs({
+  database,
+  project,
+  props,
+  rows,
+  previous,
+  stamp,
+}: {
+  database: DatabaseSync
+  project: ActivityProject
+  props: { repository: AuthorizedGitRepository; repositoryId: string }
+  rows: Map<string, Record<string, SQLOutputValue>>
+  previous: {
+    row: number
+    sessions: number
+    activity: number
+    git: number
+    feature: number
+  }
+  stamp: Record<string, SQLOutputValue>
+}) {
+  // Recent ref and file evidence can arrive after the commit was indexed.
+  database
+    .prepare(`
+      SELECT rowid, oid, paths_json, session_tokens FROM activity_git_commits
+      WHERE project_id = ? AND repository_id = ? ORDER BY committed_at DESC LIMIT 250
+    `)
+    .all(project.projectId, props.repositoryId)
+    .forEach((row) => rows.set(String(row.oid), row))
+  if (previous.sessions !== stamp.sessions) {
+    // Parsed trailers are indexed only once. Revisit older declarations that
+    // an incoming session can resolve, regardless of the commit's age.
+    database
+      .prepare(`
+        WITH new_tokens(token) AS (
+          SELECT id FROM activity_sessions WHERE project_id = ? AND rowid > ?
+          UNION SELECT json_extract(identity_json, '$.conversationId')
+            FROM activity_sessions WHERE project_id = ? AND rowid > ?
+          UNION SELECT json_extract(identity_json, '$.harness') || ':' || json_extract(identity_json, '$.nativeSessionId')
+            FROM activity_sessions WHERE project_id = ? AND rowid > ?
+        )
+        SELECT commit_row.rowid, oid, paths_json, session_tokens
+        FROM activity_git_commits AS commit_row
+        WHERE project_id = ? AND repository_id = ? AND session_tokens <> '[]'
+          AND EXISTS (SELECT 1 FROM json_each(session_tokens) WHERE value IN (SELECT token FROM new_tokens))
+      `)
+      .all(
+        project.projectId,
+        previous.sessions,
+        project.projectId,
+        previous.sessions,
+        project.projectId,
+        previous.sessions,
+        project.projectId,
+        props.repositoryId,
+      )
+      .forEach((row) => rows.set(String(row.oid), row))
+  }
+}
+function persistCorrelations({
+  database,
+  checkpoint,
+  project,
+  props,
+  raw,
+  batches,
+  stamp,
+  commits,
+  previous,
+}: {
+  database: DatabaseSync
+  checkpoint: StatementSync
+  project: ActivityProject
+  props: { repository: AuthorizedGitRepository; repositoryId: string }
+  raw: SQLOutputValue | undefined
+  batches: Map<string, Candidate[]>
+  stamp: Record<string, SQLOutputValue>
+  commits: Record<string, SQLOutputValue>[]
+  previous:
+    | { row: number; sessions: number; activity: number; git: number; feature: number }
+    | undefined
+}) {
+  return runTransaction({
     database,
     run: () => {
       if (checkpoint.get(project.projectId, props.repositoryId)?.cursor !== raw) return 0
@@ -334,9 +343,105 @@ export async function correlateGitActivity(props: {
       return changes
     },
   })
-  return { correlations: result }
 }
-
+function matchOperationEvidence({
+  operations,
+  project,
+  props,
+  oid,
+  row,
+  workspaceCandidates,
+  taskClaim,
+  candidates,
+}: {
+  operations: StatementSync
+  project: ActivityProject
+  props: { repository: AuthorizedGitRepository; repositoryId: string }
+  oid: string
+  row: Record<string, SQLOutputValue>
+  workspaceCandidates: StatementSync
+  taskClaim: StatementSync
+  candidates: Map<string, Candidate>
+}) {
+  operations.all(project.projectId, props.repositoryId, oid).forEach((operation) => {
+    const event = JSON.parse(String(operation.evidence_json)) as GitObservation
+    const workspace =
+      event.checkoutId ??
+      (event.ref?.startsWith('refs/heads/') ? event.ref.slice(11) : undefined)
+    if (!workspace) return
+    const time = Date.parse(event.occurredAt)
+    const recent = new Date(time - 8 * 3600000).toISOString()
+    const after = new Date(time + 15 * 60000).toISOString()
+    const paths = String(row.paths_json ?? '[]')
+    const fingerprints = JSON.stringify(
+      (JSON.parse(paths) as string[]).map((path) => activityKey({ parts: [path] })),
+    )
+    workspaceCandidates
+      .all(
+        recent,
+        after,
+        paths,
+        fingerprints,
+        project.projectId,
+        workspace,
+        recent,
+        event.occurredAt,
+      )
+      .forEach((match) => {
+        const session = JSON.parse(String(match.identity_json)) as DevelopmentSession
+        const id = String(match.id)
+        const claim =
+          session.featureId && session.taskId && session.planVersion
+            ? taskClaim.get(
+                project.projectId,
+                session.featureId,
+                recent,
+                event.occurredAt,
+                session.taskId,
+                session.planVersion,
+                id,
+                session.runId ?? '',
+                session.nativeSessionId ?? '',
+                session.agentId ?? '',
+                session.agentId ?? '',
+                workspace,
+              )
+            : undefined
+        if (!match.file_event && !claim) return
+        if (candidates.has(id) && candidates.get(id)?.confidence !== 'suggested') return
+        const evidence: GitCorrelationEvidence[] = [
+          {
+            source: 'git-reflog',
+            reference: String(operation.id),
+            detail: 'Commit operation in the same checkout or branch',
+          },
+          { source: 'development-session', reference: id },
+        ]
+        if (match.file_event)
+          evidence.push({
+            source: 'activity-event',
+            reference: String(match.file_event),
+            detail: 'Changed file overlap',
+            activity: 'implementation',
+          })
+        if (claim)
+          evidence.push({
+            source: 'feature-state',
+            reference: String(claim.source_ref),
+            detail: 'Matching task claim and plan version',
+            activity: 'implementation',
+          })
+        candidates.set(id, {
+          id,
+          confidence:
+            claim || (match.file_event && !event.checkoutId)
+              ? 'strongly-inferred'
+              : 'suggested',
+          evidence,
+        })
+      })
+  })
+}
 export function decideGitCorrelation(props: {
   repository: AuthorizedGitRepository
   repositoryId: string

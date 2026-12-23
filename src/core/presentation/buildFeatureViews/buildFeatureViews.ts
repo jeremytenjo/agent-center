@@ -1,7 +1,11 @@
 import type { Finding } from '../../../schemas/finding.schema'
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import type { FeatureState } from '../../../schemas/state.schema'
-import { resolveEvaluationStatus } from '../../evaluation/resolveEvaluationStatus/resolveEvaluationStatus'
+import {
+  ResolvedProductionEvaluation,
+  ResolvedEvaluation,
+  resolveEvaluationStatus,
+} from '../../evaluation/resolveEvaluationStatus/resolveEvaluationStatus'
 import {
   buildTaskStopPolicy,
   type TaskStopPolicy,
@@ -12,6 +16,7 @@ import {
   isFeatureArchived,
 } from '../../features/deriveFeatureStage/deriveFeatureStage'
 import type { FeatureValidation } from '../../validation/validateFeature/validateFeature'
+import type { EvaluationResult } from '../../../schemas/evaluation.schema'
 
 export type FeatureBlocker = {
   code: string
@@ -108,6 +113,89 @@ export function buildFeatureSummary(props: {
     state: props.state,
   })
   const blockers: FeatureBlocker[] = []
+  const {
+    stage,
+    merge,
+    changedSections,
+    latestApproval,
+    rubricsApproved,
+    pendingDecisionCount,
+    currentApproval,
+    productionOutcome,
+  } = summarizeFeatureReadiness({ props, blockers, evaluation })
+
+  return {
+    summary: {
+      id: props.feature.id,
+      title: props.feature.title,
+      description: props.feature.description,
+      status: stage,
+      planVersion: props.planVersion,
+      stateRevision: props.state.revision,
+      merge,
+      pinnedAt: props.state.pinnedAt,
+      owners: props.feature.metadata.owners,
+      tags: props.feature.metadata.tags,
+      branches: [
+        ...new Set([
+          `ac/${props.feature.id}/feature`,
+          ...(props.state.featureAgents ?? [])
+            .map((agent) => agent.worktreeBranch)
+            .filter((branch): branch is string => Boolean(branch)),
+        ]),
+      ].sort(),
+      approval: {
+        approved: props.validation.planApproval.approved,
+        stale: props.validation.planApproval.stale,
+        changedSections,
+        snapshotAvailable: Boolean(latestApproval?.planSnapshot),
+        rubricsApproved,
+        pendingDecisionCount,
+        ...(currentApproval
+          ? {
+              approvedBy: currentApproval.approvedBy,
+              approvedAt: currentApproval.approvedAt,
+              approvedPlanVersion: currentApproval.planVersion,
+            }
+          : {}),
+      },
+      taskProgress: {
+        total: props.validation.progress.total,
+        verified: props.validation.progress.verified,
+        percentVerified: props.validation.progress.percentVerified,
+        counts: props.validation.progress.counts,
+      },
+      blockers: blockers.slice(0, 12),
+      blockerCount: blockers.length,
+      findingCounts: {
+        errors: props.validation.errors.length,
+        warnings: props.validation.warnings.length,
+      },
+      latestEvaluation: {
+        overall: evaluation.overall,
+        latestRunAt: evaluation.latestRunAt,
+        hasCriticalFailure: evaluation.hasCriticalFailure,
+        productionOutcome,
+      },
+    },
+  }
+}
+
+function summarizeFeatureReadiness({
+  props,
+  blockers,
+  evaluation,
+}: {
+  props: Parameters<typeof buildFeatureSummary>[0]
+  blockers: FeatureBlocker[]
+  evaluation: {
+    evaluations: ResolvedEvaluation[]
+    productionEvaluations: ResolvedProductionEvaluation[]
+    overall: EvaluationResult | 'not_run'
+    hasCriticalFailure: boolean
+    latestRunAt: string | null
+  }
+}) {
   for (const finding of props.validation.errors) {
     blockers.push({
       code: finding.code,
@@ -210,64 +298,17 @@ export function buildFeatureSummary(props: {
     : []
   const productionOutcome =
     evaluation.productionEvaluations.at(-1)?.outcomeAssessment ?? 'not_measured'
-
   return {
-    summary: {
-      id: props.feature.id,
-      title: props.feature.title,
-      description: props.feature.description,
-      status: stage,
-      planVersion: props.planVersion,
-      stateRevision: props.state.revision,
-      merge,
-      pinnedAt: props.state.pinnedAt,
-      owners: props.feature.metadata.owners,
-      tags: props.feature.metadata.tags,
-      branches: [
-        ...new Set([
-          `ac/${props.feature.id}/feature`,
-          ...(props.state.featureAgents ?? [])
-            .map((agent) => agent.worktreeBranch)
-            .filter((branch): branch is string => Boolean(branch)),
-        ]),
-      ].sort(),
-      approval: {
-        approved: props.validation.planApproval.approved,
-        stale: props.validation.planApproval.stale,
-        changedSections,
-        snapshotAvailable: Boolean(latestApproval?.planSnapshot),
-        rubricsApproved,
-        pendingDecisionCount,
-        ...(currentApproval
-          ? {
-              approvedBy: currentApproval.approvedBy,
-              approvedAt: currentApproval.approvedAt,
-              approvedPlanVersion: currentApproval.planVersion,
-            }
-          : {}),
-      },
-      taskProgress: {
-        total: props.validation.progress.total,
-        verified: props.validation.progress.verified,
-        percentVerified: props.validation.progress.percentVerified,
-        counts: props.validation.progress.counts,
-      },
-      blockers: blockers.slice(0, 12),
-      blockerCount: blockers.length,
-      findingCounts: {
-        errors: props.validation.errors.length,
-        warnings: props.validation.warnings.length,
-      },
-      latestEvaluation: {
-        overall: evaluation.overall,
-        latestRunAt: evaluation.latestRunAt,
-        hasCriticalFailure: evaluation.hasCriticalFailure,
-        productionOutcome,
-      },
-    },
+    stage,
+    merge,
+    changedSections,
+    latestApproval,
+    rubricsApproved,
+    pendingDecisionCount,
+    currentApproval,
+    productionOutcome,
   }
 }
-
 export function buildFeatureDetail(props: {
   feature: FeatureDefinition
   state: FeatureState

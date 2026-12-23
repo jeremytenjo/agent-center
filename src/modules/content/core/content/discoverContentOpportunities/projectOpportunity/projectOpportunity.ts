@@ -28,21 +28,7 @@ export function projectOpportunity(props: {
     : props.contextKey.startsWith('feature:')
       ? props.contextKey.slice(8)
       : undefined
-  const milestones = feature
-    ? props.database
-        .prepare(`
-        SELECT event.id, event.kind, event.oid, json_extract(event.evidence_json, '$.taskId') AS task_id,
-          (SELECT git.subject FROM activity_git_commits git
-           WHERE git.project_id = event.project_id AND git.oid = event.oid
-           AND git.classification IN ('implementation', 'mixed')
-           ORDER BY git.complete DESC, git.committed_at DESC, git.subject LIMIT 1) AS subject
-        FROM activity_git_feature_evidence event
-        WHERE event.project_id = ? AND event.feature_id = ?
-        AND (event.kind = 'task-verified' OR (event.kind = 'merged' AND json_extract(event.evidence_json,'$.approvalRef') IS NOT NULL))
-        ORDER BY (event.kind = 'merged') DESC, event.occurred_at DESC, event.id LIMIT 12
-      `)
-        .all(props.project.projectId, feature)
-    : []
+  const milestones = featureMilestones({ feature, props })
   const { records, truncated } = readKnowledge({
     project: props.project,
     query: { contextId: props.contextKey, limit: 30 },
@@ -170,4 +156,28 @@ export function projectOpportunity(props: {
     priority: topicOnly ? 0 : 3 + Number(approvedMerge) + Number(verified),
     sourceVersions: evidence.map((record) => record.updatedAt),
   })
+}
+
+function featureMilestones({
+  feature,
+  props,
+}: {
+  feature: string | undefined
+  props: { project: ActivityProject; database: DatabaseSync; contextKey: string }
+}) {
+  return feature
+    ? props.database
+        .prepare(`
+        SELECT event.id, event.kind, event.oid, json_extract(event.evidence_json, '$.taskId') AS task_id,
+          (SELECT git.subject FROM activity_git_commits git
+           WHERE git.project_id = event.project_id AND git.oid = event.oid
+           AND git.classification IN ('implementation', 'mixed')
+           ORDER BY git.complete DESC, git.committed_at DESC, git.subject LIMIT 1) AS subject
+        FROM activity_git_feature_evidence event
+        WHERE event.project_id = ? AND event.feature_id = ?
+        AND (event.kind = 'task-verified' OR (event.kind = 'merged' AND json_extract(event.evidence_json,'$.approvalRef') IS NOT NULL))
+        ORDER BY (event.kind = 'merged') DESC, event.occurred_at DESC, event.id LIMIT 12
+      `)
+        .all(props.project.projectId, feature)
+    : []
 }
