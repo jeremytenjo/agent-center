@@ -47,11 +47,12 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the featur
 
 ## Modularity and file growth
 
-- Check the line counts of source files you expect to modify before implementing a change. Prefer focused files of 400 lines or fewer. The 800-line ceiling in `tests/architecture.test.ts` is a hard limit.
-- Treat 600 lines as a signal to review a file's responsibilities before adding substantial behavior. Extract a cohesive responsibility as part of the same change when a file is approaching the limit. A small bug fix may stay local when extraction would add unrelated work.
+- Check the line counts of source files you expect to modify before implementing a change. Prefer focused files of 400 lines or fewer. The 600-line ceiling in `tests/architecture.test.ts` is a hard limit; the test lists files over 400 lines as a diagnostic.
+- Functions in `src/` and `desktop/` stay within 150 lines of code (blank and comment lines excluded); `tests/functionSize.test.ts` enforces it. Functions that were longer when the limit arrived are recorded in `tests/architecture/oversizedFunctions.json` and may only shrink: lower an entry when its function shrinks, and delete it once the function fits. A long component or factory is the usual cause of a long file, so split it into hooks, helpers and child components before it grows.
+- Treat 400 lines as a signal to review a file's responsibilities before adding substantial behavior. Extract a cohesive responsibility as part of the same change when a file is approaching the limit. A small bug fix may stay local when extraction would add unrelated work.
 - Split by responsibility. Keep pages and components focused on rendering and composition, extract domain-specific state and actions into hooks, and keep core operations and runtime services in their own modules. New modules must have clear names and narrow dependencies. Avoid splitting solely by line count, adding generic utility files, or passing an entire page's state to a component that needs only a few values.
 - Include necessary extraction files in the implementation plan when the feature workflow is in use. Preserve existing entry points and behavior while moving code, and keep the extraction and its callers together in the same change.
-- Before finishing, check the line counts of changed and new source files and run the architecture checks. Resolve any violations by extracting responsibilities. Never increase the line limit or add entries to the oversized-file allowlist to accommodate new work.
+- Before finishing, check the line counts of changed and new source files and run the architecture checks. Resolve any violations by extracting responsibilities. Never increase a line limit, raise an allowance, or add entries to `oversizedFiles.json` or `oversizedFunctions.json` to accommodate new work.
 
 ## Feature definitions
 
@@ -137,6 +138,7 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the featur
 - Use semantic tokens (`bg-background`, `text-muted-foreground`, `bg-success/15`) instead of raw colors.
 - Compose shadcn primitives (`Button`, `Card`, `Badge`, `Table`, `Tabs`, `Field`, `Select`, `Alert`, `Empty`) instead of recreating their markup.
 - Keep domain wrappers (for example `Section`, `Metric`, status badges, and `FindingsList`) in `src/components/ui/Ui.tsx`; they must delegate to shadcn primitives.
+- Wrap independent sections of a page (a card that loads its own data, a panel, a dialog) in `SectionErrorBoundary` from `src/components/ui/SectionErrorBoundary`, so one section's render error shows in that section and the rest of the page stays usable. `AppErrorBoundary` is the last resort, not the plan.
 - Use `gap-*` instead of `space-x-*`/`space-y-*`, `size-*` for equal dimensions, `truncate`, and `cn()` for conditional classes.
 - Keep generated shadcn components readable. Extend variants for semantic states instead of overriding colors in page code.
 - Follow the [ui-skills](https://github.com/ibelick/ui-skills) baseline for polish: sentence-case labels, no gradients/glow, restrained accent use, structural skeletons, one action per empty state, accessible Radix primitives, `text-balance`/`text-pretty`, and reduced-motion-safe transitions. Preserve the established dark identity.
@@ -156,7 +158,9 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the featur
 
 ## Testing
 
-- Run `npm run test` and `npm run typecheck` in this integration.
+- Run `npm run check` before finishing a change: it runs typecheck, lint, the code format check, the Node suite (`npm run test`) and the browser suite (`npm run test:browser`). Run the narrower commands while iterating, but a change is not done until `check` passes; never leave the browser suite failing.
+- The pre-commit hook (`.githooks/pre-commit`, enabled by `npm install` through `core.hooksPath`) checks the staged code's formatting and lint and runs the architecture and size tests in a few seconds. Fix what it reports instead of bypassing it; `--no-verify` or `AC_SKIP_HOOKS=1` is only for automated commits that touch no code.
+- Browser tests stub `fetch` with `stubApi` from `tests/browser/utils/stubApi.ts` and call `afterEach(expectEveryRequestMocked)`. Answer each request the page makes with the shape it expects; never add a catch-all that answers unknown requests with `{}`, because a page that starts a new request must fail with that request's name, not render half a page.
 - Format with oxfmt only: `npx oxfmt --write <changed files>` (config in `.oxfmtrc.json`, `npm run format:check` to verify). Never run Prettier (`npx prettier` or otherwise): it is not installed or configured here, rewraps whole files at its defaults, and oxfmt keeps the result. Lint with `npm run lint` (oxlint).
 - Add tests for core behavior, CLI response shapes, MCP tools, repository boundaries, conditional claims, stale versions, approvals, and planned-versus-actual comparisons.
 - A new desktop route table or settings card comes with a Playwright spec under `e2e/` that drives it from the UI, as the existing specs for permissions, keep awake, Project Wheel, phone access, browser profiles and publishing do.
