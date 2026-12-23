@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import useSWR from 'swr'
 
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../components/ui/button'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@agent-center/components/ui/dialog'
-import { apiGet } from '@agent-center/utils/api/api/api'
+} from '../../../../components/ui/dialog'
+import { apiGet } from '../../../../utils/api/api/api'
 import {
   CodexAccountChooser,
   codexAccountSource,

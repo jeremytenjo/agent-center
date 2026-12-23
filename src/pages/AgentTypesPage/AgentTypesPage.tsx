@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ArrowLeftIcon, PlusIcon, RotateCcwIcon, Trash2Icon } from 'lucide-react'
 
-import { AgentTypeEditor } from '@agent-center/modules/conversations/ui/AgentTypeEditor/AgentTypeEditor'
+import { AgentTypeEditor } from '../../modules/conversations/ui/AgentTypeEditor/AgentTypeEditor'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,16 +25,16 @@ import {
   CardTitle,
 } from '../../components/ui/card'
 import { Skeleton } from '../../components/ui/skeleton'
-import { useApiResource } from '@agent-center/utils/api/useApiResource/useApiResource'
-import { useHashRoute } from '@agent-center/app/routing/useHashRoute/useHashRoute'
-import { capitalizeName } from '@agent-center/utils/lib/formatName/formatName'
+import { useApiResource } from '../../utils/api/useApiResource/useApiResource'
+import { useHashRoute } from '../../app/routing/useHashRoute/useHashRoute'
+import { capitalizeName } from '../../utils/lib/formatName/formatName'
 import type { AgentModelSettingsView } from '../../schemas/agentModel.schema'
 import type { AgentType } from '../../schemas/agentType.schema'
 import type { AgentTypeOrigins } from '../../core/agents/agentTypes/agentTypes'
 import { agentTypeHref, agentTypeNote, type AgentTypeScope } from './agentTypeNotes'
 import { AgentTypeModelDefault } from './AgentTypeModelDefault/AgentTypeModelDefault'
 import { useProviderSource } from '../AgentSettingsPage/ProviderSourceSettings/ProviderSourceSettings'
-import { apiDelete, apiPost } from '@agent-center/utils/api/api/api'
+import { apiDelete, apiPost } from '../../utils/api/api/api'
 
 const effortLabel = (value: string): string =>
   `${value.charAt(0).toUpperCase()}${value.slice(1)}`

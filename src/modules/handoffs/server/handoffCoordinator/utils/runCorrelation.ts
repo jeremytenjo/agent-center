@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import { runGit } from '../../../../../core/git/runGit/runGit'
 import type { AgentConversation } from '../../../../../schemas/agentType.schema'
-import { saveHandoffRunSnapshot } from '../../../core'
+import { saveHandoffRunSnapshot } from '../../../core/handoffRunSnapshots/handoffRunSnapshots'
 
 /** Resolves the filesystem directory where a conversation executes. */
 export function resolveConversationWorkspaceDir(props: {

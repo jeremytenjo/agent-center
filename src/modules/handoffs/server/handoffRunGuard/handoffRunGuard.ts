@@ -2,7 +2,7 @@ import type { IncomingMessage } from 'node:http'
 
 import { isDatabaseError } from '../../../../core/database/databaseError/databaseError'
 import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCenterError'
-import { hasActiveHandoffRun } from '../../core'
+import { hasActiveHandoffRun } from '../../core/handoffPermissions/handoffPermissions'
 import { isTrustedHostRequest } from '../handoffRoutes/handoffRoutes'
 
 /**

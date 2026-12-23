@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { PatchDiff } from '@pierre/diffs/react'
 
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../components/ui/button'
 import { registerAgentCenterDiffThemes } from '../SourceControl/pierreTheme'
 import { BinaryView, type BinarySide } from '../SourceControl/BinaryView'
-import type { ProjectMedia } from '@agent-center/utils/project/projectMedia/projectMedia'
+import type { ProjectMedia } from '../../../../utils/project/projectMedia/projectMedia'
 
 registerAgentCenterDiffThemes()
 

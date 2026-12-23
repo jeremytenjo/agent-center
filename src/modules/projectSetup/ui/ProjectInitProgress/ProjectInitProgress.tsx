@@ -9,13 +9,13 @@ import {
 } from 'lucide-react'
 
 import { cn } from 'cn'
-import { Button } from '@agent-center/components/ui/button'
-import { Card, CardContent } from '@agent-center/components/ui/card'
-import { Progress } from '@agent-center/components/ui/progress'
+import { Button } from '../../../../components/ui/button'
+import { Card, CardContent } from '../../../../components/ui/card'
+import { Progress } from '../../../../components/ui/progress'
 import type {
   ProjectInitProgress as Progressing,
   ProjectInitStepStatus,
-} from '@agent-center/utils/project/projectInitialization/projectInitialization'
+} from '../../../../utils/project/projectInitialization/projectInitialization'
 
 const STATUS_ICON: Record<ProjectInitStepStatus, typeof CheckIcon> = {
   pending: CircleIcon,

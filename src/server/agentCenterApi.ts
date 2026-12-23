@@ -25,8 +25,8 @@ import type { Connect, Plugin, PreviewServer } from 'vite'
 import { createProjectFileWatcher } from './projectFileWatcher/projectFileWatcher'
 import { readHostToken } from './hostToken/readHostToken/readHostToken'
 import { watchHostLifeline } from './hostLifeline/hostLifeline'
-import { HANDOFF_CHANGE_SIGNAL_PATH } from '../modules/handoffs/core'
-import { announceHandoffChangeSignal } from '../modules/handoffs/server'
+import { HANDOFF_CHANGE_SIGNAL_PATH } from '../modules/handoffs/core/handoffChanges/handoffChanges'
+import { announceHandoffChangeSignal } from '../modules/handoffs/server/handoffChangeEvents/handoffChangeEvents'
 import {
   globalProviderRoot,
   resolveProviderRoot,

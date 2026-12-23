@@ -6,9 +6,9 @@ import { AgentConversationPane } from '../AgentConversationPane/AgentConversatio
 import { AgentSidebarResizeHandle } from '../AgentSidebarResizeHandle/AgentSidebarResizeHandle'
 import { ConversationRow } from '../ConversationRow/ConversationRow'
 import { ConversationSearchInput } from '../ConversationSearchInput/ConversationSearchInput'
-import { handleSearchNavigation } from '@agent-center/utils/navigation/searchNavigation/searchNavigation'
-import { usePhoneShareImport } from '@agent-center/modules/phoneAccess/ui'
-import { gatewayScope } from '@agent-center/utils/host/host/gatewayScope'
+import { handleSearchNavigation } from '../../../../utils/navigation/searchNavigation/searchNavigation'
+import { usePhoneShareImport } from '../../../phoneAccess/ui/phoneShareImport/phoneShareImport'
+import { gatewayScope } from '../../../../utils/host/host/gatewayScope'
 import {
   agentDraftKey,
   readAgentDraft,
@@ -22,32 +22,32 @@ import {
 import { agentConversationTimestamp } from '../../lib/sidebarConversations/sidebarConversations'
 import { useOptimisticSettle } from '../../lib/useOptimisticSettle/useOptimisticSettle'
 import { applyOptimisticArchivedAt } from '../../lib/optimisticSettle/optimisticSettle'
-import { NativeShareButton } from '@agent-center/components/ui/NativeShareButton/NativeShareButton'
+import { NativeShareButton } from '../../../../components/ui/NativeShareButton/NativeShareButton'
 import { PinnedConversationSections } from '../ConversationSection/ConversationSection'
 import { DeleteConversationDialog } from '../DeleteConversationDialog/DeleteConversationDialog'
 import { SettleConversationButton } from '../SettleConversationButton/SettleConversationButton'
-import { SettleToast } from '@agent-center/pages/AgentCenterPage/SettleToast/SettleToast'
+import { SettleToast } from '../../../../pages/AgentCenterPage/SettleToast/SettleToast'
 import {
   AgentTypeFilterMenu,
   SettledConversationList,
   type ConversationStatusFilter,
-} from '@agent-center/pages/AgentCenterPage/AgentSidebar/AgentTypeFilter/AgentTypeFilter'
-import { ConversationActionsMenu } from '@agent-center/pages/AgentCenterPage/AgentSidebar/ConversationActionsMenu/ConversationActionsMenu'
-import { Button } from '@agent-center/components/ui/button'
+} from '../../../../pages/AgentCenterPage/AgentSidebar/AgentTypeFilter/AgentTypeFilter'
+import { ConversationActionsMenu } from '../../../../pages/AgentCenterPage/AgentSidebar/ConversationActionsMenu/ConversationActionsMenu'
+import { Button } from '../../../../components/ui/button'
 import { cn } from 'cn'
-import { phoneListColumn } from '@agent-center/app/shells/PhoneLayout/phoneInsets'
+import { phoneListColumn } from '../../../../app/shells/PhoneLayout/phoneInsets'
 import {
   API_EVENTS_RECONNECTED,
   subscribeApiEvents,
-} from '@agent-center/utils/api/apiEvents/subscribeApiEvents/subscribeApiEvents'
-import type { ListedAgentConversation } from '@agent-center/pages/AgentCenterPage/agentCenterTypes'
-import { useAgentSidebarWidth } from '@agent-center/pages/AgentCenterPage/useAgentSidebarWidth/useAgentSidebarWidth'
-import { formatAgentRelative } from '@agent-center/pages/AgentCenterPage/utils/agentCenterFormat'
-import { PERSONAL_ASSISTANT_TYPE_ID } from '@agent-center/schemas/agentType.schema'
-import { apiDelete, apiGet, apiPost } from '@agent-center/utils/api/api/api'
-import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
-import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
-import { isEmailConversationId } from '@agent-center/schemas/email.schema'
+} from '../../../../utils/api/apiEvents/subscribeApiEvents/subscribeApiEvents'
+import type { ListedAgentConversation } from '../../../../pages/AgentCenterPage/agentCenterTypes'
+import { useAgentSidebarWidth } from '../../../../pages/AgentCenterPage/useAgentSidebarWidth/useAgentSidebarWidth'
+import { formatAgentRelative } from '../../../../pages/AgentCenterPage/utils/agentCenterFormat'
+import { PERSONAL_ASSISTANT_TYPE_ID } from '../../../../schemas/agentType.schema'
+import { apiDelete, apiGet, apiPost } from '../../../../utils/api/api/api'
+import { useHostCapability } from '../../../../utils/host/host/hostCapabilities'
+import { usePhoneLayout } from '../../../../utils/host/host/usePhoneLayout'
+import { isEmailConversationId } from '../../../../schemas/email.schema'
 
 type SidebarResponse = {
   agentConversations?: {

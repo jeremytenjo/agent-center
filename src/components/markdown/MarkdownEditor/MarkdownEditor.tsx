@@ -27,12 +27,12 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 
-import { Button } from '@agent-center/components/ui/button'
-import { Input } from '@agent-center/components/ui/input'
-import { Separator } from '@agent-center/components/ui/separator'
+import { Button } from '../../ui/button'
+import { Input } from '../../ui/input'
+import { Separator } from '../../ui/separator'
 import { cn } from 'cn'
 import { markdownExtensions } from './utils/markdownExtensions'
-import { markdownDocumentClass } from '@agent-center/utils/lib/markdownDocumentClass/markdownDocumentClass'
+import { markdownDocumentClass } from '../../../utils/lib/markdownDocumentClass/markdownDocumentClass'
 import {
   defaultSlashCommands,
   type SlashCommand,

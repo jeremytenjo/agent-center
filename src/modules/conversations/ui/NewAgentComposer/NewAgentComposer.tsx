@@ -16,14 +16,14 @@ import {
 } from 'lucide-react'
 
 import { AgentComposer } from '../AgentComposer/AgentComposer'
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@agent-center/components/ui/dropdown-menu'
+} from '../../../../components/ui/dropdown-menu'
 import {
   CONTENT_AGENT_TYPE_ID,
   CUSTOM_AGENT_CREATOR_TYPE_ID,
@@ -32,14 +32,14 @@ import {
   PERSONAL_ASSISTANT_TYPE_ID,
   SETUP_ASSISTANT_AGENT_TYPE_ID,
   type AgentType,
-} from '@agent-center/schemas/agentType.schema'
+} from '../../../../schemas/agentType.schema'
 import type {
   AgentModelSettingsView,
   AgentModelTypeDefault,
-} from '@agent-center/schemas/agentModel.schema'
-import { connectedModelFor } from '@agent-center/modules/providers/core/agentModels/agentModels'
-import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
-import { capitalizeName } from '@agent-center/utils/lib/formatName/formatName'
+} from '../../../../schemas/agentModel.schema'
+import { connectedModelFor } from '../../../providers/core/agentModels/agentModels'
+import { apiGet, apiPost } from '../../../../utils/api/api/api'
+import { capitalizeName } from '../../../../utils/lib/formatName/formatName'
 import { cn } from 'cn'
 import { writeAgentDraft } from '../../lib/agentDrafts/agentDrafts'
 import { enqueueConversationMessage } from '../../lib/useConversationQueue/useConversationQueue'

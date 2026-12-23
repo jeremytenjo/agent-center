@@ -5,21 +5,25 @@ import { motion, useReducedMotion } from 'motion/react'
 import {
   ADD_EXISTING_PROJECT_ITEM_ID,
   ADD_PROJECT_ITEM_ID,
-  clampWheelCenter,
-  initialWheelStack,
-  reduceWheelStack,
-  stackCenters,
-  WHEEL_DIMENSIONS,
   WHEEL_GLOBAL_ACTIONS,
-  wheelAtPoint,
-  wheelPages,
   type HoldModifier,
   type Point,
   type ProjectWheelSnapshot,
+} from '../../core/projectWheelTypes'
+import {
+  clampWheelCenter,
+  WHEEL_DIMENSIONS,
+} from '../../core/wheelGeometry/wheelGeometry'
+import {
+  initialWheelStack,
+  reduceWheelStack,
+  stackCenters,
+  wheelAtPoint,
   type WheelPageShape,
   type WheelStack,
   type WheelStackEvent,
-} from '../../core'
+} from '../../core/wheelStack/wheelStack'
+import { wheelPages } from '../../core/wheelItems/wheelItems'
 import { ProjectWheel, WHEEL_SIZE } from '../ProjectWheel/ProjectWheel'
 import { projectWheelBridge } from '../projectWheelBridge'
 import { useProjectAccents } from '../useProjectAccents/useProjectAccents'

@@ -12,11 +12,9 @@ import { fileURLToPath } from 'node:url'
 import { createServer } from 'vite'
 
 import { getAgentConversation } from '../../../src/core/agents/agentConversations/agentConversations'
-import {
-  flagHandoffAttention,
-  requestInitiativeAuthorization,
-} from '../../../src/modules/handoffs/core'
-import { createHandoffCoordinator } from '../../../src/modules/handoffs/server'
+import { flagHandoffAttention } from '../../../src/modules/handoffs/core/handoffDispatch/handoffDispatch'
+import { requestInitiativeAuthorization } from '../../../src/modules/handoffs/core/initiatives/initiatives'
+import { createHandoffCoordinator } from '../../../src/modules/handoffs/server/handoffCoordinator/handoffCoordinator'
 import {
   acceptingManager,
   authorizedInitiativeViaTools,

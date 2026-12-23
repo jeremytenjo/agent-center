@@ -11,9 +11,9 @@ import {
 } from '../src/core/database/databaseConnection/databaseConnection'
 import { databaseSchemas } from '../src/core/database/databaseSchemas/databaseSchemas'
 import { readMigrationStatus } from '../src/core/database/migrateDatabase/migrateDatabase'
-import { getHandoffView } from '../src/modules/handoffs/core'
+import { getHandoffView } from '../src/modules/handoffs/core/handoffViews/handoffViews'
 import { handoffsDatabaseSchema } from '../src/modules/handoffs/core/databaseSchemas'
-import { createHandoffCoordinator } from '../src/modules/handoffs/server'
+import { createHandoffCoordinator } from '../src/modules/handoffs/server/handoffCoordinator/handoffCoordinator'
 import {
   authorizedInitiativeViaTools,
   completedReport,

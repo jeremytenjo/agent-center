@@ -11,9 +11,6 @@
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
     "esModuleInterop": true,
-    "paths": {
-      "@agent-center/*": ["./src/*"]
-    },
     "types": ["node"]
   },
   "include": [

@@ -24,7 +24,7 @@ import {
   type PublishingCatalog,
   type PublishingJob,
 } from './publishingApi'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { desktopBridge } from '../../../../../utils/host/host/host'
 
 export const publishingJobStatuses: Record<PublishingJob['status'], string> = {
   ready: 'Ready',

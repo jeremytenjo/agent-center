@@ -1,5 +1,5 @@
-import { Badge, EvaluationStatusBadge, Section } from '@agent-center/components/ui/Ui'
-import { Button } from '@agent-center/components/ui/button'
+import { Badge, EvaluationStatusBadge, Section } from '../../../../components/ui/Ui'
+import { Button } from '../../../../components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -7,12 +7,12 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@agent-center/components/ui/dialog'
+} from '../../../../components/ui/dialog'
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '@agent-center/components/ui/collapsible'
+} from '../../../../components/ui/collapsible'
 import {
   Table,
   TableBody,
@@ -20,9 +20,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@agent-center/components/ui/table'
-import type { FeatureDetailView } from '@agent-center/core/presentation/buildFeatureViews/buildFeatureViews'
-import { apiUrl } from '@agent-center/utils/api/api/api'
+} from '../../../../components/ui/table'
+import type { FeatureDetailView } from '../../../../core/presentation/buildFeatureViews/buildFeatureViews'
+import { apiUrl } from '../../../../utils/api/api/api'
 
 function formatLatency(ms: number): string {
   if (ms < 1_000) return `${Math.round(ms)}ms`

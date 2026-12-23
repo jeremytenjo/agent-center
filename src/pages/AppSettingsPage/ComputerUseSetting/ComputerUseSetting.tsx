@@ -8,7 +8,7 @@ import {
   computerUseStatusSchema,
   type ComputerUseStatus,
 } from '../../../schemas/computerUse.schema'
-import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
+import { apiGet, apiPost } from '../../../utils/api/api/api'
 import { ComputerUsePermissions } from './ComputerUsePermissions/ComputerUsePermissions'
 
 /**

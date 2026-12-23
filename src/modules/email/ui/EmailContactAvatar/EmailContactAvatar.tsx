@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 
 import { cn } from 'cn'
-import { apiUrl } from '@agent-center/utils/api/api/api'
+import { apiUrl } from '../../../../utils/api/api/api'
 import { emailContactPhotoPath } from '../utils/emailApi/emailApi'
 import { getSenderInitials } from '../utils/messageFormatting/messageFormatting'
 

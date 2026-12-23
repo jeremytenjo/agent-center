@@ -1,18 +1,18 @@
 import {
   clearAgentDraft,
   readAgentDraft,
-} from '@agent-center/modules/conversations/lib/agentDrafts/agentDrafts'
-import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
-import type { ProjectConfigView } from '@agent-center/schemas/projectConfig.schema'
+} from '../../../conversations/lib/agentDrafts/agentDrafts'
+import { apiGet, apiPost } from '../../../../utils/api/api/api'
+import type { ProjectConfigView } from '../../../../schemas/projectConfig.schema'
 import {
   SETUP_ASSISTANT_AGENT_TYPE_ID,
   type AgentConversationCta,
   type QuestionAnswerRecord,
-} from '@agent-center/schemas/agentType.schema'
+} from '../../../../schemas/agentType.schema'
 import type {
   AgentModelSettingsView,
   AgentModelSummary,
-} from '@agent-center/schemas/agentModel.schema'
+} from '../../../../schemas/agentModel.schema'
 
 export type ProjectSetupIssue = {
   /** A missing config is written with the defaults; an invalid one is the person's to fix. */

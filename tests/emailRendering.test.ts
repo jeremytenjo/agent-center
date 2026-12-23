@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 
-import { parseEmailPayload } from '../src/modules/email/core'
+import { parseEmailPayload } from '../src/modules/email/core/parseEmailPayload/parseEmailPayload'
 import {
   buildEmailSrcDoc,
   isRichEmailHtml,

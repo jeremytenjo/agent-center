@@ -4,7 +4,7 @@ import { publishingRequest } from '../../core/publishing/publishingRequest/publi
 import { runPublishingWorker } from '../../core/publishing/runPublishingWorker/runPublishingWorker'
 import { autoSchedulePublishingPlan } from '../../core/publishing/autoSchedulePlan/autoSchedulePlan'
 import { resolveActivityProject } from '../../../../core/activity/projectActivity/projectActivity'
-import { isTrustedHostRequest } from '../../../handoffs/server'
+import { isTrustedHostRequest } from '../../../handoffs/server/handoffRoutes/handoffRoutes'
 import { contentGenerationRequest } from '../../core/content/contentGenerationRequest/contentGenerationRequest'
 import { knowledgeRequest } from '../../../../core/knowledge/knowledgeRequest/knowledgeRequest'
 import { resolveContentProjects } from '../../core/content/resolveContentProjects/resolveContentProjects'

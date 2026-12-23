@@ -18,7 +18,7 @@ import {
   XIcon,
 } from 'lucide-react'
 
-import { apiGet } from '@agent-center/utils/api/api/api'
+import { apiGet } from '../../../../utils/api/api/api'
 import { cn } from 'cn'
 
 export type ComposerCommand =

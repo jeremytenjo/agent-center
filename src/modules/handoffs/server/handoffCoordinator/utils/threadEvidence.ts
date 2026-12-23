@@ -3,7 +3,7 @@ import type {
   AgentConversationMessage,
 } from '../../../../../schemas/agentType.schema'
 import type { HandoffRun } from '../../../../../schemas/handoff.schema'
-import type { RuntimeEvidence } from '../../../core'
+import type { RuntimeEvidence } from '../../../core/handoffMessages/handoffMessages'
 
 type Marker = { kind?: string; runId?: string; deliveryId?: string }
 

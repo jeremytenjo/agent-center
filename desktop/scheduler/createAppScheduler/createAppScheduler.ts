@@ -1,4 +1,4 @@
-import { formatNextRun } from '../../../src/modules/jobs/core'
+import { formatNextRun } from '../../../src/modules/jobs/core/formatNextRun/formatNextRun'
 import type { AgentCenterBuild } from '../../buildIdentity/buildIdentity'
 import type { AppHeadlessServers } from '../../headlessServers/createAppHeadlessServers/createAppHeadlessServers'
 import { jobSource } from '../jobSource/jobSource'

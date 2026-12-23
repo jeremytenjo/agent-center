@@ -13,7 +13,7 @@ import {
   EMAIL_NOTIFICATION_SOURCE,
   mergeEmailThreadNotifications,
   type EmailNotification,
-} from '../src/modules/email/core'
+} from '../src/modules/email/core/emailNotifications/emailNotifications'
 import type { EmailAccount, EmailThreadSummary } from '../src/schemas/email.schema'
 
 const sampleAccount: EmailAccount = {

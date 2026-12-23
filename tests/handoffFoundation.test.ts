@@ -18,14 +18,16 @@ import {
 } from '../src/core/database/databaseConnection/databaseConnection'
 import { readMigrationStatus } from '../src/core/database/migrateDatabase/migrateDatabase'
 import { databaseSchemas } from '../src/core/database/databaseSchemas/databaseSchemas'
+import { getHandoff } from '../src/modules/handoffs/core/handoffs/handoffs'
+import { getInitiative } from '../src/modules/handoffs/core/initiatives/initiatives'
 import {
-  getHandoff,
-  getInitiative,
   reserveHandoffRun,
-  settleRemovedConversation,
   startHandoffRun,
+} from '../src/modules/handoffs/core/handoffRuns/handoffRuns'
+import {
+  settleRemovedConversation,
   suspendManagerInitiatives,
-} from '../src/modules/handoffs/core'
+} from '../src/modules/handoffs/core/conversationRemoval/conversationRemoval'
 import { handoffsDatabaseSchema } from '../src/modules/handoffs/core/databaseSchemas'
 import {
   MANAGER_AGENT_TYPE_ID,
@@ -55,7 +57,8 @@ async function readyHandoffWithDestination(props: {
     input: { initiativeId: props.initiativeId, title: 'Index events', revision },
   })
   assert.ok(created.ok, created.error?.message ?? '')
-  const { assignHandoffDestination } = await import('../src/modules/handoffs/core')
+  const { assignHandoffDestination } =
+    await import('../src/modules/handoffs/core/handoffs/handoffs')
   await assignHandoffDestination({
     root: props.root,
     handoffId: created.result.handoff.id,

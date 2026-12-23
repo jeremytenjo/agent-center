@@ -14,15 +14,15 @@ import {
   SquareTerminalIcon,
   XIcon,
 } from 'lucide-react'
-import { Button } from '@agent-center/components/ui/button'
-import { Checkbox } from '@agent-center/components/ui/checkbox'
-import { RadioGroup, RadioGroupItem } from '@agent-center/components/ui/radio-group'
+import { Button } from '../../../../components/ui/button'
+import { Checkbox } from '../../../../components/ui/checkbox'
+import { RadioGroup, RadioGroupItem } from '../../../../components/ui/radio-group'
 import { cn } from 'cn'
 import type {
   ConversationApproval,
   ConversationQuestion,
 } from '../../lib/useConversation/useConversation'
-import type { QuestionAnswerRecord } from '@agent-center/schemas/agentType.schema'
+import type { QuestionAnswerRecord } from '../../../../schemas/agentType.schema'
 
 type QuestionItem = ConversationQuestion['questions'][number]
 

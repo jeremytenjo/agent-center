@@ -12,31 +12,31 @@ import {
   type ConversationApproval,
   type ConversationItem,
   type ConversationQuestion,
-} from '@agent-center/modules/conversations/lib/useConversation/useConversation'
-import { openConversation } from '@agent-center/modules/conversations/lib/openConversation/openConversation'
-import { answerAgentRequest } from '@agent-center/modules/conversations/lib/agentRequests/answerAgentRequest/answerAgentRequest'
-import type { HandoffView } from '@agent-center/schemas/handoffView.schema'
+} from '../../../../conversations/lib/useConversation/useConversation'
+import { openConversation } from '../../../../conversations/lib/openConversation/openConversation'
+import { answerAgentRequest } from '../../../../conversations/lib/agentRequests/answerAgentRequest/answerAgentRequest'
+import type { HandoffView } from '../../../../../schemas/handoffView.schema'
 import {
   AgentApprovalCard,
   AgentQuestionCard,
   AnsweredQuestionLines,
-} from '@agent-center/modules/conversations/ui/AgentInteractionCards/AgentInteractionCards'
+} from '../../../../conversations/ui/AgentInteractionCards/AgentInteractionCards'
 import {
   AgentPlanCard,
   type AgentPlanCardItem,
-} from '@agent-center/modules/conversations/ui/AgentPlanCard/AgentPlanCard'
-import { MessageText } from '@agent-center/modules/conversations/ui/ConversationMessage/ConversationMessage'
+} from '../../../../conversations/ui/AgentPlanCard/AgentPlanCard'
+import { MessageText } from '../../../../conversations/ui/ConversationMessage/ConversationMessage'
 import {
   ConversationActivity,
   LiveAgentWork,
-} from '@agent-center/modules/conversations/ui/ConversationThread/ConversationThread'
-import { Button } from '@agent-center/components/ui/button'
+} from '../../../../conversations/ui/ConversationThread/ConversationThread'
+import { Button } from '../../../../../components/ui/button'
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '@agent-center/components/ui/collapsible'
-import { Skeleton } from '@agent-center/components/ui/skeleton'
+} from '../../../../../components/ui/collapsible'
+import { Skeleton } from '../../../../../components/ui/skeleton'
 import { ConversationLink } from '../ConversationLink/ConversationLink'
 import { HandoffClarificationStatus } from '../HandoffClarificationStatus/HandoffClarificationStatus'
 import { StatusText } from '../StatusText/StatusText'

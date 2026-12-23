@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
 
-import { JobsPanel } from '../../src/modules/jobs/ui'
+import { JobsPanel } from '../../src/modules/jobs/ui/JobsPanel/JobsPanel'
 import type { JobDetail, JobSummary } from '../../src/schemas/job.schema'
 
 const habitText =

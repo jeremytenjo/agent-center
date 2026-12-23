@@ -8,16 +8,16 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '../../../../components/ui/empty'
-import { clearPersistedSwrCache } from '@agent-center/utils/api/apiCache/persistedSwrCache'
+import { clearPersistedSwrCache } from '../../../../utils/api/apiCache/persistedSwrCache'
 import {
   gatewayApiBase,
   gatewayScope,
   type GatewayScope,
-} from '@agent-center/utils/host/host/gatewayScope'
-import { hostKind } from '@agent-center/utils/host/host/host'
-import { clearPhoneCapabilities } from '@agent-center/utils/host/host/hostCapabilities'
-import { setApiBase } from '@agent-center/utils/api/api/api'
-import { legacyPhonePageUrl, phonePageUrl } from '../../core'
+} from '../../../../utils/host/host/gatewayScope'
+import { hostKind } from '../../../../utils/host/host/host'
+import { clearPhoneCapabilities } from '../../../../utils/host/host/hostCapabilities'
+import { setApiBase } from '../../../../utils/api/api/api'
+import { legacyPhonePageUrl, phonePageUrl } from '../../core/phoneUrls/phoneUrls'
 import { readPhoneNotifications, reportPhonePresence } from '../gatewayApi/gatewayApi'
 import {
   rememberPhonePairing,

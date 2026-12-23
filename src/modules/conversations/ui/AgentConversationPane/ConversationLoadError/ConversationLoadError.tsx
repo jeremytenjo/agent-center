@@ -1,7 +1,7 @@
 import { ArrowLeftIcon } from 'lucide-react'
 
-import { EmptyState, ErrorState } from '@agent-center/components/ui/Ui'
-import { Button } from '@agent-center/components/ui/button'
+import { EmptyState, ErrorState } from '../../../../../components/ui/Ui'
+import { Button } from '../../../../../components/ui/button'
 
 const notFoundPattern = /not found|no longer exists|could not be found|does not exist/i
 

@@ -12,8 +12,12 @@ import {
   DialogTitle,
 } from '../../../../components/ui/dialog'
 import { Skeleton } from '../../../../components/ui/skeleton'
-import { phoneAccessStatusSchema, phonePageUrl, type PhoneAccessStatus } from '../../core'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import {
+  phoneAccessStatusSchema,
+  type PhoneAccessStatus,
+} from '../../core/phoneAccessSettings/phoneAccessSettings'
+import { phonePageUrl } from '../../core/phoneUrls/phoneUrls'
+import { desktopBridge } from '../../../../utils/host/host/host'
 
 const messageOf = (reason: unknown): string =>
   reason instanceof Error

@@ -5,7 +5,7 @@ import {
   DEFAULT_PHONE_ACCESS_SETTINGS,
   phoneAccessSettingsSchema,
   type PhoneAccessSettings,
-} from '../../../src/modules/phoneAccess/core'
+} from '../../../src/modules/phoneAccess/core/phoneAccessSettings/phoneAccessSettings'
 
 /** Phone access settings and paired devices sit with the other app-wide settings. */
 export const phoneAccessFiles = (props: { root: string }) => ({

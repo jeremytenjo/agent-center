@@ -21,26 +21,32 @@ import type { Route, RouteProps } from '../../../../server/api/routeContext/rout
 import {
   archiveEmailThread,
   unarchiveEmailThread,
-  connectEmailCliAccount,
-  disconnectEmailAccount,
-  findEmailAccount,
   getEmailAttachment,
-  getEmailContactPhoto,
-  getEmailSettings,
   getEmailThread,
-  listEmailAccounts,
-  listEmailContactPhotos,
   listEmailThreads,
   modifyEmailThreadLabels,
   replyEmailThread,
-  resolveEmailAgentModel,
-  runEmailAgentSearch,
-  searchEmailContacts,
   sendEmailMessage,
   trashEmailThread,
   untrashEmailThread,
+} from '../../core/emailOperations/emailOperations'
+import {
+  connectEmailCliAccount,
+  disconnectEmailAccount,
+  findEmailAccount,
+  listEmailAccounts,
+} from '../../core/emailAccounts/emailAccounts'
+import {
+  getEmailContactPhoto,
+  listEmailContactPhotos,
+} from '../../core/emailContactPhotos/emailContactPhotos'
+import {
+  getEmailSettings,
+  resolveEmailAgentModel,
   updateEmailSettings,
-} from '../../core'
+} from '../../core/emailSettings/emailSettings'
+import { runEmailAgentSearch } from '../../core/emailAgentSearch/emailAgentSearch'
+import { searchEmailContacts } from '../../core/emailContacts/emailContacts'
 
 const emailRoot = (props: RouteProps): string =>
   process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT?.trim() || props.options.root

@@ -1,27 +1,27 @@
 import { useAgentSidebarWidth } from '../../../useAgentSidebarWidth/useAgentSidebarWidth'
-import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
+import { useHostCapability } from '../../../../../utils/host/host/hostCapabilities'
 import {
   API_EVENTS_RECONNECTED,
   subscribeApiEvents,
-} from '@agent-center/utils/api/apiEvents/subscribeApiEvents/subscribeApiEvents'
-import { useDraftAttachments } from '@agent-center/modules/conversations/lib/useDraftAttachments/useDraftAttachments'
-import { agentDraftKey } from '@agent-center/modules/conversations/lib/agentDrafts/agentDrafts'
-import { useOptimisticSettle } from '@agent-center/modules/conversations/lib/useOptimisticSettle/useOptimisticSettle'
+} from '../../../../../utils/api/apiEvents/subscribeApiEvents/subscribeApiEvents'
+import { useDraftAttachments } from '../../../../../modules/conversations/lib/useDraftAttachments/useDraftAttachments'
+import { agentDraftKey } from '../../../../../modules/conversations/lib/agentDrafts/agentDrafts'
+import { useOptimisticSettle } from '../../../../../modules/conversations/lib/useOptimisticSettle/useOptimisticSettle'
 import {
   applyOptimisticConversationGroups,
   applyOptimisticFeatureAgents,
-} from '@agent-center/modules/conversations/lib/optimisticSettle/optimisticSettle'
+} from '../../../../../modules/conversations/lib/optimisticSettle/optimisticSettle'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useConnectedModelLabel } from '@agent-center/modules/providers/lib/useConnectedModelLabel/useConnectedModelLabel'
+import { useConnectedModelLabel } from '../../../../../modules/providers/lib/useConnectedModelLabel/useConnectedModelLabel'
 import useSWR from 'swr'
 import { SETUP_ASSISTANT_AGENT_TYPE_ID } from '../../../../../schemas/agentType.schema'
 import {
   writeStoredAgentConversation,
   writeAgentCenterParams,
   writeAgentConversationParam,
-} from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+} from '../../../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { useRailSelectionUrl } from '../../useRailSelectionUrl/useRailSelectionUrl'
-import { apiGet } from '@agent-center/utils/api/api/api'
+import { apiGet } from '../../../../../utils/api/api/api'
 import {
   type ListedAgent,
   type ListedAgentConversations,

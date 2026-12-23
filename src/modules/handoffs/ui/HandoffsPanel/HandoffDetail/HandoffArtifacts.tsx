@@ -14,25 +14,25 @@ import {
   useHandoffRunArtifacts,
   useHandoffRunDiff,
 } from '../../../lib/useHandoffs/useHandoffs'
-import { openWorkspaceBrowser } from '@agent-center/modules/workspace/lib/workspaceBrowser/workspaceBrowser'
+import { openWorkspaceBrowser } from '../../../../workspace/lib/workspaceBrowser/workspaceBrowser'
 import type {
   HandoffArtifactFile,
   HandoffArtifactProvenance,
   HandoffView,
-} from '@agent-center/schemas/handoffView.schema'
+} from '../../../../../schemas/handoffView.schema'
 import {
   ChatAttachment,
   ChatImage,
-} from '@agent-center/modules/conversations/ui/ChatAttachment/ChatAttachment'
-import { PatchDiffView } from '@agent-center/modules/sourceControl/ui/PatchDiffView/PatchDiffView'
-import { Badge } from '@agent-center/components/ui/badge'
-import { Button } from '@agent-center/components/ui/button'
+} from '../../../../conversations/ui/ChatAttachment/ChatAttachment'
+import { PatchDiffView } from '../../../../sourceControl/ui/PatchDiffView/PatchDiffView'
+import { Badge } from '../../../../../components/ui/badge'
+import { Button } from '../../../../../components/ui/button'
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '@agent-center/components/ui/collapsible'
-import { Skeleton } from '@agent-center/components/ui/skeleton'
+} from '../../../../../components/ui/collapsible'
+import { Skeleton } from '../../../../../components/ui/skeleton'
 import { StatusText } from '../StatusText/StatusText'
 import { formatTime } from '../utils/handoffLabels/handoffLabels'
 import type { ExecutionSelection } from '../utils/resolveExecutionSelection/resolveExecutionSelection'

@@ -1,10 +1,10 @@
 import { useRef } from 'react'
 import { PenSquareIcon } from 'lucide-react'
 
-import { PullToRefresh } from '@agent-center/components/ui/PullToRefresh/PullToRefresh'
+import { PullToRefresh } from '../../../../components/ui/PullToRefresh/PullToRefresh'
 import { Button } from '../../../../components/ui/button'
-import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
-import { handleSearchNavigation } from '@agent-center/utils/navigation/searchNavigation/searchNavigation'
+import { usePhoneLayout } from '../../../../utils/host/host/usePhoneLayout'
+import { handleSearchNavigation } from '../../../../utils/navigation/searchNavigation/searchNavigation'
 import type { EmailFolder, EmailThreadSummary } from '../../../../schemas/email.schema'
 import { useEmailShell } from '../emailData/emailData'
 import { EmailFolderPicker, EmailInboxList } from '../EmailInboxList/EmailInboxList'

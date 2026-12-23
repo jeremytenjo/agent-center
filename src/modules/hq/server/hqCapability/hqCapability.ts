@@ -6,7 +6,7 @@ import {
   type AgentConversation,
 } from '../../../../schemas/agentType.schema'
 import type { AgentMcpServerSpec } from '../../../../server/agents/agentCapabilities/resolveAgentCapabilities/resolveAgentCapabilities'
-import { listHqProjects } from '../../core'
+import { listHqProjects } from '../../core/hqProjectId/hqProjectId'
 
 export const HQ_MCP_SERVER_NAME = 'agent-center-hq'
 

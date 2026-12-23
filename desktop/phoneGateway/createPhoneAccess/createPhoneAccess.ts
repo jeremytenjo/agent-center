@@ -7,19 +7,19 @@ import { PERSONAL_NOTIFICATION_SOURCE } from '../../../src/core/agents/notificat
 import {
   PHONE_GATEWAY_PORT,
   phoneGatewayPort,
-} from '../../../src/modules/phoneAccess/core'
+} from '../../../src/modules/phoneAccess/core/phoneGatewayPort/phoneGatewayPort'
 import type {
   PhoneAccessSettings,
   PhoneAccessStatus,
   PhonePairing,
-} from '../../../src/modules/phoneAccess/core'
+} from '../../../src/modules/phoneAccess/core/phoneAccessSettings/phoneAccessSettings'
+import { createPhoneDevices } from '../../../src/modules/phoneAccess/server/phoneDevices/phoneDevices'
+import { createPhonePairing } from '../../../src/modules/phoneAccess/server/phonePairing/phonePairing'
 import {
-  createPhoneDevices,
-  createPhonePairing,
   readPhonePushKeys,
   sendPhonePush,
   type PhonePushKeys,
-} from '../../../src/modules/phoneAccess/server'
+} from '../../../src/modules/phoneAccess/server/phonePush/phonePush'
 import type { AppHeadlessServers } from '../../headlessServers/createAppHeadlessServers/createAppHeadlessServers'
 import type { PhoneHostUpdateStatus } from '../../hostUpdater/hostUpdater'
 import { ipcRouteFor } from '../../ipcRoutes/ipcRoute'
@@ -40,7 +40,7 @@ import {
 } from '../phoneAccessSettingsFile/phoneAccessSettingsFile'
 import { readTailscale, serveGateway, stopServingGateway } from '../tailscale/tailscale'
 
-export { PHONE_GATEWAY_PORT } from '../../../src/modules/phoneAccess/core'
+export { PHONE_GATEWAY_PORT } from '../../../src/modules/phoneAccess/core/phoneGatewayPort/phoneGatewayPort'
 
 /** Phones stay quiet while an Agent Center window has focus and the Mac is in use. */
 const personAway = (): boolean => !isPersonAtMac().atMac

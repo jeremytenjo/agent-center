@@ -7,19 +7,17 @@ import {
   getAgentConversation,
   updateAgentConversationInbox,
 } from '../src/core/agents/agentConversations/agentConversations'
+import { getHandoff } from '../src/modules/handoffs/core/handoffs/handoffs'
+import { getRunReport } from '../src/modules/handoffs/core/handoffReports/handoffReports'
+import { plannedConversationId } from '../src/modules/handoffs/core/handoffAssignment/handoffAssignment'
+import { revokeInitiativeAuthorization } from '../src/modules/handoffs/core/initiativeAuthorization/initiativeAuthorization'
+import { createHandoffCoordinator } from '../src/modules/handoffs/server/handoffCoordinator/handoffCoordinator'
+import { executeHandoffTool } from '../src/modules/handoffs/server/handoffToolExecutor/handoffToolExecutor'
 import {
-  getHandoff,
-  getRunReport,
-  plannedConversationId,
-  revokeInitiativeAuthorization,
-} from '../src/modules/handoffs/core'
-import {
-  createHandoffCoordinator,
-  executeHandoffTool,
   issueHandoffCredential,
   revokeHandoffCredentials,
   verifyHandoffCredential,
-} from '../src/modules/handoffs/server'
+} from '../src/modules/handoffs/server/handoffCredentials/handoffCredentials'
 import {
   acceptingManager,
   authorizedInitiativeViaTools,

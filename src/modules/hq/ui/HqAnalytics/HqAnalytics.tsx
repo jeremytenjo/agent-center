@@ -29,7 +29,7 @@ import { Field, FieldDescription, FieldLabel } from '../../../../components/ui/f
 import { Input } from '../../../../components/ui/input'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { EmptyState } from '../../../../components/ui/Ui'
-import { useApiResource } from '@agent-center/utils/api/useApiResource/useApiResource'
+import { useApiResource } from '../../../../utils/api/useApiResource/useApiResource'
 import { cn } from 'cn'
 import type { HqChartSpec, HqDashboard } from '../../../../schemas/hq.schema'
 import { HqChart } from '../HqChart/HqChart'

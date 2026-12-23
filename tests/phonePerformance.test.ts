@@ -16,12 +16,10 @@ import { servePhoneStatic } from '../desktop/phoneGateway/servePhoneStatic/serve
 import {
   phonePrecacheFiles,
   type PrecacheBundleFile,
-} from '../src/modules/phoneAccess/core'
-import {
-  createPhoneDevices,
-  createPhonePairing,
-  phoneProjectId,
-} from '../src/modules/phoneAccess/server'
+} from '../src/modules/phoneAccess/core/phonePrecache/phonePrecache'
+import { createPhoneDevices } from '../src/modules/phoneAccess/server/phoneDevices/phoneDevices'
+import { createPhonePairing } from '../src/modules/phoneAccess/server/phonePairing/phonePairing'
+import { phoneProjectId } from '../src/modules/phoneAccess/server/phoneProjectId/phoneProjectId'
 import { sendJson } from '../src/server/api/http/http'
 import { apiGet, setApiBase } from '../src/utils/api/api/api'
 import { persistedSwrConfig } from '../src/utils/api/apiCache/persistedSwrCache'

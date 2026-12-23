@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { createPersonalAssistantAsk } from '../desktop/personalAssistantAsk/personalAssistantAsk'
-import { hqProjectId } from '../src/modules/hq/core'
+import { hqProjectId } from '../src/modules/hq/core/hqProjectId/hqProjectId'
 import { PERSONAL_ASSISTANT_TYPE_ID } from '../src/schemas/agentType.schema'
 
 function fakeServer() {

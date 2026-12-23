@@ -8,7 +8,7 @@ import { Tabs, TabsContent } from '../../../../components/ui/tabs'
 import {
   PanelTabList,
   PanelTabTrigger,
-} from '@agent-center/components/ui/PanelTab/PanelTab'
+} from '../../../../components/ui/PanelTab/PanelTab'
 import { editorialStatusSchema } from '../../../../schemas/content.schema'
 import type { ContentMutation } from '../../core/content/contentRepository/contentRepository'
 import {
@@ -33,10 +33,10 @@ import { useContentRecovery } from './useContentRecovery/useContentRecovery'
 import { PostPublishing } from './Publishing/PostPublishing'
 import { GeneratedContentInspector } from './GeneratedContentInspector'
 import { listFields } from './utils/contentListFields/contentListFields'
-import { MarkdownEditor } from '@agent-center/components/markdown/MarkdownEditor/MarkdownEditor'
-import { CONTENT_ACCEPTED_MEDIA_TYPES } from '@agent-center/components/markdown/MarkdownEditor/utils/markdownMediaKind/markdownMediaKind'
-import { getProjectMedia } from '@agent-center/utils/project/projectMedia/projectMedia'
-import { uniqueMediaName } from '@agent-center/utils/project/uniqueMediaName/uniqueMediaName'
+import { MarkdownEditor } from '../../../../components/markdown/MarkdownEditor/MarkdownEditor'
+import { CONTENT_ACCEPTED_MEDIA_TYPES } from '../../../../components/markdown/MarkdownEditor/utils/markdownMediaKind/markdownMediaKind'
+import { getProjectMedia } from '../../../../utils/project/projectMedia/projectMedia'
+import { uniqueMediaName } from '../../../../utils/project/uniqueMediaName/uniqueMediaName'
 
 type EditFields = NonNullable<Extract<ContentMutation, { action: 'update' }>['fields']>
 type EditorialDraft = {

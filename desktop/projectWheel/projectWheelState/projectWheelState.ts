@@ -1,7 +1,7 @@
 import type {
   ProjectWheelProject,
   ProjectWheelSnapshot,
-} from '../../../src/modules/projectWheel/core'
+} from '../../../src/modules/projectWheel/core/projectWheelTypes'
 
 /** Logos are read again at most this often; finding a default logo walks the project. */
 export const LOGO_REFRESH_MS = 60_000

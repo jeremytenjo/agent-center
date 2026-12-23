@@ -1,9 +1,9 @@
 import { ArrowRightLeftIcon } from 'lucide-react'
-import { PanelTitle } from '@agent-center/components/ui/PanelTitle/PanelTitle'
+import { PanelTitle } from '../../../../../components/ui/PanelTitle/PanelTitle'
 
 import { useHandoffOverview } from '../../../lib/useHandoffs/useHandoffs'
 import { openHandoffsPanel } from '../../../lib/handoffsPanel/handoffsPanel'
-import { useTabAccessibleName } from '@agent-center/utils/lib/tabAccessibleName/tabAccessibleName'
+import { useTabAccessibleName } from '../../../../../utils/lib/tabAccessibleName/tabAccessibleName'
 
 /**
  * The Handoffs tab label with the project's actionable attention count: an

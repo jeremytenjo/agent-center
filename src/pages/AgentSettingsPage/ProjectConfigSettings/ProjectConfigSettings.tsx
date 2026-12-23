@@ -33,12 +33,12 @@ import type {
   ProjectConfigPatch,
   ProjectConfigView,
 } from '../../../schemas/projectConfig.schema'
-import { dispatchWorkspaceProjectFileChanged } from '@agent-center/modules/workspace/lib/workspaceProjectFile/workspaceProjectFile'
-import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
-import { useProjectConfigFileChange } from '@agent-center/utils/project/useProjectConfigFileChange/useProjectConfigFileChange'
+import { dispatchWorkspaceProjectFileChanged } from '../../../modules/workspace/lib/workspaceProjectFile/workspaceProjectFile'
+import { withAgentCenterParams } from '../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { useProjectConfigFileChange } from '../../../utils/project/useProjectConfigFileChange/useProjectConfigFileChange'
 import { ProjectLogoSettings } from '../ProjectLogoSettings/ProjectLogoSettings'
-import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { apiGet, apiPost } from '../../../utils/api/api/api'
+import { desktopBridge } from '../../../utils/host/host/host'
 
 type EnvRow = { key: string; value: string }
 type AgentWorktreesChoice = 'unset' | 'on' | 'off'

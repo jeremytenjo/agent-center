@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
 import { ProjectWheelOverlay } from '../../src/modules/projectWheel/ui/ProjectWheelOverlay/ProjectWheelOverlay'
-import type { ProjectWheelOpening } from '../../src/modules/projectWheel/core'
+import type { ProjectWheelOpening } from '../../src/modules/projectWheel/core/projectWheelTypes'
 
 const shortcuts = [
   { label: 'Email', id: 'open-email' },

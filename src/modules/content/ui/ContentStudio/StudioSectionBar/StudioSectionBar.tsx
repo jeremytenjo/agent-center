@@ -3,7 +3,7 @@ import { Tabs, TabsContent } from '../../../../../components/ui/tabs'
 import {
   PanelTabList,
   PanelTabTrigger,
-} from '@agent-center/components/ui/PanelTab/PanelTab'
+} from '../../../../../components/ui/PanelTab/PanelTab'
 
 /** A tab panel with its own row of panel tabs. */
 export function StudioSubsection(props: {

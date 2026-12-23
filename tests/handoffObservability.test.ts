@@ -9,24 +9,30 @@ import {
   createAgentConversation,
 } from '../src/core/agents/agentConversations/agentConversations'
 import { runGitOrThrow } from '../src/core/git/runGit/runGit'
+import { authorizeInitiative } from '../src/modules/handoffs/core/initiativeAuthorization/initiativeAuthorization'
 import {
-  authorizeInitiative,
   createHandoff,
   createHandoffRevision,
-  createInitiative,
-  finishHandoffRun,
-  getHandoffView,
-  openHandoffStore,
-  readHandoffRunSnapshot,
-  requestHandoffDispatch,
-  requestInitiativeAuthorization,
-  reserveHandoffRun,
-  saveHandoffRunSnapshot,
-  settleRemovedConversation,
-  startHandoffRun,
-  submitHandoffReport,
   assignHandoffDestination,
-} from '../src/modules/handoffs/core'
+} from '../src/modules/handoffs/core/handoffs/handoffs'
+import {
+  createInitiative,
+  requestInitiativeAuthorization,
+} from '../src/modules/handoffs/core/initiatives/initiatives'
+import {
+  finishHandoffRun,
+  reserveHandoffRun,
+  startHandoffRun,
+} from '../src/modules/handoffs/core/handoffRuns/handoffRuns'
+import { getHandoffView } from '../src/modules/handoffs/core/handoffViews/handoffViews'
+import { openHandoffStore } from '../src/modules/handoffs/core/handoffWork/handoffWork'
+import {
+  readHandoffRunSnapshot,
+  saveHandoffRunSnapshot,
+} from '../src/modules/handoffs/core/handoffRunSnapshots/handoffRunSnapshots'
+import { requestHandoffDispatch } from '../src/modules/handoffs/core/handoffDispatch/handoffDispatch'
+import { settleRemovedConversation } from '../src/modules/handoffs/core/conversationRemoval/conversationRemoval'
+import { submitHandoffReport } from '../src/modules/handoffs/core/handoffReports/handoffReports'
 import {
   parseDiffLineCounts,
   resolveSafeWorkspaceFile,

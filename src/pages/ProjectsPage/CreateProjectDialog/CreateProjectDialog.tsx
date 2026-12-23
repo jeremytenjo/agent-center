@@ -22,8 +22,8 @@ import { Input } from '../../../components/ui/input'
 import type {
   ProjectCreationResult,
   ProjectDestination,
-} from '@agent-center/utils/project/projectCreation/projectCreation'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+} from '../../../utils/project/projectCreation/projectCreation'
+import { desktopBridge } from '../../../utils/host/host/host'
 
 type CreatedProject = Extract<ProjectCreationResult, { status: 'created' }>['project']
 type Failure = Extract<ProjectCreationResult, { status: 'failed' }>

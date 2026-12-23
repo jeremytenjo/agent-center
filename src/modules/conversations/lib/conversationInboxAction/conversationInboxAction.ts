@@ -1,4 +1,4 @@
-import { apiPost } from '@agent-center/utils/api/api/api'
+import { apiPost } from '../../../../utils/api/api/api'
 
 export type ConversationInboxAction =
   | 'read'

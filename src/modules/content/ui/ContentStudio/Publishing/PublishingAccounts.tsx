@@ -22,7 +22,7 @@ import { PortfolioSettings } from '../../SocialAccounts/PortfolioSettings'
 import { SocialAccountsSettings } from '../../SocialAccounts/SocialAccountsSettings'
 import { StudioError, StudioSelect, StudioText } from '../StudioControls'
 import { confirmPublishing, publishingApi, type PublishingCatalog } from './publishingApi'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { desktopBridge } from '../../../../../utils/host/host/host'
 
 /** Connect, check and disconnect the publishing accounts this project can use. */
 export function PublishingAccounts(props: { active: boolean; projectId?: string }) {

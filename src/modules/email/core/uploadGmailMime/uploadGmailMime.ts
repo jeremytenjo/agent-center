@@ -1,9 +1,7 @@
 import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCenterError'
-import {
-  getValidGmailAccessToken,
-  GMAIL_KEYCHAIN_ACCOUNT,
-  type EmailStoredAccount,
-} from '../../../personalConnections/core'
+import { getValidGmailAccessToken } from '../../../personalConnections/core/gmailOAuth/gmailOAuth'
+import { GMAIL_KEYCHAIN_ACCOUNT } from '../../../personalConnections/core/gmailKeychain/gmailKeychain'
+import { type EmailStoredAccount } from '../../../personalConnections/core/gmailStore/gmailStore'
 import { buildGmailMultipartUpload } from '../buildRawEmail/buildRawEmail'
 
 const GMAIL_UPLOAD_API = 'https://gmail.googleapis.com/upload/gmail/v1/users/me'
@@ -21,18 +19,15 @@ export async function uploadGmailMime(props: {
     mime: props.mime,
     ...(props.threadId ? { threadId: props.threadId } : {}),
   })
-  const response = await fetch(
-    `${GMAIL_UPLOAD_API}/messages/send?uploadType=multipart`,
-    {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': upload.contentType,
-      },
-      body: upload.body,
-      signal: AbortSignal.timeout(60_000),
+  const response = await fetch(`${GMAIL_UPLOAD_API}/messages/send?uploadType=multipart`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': upload.contentType,
     },
-  )
+    body: upload.body,
+    signal: AbortSignal.timeout(60_000),
+  })
   if (response.ok) return (await response.json()) as { id?: string }
   const text = await response.text().catch(() => '')
   throw new AgentCenterError({

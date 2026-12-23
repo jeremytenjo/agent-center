@@ -5,8 +5,9 @@ import {
   appendAgentConversationMessages,
   getAgentConversation,
 } from '../src/core/agents/agentConversations/agentConversations'
-import { getHandoff, getHandoffOverview } from '../src/modules/handoffs/core'
-import { createHandoffCoordinator } from '../src/modules/handoffs/server'
+import { getHandoff } from '../src/modules/handoffs/core/handoffs/handoffs'
+import { getHandoffOverview } from '../src/modules/handoffs/core/handoffOverview/handoffOverview'
+import { createHandoffCoordinator } from '../src/modules/handoffs/server/handoffCoordinator/handoffCoordinator'
 import {
   acceptingManager,
   authorizedInitiativeViaTools,

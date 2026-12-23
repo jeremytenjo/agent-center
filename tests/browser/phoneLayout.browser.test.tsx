@@ -14,7 +14,7 @@ import {
 } from '../../src/app/shells/PhoneLayout/PhoneProjectShell'
 import { isPhoneLayout } from '../../src/utils/host/host/usePhoneLayout'
 import { resetHostCapabilities } from '../../src/utils/host/host/hostCapabilities'
-import { phoneCapabilities } from '../../src/modules/phoneAccess/core'
+import { phoneCapabilities } from '../../src/modules/phoneAccess/core/phoneCapabilities/phoneCapabilities'
 
 const originalUrl = window.location.href
 

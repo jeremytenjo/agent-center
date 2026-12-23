@@ -8,7 +8,7 @@ import type {
   ProjectInitStep,
 } from '../../src/utils/project/projectInitialization/projectInitialization'
 import type { AppWindow } from '../appWindows/appWindow'
-import type { WheelGlobalPage } from '../../src/modules/projectWheel/core'
+import type { WheelGlobalPage } from '../../src/modules/projectWheel/core/projectWheelTypes'
 import { stopServer } from '../appWindows/releaseWindow'
 import type { WindowRegistry } from '../appWindows/windowRegistry'
 import { createProjectInitTracker, type ProjectInit } from '../projectInit/projectInit'

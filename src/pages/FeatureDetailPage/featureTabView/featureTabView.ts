@@ -2,7 +2,7 @@ import type { FeatureDetailView } from '../../../core/presentation/buildFeatureV
 import {
   FEATURE_TABS,
   type FeatureTab,
-} from '@agent-center/app/routing/useHashRoute/useHashRoute'
+} from '../../../app/routing/useHashRoute/useHashRoute'
 
 export function featureTabView(props: { detail: FeatureDetailView; tab: FeatureTab }) {
   const detail = props.detail

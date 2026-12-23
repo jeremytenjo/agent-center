@@ -1,7 +1,10 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 
-import { findEmailAttachment, parseEmailPayload } from '../src/modules/email/core'
+import {
+  findEmailAttachment,
+  parseEmailPayload,
+} from '../src/modules/email/core/parseEmailPayload/parseEmailPayload'
 import {
   attachmentPreviewKind,
   resolveAttachmentMimeType,

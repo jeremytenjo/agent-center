@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react'
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, Undo2Icon } from 'lucide-react'
 
-import type { FeatureDetailView } from '@agent-center/core/presentation/buildFeatureViews/buildFeatureViews'
-import type { FeatureSection } from '@agent-center/schemas/state.schema'
-import { Button } from '@agent-center/components/ui/button'
-import { apiPost } from '@agent-center/utils/api/api/api'
+import type { FeatureDetailView } from '../../../core/presentation/buildFeatureViews/buildFeatureViews'
+import type { FeatureSection } from '../../../schemas/state.schema'
+import { Button } from '../../ui/button'
+import { apiPost } from '../../../utils/api/api/api'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,9 +15,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '@agent-center/components/ui/alert-dialog'
-import { Separator } from '@agent-center/components/ui/separator'
-import { Badge } from '@agent-center/components/ui/Ui'
+} from '../../ui/alert-dialog'
+import { Separator } from '../../ui/separator'
+import { Badge } from '../../ui/Ui'
 import { SectionApprovalButton } from '../SectionApprovalButton/SectionApprovalButton'
 import { cn } from 'cn'
 

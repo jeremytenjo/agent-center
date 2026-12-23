@@ -1,5 +1,5 @@
-import type { FeatureDetailView } from '@agent-center/core/presentation/buildFeatureViews/buildFeatureViews'
-import { ConfirmDialog } from '@agent-center/components/ui/ConfirmDialog/ConfirmDialog'
+import type { FeatureDetailView } from '../../../../core/presentation/buildFeatureViews/buildFeatureViews'
+import { ConfirmDialog } from '../../../../components/ui/ConfirmDialog/ConfirmDialog'
 
 import { DecisionApprovalSection } from './DecisionApprovalSection/DecisionApprovalSection'
 import { DecisionCard } from './DecisionCard/DecisionCard'

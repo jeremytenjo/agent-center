@@ -1,62 +1,60 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { ChevronLeftIcon, SaveIcon } from 'lucide-react'
 
-import type { ProjectPanelId } from '@agent-center/app/routing/useHashRoute/useHashRoute'
-import { Button } from '@agent-center/components/ui/button'
-import { Skeleton } from '@agent-center/components/ui/skeleton'
+import type { ProjectPanelId } from '../../routing/useHashRoute/useHashRoute'
+import { Button } from '../../../components/ui/button'
+import { Skeleton } from '../../../components/ui/skeleton'
 
 const PreviewWorkspace = lazy(() =>
-  import('@agent-center/modules/workspace/ui/PreviewWorkspace/PreviewWorkspace').then(
+  import('../../../modules/workspace/ui/PreviewWorkspace/PreviewWorkspace').then(
     (module) => ({
       default: module.PreviewWorkspace,
     }),
   ),
 )
 const SourceControlPanel = lazy(() =>
-  import('@agent-center/modules/sourceControl/ui/SourceControl/SourceControlPanel').then(
+  import('../../../modules/sourceControl/ui/SourceControl/SourceControlPanel').then(
     (module) => ({
       default: module.SourceControlPanel,
     }),
   ),
 )
 const FilesPanel = lazy(() =>
-  import('@agent-center/modules/workspace/ui/FilesPanel/FilesPanel').then((module) => ({
+  import('../../../modules/workspace/ui/FilesPanel/FilesPanel').then((module) => ({
     default: module.FilesPanel,
   })),
 )
 const FileEdit = lazy(() =>
-  import('@agent-center/modules/workspace/ui/FileEdit/FileEdit').then((module) => ({
+  import('../../../modules/workspace/ui/FileEdit/FileEdit').then((module) => ({
     default: module.FileEdit,
   })),
 )
 const TerminalDock = lazy(() =>
-  import('@agent-center/modules/workspace/ui/WorkspaceTerminal/TerminalDock').then(
+  import('../../../modules/workspace/ui/WorkspaceTerminal/TerminalDock').then(
     (module) => ({
       default: module.TerminalDock,
     }),
   ),
 )
 const WorkspaceNpmScripts = lazy(() =>
-  import('@agent-center/modules/workspace/ui/WorkspaceNpmScripts/WorkspaceNpmScripts').then(
+  import('../../../modules/workspace/ui/WorkspaceNpmScripts/WorkspaceNpmScripts').then(
     (module) => ({
       default: module.WorkspaceNpmScripts,
     }),
   ),
 )
 const HqAnalytics = lazy(() =>
-  import('@agent-center/modules/hq/ui').then((module) => ({
+  import('../../../modules/hq/ui/HqAnalytics/HqAnalytics').then((module) => ({
     default: module.HqAnalytics,
   })),
 )
 const HandoffsPanel = lazy(() =>
-  import('@agent-center/modules/handoffs/ui/HandoffsPanel/HandoffsPanel').then(
-    (module) => ({
-      default: module.HandoffsPanel,
-    }),
-  ),
+  import('../../../modules/handoffs/ui/HandoffsPanel/HandoffsPanel').then((module) => ({
+    default: module.HandoffsPanel,
+  })),
 )
 const ContentStudio = lazy(() =>
-  import('@agent-center/modules/content/ui').then((module) => ({
+  import('../../../modules/content/ui/ContentStudio/ContentStudio').then((module) => ({
     default: module.ContentStudio,
   })),
 )

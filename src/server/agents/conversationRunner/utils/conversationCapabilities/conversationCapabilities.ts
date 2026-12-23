@@ -1,7 +1,7 @@
 import type { AgentConversation } from '../../../../../schemas/agentType.schema'
-import { resolveHandoffCapability } from '../../../../../modules/handoffs/server'
-import { resolveGmailCapability } from '../../../../../modules/personalConnections/server'
-import { resolveHqCapability } from '../../../../../modules/hq/server'
+import { resolveHandoffCapability } from '../../../../../modules/handoffs/server/handoffCapability/handoffCapability'
+import { resolveGmailCapability } from '../../../../../modules/personalConnections/server/gmailCapability/gmailCapability'
+import { resolveHqCapability } from '../../../../../modules/hq/server/hqCapability/hqCapability'
 import type { AgentMcpServerSpec } from '../../../agentCapabilities/resolveAgentCapabilities/resolveAgentCapabilities'
 
 export type ConversationCapabilities = {

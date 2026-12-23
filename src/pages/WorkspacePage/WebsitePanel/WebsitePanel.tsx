@@ -1,43 +1,43 @@
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { type IDockviewPanelProps } from 'dockview-react'
 import { PlayIcon } from 'lucide-react'
-import { NativePreview } from '@agent-center/modules/workspace/ui/PreviewWorkspace/NativePreview'
+import { NativePreview } from '../../../modules/workspace/ui/PreviewWorkspace/NativePreview'
 import {
   PreviewScriptPicker,
   type PreviewScriptOption,
-} from '@agent-center/modules/workspace/ui/PreviewScriptPicker/PreviewScriptPicker'
+} from '../../../modules/workspace/ui/PreviewScriptPicker/PreviewScriptPicker'
 import {
   PortConflictNotice,
   type PortConflict,
-} from '@agent-center/modules/workspace/ui/PortConflictNotice/PortConflictNotice'
+} from '../../../modules/workspace/ui/PortConflictNotice/PortConflictNotice'
 import {
   ProcessLogsCard,
   type ProcessLogStep,
-} from '@agent-center/modules/workspace/ui/ProcessLogsCard/ProcessLogsCard'
+} from '../../../modules/workspace/ui/ProcessLogsCard/ProcessLogsCard'
 import { Button } from '../../../components/ui/button'
 import { ProjectPreviewEmpty } from './ProjectPreviewEmpty/ProjectPreviewEmpty'
-import { useProjectConfigFileChange } from '@agent-center/utils/project/useProjectConfigFileChange/useProjectConfigFileChange'
-import { apiGet } from '@agent-center/utils/api/api/api'
-import { workspaceHasNpmScriptRun } from '@agent-center/modules/workspace/lib/npmScriptRuns/npmScriptRuns'
+import { useProjectConfigFileChange } from '../../../utils/project/useProjectConfigFileChange/useProjectConfigFileChange'
+import { apiGet } from '../../../utils/api/api/api'
+import { workspaceHasNpmScriptRun } from '../../../modules/workspace/lib/npmScriptRuns/npmScriptRuns'
 import {
   getTerminalActivitySnapshot,
   subscribeTerminalActivity,
-} from '@agent-center/modules/workspace/lib/terminalActivity/terminalActivity'
+} from '../../../modules/workspace/lib/terminalActivity/terminalActivity'
 import {
   moveMainPreviewPort,
   restartWorkspaceDevServer,
-} from '@agent-center/modules/workspace/lib/workspaceServers/workspaceServers'
+} from '../../../modules/workspace/lib/workspaceServers/workspaceServers'
 import {
   MAIN_WORKSPACE_ID,
   useActiveWorkspaceId,
-} from '@agent-center/modules/workspace/lib/workspaceScope/workspaceScope'
-import { requestPreviewTerminalRun } from '@agent-center/modules/workspace/lib/previewTerminalRun/previewTerminalRun'
+} from '../../../modules/workspace/lib/workspaceScope/workspaceScope'
+import { requestPreviewTerminalRun } from '../../../modules/workspace/lib/previewTerminalRun/previewTerminalRun'
 import {
   getPreviewTerminalOutputSnapshot,
   subscribePreviewTerminalOutput,
-} from '@agent-center/modules/workspace/lib/previewTerminalOutput/previewTerminalOutput'
-import { savePreviewScript } from '@agent-center/modules/workspace/lib/savePreviewScript/savePreviewScript'
-import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+} from '../../../modules/workspace/lib/previewTerminalOutput/previewTerminalOutput'
+import { savePreviewScript } from '../../../modules/workspace/lib/savePreviewScript/savePreviewScript'
+import { withAgentCenterParams } from '../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { WebsiteToolbar } from '../WebsiteToolbar'
 import { resolvePreviewScript, type PreviewStatus } from '../utils/previewScript'
 import { probePreviewUrl } from '../utils/probePreviewUrl/probePreviewUrl'
@@ -48,7 +48,7 @@ import {
   WorkspaceIdentityContext,
   previewIdFor,
 } from '../workspaceDockContext'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { desktopBridge } from '../../../utils/host/host/host'
 
 export type WebsiteParams = {
   url: string

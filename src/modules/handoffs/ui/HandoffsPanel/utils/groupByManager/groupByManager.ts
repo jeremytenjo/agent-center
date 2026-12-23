@@ -2,7 +2,7 @@ import type {
   HandoffConversationRef,
   HandoffOverview,
   InitiativeOverviewItem,
-} from '@agent-center/schemas/handoffView.schema'
+} from '../../../../../../schemas/handoffView.schema'
 
 export type ManagerGroup = {
   managerConversationId: string

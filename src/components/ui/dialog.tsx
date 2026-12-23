@@ -5,7 +5,7 @@ import { useSurfaceMotion, useSurfaceOpen } from './motionSurface'
 import { XIcon } from 'lucide-react'
 import { Dialog as DialogPrimitive } from 'radix-ui'
 
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from './button'
 
 const DialogOpenContext = React.createContext(false)
 const MotionDialogOverlay = motion.create(DialogPrimitive.Overlay)

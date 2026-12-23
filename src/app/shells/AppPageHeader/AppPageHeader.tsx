@@ -8,7 +8,7 @@ import {
 } from 'lucide-react'
 
 import { PageHeader } from '../PageHeader/PageHeader'
-import { Tabs, TabsList, TabsTrigger } from '@agent-center/components/ui/tabs'
+import { Tabs, TabsList, TabsTrigger } from '../../../components/ui/tabs'
 
 export const appPageDestinations = [
   { id: 'projects', label: 'Projects', href: '#/projects', Icon: FolderGit2Icon },

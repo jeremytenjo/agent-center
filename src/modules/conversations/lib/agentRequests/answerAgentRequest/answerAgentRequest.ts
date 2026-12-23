@@ -1,5 +1,5 @@
-import { apiPost } from '@agent-center/utils/api/api/api'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { apiPost } from '../../../../../utils/api/api/api'
+import { desktopBridge } from '../../../../../utils/host/host/host'
 
 export type ApprovalDecision = 'accept' | 'acceptForSession' | 'decline'
 

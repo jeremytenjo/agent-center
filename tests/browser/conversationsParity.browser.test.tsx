@@ -7,7 +7,7 @@ import type { ReactNode } from 'react'
 import { PhoneProjectShell } from '../../src/app/shells/PhoneLayout/PhoneProjectShell'
 import { resetHostCapabilities } from '../../src/utils/host/host/hostCapabilities'
 import { AgentSidebar } from '../../src/pages/AgentCenterPage/AgentSidebar/AgentSidebar'
-import { phoneCapabilities } from '../../src/modules/phoneAccess/core'
+import { phoneCapabilities } from '../../src/modules/phoneAccess/core/phoneCapabilities/phoneCapabilities'
 
 /**
  * A project's conversations on a phone are the desktop rail in the phone

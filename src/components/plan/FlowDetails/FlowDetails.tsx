@@ -1,4 +1,4 @@
-import type { FeatureDetailView } from '@agent-center/core/presentation/buildFeatureViews/buildFeatureViews'
+import type { FeatureDetailView } from '../../../core/presentation/buildFeatureViews/buildFeatureViews'
 import {
   Table,
   TableBody,
@@ -6,8 +6,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@agent-center/components/ui/table'
-import { Section } from '@agent-center/components/ui/Ui'
+} from '../../ui/table'
+import { Section } from '../../ui/Ui'
 
 import { FlowDiagram } from './FlowDiagram'
 

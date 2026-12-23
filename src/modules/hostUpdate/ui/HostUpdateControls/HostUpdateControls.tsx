@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { ArrowUpCircleIcon, GitCommitIcon, RotateCcwIcon } from 'lucide-react'
 
 import { cn } from 'cn'
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../components/ui/button'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -12,17 +12,17 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@agent-center/components/ui/alert-dialog'
+} from '../../../../components/ui/alert-dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@agent-center/components/ui/dropdown-menu'
-import type { HostView } from '@agent-center/utils/host/desktopBridgeTypes/desktopBridgeTypes'
+} from '../../../../components/ui/dropdown-menu'
+import type { HostView } from '../../../../utils/host/desktopBridgeTypes/desktopBridgeTypes'
 import { useHostView } from '../../lib/useHostView/useHostView'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { desktopBridge } from '../../../../utils/host/host/host'
 
 type Pending = 'update' | 'rollback'
 export type HostUpdateSummary =

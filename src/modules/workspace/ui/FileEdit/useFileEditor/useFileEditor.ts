@@ -12,7 +12,7 @@ import {
   subscribeProjectFileChanges,
 } from '../../../lib/workspaceProjectFile/workspaceProjectFile'
 import { getActiveWorkspaceId } from '../../../lib/workspaceScope/workspaceScope'
-import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
+import { apiGet, apiPost } from '../../../../../utils/api/api/api'
 import { fileEditLanguage } from '../fileEditLanguage'
 import { fileEditTheme } from '../fileEditTheme'
 import { inlineDiagnostics } from '../inlineDiagnostics/inlineDiagnostics'

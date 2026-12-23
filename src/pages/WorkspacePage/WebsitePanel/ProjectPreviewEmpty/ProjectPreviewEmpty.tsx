@@ -1,11 +1,11 @@
 import { GlobeIcon } from 'lucide-react'
 import { EmptyState } from '../../../../components/ui/Ui'
 import { Button } from '../../../../components/ui/button'
-import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { withAgentCenterParams } from '../../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import {
   PreviewScriptPicker,
   type PreviewScriptOption,
-} from '@agent-center/modules/workspace/ui/PreviewScriptPicker/PreviewScriptPicker'
+} from '../../../../modules/workspace/ui/PreviewScriptPicker/PreviewScriptPicker'
 
 export function ProjectPreviewEmpty(props: {
   scripts?: PreviewScriptOption[]

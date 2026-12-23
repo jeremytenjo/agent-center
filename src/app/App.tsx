@@ -1,58 +1,56 @@
-import type { PreviewTarget } from '@agent-center/modules/workspace/ui/PreviewWorkspace/PreviewWorkspace'
+import type { PreviewTarget } from '../modules/workspace/ui/PreviewWorkspace/PreviewWorkspace'
 import { lazy, Suspense, useEffect, useState, type ComponentProps } from 'react'
 
-import { AgentSidebar } from '@agent-center/pages/AgentCenterPage/AgentSidebar/AgentSidebar'
-import type { WorkspaceTabPanelId } from '@agent-center/app/shells/CommandBar/CommandBar'
-import { NewFeatureDialog } from '@agent-center/components/plan/NewFeatureDialog/NewFeatureDialog'
-import { AppShell } from '@agent-center/app/shells/AppShell/AppShell'
-import { GlobalShell } from '@agent-center/app/shells/GlobalShell/GlobalShell'
-import { ProjectShell } from '@agent-center/app/shells/ProjectShell/ProjectShell'
-import { ProjectSettingsHeader } from '@agent-center/app/shells/ProjectSettingsHeader/ProjectSettingsHeader'
-import { useGlobalShortcuts } from '@agent-center/utils/navigation/useGlobalShortcuts/useGlobalShortcuts'
-import { useHashRoute } from '@agent-center/app/routing/useHashRoute/useHashRoute'
+import { AgentSidebar } from '../pages/AgentCenterPage/AgentSidebar/AgentSidebar'
+import type { WorkspaceTabPanelId } from './shells/CommandBar/CommandBar'
+import { NewFeatureDialog } from '../components/plan/NewFeatureDialog/NewFeatureDialog'
+import { AppShell } from './shells/AppShell/AppShell'
+import { GlobalShell } from './shells/GlobalShell/GlobalShell'
+import { ProjectShell } from './shells/ProjectShell/ProjectShell'
+import { ProjectSettingsHeader } from './shells/ProjectSettingsHeader/ProjectSettingsHeader'
+import { useGlobalShortcuts } from '../utils/navigation/useGlobalShortcuts/useGlobalShortcuts'
+import { useHashRoute } from './routing/useHashRoute/useHashRoute'
 import {
   withAgentCenterParams,
   writeAgentCenterParams,
   writeAgentConversationParam,
   writeStoredAgentConversation,
-} from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+} from '../utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import {
   openAgentRail,
   toggleAgentRail,
-} from '@agent-center/modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
-import { requestComposerFocus } from '@agent-center/modules/conversations/lib/composerFocus/composerFocus'
-import { resolveMainAppUrl } from '@agent-center/utils/navigation/mainAppUrl/mainAppUrl'
-import { NEW_FEATURE_EVENT } from '@agent-center/utils/features/newFeatureEvent/newFeatureEvent'
-import { apiPost } from '@agent-center/utils/api/api/api'
-import { emailPageHash } from '@agent-center/pages/EmailPage/emailPageHash/emailPageHash'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
-import { gatewayRedirect } from '@agent-center/utils/host/host/gatewayScope'
+} from '../modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
+import { requestComposerFocus } from '../modules/conversations/lib/composerFocus/composerFocus'
+import { resolveMainAppUrl } from '../utils/navigation/mainAppUrl/mainAppUrl'
+import { NEW_FEATURE_EVENT } from '../utils/features/newFeatureEvent/newFeatureEvent'
+import { apiPost } from '../utils/api/api/api'
+import { emailPageHash } from '../pages/EmailPage/emailPageHash/emailPageHash'
+import { desktopBridge } from '../utils/host/host/host'
+import { gatewayRedirect } from '../utils/host/host/gatewayScope'
 import {
   useHostCapabilities,
   useHostCapability,
-} from '@agent-center/utils/host/host/hostCapabilities'
-import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
-import { phoneProjectSection } from '@agent-center/app/shells/PhoneLayout/PhoneProjectShell'
-import { PhoneProjectPanel } from '@agent-center/app/shells/PhoneProjectPanel/PhoneProjectPanel'
+} from '../utils/host/host/hostCapabilities'
+import { usePhoneLayout } from '../utils/host/host/usePhoneLayout'
+import { phoneProjectSection } from './shells/PhoneLayout/PhoneProjectShell'
+import { PhoneProjectPanel } from './shells/PhoneProjectPanel/PhoneProjectPanel'
 
 // The desktop workspace (dock layout, previews, source control) and HQ's
 // editor and charts load on demand, so a phone opening its conversation list
 // never downloads them. The desktop app starts the workspace with the app.
-const loadWorkspacePage = () => import('@agent-center/pages/WorkspacePage/WorkspacePage')
+const loadWorkspacePage = () => import('../pages/WorkspacePage/WorkspacePage')
 if (desktopBridge()) void loadWorkspacePage()
 const WorkspacePage = lazy(() =>
   loadWorkspacePage().then((module) => ({ default: module.WorkspacePage })),
 )
 const PreviewWorkspace = lazy(() =>
-  import('@agent-center/modules/workspace/ui/PreviewWorkspace/PreviewWorkspace').then(
-    (module) => ({
-      default: module.PreviewWorkspace,
-    }),
-  ),
+  import('../modules/workspace/ui/PreviewWorkspace/PreviewWorkspace').then((module) => ({
+    default: module.PreviewWorkspace,
+  })),
 )
 // The command bar searches posts and pages, which reach into Content Studio;
 // it loads the first time it opens.
-const loadCommandBar = () => import('@agent-center/app/shells/CommandBar/CommandBar')
+const loadCommandBar = () => import('./shells/CommandBar/CommandBar')
 if (desktopBridge()) void loadCommandBar()
 const LazyCommandBar = lazy(() =>
   loadCommandBar().then((module) => ({ default: module.CommandBar })),
@@ -67,65 +65,63 @@ function CommandBar(props: ComponentProps<typeof LazyCommandBar>) {
   ) : null
 }
 const HqPanel = lazy(() =>
-  import('@agent-center/modules/hq/ui').then((module) => ({ default: module.HqPanel })),
+  import('../modules/hq/ui/HqPanel/HqPanel').then((module) => ({
+    default: module.HqPanel,
+  })),
 )
 
 const ProjectsPage = lazy(() =>
-  import('@agent-center/pages/ProjectsPage/ProjectsPage').then((module) => ({
+  import('../pages/ProjectsPage/ProjectsPage').then((module) => ({
     default: module.ProjectsPage,
   })),
 )
 const PersonalAssistantPage = lazy(() =>
-  import('@agent-center/pages/PersonalAssistantPage/PersonalAssistantPage').then(
-    (module) => ({
-      default: module.PersonalAssistantPage,
-    }),
-  ),
+  import('../pages/PersonalAssistantPage/PersonalAssistantPage').then((module) => ({
+    default: module.PersonalAssistantPage,
+  })),
 )
 const EmailPage = lazy(() =>
-  import('@agent-center/pages/EmailPage/EmailPage').then((module) => ({
+  import('../pages/EmailPage/EmailPage').then((module) => ({
     default: module.EmailPage,
   })),
 )
 const GlobalBrowserPage = lazy(() =>
-  import('@agent-center/pages/GlobalBrowserPage/GlobalBrowserPage').then((module) => ({
+  import('../pages/GlobalBrowserPage/GlobalBrowserPage').then((module) => ({
     default: module.GlobalBrowserPage,
   })),
 )
 const AppSettingsPage = lazy(() =>
-  import('@agent-center/pages/AppSettingsPage/AppSettingsPage').then((module) => ({
+  import('../pages/AppSettingsPage/AppSettingsPage').then((module) => ({
     default: module.AppSettingsPage,
   })),
 )
 const AgentSettingsPage = lazy(() =>
-  import('@agent-center/pages/AgentSettingsPage/AgentSettingsPage').then((module) => ({
+  import('../pages/AgentSettingsPage/AgentSettingsPage').then((module) => ({
     default: module.AgentSettingsPage,
   })),
 )
 const AgentTypeDetailPage = lazy(() =>
-  import('@agent-center/pages/AgentTypeDetailPage/AgentTypeDetailPage').then(
-    (module) => ({
-      default: module.AgentTypeDetailPage,
-    }),
-  ),
+  import('../pages/AgentTypeDetailPage/AgentTypeDetailPage').then((module) => ({
+    default: module.AgentTypeDetailPage,
+  })),
 )
 const AgentTypesPage = lazy(() =>
-  import('@agent-center/pages/AgentTypesPage/AgentTypesPage').then((module) => ({
+  import('../pages/AgentTypesPage/AgentTypesPage').then((module) => ({
     default: module.AgentTypesPage,
   })),
 )
 const FeatureDetailPage = lazy(() =>
-  import('@agent-center/pages/FeatureDetailPage/FeatureDetailPage').then((module) => ({
+  import('../pages/FeatureDetailPage/FeatureDetailPage').then((module) => ({
     default: module.FeatureDetailPage,
   })),
 )
 const FeatureHistoryPage = lazy(() =>
-  import('@agent-center/pages/FeatureHistoryPage/FeatureHistoryPage').then((module) => ({
+  import('../pages/FeatureHistoryPage/FeatureHistoryPage').then((module) => ({
     default: module.FeatureHistoryPage,
   })),
 )
 const FeaturesListPage = lazy(() =>
-  import('@agent-center/pages/FeaturesListPage/FeaturesListPage').then((module) => ({
+  import('../pages/FeaturesListPage/FeaturesListPage').then((module) => ({
     default: module.FeaturesListPage,
   })),
 )

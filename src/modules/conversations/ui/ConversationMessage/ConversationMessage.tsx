@@ -16,15 +16,15 @@ import {
 } from '../ChatAttachment/ChatAttachment'
 import { QueuedAttachments } from '../QueuedAttachments/QueuedAttachments'
 import { conversationItemImage } from '../../lib/conversationItemImage/conversationItemImage'
-import { NativeShareButton } from '@agent-center/components/ui/NativeShareButton/NativeShareButton'
-import { Button } from '@agent-center/components/ui/button'
+import { NativeShareButton } from '../../../../components/ui/NativeShareButton/NativeShareButton'
+import { Button } from '../../../../components/ui/button'
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
-} from '@agent-center/components/ui/tooltip'
-import type { AgentConversationCta } from '@agent-center/schemas/agentType.schema'
+} from '../../../../components/ui/tooltip'
+import type { AgentConversationCta } from '../../../../schemas/agentType.schema'
 import { type ConversationItem } from '../../lib/useConversation/useConversation'
 import { type OptimisticChatMessage } from '../../lib/useOptimisticMessages/useOptimisticMessages'
 import {
@@ -43,10 +43,10 @@ import {
   type ConversationError,
 } from '../../lib/parseConversationError/parseConversationError'
 import { cn } from 'cn'
-import { apiUrl } from '@agent-center/utils/api/api/api'
-import { openWorkspaceBrowser } from '@agent-center/modules/workspace/lib/workspaceBrowser/workspaceBrowser'
-import { useWorkspaces } from '@agent-center/modules/workspace/lib/workspaceServers/workspaceServers'
-import { useActiveWorkspaceId } from '@agent-center/modules/workspace/lib/workspaceScope/workspaceScope'
+import { apiUrl } from '../../../../utils/api/api/api'
+import { openWorkspaceBrowser } from '../../../workspace/lib/workspaceBrowser/workspaceBrowser'
+import { useWorkspaces } from '../../../workspace/lib/workspaceServers/workspaceServers'
+import { useActiveWorkspaceId } from '../../../workspace/lib/workspaceScope/workspaceScope'
 import { HandoffMessageCard } from './HandoffMessageCard/HandoffMessageCard'
 
 export const conversationItemText = (item: ConversationItem): string =>

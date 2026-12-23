@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react'
 import {
   dominantColor,
   projectAccent,
-  type ProjectWheelProject,
   type Rgb,
-} from '../../core'
+} from '../../core/accentColor/accentColor'
+import { type ProjectWheelProject } from '../../core/projectWheelTypes'
 
 /**
  * Extracted logo colours, keyed by the logo itself. The overlay page stays

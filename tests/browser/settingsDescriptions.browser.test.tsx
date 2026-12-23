@@ -4,7 +4,7 @@ import { page } from 'vitest/browser'
 import { PhoneGlobalShell } from '../../src/app/shells/PhoneLayout/PhoneGlobalShell'
 import { AppSettingsPage } from '../../src/pages/AppSettingsPage/AppSettingsPage'
 import { resetHostCapabilities } from '../../src/utils/host/host/hostCapabilities'
-import { phoneCapabilities } from '../../src/modules/phoneAccess/core'
+import { phoneCapabilities } from '../../src/modules/phoneAccess/core/phoneCapabilities/phoneCapabilities'
 
 const originalUrl = window.location.href
 

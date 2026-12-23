@@ -1,24 +1,24 @@
 import { CheckIcon, ClipboardCheckIcon } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
-import type { FeatureDetailView } from '@agent-center/core/presentation/buildFeatureViews/buildFeatureViews'
-import { apiPost } from '@agent-center/utils/api/api/api'
-import { useReviewerIdentity } from '@agent-center/utils/features/useReviewerIdentity/useReviewerIdentity'
-import { Badge, EmptyState, Section } from '@agent-center/components/ui/Ui'
-import { Alert, AlertDescription, AlertTitle } from '@agent-center/components/ui/alert'
-import { Button } from '@agent-center/components/ui/button'
+import type { FeatureDetailView } from '../../../../core/presentation/buildFeatureViews/buildFeatureViews'
+import { apiPost } from '../../../../utils/api/api/api'
+import { useReviewerIdentity } from '../../../../utils/features/useReviewerIdentity/useReviewerIdentity'
+import { Badge, EmptyState, Section } from '../../../../components/ui/Ui'
+import { Alert, AlertDescription, AlertTitle } from '../../../../components/ui/alert'
+import { Button } from '../../../../components/ui/button'
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '@agent-center/components/ui/collapsible'
+} from '../../../../components/ui/collapsible'
 import {
   Field,
   FieldDescription,
   FieldGroup,
   FieldLabel,
-} from '@agent-center/components/ui/field'
-import { Input } from '@agent-center/components/ui/input'
+} from '../../../../components/ui/field'
+import { Input } from '../../../../components/ui/input'
 import {
   Table,
   TableBody,
@@ -26,7 +26,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@agent-center/components/ui/table'
+} from '../../../../components/ui/table'
 
 export function RubricsTab(props: {
   detail: FeatureDetailView

@@ -1,9 +1,9 @@
-import { projectStorageKey } from '@agent-center/utils/project/projectStorage/projectStorage'
+import { projectStorageKey } from '../../project/projectStorage/projectStorage'
 import { useSyncExternalStore } from 'react'
 import {
   agentSidebarWidthKey,
   clampAgentSidebarWidth,
-} from '@agent-center/pages/AgentCenterPage/utils/agentCenterFormat'
+} from '../../../pages/AgentCenterPage/utils/agentCenterFormat'
 import { desktopBridge } from '../host/host'
 
 const storageKey = 'ac:composer-view'

@@ -3,8 +3,12 @@ import {
   getAgentConversation,
 } from '../../../../../core/agents/agentConversations/agentConversations'
 import { isAgentCenterError } from '../../../../../core/errors/AgentCenterError'
-import { listManagerEvents, noticeEventTypes, noticeText } from '../../../core'
-import type { HandoffRuntimePort } from '../handoffCoordinator'
+import { listManagerEvents } from '../../../core/handoffWork/handoffWork'
+import {
+  noticeEventTypes,
+  noticeText,
+} from '../../../core/handoffMessages/handoffMessages'
+import type { HandoffRuntimePort } from './handoffRuntimePort'
 
 async function readConversation(props: { root: string; conversationId: string }) {
   try {

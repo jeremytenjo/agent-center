@@ -8,7 +8,7 @@ import {
   type EmailOutgoingAttachment,
   type EmailThreadSummary,
 } from '../../../../../schemas/email.schema'
-import { apiDelete, apiPost, apiUrl } from '@agent-center/utils/api/api/api'
+import { apiDelete, apiPost, apiUrl } from '../../../../../utils/api/api/api'
 
 export type DetectedEmailCli = {
   cli: EmailCliKind

@@ -1,9 +1,9 @@
 import { ArrowUpRightIcon } from 'lucide-react'
 
-import { openConversation } from '@agent-center/modules/conversations/lib/openConversation/openConversation'
-import type { HandoffConversationRef } from '@agent-center/schemas/handoffView.schema'
+import { openConversation } from '../../../../conversations/lib/openConversation/openConversation'
+import type { HandoffConversationRef } from '../../../../../schemas/handoffView.schema'
 import { cn } from 'cn'
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../../components/ui/button'
 
 /**
  * Opens a conversation a handoff record refers to. A deleted conversation is

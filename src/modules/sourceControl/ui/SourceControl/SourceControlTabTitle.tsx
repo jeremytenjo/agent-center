@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import useSWRSubscription from 'swr/subscription'
 import { CodeIcon } from 'lucide-react'
-import { PanelTitle } from '@agent-center/components/ui/PanelTitle/PanelTitle'
+import { PanelTitle } from '../../../../components/ui/PanelTitle/PanelTitle'
 
-import { Badge } from '@agent-center/components/ui/Ui'
-import { useTabAccessibleName } from '@agent-center/utils/lib/tabAccessibleName/tabAccessibleName'
-import { apiGet } from '@agent-center/utils/api/api/api'
+import { Badge } from '../../../../components/ui/Ui'
+import { useTabAccessibleName } from '../../../../utils/lib/tabAccessibleName/tabAccessibleName'
+import { apiGet } from '../../../../utils/api/api/api'
 import {
   scopedProjectPath,
   useActiveWorkspaceId,
-} from '@agent-center/modules/workspace/lib/workspaceScope/workspaceScope'
+} from '../../../workspace/lib/workspaceScope/workspaceScope'
 import {
   PROJECT_FILE_CHANGES_KEY,
   subscribeProjectFileChanges,
-} from '@agent-center/modules/workspace/lib/workspaceProjectFile/workspaceProjectFile'
+} from '../../../workspace/lib/workspaceProjectFile/workspaceProjectFile'
 import {
   SOURCE_CONTROL_CHANGES_KEY,
   subscribeSourceControlChanges,

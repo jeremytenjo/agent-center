@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
-import { Badge } from '@agent-center/components/ui/Ui'
-import { Button } from '@agent-center/components/ui/button'
+import { Badge } from '../../../../components/ui/Ui'
+import { Button } from '../../../../components/ui/button'
 import {
   startNpmScriptRun,
   stopNpmScriptRun,
@@ -25,7 +25,7 @@ import {
 } from '../../core/terminalFailureMessage/terminalFailureMessage'
 import { estimateTerminalSize } from './utils/estimateTerminalSize/estimateTerminalSize'
 import { findTerminalFileLinks } from './terminalFileLinks/terminalFileLinks'
-import { gatewayApiBase, gatewayScope } from '@agent-center/utils/host/host/gatewayScope'
+import { gatewayApiBase, gatewayScope } from '../../../../utils/host/host/gatewayScope'
 
 import { sentCommands } from './utils/terminalCommands/terminalCommands'
 import { renderTerminalText } from './utils/renderTerminalText/renderTerminalText'

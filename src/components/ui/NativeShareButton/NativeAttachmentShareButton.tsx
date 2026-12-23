@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Loader2Icon, Share2Icon } from 'lucide-react'
-import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
+import { usePhoneLayout } from '../../../utils/host/host/usePhoneLayout'
 import { Button } from '../button'
 import { NativeShareButton } from './NativeShareButton'
 

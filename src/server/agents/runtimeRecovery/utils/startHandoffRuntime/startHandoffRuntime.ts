@@ -1,22 +1,24 @@
 import { join } from 'node:path'
 
 import { getAgentConversation } from '../../../../../core/agents/agentConversations/agentConversations'
+import { isManagerConversation } from '../../../../../modules/handoffs/core/handoffConversations/handoffConversations'
 import {
-  isManagerConversation,
   listRuns,
-  publishHandoffChanges,
   openHandoffStore,
+} from '../../../../../modules/handoffs/core/handoffWork/handoffWork'
+import { publishHandoffChanges } from '../../../../../modules/handoffs/core/handoffChanges/handoffChanges'
+import {
   settleRemovedConversation,
   suspendManagerInitiatives,
-} from '../../../../../modules/handoffs/core'
+} from '../../../../../modules/handoffs/core/conversationRemoval/conversationRemoval'
 import {
   clearHandoffCredentials,
   configureHandoffCredentials,
-  createHandoffCoordinator,
-  createHandoffToolServer,
   revokeHandoffCredentials,
-  type HandoffRuntimePort,
-} from '../../../../../modules/handoffs/server'
+} from '../../../../../modules/handoffs/server/handoffCredentials/handoffCredentials'
+import { createHandoffCoordinator } from '../../../../../modules/handoffs/server/handoffCoordinator/handoffCoordinator'
+import type { HandoffRuntimePort } from '../../../../../modules/handoffs/server/handoffCoordinator/utils/handoffRuntimePort'
+import { createHandoffToolServer } from '../../../../../modules/handoffs/server/handoffToolServer/handoffToolServer'
 
 /**
  * Turns on handoffs inside the runtime supervisor, the process that owns

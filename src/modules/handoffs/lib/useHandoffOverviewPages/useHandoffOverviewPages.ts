@@ -1,17 +1,17 @@
 import { useEffect } from 'react'
 import useSWRInfinite from 'swr/infinite'
 
-import { matchesApiEvent } from '@agent-center/utils/api/apiEvents/matchesApiEvent/matchesApiEvent'
+import { matchesApiEvent } from '../../../../utils/api/apiEvents/matchesApiEvent/matchesApiEvent'
 import {
   API_EVENTS_RECONNECTED,
   subscribeApiEvents,
-} from '@agent-center/utils/api/apiEvents/subscribeApiEvents/subscribeApiEvents'
+} from '../../../../utils/api/apiEvents/subscribeApiEvents/subscribeApiEvents'
 import {
   handoffOverviewSchema,
   type HandoffFilter,
   type HandoffOverview,
-} from '@agent-center/schemas/handoffView.schema'
-import { apiGet } from '@agent-center/utils/api/api/api'
+} from '../../../../schemas/handoffView.schema'
+import { apiGet } from '../../../../utils/api/api/api'
 import { HANDOFF_EVENTS, handoffOverviewPath } from '../useHandoffs/useHandoffs'
 
 const MERGE_MS = 250

@@ -7,15 +7,17 @@ import test, { before } from 'node:test'
 
 import {
   clearHandoffAttention,
-  flagHandoffAttention,
-  getHandoffOverview,
-  getHandoffView,
   noteHandoffWaiting,
+} from '../src/modules/handoffs/core/handoffWaiting/handoffWaiting'
+import { flagHandoffAttention } from '../src/modules/handoffs/core/handoffDispatch/handoffDispatch'
+import { getHandoffOverview } from '../src/modules/handoffs/core/handoffOverview/handoffOverview'
+import { getHandoffView } from '../src/modules/handoffs/core/handoffViews/handoffViews'
+import {
   publishHandoffChanges,
   readHandoffChangeSignal,
-  requestInitiativeAuthorization,
-} from '../src/modules/handoffs/core'
-import { createHandoffCoordinator } from '../src/modules/handoffs/server'
+} from '../src/modules/handoffs/core/handoffChanges/handoffChanges'
+import { requestInitiativeAuthorization } from '../src/modules/handoffs/core/initiatives/initiatives'
+import { createHandoffCoordinator } from '../src/modules/handoffs/server/handoffCoordinator/handoffCoordinator'
 import {
   acceptingManager,
   authorizedInitiativeViaTools,

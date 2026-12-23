@@ -11,20 +11,22 @@ import {
 import { createPhonePushWatcher } from '../desktop/phoneGateway/createPhonePushWatcher/createPhonePushWatcher'
 import {
   detectPushEvents,
-  isAllowedPushEndpoint,
   pushNotificationText,
   pushRoute,
-  type PhonePushPayload,
   type PushAttention,
   type PushConversation,
-} from '../src/modules/phoneAccess/core'
+} from '../src/modules/phoneAccess/core/phonePushEvents/phonePushEvents'
 import {
-  createPhoneDevices,
-  createPhonePairing,
-  phoneProjectId,
+  isAllowedPushEndpoint,
+  type PhonePushPayload,
+} from '../src/modules/phoneAccess/core/phonePushSubscription/phonePushSubscription'
+import { createPhoneDevices } from '../src/modules/phoneAccess/server/phoneDevices/phoneDevices'
+import { createPhonePairing } from '../src/modules/phoneAccess/server/phonePairing/phonePairing'
+import { phoneProjectId } from '../src/modules/phoneAccess/server/phoneProjectId/phoneProjectId'
+import {
   phonePushMessage,
   readPhonePushKeys,
-} from '../src/modules/phoneAccess/server'
+} from '../src/modules/phoneAccess/server/phonePush/phonePush'
 import { conversationAttention } from '../src/server/agents/runtimeRecovery/utils/conversationAttention/conversationAttention'
 
 const temporary = (): string => mkdtempSync(join(tmpdir(), 'ac-push-'))

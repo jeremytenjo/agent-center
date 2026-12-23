@@ -1,5 +1,3 @@
-import { fileURLToPath } from 'node:url'
-
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { playwright } from '@vitest/browser-playwright'
@@ -14,10 +12,6 @@ import { defineConfig } from 'vitest/config'
  */
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  // The app's `@agent-center/*` imports, as tsconfig.json maps them.
-  resolve: {
-    alias: { '@agent-center': fileURLToPath(new URL('./src', import.meta.url)) },
-  },
   optimizeDeps: {
     include: [
       'pdfjs-dist/legacy/build/pdf.mjs',

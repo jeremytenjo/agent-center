@@ -3,7 +3,7 @@ import {
   type GmailHeader,
   parseEmailPayload,
 } from '../../../parseEmailPayload/parseEmailPayload'
-import type { EmailStoredAccount } from '../../../../../personalConnections/core'
+import type { EmailStoredAccount } from '../../../../../personalConnections/core/gmailStore/gmailStore'
 import type {
   EmailMessage,
   EmailThreadSummary,

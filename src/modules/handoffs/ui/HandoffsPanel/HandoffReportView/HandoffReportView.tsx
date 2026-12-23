@@ -1,7 +1,7 @@
-import type { HandoffReport } from '@agent-center/schemas/handoff.schema'
-import { MessageText } from '@agent-center/modules/conversations/ui/ConversationMessage/ConversationMessage'
+import type { HandoffReport } from '../../../../../schemas/handoff.schema'
+import { MessageText } from '../../../../conversations/ui/ConversationMessage/ConversationMessage'
 import { StatusText } from '../StatusText/StatusText'
-import type { Tone } from '@agent-center/components/ui/Ui'
+import type { Tone } from '../../../../../components/ui/Ui'
 
 const outcomeTone: Record<HandoffReport['outcome'], Tone> = {
   completed: 'good',

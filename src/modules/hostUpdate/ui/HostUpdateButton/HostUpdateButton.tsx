@@ -1,12 +1,12 @@
 import { PromotionDialog, type PromotionReview } from '../PromotionDialog/PromotionDialog'
-import type { PromotionSelection } from '@agent-center/core/git/previewPromotion/previewPromotion'
+import type { PromotionSelection } from '../../../../core/git/previewPromotion/previewPromotion'
 import { useEffect, useState } from 'react'
 import { ArrowUpCircleIcon } from 'lucide-react'
 
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../components/ui/button'
 import { useHostView } from '../../lib/useHostView/useHostView'
-import { titleBarUpdate } from '@agent-center/utils/host/titleBarUpdate/titleBarUpdate'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { titleBarUpdate } from '../../../../utils/host/titleBarUpdate/titleBarUpdate'
+import { desktopBridge } from '../../../../utils/host/host/host'
 
 /** Updates or promotes Agent Center to local main. Renders nothing without an update. */
 export function HostUpdateButton() {

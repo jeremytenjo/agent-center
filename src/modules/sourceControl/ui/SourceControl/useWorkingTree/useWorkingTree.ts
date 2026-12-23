@@ -4,15 +4,15 @@ import useSWRSubscription from 'swr/subscription'
 import {
   scopedProjectPath,
   useActiveWorkspaceId,
-} from '@agent-center/modules/workspace/lib/workspaceScope/workspaceScope'
+} from '../../../../workspace/lib/workspaceScope/workspaceScope'
 import {
   PROJECT_FILE_CHANGES_KEY,
   sameProjectRelativePath,
   subscribeProjectFileChanges,
-} from '@agent-center/modules/workspace/lib/workspaceProjectFile/workspaceProjectFile'
-import type { ProjectMedia } from '@agent-center/utils/project/projectMedia/projectMedia'
+} from '../../../../workspace/lib/workspaceProjectFile/workspaceProjectFile'
+import type { ProjectMedia } from '../../../../../utils/project/projectMedia/projectMedia'
 import type { GitRemoteLink } from '../../../core/gitRemote/gitRemote'
-import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
+import { apiGet, apiPost } from '../../../../../utils/api/api/api'
 import {
   dispatchSourceControlChanged,
   SOURCE_CONTROL_CHANGES_KEY,

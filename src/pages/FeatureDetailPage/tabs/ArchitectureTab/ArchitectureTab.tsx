@@ -1,5 +1,5 @@
-import { ArchitectureDetails } from '@agent-center/components/plan/ArchitectureDetails/ArchitectureDetails'
-import type { FeatureDetailView } from '@agent-center/core/presentation/buildFeatureViews/buildFeatureViews'
+import { ArchitectureDetails } from '../../../../components/plan/ArchitectureDetails/ArchitectureDetails'
+import type { FeatureDetailView } from '../../../../core/presentation/buildFeatureViews/buildFeatureViews'
 
 export function ArchitectureTab(props: {
   detail: FeatureDetailView

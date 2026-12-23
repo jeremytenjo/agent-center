@@ -7,11 +7,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../../components/ui/select'
-import { agentTypeStartModel } from '@agent-center/modules/providers/core/agentTypeStartModel/agentTypeStartModel'
-import { capitalizeName } from '@agent-center/utils/lib/formatName/formatName'
+import { agentTypeStartModel } from '../../../modules/providers/core/agentTypeStartModel/agentTypeStartModel'
+import { capitalizeName } from '../../../utils/lib/formatName/formatName'
 import type { AgentModelSettingsView } from '../../../schemas/agentModel.schema'
 import type { AgentType } from '../../../schemas/agentType.schema'
-import { apiPost } from '@agent-center/utils/api/api/api'
+import { apiPost } from '../../../utils/api/api/api'
 import { effortDisplay } from '../../AgentModelsPage/agentModelsForm'
 
 /**

@@ -7,12 +7,12 @@ import {
   CircleIcon,
 } from 'lucide-react'
 
-import { Card } from '@agent-center/components/ui/card'
+import { Card } from '../../../../components/ui/card'
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '@agent-center/components/ui/collapsible'
+} from '../../../../components/ui/collapsible'
 import { cn } from 'cn'
 
 export type AgentPlanCardItem = {

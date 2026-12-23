@@ -1,9 +1,9 @@
-import { projectStorageKey } from '@agent-center/utils/project/projectStorage/projectStorage'
+import { projectStorageKey } from '../../../../../../utils/project/projectStorage/projectStorage'
 import type { HandoffsPanelTab } from '../../../../lib/handoffsPanel/handoffsPanel'
 import {
   handoffFilterSchema,
   type HandoffFilter,
-} from '@agent-center/schemas/handoffView.schema'
+} from '../../../../../../schemas/handoffView.schema'
 
 /**
  * The panel's own UI state, kept per project with the other workspace state

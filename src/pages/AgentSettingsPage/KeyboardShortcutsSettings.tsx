@@ -5,7 +5,7 @@ import { KeyboardIcon, Undo2Icon } from 'lucide-react'
 import {
   KeyboardPreviewDialog,
   KeyboardShortcutRecorder,
-} from '@agent-center/components/ui/KeyboardShortcutRecorder/KeyboardShortcutRecorder'
+} from '../../components/ui/KeyboardShortcutRecorder/KeyboardShortcutRecorder'
 import { Badge } from '../../components/ui/Ui'
 import { Button } from '../../components/ui/button'
 import { Card, CardContent } from '../../components/ui/card'
@@ -16,14 +16,14 @@ import {
   isMacPlatform,
   resolveKeyboardShortcuts,
   shortcutKeycaps,
-} from '@agent-center/utils/navigation/keyboardShortcuts/keyboardShortcuts'
+} from '../../utils/navigation/keyboardShortcuts/keyboardShortcuts'
 import {
   type KeyboardShortcutActionId,
   type KeyboardShortcutOverrides,
   type KeyboardShortcutsResponse,
   keyboardShortcutsResponseSchema,
 } from '../../schemas/keyboardShortcut.schema'
-import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
+import { apiGet, apiPost } from '../../utils/api/api/api'
 
 export function KeyboardShortcutsSettings() {
   const { data, isLoading, mutate } = useSWR<KeyboardShortcutsResponse>(

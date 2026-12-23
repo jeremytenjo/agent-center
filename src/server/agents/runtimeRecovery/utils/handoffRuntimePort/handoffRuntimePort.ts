@@ -1,4 +1,4 @@
-import type { HandoffRuntimePort } from '../../../../../modules/handoffs/server'
+import type { HandoffRuntimePort } from '../../../../../modules/handoffs/server/handoffCoordinator/utils/handoffRuntimePort'
 import type { ConversationRunner } from '../../../conversationRunner/conversationRunner'
 import type { createWorkspaceCoordinator } from '../workspaceCoordination/workspaceCoordination'
 

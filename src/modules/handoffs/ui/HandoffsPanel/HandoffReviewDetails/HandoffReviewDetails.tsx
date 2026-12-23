@@ -1,6 +1,6 @@
-import type { HandoffReview } from '@agent-center/schemas/handoffReview.schema'
+import type { HandoffReview } from '../../../../../schemas/handoffReview.schema'
 import { StatusText } from '../StatusText/StatusText'
-import type { Tone } from '@agent-center/components/ui/Ui'
+import type { Tone } from '../../../../../components/ui/Ui'
 
 const criterionTone: Record<HandoffReview['criteria'][number]['status'], Tone> = {
   met: 'good',

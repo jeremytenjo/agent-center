@@ -5,7 +5,7 @@ import { SWRConfig } from 'swr'
 import type { ReactNode } from 'react'
 
 import { PhoneGlobalShell } from '../../src/app/shells/PhoneLayout/PhoneGlobalShell'
-import { EmailClient } from '../../src/modules/email/ui'
+import { EmailClient } from '../../src/modules/email/ui/EmailClient/EmailClient'
 import { EmailMessageStream } from '../../src/modules/email/ui/EmailMessageStream/EmailMessageStream'
 import { formatEmailDate } from '../../src/modules/email/ui/utils/emailApi/emailApi'
 import { EmailPage } from '../../src/pages/EmailPage/EmailPage'

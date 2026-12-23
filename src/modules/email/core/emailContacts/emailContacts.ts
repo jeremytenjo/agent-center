@@ -6,11 +6,9 @@ import type {
   EmailContactSearch,
   EmailContactSearchStatus,
 } from '../../../../schemas/email.schema'
-import {
-  getValidGmailAccessToken,
-  GMAIL_KEYCHAIN_ACCOUNT,
-  type EmailStoredAccount,
-} from '../../../personalConnections/core'
+import { getValidGmailAccessToken } from '../../../personalConnections/core/gmailOAuth/gmailOAuth'
+import { GMAIL_KEYCHAIN_ACCOUNT } from '../../../personalConnections/core/gmailKeychain/gmailKeychain'
+import { type EmailStoredAccount } from '../../../personalConnections/core/gmailStore/gmailStore'
 import { findEmailAccount } from '../emailAccounts/emailAccounts'
 
 const runExec = promisify(execFile)

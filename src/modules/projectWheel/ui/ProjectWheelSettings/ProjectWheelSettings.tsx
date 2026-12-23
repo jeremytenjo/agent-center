@@ -7,12 +7,14 @@ import { Section } from '../../../../components/ui/Ui'
 import {
   acceleratorFromKeyEvent,
   acceleratorLabels,
+} from '../../core/shortcutAccelerator/shortcutAccelerator'
+import {
   DEFAULT_PROJECT_WHEEL_SETTINGS,
   projectWheelStatusSchema,
   type ProjectWheelSettings as Settings,
   type ProjectWheelStatus,
-} from '../../core'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+} from '../../core/projectWheelSettings/projectWheelSettings'
+import { desktopBridge } from '../../../../utils/host/host/host'
 
 /**
  * Turns the Project Wheel on or off and records its global shortcut. Saving

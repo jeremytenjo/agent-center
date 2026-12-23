@@ -1,6 +1,6 @@
-import type { FeatureDetailView } from '@agent-center/core/presentation/buildFeatureViews/buildFeatureViews'
-import { Badge, EmptyState, Section } from '@agent-center/components/ui/Ui'
-import { Button } from '@agent-center/components/ui/button'
+import type { FeatureDetailView } from '../../../core/presentation/buildFeatureViews/buildFeatureViews'
+import { Badge, EmptyState, Section } from '../../ui/Ui'
+import { Button } from '../../ui/button'
 import {
   Table,
   TableBody,
@@ -8,7 +8,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@agent-center/components/ui/table'
+} from '../../ui/table'
 
 function operationTone(operation: string): 'good' | 'warn' | 'info' | 'neutral' {
   if (operation === 'create') return 'good'

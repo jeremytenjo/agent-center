@@ -2,11 +2,9 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 
 import type { EmailContactPhotos } from '../../../../schemas/email.schema'
-import {
-  getValidGmailAccessToken,
-  GMAIL_KEYCHAIN_ACCOUNT,
-  type EmailStoredAccount,
-} from '../../../personalConnections/core'
+import { getValidGmailAccessToken } from '../../../personalConnections/core/gmailOAuth/gmailOAuth'
+import { GMAIL_KEYCHAIN_ACCOUNT } from '../../../personalConnections/core/gmailKeychain/gmailKeychain'
+import { type EmailStoredAccount } from '../../../personalConnections/core/gmailStore/gmailStore'
 import { findEmailAccount } from '../emailAccounts/emailAccounts'
 import { contactSearchFailure, PeopleApiError } from '../emailContacts/emailContacts'
 

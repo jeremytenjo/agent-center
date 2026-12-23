@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 
-import { Skeleton } from '@agent-center/components/ui/skeleton'
+import { Skeleton } from '../../../../../components/ui/skeleton'
 
 type PdfModule = typeof import('pdfjs-dist/legacy/build/pdf.mjs')
 

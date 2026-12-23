@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { CheckIcon, Undo2Icon } from 'lucide-react'
 
-import type { FeatureDetailView } from '@agent-center/core/presentation/buildFeatureViews/buildFeatureViews'
-import type { FeatureSection } from '@agent-center/schemas/state.schema'
-import { useReviewerIdentity } from '@agent-center/utils/features/useReviewerIdentity/useReviewerIdentity'
-import { apiPost } from '@agent-center/utils/api/api/api'
+import type { FeatureDetailView } from '../../../core/presentation/buildFeatureViews/buildFeatureViews'
+import type { FeatureSection } from '../../../schemas/state.schema'
+import { useReviewerIdentity } from '../../../utils/features/useReviewerIdentity/useReviewerIdentity'
+import { apiPost } from '../../../utils/api/api/api'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,9 +15,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
-} from '@agent-center/components/ui/alert-dialog'
-import { Button } from '@agent-center/components/ui/button'
-import { Badge } from '@agent-center/components/ui/Ui'
+} from '../../ui/alert-dialog'
+import { Button } from '../../ui/button'
+import { Badge } from '../../ui/Ui'
 
 export function SectionApprovalButton(props: {
   detail: FeatureDetailView

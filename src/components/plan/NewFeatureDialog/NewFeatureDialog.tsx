@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import useSWR from 'swr'
 
-import { Alert, AlertDescription, AlertTitle } from '@agent-center/components/ui/alert'
-import { Button } from '@agent-center/components/ui/button'
+import { Alert, AlertDescription, AlertTitle } from '../../ui/alert'
+import { Button } from '../../ui/button'
 import {
   Dialog,
   DialogContent,
@@ -10,13 +10,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@agent-center/components/ui/dialog'
-import {
-  Field,
-  FieldDescription,
-  FieldGroup,
-  FieldLabel,
-} from '@agent-center/components/ui/field'
+} from '../../ui/dialog'
+import { Field, FieldDescription, FieldGroup, FieldLabel } from '../../ui/field'
 import {
   Select,
   SelectContent,
@@ -24,12 +19,12 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@agent-center/components/ui/select'
-import { Textarea } from '@agent-center/components/ui/textarea'
-import { oneLineDescription } from '@agent-center/utils/features/featureNaming/featureNaming'
-import { agentCenterSettingsLink } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
-import type { AgentModelSettingsView } from '@agent-center/schemas/agentModel.schema'
-import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
+} from '../../ui/select'
+import { Textarea } from '../../ui/textarea'
+import { oneLineDescription } from '../../../utils/features/featureNaming/featureNaming'
+import { agentCenterSettingsLink } from '../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import type { AgentModelSettingsView } from '../../../schemas/agentModel.schema'
+import { apiGet, apiPost } from '../../../utils/api/api/api'
 
 type CreateFeatureResponse = {
   featureId: string

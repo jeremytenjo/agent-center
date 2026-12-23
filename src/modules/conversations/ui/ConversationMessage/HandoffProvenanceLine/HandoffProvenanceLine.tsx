@@ -1,11 +1,11 @@
 import { ArrowUpRightIcon, WorkflowIcon } from 'lucide-react'
 
-import type { HandoffProvenance } from '@agent-center/modules/handoffs/lib/handoffProvenance/handoffProvenance'
+import type { HandoffProvenance } from '../../../../handoffs/lib/handoffProvenance/handoffProvenance'
 import {
   writeAgentCenterParams,
   writeAgentConversationParam,
-} from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
-import { Button } from '@agent-center/components/ui/button'
+} from '../../../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { Button } from '../../../../../components/ui/button'
 
 /**
  * Marks a message Agent Center delivered for a handoff, so it never reads as

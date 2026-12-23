@@ -1,6 +1,6 @@
 import type { AgentModelSettingsView } from '../../../../schemas/agentModel.schema'
-import { revalidateProviderUsage } from '@agent-center/modules/providers/lib/useProviderUsage/useProviderUsage'
-import { apiDelete, apiPost } from '@agent-center/utils/api/api/api'
+import { revalidateProviderUsage } from '../../../../modules/providers/lib/useProviderUsage/useProviderUsage'
+import { apiDelete, apiPost } from '../../../../utils/api/api/api'
 import type { useAgentModelForm } from '../useAgentModelForm/useAgentModelForm'
 
 export function useAgentModelsActions(previous: ReturnType<typeof useAgentModelForm>) {

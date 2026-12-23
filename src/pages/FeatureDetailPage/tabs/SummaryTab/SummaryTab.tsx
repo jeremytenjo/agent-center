@@ -1,23 +1,23 @@
 import { cn } from 'cn'
 import { CheckIcon, ChevronDownIcon } from 'lucide-react'
 
-import type { FeatureDetailView } from '@agent-center/core/presentation/buildFeatureViews/buildFeatureViews'
-import { Badge, Section } from '@agent-center/components/ui/Ui'
-import { Alert, AlertDescription, AlertTitle } from '@agent-center/components/ui/alert'
-import { Button } from '@agent-center/components/ui/button'
+import type { FeatureDetailView } from '../../../../core/presentation/buildFeatureViews/buildFeatureViews'
+import { Badge, Section } from '../../../../components/ui/Ui'
+import { Alert, AlertDescription, AlertTitle } from '../../../../components/ui/alert'
+import { Button } from '../../../../components/ui/button'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@agent-center/components/ui/dialog'
-import { Checkbox } from '@agent-center/components/ui/checkbox'
+} from '../../../../components/ui/dialog'
+import { Checkbox } from '../../../../components/ui/checkbox'
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '@agent-center/components/ui/collapsible'
+} from '../../../../components/ui/collapsible'
 import {
   Field,
   FieldDescription,
@@ -25,10 +25,10 @@ import {
   FieldLabel,
   FieldLegend,
   FieldSet,
-} from '@agent-center/components/ui/field'
-import { Input } from '@agent-center/components/ui/input'
-import { Skeleton } from '@agent-center/components/ui/skeleton'
-import { Separator } from '@agent-center/components/ui/separator'
+} from '../../../../components/ui/field'
+import { Input } from '../../../../components/ui/input'
+import { Skeleton } from '../../../../components/ui/skeleton'
+import { Separator } from '../../../../components/ui/separator'
 import {
   Table,
   TableBody,
@@ -36,7 +36,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@agent-center/components/ui/table'
+} from '../../../../components/ui/table'
 import { BulletList, approvalLabel } from './utils/summaryDetails/summaryDetails'
 
 import { useSummaryReview } from './useSummaryReview/useSummaryReview'

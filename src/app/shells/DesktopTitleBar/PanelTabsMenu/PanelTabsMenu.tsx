@@ -4,12 +4,12 @@ import {
   DropdownMenuContent,
   DropdownMenuLabel,
   DropdownMenuTrigger,
-} from '@agent-center/components/ui/dropdown-menu'
+} from '../../../../components/ui/dropdown-menu'
 import {
   panelTabsMenuState,
   togglePanelTab,
   useHiddenPanels,
-} from '@agent-center/utils/navigation/useHiddenPanels/useHiddenPanels'
+} from '../../../../utils/navigation/useHiddenPanels/useHiddenPanels'
 
 /**
  * The project's panel tab checklist, opened from the title bar's More actions

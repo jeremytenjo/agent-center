@@ -9,8 +9,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../../../components/ui/dialog'
-import { useReviewerIdentity } from '@agent-center/utils/features/useReviewerIdentity/useReviewerIdentity'
-import { apiPost } from '@agent-center/utils/api/api/api'
+import { useReviewerIdentity } from '../../../../utils/features/useReviewerIdentity/useReviewerIdentity'
+import { apiPost } from '../../../../utils/api/api/api'
 import type { ListedFeature } from '../../agentCenterTypes'
 
 /**

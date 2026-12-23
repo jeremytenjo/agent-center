@@ -1,4 +1,4 @@
-import { fileChangeKindLabel } from '@agent-center/schemas/providerEvent.schema'
+import { fileChangeKindLabel } from '../../../../schemas/providerEvent.schema'
 
 export type FileChange = {
   path: string

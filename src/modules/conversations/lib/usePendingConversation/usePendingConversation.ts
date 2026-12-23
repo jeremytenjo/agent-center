@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 
 import { openConversation } from '../openConversation/openConversation'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { desktopBridge } from '../../../../utils/host/host/host'
 
 /**
  * Opens a conversation the desktop host started for this window, such as the

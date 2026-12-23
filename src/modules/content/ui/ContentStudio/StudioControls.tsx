@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
-import { MarkdownView } from '@agent-center/components/markdown/MarkdownView/MarkdownView'
+import { MarkdownView } from '../../../../components/markdown/MarkdownView/MarkdownView'
 import { Alert, AlertDescription } from '../../../../components/ui/alert'
 import {
   AlertDialog,

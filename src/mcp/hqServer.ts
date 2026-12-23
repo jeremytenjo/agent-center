@@ -5,7 +5,7 @@ import {
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js'
 
-import { callHqTool, hqToolDefinitions } from '../modules/hq/server'
+import { callHqTool, hqToolDefinitions } from '../modules/hq/server/hqTools/hqTools'
 
 /**
  * HQ tools for the global Personal Assistant. Projects are fixed by the

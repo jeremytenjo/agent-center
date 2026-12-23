@@ -11,12 +11,13 @@ import {
   usePhoneHeaderRef,
 } from './PhoneHeaderSlot'
 import { PHONE_FLOATING_BAR } from './phoneInsets'
-import { Tabs, TabsList, TabsTrigger } from '@agent-center/components/ui/tabs'
-import { globalPageHref } from '@agent-center/utils/host/host/gatewayScope'
-import { useVisualViewport } from '@agent-center/utils/host/host/useVisualViewport'
-import { requestOpenNotification } from '@agent-center/utils/navigation/openNotificationEvent/openNotificationEvent'
+import { Tabs, TabsList, TabsTrigger } from '../../../components/ui/tabs'
+import { globalPageHref } from '../../../utils/host/host/gatewayScope'
+import { useVisualViewport } from '../../../utils/host/host/useVisualViewport'
+import { requestOpenNotification } from '../../../utils/navigation/openNotificationEvent/openNotificationEvent'
 import { cn } from 'cn'
-import { usePhoneConnected, usePhoneWakeLock } from '@agent-center/modules/phoneAccess/ui'
+import { usePhoneConnected } from '../../../modules/phoneAccess/ui/phonePwaState/phonePwaState'
+import { usePhoneWakeLock } from '../../../modules/phoneAccess/ui/phoneWakeLock/phoneWakeLock'
 
 export type PhoneMainTab = 'projects' | 'personal' | 'email' | 'settings'
 

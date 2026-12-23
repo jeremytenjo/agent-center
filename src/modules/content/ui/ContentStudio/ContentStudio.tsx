@@ -10,11 +10,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../../../components/ui/dialog'
-import { useDockPanelVisibility } from '@agent-center/modules/workspace/ui/DockableWorkspace/DockableWorkspace'
+import { useDockPanelVisibility } from '../../../workspace/ui/DockableWorkspace/DockableWorkspace'
 import {
   PROJECT_FILE_CHANGES_KEY,
   subscribeProjectFileChanges,
-} from '@agent-center/modules/workspace/lib/workspaceProjectFile/workspaceProjectFile'
+} from '../../../workspace/lib/workspaceProjectFile/workspaceProjectFile'
 import {
   contentApi,
   mutateEntry,

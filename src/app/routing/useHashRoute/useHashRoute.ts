@@ -1,6 +1,6 @@
 import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
 
-import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { withAgentCenterParams } from '../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
 
 export type FeatureTab =
   | 'summary'
@@ -32,8 +32,8 @@ export type AppSettingsTab =
   | 'phone-access'
   | 'email'
   | 'debug'
-export type { DebugSection } from '@agent-center/schemas/debug.schema'
-import { debugSectionSchema, type DebugSection } from '@agent-center/schemas/debug.schema'
+export type { DebugSection } from '../../../schemas/debug.schema'
+import { debugSectionSchema, type DebugSection } from '../../../schemas/debug.schema'
 export type ContentStudioSection =
   | 'social-accounts'
   | 'portfolio'

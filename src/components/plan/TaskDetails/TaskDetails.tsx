@@ -1,10 +1,6 @@
-import type { FeatureDetailView } from '@agent-center/core/presentation/buildFeatureViews/buildFeatureViews'
-import { Button } from '@agent-center/components/ui/button'
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@agent-center/components/ui/collapsible'
+import type { FeatureDetailView } from '../../../core/presentation/buildFeatureViews/buildFeatureViews'
+import { Button } from '../../ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../ui/collapsible'
 import {
   Table,
   TableBody,
@@ -12,8 +8,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '@agent-center/components/ui/table'
-import { Badge, Section, TaskStatusBadge } from '@agent-center/components/ui/Ui'
+} from '../../ui/table'
+import { Badge, Section, TaskStatusBadge } from '../../ui/Ui'
 
 export function TaskDetails(props: {
   data: FeatureDetailView

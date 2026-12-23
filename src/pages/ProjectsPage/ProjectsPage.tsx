@@ -3,25 +3,22 @@ import useSWR from 'swr'
 import { FolderGit2Icon, FolderOpenIcon, PlusIcon, SearchIcon } from 'lucide-react'
 import { cn } from 'cn'
 
-import { GlobalHeaderActions } from '@agent-center/app/shells/GlobalShell/GlobalShell'
+import { GlobalHeaderActions } from '../../app/shells/GlobalShell/GlobalShell'
 import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { EmptyState } from '../../components/ui/Ui'
-import { apiGet } from '@agent-center/utils/api/api/api'
-import { ProjectInitProgress } from '@agent-center/modules/projectSetup/ui/ProjectInitProgress/ProjectInitProgress'
-import type { ProjectInitProgress as InitProgress } from '@agent-center/utils/project/projectInitialization/projectInitialization'
+import { apiGet } from '../../utils/api/api/api'
+import { ProjectInitProgress } from '../../modules/projectSetup/ui/ProjectInitProgress/ProjectInitProgress'
+import type { ProjectInitProgress as InitProgress } from '../../utils/project/projectInitialization/projectInitialization'
 import { CreateProjectDialog } from './CreateProjectDialog/CreateProjectDialog'
 import { ProviderOnboarding } from './ProviderOnboarding/ProviderOnboarding'
 import { focusProjectCard, ProjectCardList } from './ProjectCardList/ProjectCardList'
 import { PhoneProjectSearch } from './PhoneProjectSearch/PhoneProjectSearch'
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
-import {
-  listHostProjects,
-  type HostProject,
-} from '@agent-center/utils/host/host/hostProjects'
-import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
-import { phonePageScroller } from '@agent-center/app/shells/PhoneLayout/phoneInsets'
+import { desktopBridge } from '../../utils/host/host/host'
+import { listHostProjects, type HostProject } from '../../utils/host/host/hostProjects'
+import { usePhoneLayout } from '../../utils/host/host/usePhoneLayout'
+import { phonePageScroller } from '../../app/shells/PhoneLayout/phoneInsets'
 
 type Project = HostProject
 

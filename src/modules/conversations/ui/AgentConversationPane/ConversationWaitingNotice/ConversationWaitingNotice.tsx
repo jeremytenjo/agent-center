@@ -1,6 +1,6 @@
 import { ClockIcon } from 'lucide-react'
 
-import { Alert, AlertDescription, AlertTitle } from '@agent-center/components/ui/alert'
+import { Alert, AlertDescription, AlertTitle } from '../../../../../components/ui/alert'
 
 /**
  * Shown while the server holds this conversation's sent messages, for example

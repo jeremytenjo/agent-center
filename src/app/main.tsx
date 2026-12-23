@@ -3,16 +3,16 @@ import { createRoot } from 'react-dom/client'
 import { SWRConfig } from 'swr'
 
 import './styles.css'
-import { AppErrorBoundary } from '@agent-center/app/shells/AppErrorBoundary/AppErrorBoundary'
-import { Skeleton } from '@agent-center/components/ui/skeleton'
-import { setProjectStartup } from '@agent-center/utils/project/projectStartup/projectStartup'
-import { setProjectStorageScope } from '@agent-center/utils/project/projectStorage/projectStorage'
-import { restoreLastAgentChat } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
-import { persistedSwrConfig } from '@agent-center/utils/api/apiCache/persistedSwrCache'
-import { desktopBridge, hostKind } from '@agent-center/utils/host/host/host'
-import { gatewayScope } from '@agent-center/utils/host/host/gatewayScope'
-import { isPhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
-import { apiUrl } from '@agent-center/utils/api/api/api'
+import { AppErrorBoundary } from './shells/AppErrorBoundary/AppErrorBoundary'
+import { Skeleton } from '../components/ui/skeleton'
+import { setProjectStartup } from '../utils/project/projectStartup/projectStartup'
+import { setProjectStorageScope } from '../utils/project/projectStorage/projectStorage'
+import { restoreLastAgentChat } from '../utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { persistedSwrConfig } from '../utils/api/apiCache/persistedSwrCache'
+import { desktopBridge, hostKind } from '../utils/host/host/host'
+import { gatewayScope } from '../utils/host/host/gatewayScope'
+import { isPhoneLayout } from '../utils/host/host/usePhoneLayout'
+import { apiUrl } from '../utils/api/api/api'
 
 function ProjectShellPainted() {
   useEffect(() => {
@@ -35,12 +35,11 @@ async function start(): Promise<void> {
 
   // A phone page under a scope opens the app once its session checks out, so
   // fetch the app's code meanwhile instead of after.
-  if (hostKind() === 'web' && gatewayScope())
-    void import('@agent-center/app/App').catch(() => undefined)
+  if (hostKind() === 'web' && gatewayScope()) void import('./App').catch(() => undefined)
   // Behind the phone gateway the page path names the server to talk to.
   const phone =
     hostKind() === 'web'
-      ? await import('@agent-center/modules/phoneAccess/ui')
+      ? await import('../modules/phoneAccess/ui/startPhoneGateway/startPhoneGateway')
       : undefined
   const gateway = phone ? await phone.startPhoneGateway() : { kind: 'none' as const }
   if (gateway.kind === 'redirect') return
@@ -67,16 +66,14 @@ async function start(): Promise<void> {
       })
       .catch(() => `unavailable-${crypto.randomUUID()}`)
   })
-  const app = import('@agent-center/app/App')
+  const app = import('./App')
   const [titleBar, databaseNotice, updateLog, storageScope] = await Promise.all([
+    desktopBridge()?.isMac ? import('./shells/DesktopTitleBar/DesktopTitleBar') : null,
     desktopBridge()?.isMac
-      ? import('@agent-center/app/shells/DesktopTitleBar/DesktopTitleBar')
+      ? import('../modules/hostUpdate/ui/DatabaseUpdateNotice/DatabaseUpdateNotice')
       : null,
     desktopBridge()?.isMac
-      ? import('@agent-center/modules/hostUpdate/ui/DatabaseUpdateNotice/DatabaseUpdateNotice')
-      : null,
-    desktopBridge()?.isMac
-      ? import('@agent-center/modules/hostUpdate/ui/HostUpdateLogSidebar/HostUpdateLogSidebar')
+      ? import('../modules/hostUpdate/ui/HostUpdateLogSidebar/HostUpdateLogSidebar')
       : null,
     scope,
   ])

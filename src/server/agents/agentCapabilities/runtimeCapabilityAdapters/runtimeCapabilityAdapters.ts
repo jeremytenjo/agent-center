@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { z } from 'zod'
 
 import type { agentModelRuntimeSchema } from '../../../../schemas/agentModel.schema'
-import { HANDOFF_MCP_SERVER_NAME } from '../../../../modules/handoffs/server'
+import { HANDOFF_MCP_SERVER_NAME } from '../../../../modules/handoffs/server/handoffCapability/handoffCapability'
 import {
   resolveAgentCapabilities,
   type AgentCapabilities,

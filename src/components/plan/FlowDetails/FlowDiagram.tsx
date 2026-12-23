@@ -16,7 +16,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 
-import type { FeatureDefinition } from '@agent-center/schemas/feature.schema'
+import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import {
   Select,
   SelectContent,
@@ -24,7 +24,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@agent-center/components/ui/select'
+} from '../../ui/select'
 
 type ScreenNodeData = {
   screenId: string

@@ -6,7 +6,7 @@ import type {
 import type { ContentMutation } from '../../core/content/contentRepository/contentRepository'
 import type { contentEvidence } from '../../core/content/contentEvidence/contentEvidence'
 import type { readKnowledgeContext } from '../../../../core/knowledge/readKnowledgeContext/readKnowledgeContext'
-import { apiPost, apiUrl } from '@agent-center/utils/api/api/api'
+import { apiPost, apiUrl } from '../../../../utils/api/api/api'
 
 export type StudioProject = { projectId: string; name: string }
 export type ContentReference = { projectId: string; id: string }

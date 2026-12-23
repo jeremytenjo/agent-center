@@ -9,7 +9,7 @@ import {
   dispatchTitleBarMenuAction,
   subscribeTitleBarMenuAction,
 } from '../src/utils/host/titleBarMenuBridge/titleBarMenuBridge'
-import { phoneProjectId } from '../src/modules/phoneAccess/server'
+import { phoneProjectId } from '../src/modules/phoneAccess/server/phoneProjectId/phoneProjectId'
 import { phoneProjectUrl } from '../src/modules/phoneAccess/ui/PhoneProjectQrDialog/PhoneProjectQrDialog'
 
 function labels(items: ReturnType<typeof buildTitleBarMenu>['items']): string[] {

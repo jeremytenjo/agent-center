@@ -4,10 +4,10 @@ import type {
   HandoffRunStatus,
   HandoffStatus,
   InitiativeStatus,
-} from '@agent-center/schemas/handoff.schema'
-import type { ClarificationStatus } from '@agent-center/schemas/handoffClarification.schema'
-import type { HandoffConversationRef } from '@agent-center/schemas/handoffView.schema'
-import type { Tone } from '@agent-center/components/ui/Ui'
+} from '../../../../../../schemas/handoff.schema'
+import type { ClarificationStatus } from '../../../../../../schemas/handoffClarification.schema'
+import type { HandoffConversationRef } from '../../../../../../schemas/handoffView.schema'
+import type { Tone } from '../../../../../../components/ui/Ui'
 
 /** Readable labels for the domain states; the domain stays the only lifecycle model. */
 export const handoffStatusLabels: Record<HandoffStatus, { label: string; tone: Tone }> = {

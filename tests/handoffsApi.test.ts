@@ -372,8 +372,10 @@ test('handoff changes reach /api/events from the API and from the runtime superv
           ])
 
           // A change made in the supervisor process: it persists, then publishes the signal file.
-          const { requestInitiativeAuthorization, publishHandoffChanges } =
-            await import('../src/modules/handoffs/core')
+          const { requestInitiativeAuthorization } =
+            await import('../src/modules/handoffs/core/initiatives/initiatives')
+          const { publishHandoffChanges } =
+            await import('../src/modules/handoffs/core/handoffChanges/handoffChanges')
           await requestInitiativeAuthorization({
             root: fixture.root,
             initiativeId: id,
@@ -439,15 +441,16 @@ test('a conversation running a handoff takes provider answers from the desktop h
   const fixture = await createTempRepository()
   const { root } = fixture
   try {
-    const {
-      assignHandoffDestination,
-      authorizeInitiative,
-      createHandoff,
-      createInitiative,
-      requestHandoffDispatch,
-      requestInitiativeAuthorization,
-      reserveHandoffRun,
-    } = await import('../src/modules/handoffs/core')
+    const { assignHandoffDestination, createHandoff } =
+      await import('../src/modules/handoffs/core/handoffs/handoffs')
+    const { createInitiative, requestInitiativeAuthorization } =
+      await import('../src/modules/handoffs/core/initiatives/initiatives')
+    const { authorizeInitiative } =
+      await import('../src/modules/handoffs/core/initiativeAuthorization/initiativeAuthorization')
+    const { requestHandoffDispatch } =
+      await import('../src/modules/handoffs/core/handoffDispatch/handoffDispatch')
+    const { reserveHandoffRun } =
+      await import('../src/modules/handoffs/core/handoffRuns/handoffRuns')
     const manager = await createAgentConversation({
       root,
       input: { typeId: MANAGER_AGENT_TYPE_ID, title: 'Plan' },

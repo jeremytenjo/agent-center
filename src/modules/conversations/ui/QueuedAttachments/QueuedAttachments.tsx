@@ -8,8 +8,8 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@agent-center/components/ui/dialog'
-import { ZoomableImage } from '@agent-center/components/ui/ZoomableImage/ZoomableImage'
+} from '../../../../components/ui/dialog'
+import { ZoomableImage } from '../../../../components/ui/ZoomableImage/ZoomableImage'
 
 /** Text files show up to this many characters in the preview. */
 const TEXT_PREVIEW_LIMIT = 200_000

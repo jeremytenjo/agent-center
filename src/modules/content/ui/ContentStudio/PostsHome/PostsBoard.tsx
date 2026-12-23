@@ -14,9 +14,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../../../../../components/ui/dropdown-menu'
-import { DragHandle } from '@agent-center/components/ui/DragHandle/DragHandle'
+import { DragHandle } from '../../../../../components/ui/DragHandle/DragHandle'
 import { cn } from 'cn'
-import { dragDropSensors } from '@agent-center/utils/lib/dragDropSensors/dragDropSensors'
+import { dragDropSensors } from '../../../../../utils/lib/dragDropSensors/dragDropSensors'
 import { PostChatMarker, type PostChats } from './PostChatMarker'
 import type { PostRow } from './PostsTable'
 import {

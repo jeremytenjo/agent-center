@@ -15,14 +15,13 @@ import {
 } from '../../../core/repositories/portOwner/portOwner'
 import { listFeatureEntries } from '../../../core/features/listFeatures/listFeatures'
 import { readFeatureAgents } from '../../../core/agents/featureAgents/featureAgents'
-import {
-  listEmailAccounts,
-  listEmailNotifications,
-  readEmailSyncStatus,
-} from '../../../modules/email/core'
+import { listEmailAccounts } from '../../../modules/email/core/emailAccounts/emailAccounts'
+import { listEmailNotifications } from '../../../modules/email/core/emailNotifications/emailNotifications'
+import { readEmailSyncStatus } from '../../../modules/email/core/emailSyncStatus/emailSyncStatus'
 import { redactActivityText } from '../../../core/activity/conversationContext/conversationContext'
 import { runGit } from '../../../core/git/runGit/runGit'
-import { listJobSummaries, readJobState } from '../../../modules/jobs/core'
+import { listJobSummaries } from '../../../modules/jobs/core/jobViews/jobViews'
+import { readJobState } from '../../../modules/jobs/core/jobState/jobState'
 import { readHostState } from '../../../../desktop/hostSnapshot/hostSnapshot'
 import {
   readUpdateHistory,
@@ -33,8 +32,8 @@ import {
   phoneAccessFiles,
   readPhoneAccessSettings,
 } from '../../../../desktop/phoneGateway/phoneAccessSettingsFile/phoneAccessSettingsFile'
-import { phoneGatewayPort } from '../../../modules/phoneAccess/core'
-import { createPhoneDevices } from '../../../modules/phoneAccess/server'
+import { phoneGatewayPort } from '../../../modules/phoneAccess/core/phoneGatewayPort/phoneGatewayPort'
+import { createPhoneDevices } from '../../../modules/phoneAccess/server/phoneDevices/phoneDevices'
 import type { DebugRow, DebugSection, DebugView } from '../../../schemas/debug.schema'
 import type { RouteContext } from '../../api/routeContext/routeContext'
 

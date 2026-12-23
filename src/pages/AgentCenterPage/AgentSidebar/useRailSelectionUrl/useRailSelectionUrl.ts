@@ -8,7 +8,7 @@ import {
   readStoredAgentConversation,
   writeAgentConversationParam,
   writeStoredAgentConversation,
-} from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+} from '../../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
 
 /**
  * The rail's selection as the address states it: the feature, the feature

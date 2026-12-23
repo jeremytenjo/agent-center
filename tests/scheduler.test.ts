@@ -10,7 +10,7 @@ import {
   schedulerEnabled,
   type ScheduleSource,
 } from '../desktop/scheduler/scheduler'
-import { isPhoneApiRequestAllowed } from '../src/modules/phoneAccess/core'
+import { isPhoneApiRequestAllowed } from '../src/modules/phoneAccess/core/phoneApiAccess/phoneApiAccess'
 
 const fakeFetch = (calls: { url: string; token: string | null }[]) =>
   (async (url: string, init: RequestInit) => {

@@ -1,6 +1,6 @@
 import { lazy } from 'react'
 
-import { openAgentRail } from '@agent-center/modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
+import { openAgentRail } from '../../../modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
 import type { WorkspaceFeatureRoute } from '../useWorkspaceFeatureRoute/useWorkspaceFeatureRoute'
 
 const FeatureDetailPage = lazy(() =>

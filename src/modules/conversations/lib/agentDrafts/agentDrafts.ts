@@ -1,4 +1,4 @@
-import { projectStorageKey } from '@agent-center/utils/project/projectStorage/projectStorage'
+import { projectStorageKey } from '../../../../utils/project/projectStorage/projectStorage'
 const draftPrefix = 'agent-center:agent-draft:'
 
 export function agentDraftKey(featureId: string, agentId: string): string {

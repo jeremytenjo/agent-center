@@ -3,7 +3,7 @@ import {
   ADD_PROJECT_ITEM_ID,
   WHEEL_GLOBAL_ACTIONS,
   type WheelGlobalPage,
-} from '../../../src/modules/projectWheel/core'
+} from '../../../src/modules/projectWheel/core/projectWheelTypes'
 
 export type WheelActivation =
   | { kind: 'focused'; directory: string }

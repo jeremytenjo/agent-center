@@ -8,11 +8,11 @@ import {
   XIcon,
 } from 'lucide-react'
 
-import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
+import { usePhoneLayout } from '../../../../utils/host/host/usePhoneLayout'
 import { cn } from 'cn'
-import { SwipeActionRow } from '@agent-center/components/ui/SwipeActionRow/SwipeActionRow'
-import { PinStateIcon } from '@agent-center/components/ui/PinStateIcon'
-import { WorkingBorder } from '@agent-center/components/ui/WorkingBorder/WorkingBorder'
+import { SwipeActionRow } from '../../../../components/ui/SwipeActionRow/SwipeActionRow'
+import { PinStateIcon } from '../../../../components/ui/PinStateIcon'
+import { WorkingBorder } from '../../../../components/ui/WorkingBorder/WorkingBorder'
 
 export type ConversationRowStatus = 'working' | 'failed' | 'finished' | 'idle'
 

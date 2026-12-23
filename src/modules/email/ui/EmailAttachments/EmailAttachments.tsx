@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { PaperclipIcon } from 'lucide-react'
 
-import { attachmentPreviewKind } from '@agent-center/modules/workspace/ui/FilePreview/utils/attachmentPreviewKind/attachmentPreviewKind'
+import { attachmentPreviewKind } from '../../../workspace/ui/FilePreview/utils/attachmentPreviewKind/attachmentPreviewKind'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { cn } from 'cn'
 import type { EmailMessage } from '../../../../schemas/email.schema'

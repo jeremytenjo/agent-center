@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react'
 import { cn } from 'cn'
-import { TabsList, TabsTrigger } from '@agent-center/components/ui/tabs'
+import { TabsList, TabsTrigger } from '../tabs'
 
 /**
  * Class for a Dockview whose tabs are panel tabs: put it on the DockviewReact

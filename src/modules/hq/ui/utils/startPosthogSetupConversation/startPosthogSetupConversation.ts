@@ -1,5 +1,5 @@
-import { openConversation } from '@agent-center/modules/conversations/lib/openConversation/openConversation'
-import { apiPost } from '@agent-center/utils/api/api/api'
+import { openConversation } from '../../../../conversations/lib/openConversation/openConversation'
+import { apiPost } from '../../../../../utils/api/api/api'
 
 const POSTHOG_SETUP_PROMPT =
   'Help me set up PostHog analytics for this project. Check the codebase for any existing PostHog configuration, help me set the host and project id in hq/hq.json, and guide me through adding my PostHog personal API key in Analytics.'

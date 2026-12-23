@@ -21,7 +21,7 @@ import {
   MessageText,
   OptimisticConversationMessage,
 } from '../ConversationMessage/ConversationMessage'
-import { DiffLines } from '@agent-center/modules/sourceControl/ui/DiffLines/DiffLines'
+import { DiffLines } from '../../../sourceControl/ui/DiffLines/DiffLines'
 import { StickyConversationMessage } from './StickyConversationMessage/StickyConversationMessage'
 import { cn } from 'cn'
 import type {
@@ -30,8 +30,8 @@ import type {
   ConversationQuestion,
 } from '../../lib/useConversation/useConversation'
 import type { OptimisticChatMessage } from '../../lib/useOptimisticMessages/useOptimisticMessages'
-import type { AgentConversationCta } from '@agent-center/schemas/agentType.schema'
-import { fileChangeKindLabel } from '@agent-center/schemas/providerEvent.schema'
+import type { AgentConversationCta } from '../../../../schemas/agentType.schema'
+import { fileChangeKindLabel } from '../../../../schemas/providerEvent.schema'
 
 export type ConversationGroup =
   | { activity: ConversationItem[] }

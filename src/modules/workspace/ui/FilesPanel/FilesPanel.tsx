@@ -10,14 +10,14 @@ import {
   useActiveWorkspaceId,
 } from '../../lib/workspaceScope/workspaceScope'
 import { ChevronRightIcon } from 'lucide-react'
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../components/ui/button'
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '@agent-center/components/ui/collapsible'
-import { apiGet } from '@agent-center/utils/api/api/api'
-import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
+} from '../../../../components/ui/collapsible'
+import { apiGet } from '../../../../utils/api/api/api'
+import { usePhoneLayout } from '../../../../utils/host/host/usePhoneLayout'
 import { cn } from 'cn'
 
 type Entry = {

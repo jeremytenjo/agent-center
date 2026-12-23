@@ -5,7 +5,7 @@ import type {
   EmailOutgoingAttachment,
   EmailThreadSummary,
 } from '../../../../schemas/email.schema'
-import { type EmailStoredAccount } from '../../../personalConnections/core'
+import { type EmailStoredAccount } from '../../../personalConnections/core/gmailStore/gmailStore'
 import {
   readArchivedSentThreads,
   setArchivedSentThread,

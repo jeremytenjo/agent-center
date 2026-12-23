@@ -7,7 +7,7 @@ The target layout for `src/`, and the phases that get there. **Status: done.** T
 - Code for one area (conversations, workspace, source control and so on) lives together in `src/modules/<area>/`.
 - `src/utils/` holds only code shared across areas. It replaces `src/hooks/`, `src/lib/` and `src/utils/`.
 - Planning UI (features, tasks, approvals) stays outside modules, as `AGENTS.md` requires for the planning core.
-- Imports use the existing `@agent-center/*` alias (`src/*`), already set up in `tsconfig.json`, every Vite mode and Vitest. Code the Node side loads (core, server, CLI, MCP, module `core`/`server`/`cli`, the desktop host and anything they import) uses relative paths: the CLI and agents run `tsx` from other folders, where tsconfig paths do not resolve. `tests/architecture.test.ts` enforces it.
+- Imports always use relative paths. There is no path alias and there are no barrel `index.ts` files: import the file that defines what you need. `tests/architecture.test.ts` enforces both.
 
 ## Target layout
 
@@ -50,7 +50,7 @@ Inside every group, each item keeps its own folder, for example `utils/lib/forma
 | `lib/`    | Hooks and browser-side helpers for the UI   | `core/`; never `ui/`, `server/` or `cli/` |
 | `ui/`     | React components                            | `lib/`, `core/`                           |
 
-Import the file that defines what you need; layers have no barrel `index.ts` (the older modules' existing ones stay until they are removed, and an index never re-exports another). Helpers used by one component stay in that component's `utils/` folder (such as `email/ui/utils/`); only module-wide helpers go in `lib/`.
+Helpers used by one component stay in that component's `utils/` folder (such as `email/ui/utils/`); only module-wide helpers go in `lib/`.
 
 ## Where `hooks/`, `lib/` and `utils/` go
 
@@ -104,16 +104,7 @@ Run each phase while few agent worktrees are open: moves rewrite imports widely 
 2. **Shared code.**
    - Move `hooks/`, `lib/` and `utils/` into the six `utils/` groups, and the area items into `modules/<area>/lib/`, following the table above.
    - Add the `lib/` layer rule to `tests/architecture.test.ts` and `AGENTS.md`.
-   - Switch moved imports to `@agent-center/...`.
+   - Switch moved imports to the alias (later replaced: imports are relative everywhere and the barrels are gone).
    - Done. Items the server, `src/core` or the desktop host also use went to the module's `core/` instead of `lib/`: agentName, chatAttachments and conversationTitle (conversations), agentModels and agentTypeStartModel (providers), providerSetupSteps (project setup), terminalFailureMessage (workspace), gitRemote (source control) and addressSuggestions (browser). `renderTerminalText` loads xterm, so it lives with `WorkspaceTerminal`.
 3. **Area UI.** Move components into `modules/<area>/ui/`, one area per commit: handoffs, host update, providers, project setup, source control, workspace, conversations. Then sort the remaining components into `components/plan/`, `components/markdown/` and `components/ui/`.
 4. **App frame.** Move `App.tsx`, `main.tsx`, `styles.css`, routing and the shells into `src/app/`.
-
-## Follow-ups each phase must cover
-
-- `tests/architecture.test.ts`: the desktop bridge rule names `src/lib/host`, which becomes `src/utils/host`.
-- `AGENTS.md`, `docs/desktop-host.md`, `docs/hq.md` and `docs/phone-access.md` name moved paths, such as `src/lib/host`, `src/utils/api`, `src/hooks/`, `src/app/shells/PhoneLayout` and `src/modules/conversations/ui/PersonalAssistantSidebar/...`.
-- `components.json`: its `utils`, `lib` and `hooks` aliases point at the old folders, so `npx shadcn add` puts files there until they are updated.
-- `desktop/`: 8 files import `src/lib/...` with relative paths. Confirm the host bundle resolves the alias before switching them, or keep them relative.
-- Check that the `tsx` test runner resolves `@agent-center/*` from `tsconfig.json` before relying on it in Node tests.
-- `vite.config.ts` roots the Project Wheel build at `src/modules/projectWheel/ui`; it is unaffected, but check any other path a build names.

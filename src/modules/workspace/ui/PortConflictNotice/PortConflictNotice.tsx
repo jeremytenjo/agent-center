@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { PlugZapIcon } from 'lucide-react'
 
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../components/ui/button'
 import {
   Empty,
   EmptyContent,
@@ -9,7 +9,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
-} from '@agent-center/components/ui/empty'
+} from '../../../../components/ui/empty'
 
 export type PortConflict = {
   port: number

@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 
 import { cn } from 'cn'
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../components/ui/button'
 
 export type ProcessLogStepState = 'running' | 'done' | 'info' | 'warning' | 'failed'
 

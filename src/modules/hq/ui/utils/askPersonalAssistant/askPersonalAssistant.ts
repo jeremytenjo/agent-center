@@ -1,4 +1,4 @@
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { desktopBridge } from '../../../../../utils/host/host/host'
 
 /**
  * Starts a Personal Assistant conversation about this project's HQ, or one

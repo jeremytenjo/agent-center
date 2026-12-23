@@ -1,4 +1,4 @@
-import { requestNewTab } from '@agent-center/modules/browser/lib/browserNewTab/browserNewTab'
+import { requestNewTab } from '../../../modules/browser/lib/browserNewTab/browserNewTab'
 import {
   getBrowserHistorySnapshot,
   loadBrowserHistory,
@@ -6,13 +6,13 @@ import {
   safeFavicon,
   subscribeBrowserHistory,
   type BrowserHistoryEntry,
-} from '@agent-center/modules/browser/lib/browserHistory/browserHistory'
+} from '../../../modules/browser/lib/browserHistory/browserHistory'
 import {
   getBrowserFavoritesSnapshot,
   loadBrowserFavorites,
   setBrowserFavorite,
   subscribeBrowserFavorites,
-} from '@agent-center/modules/browser/lib/browserFavorites/browserFavorites'
+} from '../../../modules/browser/lib/browserFavorites/browserFavorites'
 import {
   useEffect,
   useId,
@@ -21,11 +21,11 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
-import type { PreviewState } from '@agent-center/utils/host/desktopBridgeTypes/desktopBridgeTypes'
-import { isSearchSuggestionQuery } from '@agent-center/modules/browser/core/addressSuggestions/addressSuggestions'
-import { apiGet } from '@agent-center/utils/api/api/api'
+import type { PreviewState } from '../../../utils/host/desktopBridgeTypes/desktopBridgeTypes'
+import { isSearchSuggestionQuery } from '../../../modules/browser/core/addressSuggestions/addressSuggestions'
+import { apiGet } from '../../../utils/api/api/api'
 import { browserAddress } from '../utils/websiteAddress'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { desktopBridge } from '../../../utils/host/host/host'
 import type { WebsiteToolbarProps } from '../WebsiteToolbar'
 
 export function useWebsiteToolbar(props: WebsiteToolbarProps) {

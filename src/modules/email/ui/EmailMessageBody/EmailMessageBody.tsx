@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 
 import { cn } from 'cn'
-import { openGlobalBrowser } from '@agent-center/modules/workspace/lib/workspaceBrowser/workspaceBrowser'
+import { openGlobalBrowser } from '../../../workspace/lib/workspaceBrowser/workspaceBrowser'
 import {
   buildEmailSrcDoc,
   isRichEmailHtml,

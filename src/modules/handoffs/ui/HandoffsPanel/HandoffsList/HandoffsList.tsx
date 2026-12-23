@@ -5,15 +5,15 @@ import type {
   HandoffConversationRef,
   HandoffOverviewItem,
   InitiativeOverviewItem,
-} from '@agent-center/schemas/handoffView.schema'
+} from '../../../../../schemas/handoffView.schema'
 import { cn } from 'cn'
 import { InitiativeControls } from '../../InitiativeControls/InitiativeControls'
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../../components/ui/button'
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '@agent-center/components/ui/collapsible'
+} from '../../../../../components/ui/collapsible'
 import { ConversationLink } from '../ConversationLink/ConversationLink'
 import { StatusText } from '../StatusText/StatusText'
 import type { ManagerGroup } from '../utils/groupByManager/groupByManager'

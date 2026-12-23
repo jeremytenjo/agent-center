@@ -10,8 +10,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../../components/ui/alert-dialog'
-import { SetupProviderDialog } from '@agent-center/modules/projectSetup/ui/ProjectSetup/SetupProviderDialog/SetupProviderDialog'
-import { revalidateProviderUsage } from '@agent-center/modules/providers/lib/useProviderUsage/useProviderUsage'
+import { SetupProviderDialog } from '../../modules/projectSetup/ui/ProjectSetup/SetupProviderDialog/SetupProviderDialog'
+import { revalidateProviderUsage } from '../../modules/providers/lib/useProviderUsage/useProviderUsage'
 import { AgentModelsSkeleton } from './AgentModelsSkeleton/AgentModelsSkeleton'
 import {
   useAgentModelsModel,

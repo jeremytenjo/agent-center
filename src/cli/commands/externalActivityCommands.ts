@@ -1,4 +1,4 @@
-import { runPublishingWorker } from '../../modules/content/core'
+import { runPublishingWorker } from '../../modules/content/core/publishing/runPublishingWorker/runPublishingWorker'
 import { pollGitActivity } from '../../core/activity/gitActivity/gitActivityPolicy/gitActivityPolicy'
 import { gitActivityPolicyId } from '../../core/activity/gitActivity/contract'
 import { createRequire } from 'node:module'

@@ -11,16 +11,18 @@ import { createPhoneGateway } from '../desktop/phoneGateway/createPhoneGateway/c
 import {
   isPersonalPhoneApiRequestAllowed,
   isPhoneApiRequestAllowed,
-  legacyPhonePageUrl,
-  phoneCapabilities,
-  phonePageUrl,
-} from '../src/modules/phoneAccess/core'
+} from '../src/modules/phoneAccess/core/phoneApiAccess/phoneApiAccess'
 import {
-  createPhoneDevices,
+  legacyPhonePageUrl,
+  phonePageUrl,
+} from '../src/modules/phoneAccess/core/phoneUrls/phoneUrls'
+import { phoneCapabilities } from '../src/modules/phoneAccess/core/phoneCapabilities/phoneCapabilities'
+import { createPhoneDevices } from '../src/modules/phoneAccess/server/phoneDevices/phoneDevices'
+import {
   createPhonePairing,
   PAIRING_LIFETIME_MS,
-  phoneProjectId,
-} from '../src/modules/phoneAccess/server'
+} from '../src/modules/phoneAccess/server/phonePairing/phonePairing'
+import { phoneProjectId } from '../src/modules/phoneAccess/server/phoneProjectId/phoneProjectId'
 import { gatewayApiBase, gatewayScope } from '../src/utils/host/host/gatewayScope'
 
 const temporary = (): string => mkdtempSync(join(tmpdir(), 'ac-phone-'))

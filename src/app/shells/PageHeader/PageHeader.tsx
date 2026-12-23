@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { TabsList, TabsTrigger } from '@agent-center/components/ui/tabs'
+import { TabsList, TabsTrigger } from '../../../components/ui/tabs'
 
 export function PageHeader(props: { title: ReactNode; actions?: ReactNode }) {
   return (

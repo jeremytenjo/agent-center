@@ -1,15 +1,13 @@
 import assert from 'node:assert/strict'
 import test, { before } from 'node:test'
 
-import {
-  getHandoff,
-  getHandoffOverview,
-  getHandoffView,
-  handoffAttention,
-  listInitiativeHistory,
-  revokeInitiativeAuthorization,
-} from '../src/modules/handoffs/core'
-import { createHandoffCoordinator } from '../src/modules/handoffs/server'
+import { getHandoff } from '../src/modules/handoffs/core/handoffs/handoffs'
+import { getHandoffOverview } from '../src/modules/handoffs/core/handoffOverview/handoffOverview'
+import { getHandoffView } from '../src/modules/handoffs/core/handoffViews/handoffViews'
+import { handoffAttention } from '../src/modules/handoffs/core/handoffAttention/handoffAttention'
+import { listInitiativeHistory } from '../src/modules/handoffs/core/initiatives/initiatives'
+import { revokeInitiativeAuthorization } from '../src/modules/handoffs/core/initiativeAuthorization/initiativeAuthorization'
+import { createHandoffCoordinator } from '../src/modules/handoffs/server/handoffCoordinator/handoffCoordinator'
 import {
   authorizedInitiativeViaTools,
   callTool,

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { FolderOpenIcon } from 'lucide-react'
 
 import { Button } from '../../../components/ui/button'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { desktopBridge } from '../../../utils/host/host/host'
 
 export function OpenProjectFolderButton() {
   const [error, setError] = useState('')

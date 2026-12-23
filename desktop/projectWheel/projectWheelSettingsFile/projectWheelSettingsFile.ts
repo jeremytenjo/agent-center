@@ -3,10 +3,10 @@ import { join } from 'node:path'
 
 import {
   DEFAULT_PROJECT_WHEEL_SETTINGS,
-  parseAccelerator,
   projectWheelSettingsSchema,
   type ProjectWheelSettings,
-} from '../../../src/modules/projectWheel/core'
+} from '../../../src/modules/projectWheel/core/projectWheelSettings/projectWheelSettings'
+import { parseAccelerator } from '../../../src/modules/projectWheel/core/shortcutAccelerator/shortcutAccelerator'
 
 /**
  * The Project Wheel settings sit with Agent Center's other app-wide settings in

@@ -1,4 +1,4 @@
-import { conversationHandoffMarkerSchema } from '@agent-center/schemas/handoff.schema'
+import { conversationHandoffMarkerSchema } from '../../../../schemas/handoff.schema'
 
 export type HandoffProvenance = {
   /** Who sent the message and why, in plain words. */

@@ -2,7 +2,9 @@ import { getAgentConversation } from '../../../../core/agents/agentConversations
 import { ERROR_CODES, AgentCenterError } from '../../../../core/errors/AgentCenterError'
 import type { ConversationInspection } from '../../../../server/agents/conversationRunner/conversationRunnerTypes'
 import type { HandoffRunExecution } from '../../../../schemas/handoffView.schema'
-import { getHandoffView, openHandoffStore, readHandoffRunSnapshot } from '../../core'
+import { getHandoffView } from '../../core/handoffViews/handoffViews'
+import { openHandoffStore } from '../../core/handoffWork/handoffWork'
+import { readHandoffRunSnapshot } from '../../core/handoffRunSnapshots/handoffRunSnapshots'
 import { attributeRunMessages } from './runAttribution'
 
 function extractPlanFromActivities(

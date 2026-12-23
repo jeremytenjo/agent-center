@@ -1,4 +1,4 @@
-import type { ProjectWheelOpening, ProjectWheelSnapshot } from '../core'
+import type { ProjectWheelOpening, ProjectWheelSnapshot } from '../core/projectWheelTypes'
 
 /** The overlay page's bridge, exposed by desktop/projectWheel/projectWheelPreload. */
 export type ProjectWheelBridge = {

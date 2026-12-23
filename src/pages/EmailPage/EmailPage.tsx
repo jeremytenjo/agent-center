@@ -1,5 +1,5 @@
-import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
-import { EmailClient } from '../../modules/email/ui'
+import { usePhoneLayout } from '../../utils/host/host/usePhoneLayout'
+import { EmailClient } from '../../modules/email/ui/EmailClient/EmailClient'
 import { emailPageHash } from './emailPageHash/emailPageHash'
 
 /**

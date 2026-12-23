@@ -8,16 +8,14 @@ import {
   appendAgentConversationMessages,
   createAgentConversation,
 } from '../../src/core/agents/agentConversations/agentConversations'
-import {
-  authorizeInitiative,
-  requestInitiativeAuthorization,
-} from '../../src/modules/handoffs/core'
+import { authorizeInitiative } from '../../src/modules/handoffs/core/initiativeAuthorization/initiativeAuthorization'
+import { requestInitiativeAuthorization } from '../../src/modules/handoffs/core/initiatives/initiatives'
 import {
   configureHandoffCredentials,
-  executeHandoffTool,
   issueHandoffCredential,
-  type HandoffRuntimePort,
-} from '../../src/modules/handoffs/server'
+} from '../../src/modules/handoffs/server/handoffCredentials/handoffCredentials'
+import { executeHandoffTool } from '../../src/modules/handoffs/server/handoffToolExecutor/handoffToolExecutor'
+import type { HandoffRuntimePort } from '../../src/modules/handoffs/server/handoffCoordinator/utils/handoffRuntimePort'
 import { MANAGER_AGENT_TYPE_ID } from '../../src/schemas/agentType.schema'
 import type { ConversationHandoffMarker } from '../../src/schemas/handoff.schema'
 

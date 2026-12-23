@@ -1,5 +1,5 @@
 import type { AgentNotification } from '../../src/core/agents/notifications/notifications'
-import type { EmailNotification } from '../../src/modules/email/core'
+import type { EmailNotification } from '../../src/modules/email/core/emailNotifications/emailNotifications'
 
 export type NotificationEntry = AgentNotification | EmailNotification
 

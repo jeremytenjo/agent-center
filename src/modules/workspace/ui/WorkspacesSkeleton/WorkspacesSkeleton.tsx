@@ -1,5 +1,5 @@
-import { Skeleton } from '@agent-center/components/ui/skeleton'
-import { TableCell, TableRow } from '@agent-center/components/ui/table'
+import { Skeleton } from '../../../../components/ui/skeleton'
+import { TableCell, TableRow } from '../../../../components/ui/table'
 
 /**
  * Loading shape for the Workspaces table. It mirrors the real columns so the

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
+import { useHostCapability } from '../../host/host/hostCapabilities'
 
-import { apiGet } from '@agent-center/utils/api/api/api'
+import { apiGet } from '../../api/api/api'
 
 type IdentityResponse = {
   identity: {

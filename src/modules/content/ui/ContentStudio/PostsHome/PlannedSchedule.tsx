@@ -20,7 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from '../../../../../components/ui/table'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { desktopBridge } from '../../../../../utils/host/host/host'
 import { StudioError, StudioSelect } from '../StudioControls'
 import { contentApi, type StudioList } from '../studioApi'
 import {

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import useSWR from 'swr'
 import { Badge } from '../../../../components/ui/Ui'
-import type { SetupProviderChoice } from '@agent-center/modules/projectSetup/ui/ProjectSetup/SetupProviderConnect/SetupProviderConnect'
+import type { SetupProviderChoice } from '../../../../modules/projectSetup/ui/ProjectSetup/SetupProviderConnect/SetupProviderConnect'
 import type {
   AgentModelSettingsView,
   AgentModelSummary,
 } from '../../../../schemas/agentModel.schema'
 import type { AgentType } from '../../../../schemas/agentType.schema'
-import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
-import { useProviderScope } from '@agent-center/modules/providers/lib/useProviderScope/useProviderScope'
+import { apiGet, apiPost } from '../../../../utils/api/api/api'
+import { useProviderScope } from '../../../../modules/providers/lib/useProviderScope/useProviderScope'
 import { useProviderSource } from '../../../AgentSettingsPage/ProviderSourceSettings/ProviderSourceSettings'
 import {
   type AvailableModelsResponse,

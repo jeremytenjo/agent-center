@@ -4,7 +4,10 @@ import { dirname } from 'node:path'
 import { generateVAPIDKeys, sendNotification } from 'web-push'
 import { z } from 'zod'
 
-import type { PhonePushPayload, PhonePushSubscription } from '../../core'
+import type {
+  PhonePushPayload,
+  PhonePushSubscription,
+} from '../../core/phonePushSubscription/phonePushSubscription'
 
 const keysSchema = z.object({
   publicKey: z.string().min(1),

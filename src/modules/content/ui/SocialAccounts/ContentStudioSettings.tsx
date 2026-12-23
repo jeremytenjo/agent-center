@@ -1,10 +1,10 @@
 import {
   PanelTabList,
   PanelTabTrigger,
-} from '@agent-center/components/ui/PanelTab/PanelTab'
+} from '../../../../components/ui/PanelTab/PanelTab'
 import { Tabs, TabsContent } from '../../../../components/ui/tabs'
-import type { ContentStudioSection } from '@agent-center/app/routing/useHashRoute/useHashRoute'
-import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import type { ContentStudioSection } from '../../../../app/routing/useHashRoute/useHashRoute'
+import { withAgentCenterParams } from '../../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { PortfolioSettings } from './PortfolioSettings'
 import { SchedulingSettings } from './SchedulingSettings'
 import { SocialAccountsSettings } from './SocialAccountsSettings'

@@ -3,9 +3,9 @@ import {
   getBrowserProfilesSnapshot,
   loadBrowserProfiles,
   subscribeBrowserProfiles,
-} from '@agent-center/modules/browser/lib/browserProfiles/browserProfiles'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
-import type { PreviewMetadata } from '@agent-center/utils/host/desktopBridgeTypes/desktopBridgeTypes'
+} from '../../../browser/lib/browserProfiles/browserProfiles'
+import { desktopBridge } from '../../../../utils/host/host/host'
+import type { PreviewMetadata } from '../../../../utils/host/desktopBridgeTypes/desktopBridgeTypes'
 
 export function NativePreview(props: {
   id: string

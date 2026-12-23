@@ -8,8 +8,8 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@agent-center/components/ui/dialog'
-import { InputGroup, InputGroupAddon } from '@agent-center/components/ui/input-group'
+} from './dialog'
+import { InputGroup, InputGroupAddon } from './input-group'
 import { SearchIcon, CheckIcon } from 'lucide-react'
 
 function Command({ className, ...props }: React.ComponentProps<typeof CommandPrimitive>) {

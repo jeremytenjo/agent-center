@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { FileIcon } from 'lucide-react'
 
-import { Skeleton } from '@agent-center/components/ui/skeleton'
-import { ZoomableImage } from '@agent-center/components/ui/ZoomableImage/ZoomableImage'
+import { Skeleton } from '../../../../components/ui/skeleton'
+import { ZoomableImage } from '../../../../components/ui/ZoomableImage/ZoomableImage'
 import { DocumentFramePreview } from './DocumentFramePreview/DocumentFramePreview'
 import { PdfPreview } from './PdfPreview/PdfPreview'
 import {

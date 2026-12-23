@@ -3,7 +3,7 @@ import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
 import { userEvent } from 'vitest/browser'
 
-import { EmailClient } from '../../src/modules/email/ui'
+import { EmailClient } from '../../src/modules/email/ui/EmailClient/EmailClient'
 
 beforeEach(() => {
   localStorage.clear()

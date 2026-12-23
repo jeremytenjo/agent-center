@@ -1,33 +1,33 @@
 import {
   attachmentLimitError,
   attachmentsFit,
-} from '@agent-center/modules/conversations/core/chatAttachments/chatAttachments'
+} from '../../../../../modules/conversations/core/chatAttachments/chatAttachments'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   postConversationInboxAction,
   type ConversationInboxAction,
-} from '@agent-center/modules/conversations/lib/conversationInboxAction/conversationInboxAction'
+} from '../../../../../modules/conversations/lib/conversationInboxAction/conversationInboxAction'
 import {
   clearAgentDraft,
   readAgentDraft,
   writeAgentDraft,
-} from '@agent-center/modules/conversations/lib/agentDrafts/agentDrafts'
-import { requestComposerFocus } from '@agent-center/modules/conversations/lib/composerFocus/composerFocus'
-import { useProjectSetup } from '@agent-center/modules/projectSetup/lib/useProjectSetup/useProjectSetup'
-import { useSetupProvider } from '@agent-center/modules/projectSetup/lib/useSetupProvider/useSetupProvider'
-import { startProjectSetupChat } from '@agent-center/modules/projectSetup/lib/projectSetup/projectSetup'
-import { type NotificationItem } from '@agent-center/app/shells/NotificationPopover/NotificationPopover'
+} from '../../../../../modules/conversations/lib/agentDrafts/agentDrafts'
+import { requestComposerFocus } from '../../../../../modules/conversations/lib/composerFocus/composerFocus'
+import { useProjectSetup } from '../../../../../modules/projectSetup/lib/useProjectSetup/useProjectSetup'
+import { useSetupProvider } from '../../../../../modules/projectSetup/lib/useSetupProvider/useSetupProvider'
+import { startProjectSetupChat } from '../../../../../modules/projectSetup/lib/projectSetup/projectSetup'
+import { type NotificationItem } from '../../../../../app/shells/NotificationPopover/NotificationPopover'
 import {
   OPEN_NOTIFICATION_EVENT,
   takePendingNotification,
-} from '@agent-center/utils/navigation/openNotificationEvent/openNotificationEvent'
-import { resolveNotificationTarget } from '@agent-center/utils/navigation/notificationTarget/notificationTarget'
+} from '../../../../../utils/navigation/openNotificationEvent/openNotificationEvent'
+import { resolveNotificationTarget } from '../../../../../utils/navigation/notificationTarget/notificationTarget'
 import {
   writeStoredAgentConversation,
   writeAgentCenterParams,
   writeAgentConversationParam,
-} from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
-import { apiDelete, apiPost } from '@agent-center/utils/api/api/api'
+} from '../../../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { apiDelete, apiPost } from '../../../../../utils/api/api/api'
 import {
   type FeatureAgentsResponse,
   type ListedAgent,

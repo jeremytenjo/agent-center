@@ -6,47 +6,42 @@ import type {
   AppSettingsTab,
   ContentStudioSection,
   DebugSection,
-} from '@agent-center/app/routing/useHashRoute/useHashRoute'
+} from '../../routing/useHashRoute/useHashRoute'
 import { cn } from 'cn'
 import { appPageDestinations } from '../AppPageHeader/AppPageHeader'
-import {
-  PanelTabList,
-  PanelTabTrigger,
-} from '@agent-center/components/ui/PanelTab/PanelTab'
-import { Button } from '@agent-center/components/ui/button'
-import { Skeleton } from '@agent-center/components/ui/skeleton'
-import { Tabs } from '@agent-center/components/ui/tabs'
+import { PanelTabList, PanelTabTrigger } from '../../../components/ui/PanelTab/PanelTab'
+import { Button } from '../../../components/ui/button'
+import { Skeleton } from '../../../components/ui/skeleton'
+import { Tabs } from '../../../components/ui/tabs'
 import {
   MIN_RIGHT_SIDEBAR_WIDTH,
   useProjectRightSidebarWidth,
 } from './useProjectRightSidebarWidth/useProjectRightSidebarWidth'
 
 const EmailPage = lazy(() =>
-  import('@agent-center/pages/EmailPage/EmailPage').then((module) => ({
+  import('../../../pages/EmailPage/EmailPage').then((module) => ({
     default: module.EmailPage,
   })),
 )
 const GlobalBrowserPage = lazy(() =>
-  import('@agent-center/pages/GlobalBrowserPage/GlobalBrowserPage').then((module) => ({
+  import('../../../pages/GlobalBrowserPage/GlobalBrowserPage').then((module) => ({
     default: module.GlobalBrowserPage,
   })),
 )
 const PersonalAssistantSidebar = lazy(() =>
-  import('@agent-center/modules/conversations/ui/PersonalAssistantSidebar/PersonalAssistantSidebar').then(
+  import('../../../modules/conversations/ui/PersonalAssistantSidebar/PersonalAssistantSidebar').then(
     (module) => ({
       default: module.PersonalAssistantSidebar,
     }),
   ),
 )
 const PersonalAssistantPage = lazy(() =>
-  import('@agent-center/pages/PersonalAssistantPage/PersonalAssistantPage').then(
-    (module) => ({
-      default: module.PersonalAssistantPage,
-    }),
-  ),
+  import('../../../pages/PersonalAssistantPage/PersonalAssistantPage').then((module) => ({
+    default: module.PersonalAssistantPage,
+  })),
 )
 const AppSettingsPage = lazy(() =>
-  import('@agent-center/pages/AppSettingsPage/AppSettingsPage').then((module) => ({
+  import('../../../pages/AppSettingsPage/AppSettingsPage').then((module) => ({
     default: module.AppSettingsPage,
   })),
 )

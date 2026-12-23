@@ -1,30 +1,30 @@
 import { ChevronRightIcon, ListTreeIcon } from 'lucide-react'
 import { useSyncExternalStore, type ReactNode } from 'react'
 
-import { useHandoffView } from '@agent-center/modules/handoffs/lib/useHandoffs/useHandoffs'
-import { type HandoffProvenance } from '@agent-center/modules/handoffs/lib/handoffProvenance/handoffProvenance'
+import { useHandoffView } from '../../../../handoffs/lib/useHandoffs/useHandoffs'
+import { type HandoffProvenance } from '../../../../handoffs/lib/handoffProvenance/handoffProvenance'
 import {
   handoffsPanelAvailable,
   openHandoffsPanel,
   subscribeHandoffsPanelHost,
   type HandoffsPanelTab,
-} from '@agent-center/modules/handoffs/lib/handoffsPanel/handoffsPanel'
+} from '../../../../handoffs/lib/handoffsPanel/handoffsPanel'
 import {
   conversationHandoffMarkerSchema,
   type ConversationHandoffMarker,
-} from '@agent-center/schemas/handoff.schema'
-import { HandoffReportView } from '@agent-center/modules/handoffs/ui/HandoffsPanel/HandoffReportView/HandoffReportView'
-import { StatusText } from '@agent-center/modules/handoffs/ui/HandoffsPanel/StatusText/StatusText'
+} from '../../../../../schemas/handoff.schema'
+import { HandoffReportView } from '../../../../handoffs/ui/HandoffsPanel/HandoffReportView/HandoffReportView'
+import { StatusText } from '../../../../handoffs/ui/HandoffsPanel/StatusText/StatusText'
 import {
   clarificationStatusLabels,
   handoffStatusLabels,
-} from '@agent-center/modules/handoffs/ui/HandoffsPanel/utils/handoffLabels/handoffLabels'
-import { Button } from '@agent-center/components/ui/button'
+} from '../../../../handoffs/ui/HandoffsPanel/utils/handoffLabels/handoffLabels'
+import { Button } from '../../../../../components/ui/button'
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '@agent-center/components/ui/collapsible'
+} from '../../../../../components/ui/collapsible'
 import { HandoffProvenanceLine } from '../HandoffProvenanceLine/HandoffProvenanceLine'
 
 function ViewHandoff(props: {

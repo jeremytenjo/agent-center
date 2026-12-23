@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
-import { useReviewerIdentity } from '@agent-center/utils/features/useReviewerIdentity/useReviewerIdentity'
+import { apiGet, apiPost } from '../../../../../utils/api/api/api'
+import { useReviewerIdentity } from '../../../../../utils/features/useReviewerIdentity/useReviewerIdentity'
 import { summarizePlanDiff } from '../utils/summaryDetails/summaryDetails'
 import type { SummaryTabProps } from '../SummaryTab'
 

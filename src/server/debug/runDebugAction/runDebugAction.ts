@@ -1,7 +1,7 @@
 import { AgentCenterError, ERROR_CODES } from '../../../core/errors/AgentCenterError'
 import { restartRuntimeSupervisor } from '../../agents/runtimeRecovery/supervisor'
 import type { RouteContext } from '../../api/routeContext/routeContext'
-import { syncEmailNotifications } from '../../../modules/email/core'
+import { syncEmailNotifications } from '../../../modules/email/core/emailNotifications/emailNotifications'
 import type { DebugAction } from '../../../schemas/debug.schema'
 
 const invalid = (message: string) =>

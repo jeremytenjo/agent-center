@@ -3,7 +3,7 @@ import Markdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
 import { cn } from 'cn'
-import { markdownDocumentClass } from '@agent-center/utils/lib/markdownDocumentClass/markdownDocumentClass'
+import { markdownDocumentClass } from '../../../utils/lib/markdownDocumentClass/markdownDocumentClass'
 
 /** Draws a fenced block of one language, such as `hq-chart`, instead of code. */
 export type FencedBlockRenderers = Record<string, (props: { code: string }) => ReactNode>

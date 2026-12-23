@@ -36,7 +36,7 @@ import {
   getAgentType,
   isStartableAgentType,
 } from '../../../../core/agents/agentTypes/agentTypes'
-import { assertPersonAnswersHandoffRun } from '../../../../modules/handoffs/server'
+import { assertPersonAnswersHandoffRun } from '../../../../modules/handoffs/server/handoffRunGuard/handoffRunGuard'
 import { readBody, sendJson } from '../../http/http'
 import type { Route } from '../../routeContext/routeContext'
 

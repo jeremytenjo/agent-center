@@ -1,10 +1,10 @@
 import { useLayoutEffect, useState } from 'react'
 import { SWRConfig, mutate } from 'swr'
 
-import { ProviderScopeProvider } from '@agent-center/modules/providers/lib/useProviderScope/useProviderScope'
-import { setActiveProviderScope } from '@agent-center/modules/providers/lib/providerScope/providerScope'
-import { useGlobalHeaderActionsTarget } from '@agent-center/app/shells/GlobalShell/GlobalShell'
-import { PageHeaderTabs } from '@agent-center/app/shells/PageHeader/PageHeader'
+import { ProviderScopeProvider } from '../../modules/providers/lib/useProviderScope/useProviderScope'
+import { setActiveProviderScope } from '../../modules/providers/lib/providerScope/providerScope'
+import { useGlobalHeaderActionsTarget } from '../../app/shells/GlobalShell/GlobalShell'
+import { PageHeaderTabs } from '../../app/shells/PageHeader/PageHeader'
 import { Card, CardContent, CardFooter, CardHeader } from '../../components/ui/card'
 import {
   Empty,
@@ -18,16 +18,14 @@ import type {
   AppSettingsTab,
   ContentStudioSection,
   DebugSection,
-} from '@agent-center/app/routing/useHashRoute/useHashRoute'
-import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
-import { ContentStudioSettings } from '../../modules/content/ui'
-import { EmailSettings } from '../../modules/email/ui'
-import { ProjectWheelSettings } from '../../modules/projectWheel/ui'
-import {
-  PhoneAccessSettings,
-  PhoneDeviceSettings,
-  PhoneHostUpdate,
-} from '../../modules/phoneAccess/ui'
+} from '../../app/routing/useHashRoute/useHashRoute'
+import { withAgentCenterParams } from '../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { ContentStudioSettings } from '../../modules/content/ui/SocialAccounts/ContentStudioSettings'
+import { EmailSettings } from '../../modules/email/ui/EmailSettings/EmailSettings'
+import { ProjectWheelSettings } from '../../modules/projectWheel/ui/ProjectWheelSettings/ProjectWheelSettings'
+import { PhoneAccessSettings } from '../../modules/phoneAccess/ui/PhoneAccessSettings/PhoneAccessSettings'
+import { PhoneDeviceSettings } from '../../modules/phoneAccess/ui/PhoneDeviceSettings/PhoneDeviceSettings'
+import { PhoneHostUpdate } from '../../modules/phoneAccess/ui/PhoneDeviceSettings/PhoneHostUpdate'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
 import { AgentModelsSkeleton } from '../AgentModelsPage/AgentModelsSkeleton/AgentModelsSkeleton'
 import { AgentTypesPage } from '../AgentTypesPage/AgentTypesPage'
@@ -36,12 +34,12 @@ import { useProviderSource } from '../AgentSettingsPage/ProviderSourceSettings/P
 import { DebugSettings } from './DebugSettings/DebugSettings'
 import { ComputerUseSetting } from './ComputerUseSetting/ComputerUseSetting'
 import { KeepAwakeSetting } from './KeepAwakeSetting/KeepAwakeSetting'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
-import { gatewayScope } from '@agent-center/utils/host/host/gatewayScope'
-import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
-import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
+import { desktopBridge } from '../../utils/host/host/host'
+import { gatewayScope } from '../../utils/host/host/gatewayScope'
+import { useHostCapability } from '../../utils/host/host/hostCapabilities'
+import { usePhoneLayout } from '../../utils/host/host/usePhoneLayout'
 import { cn } from 'cn'
-import { phonePageScroller } from '@agent-center/app/shells/PhoneLayout/phoneInsets'
+import { phonePageScroller } from '../../app/shells/PhoneLayout/phoneInsets'
 
 const APP_SETTINGS_TABS: { id: AppSettingsTab; label: string }[] = [
   { id: 'ai-providers', label: 'AI Providers' },

@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../components/ui/button'
 
 type State = { error: Error | null }
 

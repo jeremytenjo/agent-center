@@ -1,18 +1,18 @@
 import useSWR, { type KeyedMutator } from 'swr'
 
-import type { AgentRun } from '@agent-center/schemas/state.schema'
-import type { AgentPlanItem } from '@agent-center/schemas/providerEvent.schema'
+import type { AgentRun } from '../../../../schemas/state.schema'
+import type { AgentPlanItem } from '../../../../schemas/providerEvent.schema'
 import type {
   AgentConversationCta,
   QuestionAnswerRecord,
-} from '@agent-center/schemas/agentType.schema'
-import { apiGet } from '@agent-center/utils/api/api/api'
+} from '../../../../schemas/agentType.schema'
+import { apiGet } from '../../../../utils/api/api/api'
 import {
   IDLE_CONVERSATION_POLL_MS,
   LIVE_CONVERSATION_POLL_MS,
   useRefetchOnApiEvents,
-} from '@agent-center/utils/api/useRefetchOnApiEvents/useRefetchOnApiEvents'
-import type { HandoffProvenance } from '@agent-center/modules/handoffs/lib/handoffProvenance/handoffProvenance'
+} from '../../../../utils/api/useRefetchOnApiEvents/useRefetchOnApiEvents'
+import type { HandoffProvenance } from '../../../handoffs/lib/handoffProvenance/handoffProvenance'
 
 export type ConversationItem = {
   id: string

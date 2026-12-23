@@ -9,26 +9,32 @@ import { initiativeHumanActionInputSchema } from '../../../../schemas/handoff.sc
 import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCenterError'
 import {
   assignHandoffDestination,
-  authorizeInitiative,
   cancelHandoff,
-  cancelInitiative,
   createHandoff,
   createHandoffRevision,
-  createInitiative,
-  decideClarification,
-  getClarification,
   getHandoff,
-  getInitiative,
   listHandoffs,
+} from '../../core/handoffs/handoffs'
+import {
+  authorizeInitiative,
+  cancelInitiative,
+  pauseInitiative,
+  resumeInitiative,
+  revokeInitiativeAuthorization,
+} from '../../core/initiativeAuthorization/initiativeAuthorization'
+import {
+  createInitiative,
+  getInitiative,
   listInitiativeHistory,
   listInitiatives,
-  listManagerDecisions,
-  pauseInitiative,
   requestInitiativeAuthorization,
-  resumeInitiative,
   reviseInitiativeScope,
-  revokeInitiativeAuthorization,
-} from '../../core'
+} from '../../core/initiatives/initiatives'
+import { decideClarification } from '../../core/handoffClarifications/handoffClarifications'
+import {
+  getClarification,
+  listManagerDecisions,
+} from '../../core/handoffClarifications/clarificationQueries'
 import { announceHandoffChanges } from '../handoffChangeEvents/handoffChangeEvents'
 import { handoffViewRoutes } from '../handoffViewRoutes/handoffViewRoutes'
 

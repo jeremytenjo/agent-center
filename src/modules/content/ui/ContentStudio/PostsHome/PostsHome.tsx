@@ -30,10 +30,10 @@ import {
 import {
   PanelTabList,
   PanelTabTrigger,
-} from '@agent-center/components/ui/PanelTab/PanelTab'
+} from '../../../../../components/ui/PanelTab/PanelTab'
 import { Tabs } from '../../../../../components/ui/tabs'
 import { EmptyState } from '../../../../../components/ui/Ui'
-import { handleSearchNavigation } from '@agent-center/utils/navigation/searchNavigation/searchNavigation'
+import { handleSearchNavigation } from '../../../../../utils/navigation/searchNavigation/searchNavigation'
 import { contentApi, type ContentReference, type StudioList } from '../studioApi'
 import { StudioError, StudioSelect, StudioText } from '../StudioControls'
 import { StudioDraftRecovery } from '../StudioDraftRecovery/StudioDraftRecovery'

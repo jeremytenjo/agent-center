@@ -1,5 +1,5 @@
-import type { HandoffEvent } from '@agent-center/schemas/handoff.schema'
-import type { HandoffConversationRef } from '@agent-center/schemas/handoffView.schema'
+import type { HandoffEvent } from '../../../../../schemas/handoff.schema'
+import type { HandoffConversationRef } from '../../../../../schemas/handoffView.schema'
 import { cn } from 'cn'
 import {
   describeActor,

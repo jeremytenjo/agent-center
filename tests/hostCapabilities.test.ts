@@ -9,9 +9,11 @@ import {
 import {
   isPersonalPhoneApiRequestAllowed,
   isPhoneApiRequestAllowed,
+} from '../src/modules/phoneAccess/core/phoneApiAccess/phoneApiAccess'
+import {
   phoneCapabilities,
   phoneCapabilityProbes,
-} from '../src/modules/phoneAccess/core'
+} from '../src/modules/phoneAccess/core/phoneCapabilities/phoneCapabilities'
 import {
   allHostCapabilities,
   hostCapabilityIds,

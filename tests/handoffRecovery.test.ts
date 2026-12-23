@@ -6,15 +6,11 @@ import {
   createAgentConversation,
   getAgentConversation,
 } from '../src/core/agents/agentConversations/agentConversations'
-import {
-  finishHandoffRun,
-  getHandoff,
-  plannedConversationId,
-} from '../src/modules/handoffs/core'
-import {
-  createHandoffCoordinator,
-  type HandoffRuntimePort,
-} from '../src/modules/handoffs/server'
+import { finishHandoffRun } from '../src/modules/handoffs/core/handoffRuns/handoffRuns'
+import { getHandoff } from '../src/modules/handoffs/core/handoffs/handoffs'
+import { plannedConversationId } from '../src/modules/handoffs/core/handoffAssignment/handoffAssignment'
+import { createHandoffCoordinator } from '../src/modules/handoffs/server/handoffCoordinator/handoffCoordinator'
+import type { HandoffRuntimePort } from '../src/modules/handoffs/server/handoffCoordinator/utils/handoffRuntimePort'
 import type { ConversationHandoffMarker } from '../src/schemas/handoff.schema'
 import {
   acceptingManager,

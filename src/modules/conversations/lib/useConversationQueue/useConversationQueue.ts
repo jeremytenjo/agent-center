@@ -1,4 +1,4 @@
-import { projectStorageKey } from '@agent-center/utils/project/projectStorage/projectStorage'
+import { projectStorageKey } from '../../../../utils/project/projectStorage/projectStorage'
 import { useCallback, useEffect, useRef, useState, type SetStateAction } from 'react'
 
 /** A message waiting in the composer queue until the agent is free. */

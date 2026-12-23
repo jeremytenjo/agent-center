@@ -1,5 +1,5 @@
 import { cn } from 'cn'
-import type { Tone } from '@agent-center/components/ui/Ui'
+import type { Tone } from '../../../../../components/ui/Ui'
 
 const dot: Record<Tone, string> = {
   neutral: 'bg-muted-foreground/50',

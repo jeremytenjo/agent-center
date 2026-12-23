@@ -18,16 +18,18 @@ import {
 } from '../src/core/agents/agentModelSettings/agentModelSettings'
 import {
   assignHandoffDestination,
-  authorizeInitiative,
   createHandoff,
-  createInitiative,
   getHandoff,
-  getHandoffView,
-  getRunReport,
-  requestHandoffDispatch,
+} from '../src/modules/handoffs/core/handoffs/handoffs'
+import { authorizeInitiative } from '../src/modules/handoffs/core/initiativeAuthorization/initiativeAuthorization'
+import {
+  createInitiative,
   requestInitiativeAuthorization,
-  respondToClarification,
-} from '../src/modules/handoffs/core'
+} from '../src/modules/handoffs/core/initiatives/initiatives'
+import { getHandoffView } from '../src/modules/handoffs/core/handoffViews/handoffViews'
+import { getRunReport } from '../src/modules/handoffs/core/handoffReports/handoffReports'
+import { requestHandoffDispatch } from '../src/modules/handoffs/core/handoffDispatch/handoffDispatch'
+import { respondToClarification } from '../src/modules/handoffs/core/handoffClarifications/handoffClarifications'
 import { createConversationRuntimeSupervisor } from '../src/server/agents/runtimeRecovery/supervisor'
 import { MANAGER_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
 import { createTempRepository } from './helpers/fixtures'

@@ -7,18 +7,18 @@ import {
 } from '../../../../schemas/hq.schema'
 import {
   addHqChartToDashboard,
-  createHqPage,
   listHqCharts,
-  listHqEntries,
-  listHqPages,
-  listHqProjects,
-  readHqPage,
-  resolveHqProject,
-  runHqQuery,
   saveHqChart,
+} from '../../core/hqCharts/hqCharts'
+import {
+  createHqPage,
+  listHqPages,
+  readHqPage,
   saveHqPage,
-  writeHqEntry,
-} from '../../core'
+} from '../../core/hqPages/hqPages'
+import { listHqEntries, writeHqEntry } from '../../core/hqEntries/hqEntries'
+import { listHqProjects, resolveHqProject } from '../../core/hqProjectId/hqProjectId'
+import { runHqQuery } from '../../core/posthogQuery/posthogQuery'
 
 const projectIdProperty = {
   type: 'string',

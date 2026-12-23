@@ -12,10 +12,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../../components/ui/select'
-import { ProviderLogo } from '@agent-center/modules/providers/ui/ProviderLogo/ProviderLogo'
-import { CodexAccountsCard } from '@agent-center/modules/providers/ui/CodexAccounts/CodexAccountsCard'
-import { ClaudeAccountCard } from '@agent-center/modules/providers/ui/ClaudeAccount/ClaudeAccountCard/ClaudeAccountCard'
-import { revalidateProviderUsage } from '@agent-center/modules/providers/lib/useProviderUsage/useProviderUsage'
+import { ProviderLogo } from '../../../modules/providers/ui/ProviderLogo/ProviderLogo'
+import { CodexAccountsCard } from '../../../modules/providers/ui/CodexAccounts/CodexAccountsCard'
+import { ClaudeAccountCard } from '../../../modules/providers/ui/ClaudeAccount/ClaudeAccountCard/ClaudeAccountCard'
+import { revalidateProviderUsage } from '../../../modules/providers/lib/useProviderUsage/useProviderUsage'
 import { effortDisplay } from '../agentModelsForm'
 import { ModelStatus, ProviderUsageDisplay } from '../ModelStatus/ModelStatus'
 import { AddModelDropdown } from '../AddModelDropdown/AddModelDropdown'

@@ -1,7 +1,7 @@
 import type { publishingRequest } from '../../../core/publishing/publishingRequest/publishingRequest'
 import type { PublishingRequest } from '../../../../../schemas/publishing.schema'
-import { apiPost } from '@agent-center/utils/api/api/api'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { apiPost } from '../../../../../utils/api/api/api'
+import { desktopBridge } from '../../../../../utils/host/host/host'
 
 type Result = Awaited<ReturnType<typeof publishingRequest>>
 export type PublishingCatalog = Extract<Result, { destinations: unknown }>

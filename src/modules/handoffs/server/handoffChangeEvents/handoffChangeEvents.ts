@@ -3,7 +3,7 @@ import {
   publishHandoffChanges,
   readHandoffChangeSignal,
   type HandoffChangeSignal,
-} from '../../core'
+} from '../../core/handoffChanges/handoffChanges'
 
 /** The newest sequence each project root has broadcast, so one change is announced once. */
 const announced = new Map<string, number>()

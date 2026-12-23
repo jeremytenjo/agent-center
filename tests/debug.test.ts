@@ -8,7 +8,7 @@ import { debugActionRequestSchema, debugSectionSchema } from '../src/schemas/deb
 import {
   isPhoneApiRequestAllowed,
   isPersonalPhoneApiRequestAllowed,
-} from '../src/modules/phoneAccess/core'
+} from '../src/modules/phoneAccess/core/phoneApiAccess/phoneApiAccess'
 import {
   listRegisteredDebugServers,
   registerDebugServer,

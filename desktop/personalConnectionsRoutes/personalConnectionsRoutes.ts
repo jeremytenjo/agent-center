@@ -3,18 +3,22 @@ import { z } from 'zod'
 
 import {
   deleteGmailTokens,
+  writeGmailTokens,
+} from '../../src/modules/personalConnections/core/gmailKeychain/gmailKeychain'
+import {
   detectLocalGmailClis,
-  getGmailProfile,
+  gmailCliKindSchema,
+  readPersonalConnections,
+  writePersonalConnections,
+  type EmailStoredAccount,
+} from '../../src/modules/personalConnections/core/gmailStore/gmailStore'
+import { getGmailProfile } from '../../src/modules/personalConnections/core/gmailClient/gmailClient'
+import {
   getValidGmailAccessToken,
   GMAIL_MODIFY_SCOPE,
   GOOGLE_CONTACTS_SCOPE,
-  gmailCliKindSchema,
-  readPersonalConnections,
   runGmailOAuth,
-  writeGmailTokens,
-  writePersonalConnections,
-  type EmailStoredAccount,
-} from '../../src/modules/personalConnections/core'
+} from '../../src/modules/personalConnections/core/gmailOAuth/gmailOAuth'
 import { ipcRouteFor, type IpcEvent } from '../ipcRoutes/ipcRoute'
 
 const connectInputSchema = z.strictObject({

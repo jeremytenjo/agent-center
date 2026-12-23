@@ -1,10 +1,10 @@
 import { createElement, useState } from 'react'
 import useSWR from 'swr'
 
-import { useSourceControlPanel } from '@agent-center/modules/sourceControl/lib/useSourceControlPanel/useSourceControlPanel'
-import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
-import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
-import { LazySourceControlPanel } from '@agent-center/modules/sourceControl/ui/LazySourceControlPanel/LazySourceControlPanel'
+import { useSourceControlPanel } from '../../../../../sourceControl/lib/useSourceControlPanel/useSourceControlPanel'
+import { useHostCapability } from '../../../../../../utils/host/host/hostCapabilities'
+import { apiGet, apiPost } from '../../../../../../utils/api/api/api'
+import { LazySourceControlPanel } from '../../../../../sourceControl/ui/LazySourceControlPanel/LazySourceControlPanel'
 
 /**
  * The Source control of a conversation: its changed-file count, its panel (and

@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { LoaderIcon, XIcon } from 'lucide-react'
 
-import { Badge } from '@agent-center/components/ui/badge'
-import { Button } from '@agent-center/components/ui/button'
+import { Badge } from '../../../../components/ui/badge'
+import { Button } from '../../../../components/ui/button'
 import type {
   HostUpdateLog,
   HostUpdateSummary,
   HostView,
-} from '@agent-center/utils/host/desktopBridgeTypes/desktopBridgeTypes'
+} from '../../../../utils/host/desktopBridgeTypes/desktopBridgeTypes'
 import { useHostView } from '../../lib/useHostView/useHostView'
 
 export type UpdateLogPanel =

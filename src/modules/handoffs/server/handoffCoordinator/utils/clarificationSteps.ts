@@ -14,23 +14,33 @@ import {
   buildClarificationAnswerMessage,
   buildClarificationRequestMessage,
   clarificationRuntimeAnswer,
-  clearHandoffAttention,
+} from '../../../core/handoffMessages/clarificationMessages'
+import { clearHandoffAttention } from '../../../core/handoffWaiting/handoffWaiting'
+import {
   flagHandoffAttention,
-  initiativeExecutable,
-  listOpenClarifications,
-  markDeliverySubmission,
   markHandoffClarification,
-  markRunPermission,
+} from '../../../core/handoffDispatch/handoffDispatch'
+import {
+  initiativeExecutable,
+  markDeliverySubmission,
   openHandoffStore,
-  readOpenClarification,
   readRunContext,
+} from '../../../core/handoffWork/handoffWork'
+import { listOpenClarifications } from '../../../core/handoffClarifications/clarificationQueries'
+import { markRunPermission } from '../../../core/handoffPermissions/handoffPermissions'
+import {
+  readOpenClarification,
   readStoredQuestion,
+} from '../../../core/handoffClarifications/clarificationRecords'
+import {
   recordHandoffDelivery,
   recordHandoffDeliveryOutcome,
+} from '../../../core/handoffDeliveries/handoffDeliveries'
+import {
   routeRuntimeQuestion,
   settleClarification,
-} from '../../../core'
-import type { HandoffRuntimePort } from '../handoffCoordinator'
+} from '../../../core/handoffClarifications/handoffClarifications'
+import type { HandoffRuntimePort } from './handoffRuntimePort'
 import { summarizeRunEvidence } from '../../handoffObservability/summarizeRunEvidence'
 import { findDeliveredMessage } from './threadEvidence'
 

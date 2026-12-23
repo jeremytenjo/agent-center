@@ -2,7 +2,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
 
-import { HqAnalytics, HqPanel } from '../../src/modules/hq/ui'
+import { HqAnalytics } from '../../src/modules/hq/ui/HqAnalytics/HqAnalytics'
+import { HqPanel } from '../../src/modules/hq/ui/HqPanel/HqPanel'
 import type { HqChartSpec, HqPage } from '../../src/schemas/hq.schema'
 
 const notes: HqPage = {

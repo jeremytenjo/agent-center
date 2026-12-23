@@ -1,14 +1,14 @@
 import { useRef, useState } from 'react'
 
-import type { HandoffClarification } from '@agent-center/schemas/handoffClarification.schema'
+import type { HandoffClarification } from '../../../../schemas/handoffClarification.schema'
 import { openHandoffsPanel } from '../../lib/handoffsPanel/handoffsPanel'
-import { Alert, AlertDescription } from '@agent-center/components/ui/alert'
-import { Badge } from '@agent-center/components/ui/badge'
-import { Button } from '@agent-center/components/ui/button'
-import { Field, FieldLabel } from '@agent-center/components/ui/field'
-import { RadioGroup, RadioGroupItem } from '@agent-center/components/ui/radio-group'
-import { Textarea } from '@agent-center/components/ui/textarea'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { Alert, AlertDescription } from '../../../../components/ui/alert'
+import { Badge } from '../../../../components/ui/badge'
+import { Button } from '../../../../components/ui/button'
+import { Field, FieldLabel } from '../../../../components/ui/field'
+import { RadioGroup, RadioGroupItem } from '../../../../components/ui/radio-group'
+import { Textarea } from '../../../../components/ui/textarea'
+import { desktopBridge } from '../../../../utils/host/host/host'
 
 /**
  * A question the Manager escalated to the person, shown in the Manager

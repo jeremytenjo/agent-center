@@ -11,7 +11,7 @@ import {
   type KeepAwakeStatus,
   type KeepAwakeValidation,
 } from '../../../schemas/keepAwake.schema'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { desktopBridge } from '../../../utils/host/host/host'
 
 type Action = 'enabling' | 'disabling' | 'validating'
 

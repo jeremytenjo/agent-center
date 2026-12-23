@@ -5,7 +5,7 @@ import { useProjectSetup } from '../useProjectSetup/useProjectSetup'
 import { useSetupProvider } from '../useSetupProvider/useSetupProvider'
 import { sendSetupHandoff, startProjectSetupChat } from '../projectSetup/projectSetup'
 import { useSetupDeferrals } from '../projectSetup/setupDeferrals'
-import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
+import { apiGet, apiPost } from '../../../../utils/api/api/api'
 
 const COMPLETION_MAX_WAIT_MS = 2 * 60_000
 const COMPLETION_RETRY_MS = 5_000

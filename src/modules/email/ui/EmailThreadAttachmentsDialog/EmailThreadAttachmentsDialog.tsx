@@ -19,13 +19,13 @@ import {
 import {
   downloadFile,
   useFilePreview,
-} from '@agent-center/modules/workspace/ui/FilePreview/FilePreview'
+} from '../../../workspace/ui/FilePreview/FilePreview'
 import {
   canShareFile,
   nativeFileShareAvailable,
   shareNativeFile,
-} from '@agent-center/utils/host/nativeFileShare/nativeFileShare'
-import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
+} from '../../../../utils/host/nativeFileShare/nativeFileShare'
+import { usePhoneLayout } from '../../../../utils/host/host/usePhoneLayout'
 import type { EmailMessage } from '../../../../schemas/email.schema'
 import type { OpenedEmailAttachment } from '../EmailMessageStream/EmailMessageStream'
 import {

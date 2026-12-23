@@ -1,17 +1,17 @@
 import { lazy, Suspense, useContext, useEffect, useState } from 'react'
 import { type IDockviewPanelHeaderProps, type IDockviewPanelProps } from 'dockview-react'
 import { FileIcon, XIcon } from 'lucide-react'
-import { FileBreadcrumbs } from '@agent-center/modules/workspace/ui/FileEdit/FileBreadcrumbs'
+import { FileBreadcrumbs } from '../../../modules/workspace/ui/FileEdit/FileBreadcrumbs'
 import { Button } from '../../../components/ui/button'
 import { PinStateIcon } from '../../../components/ui/PinStateIcon'
-import { apiUrl } from '@agent-center/utils/api/api/api'
-import { getProjectMedia } from '@agent-center/utils/project/projectMedia/projectMedia'
+import { apiUrl } from '../../../utils/api/api/api'
+import { getProjectMedia } from '../../../utils/project/projectMedia/projectMedia'
 import { Skeleton } from '../../../components/ui/skeleton'
 import { WorkspaceIdentityContext, closePanel } from '../workspaceDockContext'
 import { useFileRevision } from './utils/useFileRevision/useFileRevision'
 
 export const FileEdit = lazy(() =>
-  import('@agent-center/modules/workspace/ui/FileEdit/FileEdit').then((module) => ({
+  import('../../../modules/workspace/ui/FileEdit/FileEdit').then((module) => ({
     default: module.FileEdit,
   })),
 )

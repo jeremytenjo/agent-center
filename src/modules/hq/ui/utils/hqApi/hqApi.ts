@@ -1,4 +1,4 @@
-import { apiDelete, apiPost, apiUrl } from '@agent-center/utils/api/api/api'
+import { apiDelete, apiPost, apiUrl } from '../../../../../utils/api/api/api'
 import type {
   HqChartSpec,
   HqDashboard,

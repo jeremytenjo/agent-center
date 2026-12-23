@@ -3,8 +3,8 @@ import { redactActivityText } from '../../../core/activity/conversationContext/c
 import { resolveUserDataDirectory } from '../../../core/storage/resolveUserDataDirectory/resolveUserDataDirectory'
 import { listFeatureEntries } from '../../../core/features/listFeatures/listFeatures'
 import { readFeatureAgents } from '../../../core/agents/featureAgents/featureAgents'
-import { readJobState } from '../../../modules/jobs/core'
-import { readEmailSyncStatus } from '../../../modules/email/core'
+import { readJobState } from '../../../modules/jobs/core/jobState/jobState'
+import { readEmailSyncStatus } from '../../../modules/email/core/emailSyncStatus/emailSyncStatus'
 import type { DebugLog } from '../../../schemas/debug.schema'
 import type { RouteContext } from '../../api/routeContext/routeContext'
 

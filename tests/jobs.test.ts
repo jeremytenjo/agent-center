@@ -8,37 +8,41 @@ import { jobSource } from '../desktop/scheduler/jobSource/jobSource'
 import { createScheduler, schedulerEnabled } from '../desktop/scheduler/scheduler'
 import {
   addJob,
-  builtinJobFiles,
   claimDueJobRuns,
-  cronProblem,
   ensureDefaultJobs,
-  formatNextRun,
-  isHabitOnlyJob,
-  jobSetupBrief,
-  jobWorkFolder,
-  listJobs,
-  listJobSummaries,
-  nextCronRun,
   peekJobSchedules,
-  planJobSchedules,
-  previousCronRun,
-  readJobDetail,
-  readJobHabits,
-  readJobState,
   recordJobRunFailed,
   recordJobRunStarted,
   removeJob,
   setJobOn,
-} from '../src/modules/jobs/core'
+} from '../src/modules/jobs/core/jobActions/jobActions'
+import { builtinJobFiles } from '../src/modules/jobs/core/builtinJobs/builtinJobs'
+import {
+  cronProblem,
+  nextCronRun,
+  previousCronRun,
+} from '../src/modules/jobs/core/nextCronRun/nextCronRun'
+import { formatNextRun } from '../src/modules/jobs/core/formatNextRun/formatNextRun'
+import { isHabitOnlyJob } from '../src/modules/jobs/core/parseJob/parseJob'
+import { jobSetupBrief } from '../src/modules/jobs/core/jobBriefs/jobBriefs'
+import { jobWorkFolder } from '../src/modules/jobs/core/jobPaths/jobPaths'
+import { listJobs } from '../src/modules/jobs/core/listJobs/listJobs'
+import {
+  listJobSummaries,
+  readJobDetail,
+} from '../src/modules/jobs/core/jobViews/jobViews'
+import { planJobSchedules } from '../src/modules/jobs/core/jobSchedules/jobSchedules'
+import { readJobHabits } from '../src/modules/jobs/core/jobHabits/jobHabits'
+import { readJobState } from '../src/modules/jobs/core/jobState/jobState'
 import {
   isGmailConnected,
   writePersonalConnections,
-} from '../src/modules/personalConnections/core'
-import { resolveGmailCapability } from '../src/modules/personalConnections/server'
+} from '../src/modules/personalConnections/core/gmailStore/gmailStore'
+import { resolveGmailCapability } from '../src/modules/personalConnections/server/gmailCapability/gmailCapability'
 import {
   isPersonalPhoneApiRequestAllowed,
   isPhoneApiRequestAllowed,
-} from '../src/modules/phoneAccess/core'
+} from '../src/modules/phoneAccess/core/phoneApiAccess/phoneApiAccess'
 import {
   agentConversationSchema,
   PERSONAL_ASSISTANT_TYPE_ID,

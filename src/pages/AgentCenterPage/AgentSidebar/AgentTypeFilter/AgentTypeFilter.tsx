@@ -1,7 +1,7 @@
 import { type ReactNode, useMemo, useState } from 'react'
 import { ListFilterIcon } from 'lucide-react'
 
-import { ConversationSection } from '@agent-center/modules/conversations/ui/ConversationSection/ConversationSection'
+import { ConversationSection } from '../../../../modules/conversations/ui/ConversationSection/ConversationSection'
 import { Button } from '../../../../components/ui/button'
 import {
   DropdownMenu,
@@ -12,12 +12,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../../../../components/ui/dropdown-menu'
-import { capitalizeName } from '@agent-center/utils/lib/formatName/formatName'
+import { capitalizeName } from '../../../../utils/lib/formatName/formatName'
 import {
   type AgentTypeFilterOption,
   agentTypeFilterOptions,
   type SidebarConversationEntry,
-} from '@agent-center/modules/conversations/lib/sidebarConversations/sidebarConversations'
+} from '../../../../modules/conversations/lib/sidebarConversations/sidebarConversations'
 import { FEATURE_AGENT_TYPE_ID } from '../../../../schemas/agentType.schema'
 import type { ListedAgentConversation, ListedFeature } from '../../agentCenterTypes'
 

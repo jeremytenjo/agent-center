@@ -13,7 +13,7 @@ import {
   setEmailNotificationsArchived,
   setEmailNotificationsRead,
   syncEmailNotifications,
-} from '../../src/modules/email/core'
+} from '../../src/modules/email/core/emailNotifications/emailNotifications'
 import type {
   NotificationWorkerRequest,
   NotificationWorkerResponse,

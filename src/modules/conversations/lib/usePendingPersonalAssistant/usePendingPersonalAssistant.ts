@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 
-import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { withAgentCenterParams } from '../../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { desktopBridge } from '../../../../utils/host/host/host'
 
 /**
  * In the Projects window, opens the Personal Assistant conversation that a

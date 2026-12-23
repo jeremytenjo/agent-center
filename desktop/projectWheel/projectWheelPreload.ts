@@ -3,7 +3,7 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
 import type {
   ProjectWheelOpening,
   ProjectWheelSnapshot,
-} from '../../src/modules/projectWheel/core'
+} from '../../src/modules/projectWheel/core/projectWheelTypes'
 
 /**
  * The overlay page's whole bridge: it hears when the wheel opens, changes or

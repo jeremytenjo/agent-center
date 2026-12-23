@@ -12,45 +12,45 @@ import {
   MailIcon,
 } from 'lucide-react'
 
-import { TerminalDock } from '@agent-center/modules/workspace/ui/WorkspaceTerminal/TerminalDock'
-import { TerminalTabTitle } from '@agent-center/modules/workspace/ui/WorkspaceTerminal/TerminalTabTitle/TerminalTabTitle'
+import { TerminalDock } from '../../modules/workspace/ui/WorkspaceTerminal/TerminalDock'
+import { TerminalTabTitle } from '../../modules/workspace/ui/WorkspaceTerminal/TerminalTabTitle/TerminalTabTitle'
 import DockableWorkspace, {
   type DockableWorkspacePanel,
-} from '@agent-center/modules/workspace/ui/DockableWorkspace/DockableWorkspace'
+} from '../../modules/workspace/ui/DockableWorkspace/DockableWorkspace'
 import {
   loadDockableWorkspaceLayout,
   normalizeDockableWorkspaceLayout,
-} from '@agent-center/modules/workspace/ui/DockableWorkspace/layoutStorage'
-import { SourceControlTabTitle } from '@agent-center/modules/sourceControl/ui/SourceControl/SourceControlTabTitle'
-import { HandoffsTabTitle } from '@agent-center/modules/handoffs/ui/HandoffsPanel/HandoffsTabTitle/HandoffsTabTitle'
-import { PanelTitle } from '@agent-center/components/ui/PanelTitle/PanelTitle'
+} from '../../modules/workspace/ui/DockableWorkspace/layoutStorage'
+import { SourceControlTabTitle } from '../../modules/sourceControl/ui/SourceControl/SourceControlTabTitle'
+import { HandoffsTabTitle } from '../../modules/handoffs/ui/HandoffsPanel/HandoffsTabTitle/HandoffsTabTitle'
+import { PanelTitle } from '../../components/ui/PanelTitle/PanelTitle'
 import {
   HANDOFFS_PANEL_ID,
   registerHandoffsPanelHost,
-} from '@agent-center/modules/handoffs/lib/handoffsPanel/handoffsPanel'
+} from '../../modules/handoffs/lib/handoffsPanel/handoffsPanel'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
 } from '../../components/ui/dialog'
-import { useWorkspaces } from '@agent-center/modules/workspace/lib/workspaceServers/workspaceServers'
+import { useWorkspaces } from '../../modules/workspace/lib/workspaceServers/workspaceServers'
 import {
   setActiveWorkspaceId,
   useActiveWorkspaceId,
-} from '@agent-center/modules/workspace/lib/workspaceScope/workspaceScope'
-import { onWorkspaceDiffRequest } from '@agent-center/modules/sourceControl/lib/workspaceDiffRequest/workspaceDiffRequest'
+} from '../../modules/workspace/lib/workspaceScope/workspaceScope'
+import { onWorkspaceDiffRequest } from '../../modules/sourceControl/lib/workspaceDiffRequest/workspaceDiffRequest'
 import { StatusBadge } from '../../components/ui/Ui'
 import { FeatureDetailSkeleton } from '../FeatureDetailPage/FeatureDetailSkeleton/FeatureDetailSkeleton'
 import type { AgentSettingsTab } from '../AgentSettingsPage/AgentSettingsPage'
-import { getProjectStartup } from '@agent-center/utils/project/projectStartup/projectStartup'
+import { getProjectStartup } from '../../utils/project/projectStartup/projectStartup'
 import {
   publishPanelTabs,
   useHiddenPanels,
-} from '@agent-center/utils/navigation/useHiddenPanels/useHiddenPanels'
+} from '../../utils/navigation/useHiddenPanels/useHiddenPanels'
 import { applyHiddenPanels, panelTabOptions } from './utils/panelTabs/panelTabs'
 import { migrateWorkspaceLayout } from './utils/migrateWorkspaceLayout/migrateWorkspaceLayout'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { desktopBridge } from '../../utils/host/host/host'
 import {
   WorkspaceBrowser,
   type WorkspaceFileRequest,
@@ -66,51 +66,49 @@ import {
 } from './useWorkspaceFeatureRoute/useWorkspaceFeatureRoute'
 
 const ContentStudio = lazy(() =>
-  import('../../modules/content/ui').then((module) => ({
+  import('../../modules/content/ui/ContentStudio/ContentStudio').then((module) => ({
     default: module.ContentStudio,
   })),
 )
 const FileSearch = lazy(() =>
-  import('@agent-center/modules/workspace/ui/FileSearch/FileSearch').then((module) => ({
+  import('../../modules/workspace/ui/FileSearch/FileSearch').then((module) => ({
     default: module.FileSearch,
   })),
 )
 const FilesPanel = lazy(() =>
-  import('@agent-center/modules/workspace/ui/FilesPanel/FilesPanel').then((module) => ({
+  import('../../modules/workspace/ui/FilesPanel/FilesPanel').then((module) => ({
     default: module.FilesPanel,
   })),
 )
 const HandoffsPanel = lazy(() =>
-  import('@agent-center/modules/handoffs/ui/HandoffsPanel/HandoffsPanel').then(
-    (module) => ({
-      default: module.HandoffsPanel,
-    }),
-  ),
+  import('../../modules/handoffs/ui/HandoffsPanel/HandoffsPanel').then((module) => ({
+    default: module.HandoffsPanel,
+  })),
 )
 const HqPanel = lazy(() =>
-  import('../../modules/hq/ui').then((module) => ({
+  import('../../modules/hq/ui/HqPanel/HqPanel').then((module) => ({
     default: module.HqPanel,
   })),
 )
 const HqAnalytics = lazy(() =>
-  import('../../modules/hq/ui').then((module) => ({
+  import('../../modules/hq/ui/HqAnalytics/HqAnalytics').then((module) => ({
     default: module.HqAnalytics,
   })),
 )
 const EmailClient = lazy(() =>
-  import('../../modules/email/ui').then((module) => ({
+  import('../../modules/email/ui/EmailClient/EmailClient').then((module) => ({
     default: module.EmailClient,
   })),
 )
 const SourceControlPanel = lazy(() =>
-  import('@agent-center/modules/sourceControl/ui/SourceControl/SourceControlPanel').then(
+  import('../../modules/sourceControl/ui/SourceControl/SourceControlPanel').then(
     (module) => ({
       default: module.SourceControlPanel,
     }),
   ),
 )
 const WorkspaceNpmScripts = lazy(() =>
-  import('@agent-center/modules/workspace/ui/WorkspaceNpmScripts/WorkspaceNpmScripts').then(
+  import('../../modules/workspace/ui/WorkspaceNpmScripts/WorkspaceNpmScripts').then(
     (module) => ({
       default: module.WorkspaceNpmScripts,
     }),

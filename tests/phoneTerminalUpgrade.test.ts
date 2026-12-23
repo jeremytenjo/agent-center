@@ -7,11 +7,9 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import { createPhoneGateway } from '../desktop/phoneGateway/createPhoneGateway/createPhoneGateway'
-import {
-  createPhoneDevices,
-  createPhonePairing,
-  phoneProjectId,
-} from '../src/modules/phoneAccess/server'
+import { createPhoneDevices } from '../src/modules/phoneAccess/server/phoneDevices/phoneDevices'
+import { createPhonePairing } from '../src/modules/phoneAccess/server/phonePairing/phonePairing'
+import { phoneProjectId } from '../src/modules/phoneAccess/server/phoneProjectId/phoneProjectId'
 
 test('the gateway forwards a terminal upgrade the project server accepts', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ac-phone-terminal-'))

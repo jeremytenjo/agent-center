@@ -1,4 +1,4 @@
-import { peekJobSchedules } from '../../../src/modules/jobs/core'
+import { peekJobSchedules } from '../../../src/modules/jobs/core/jobActions/jobActions'
 import { postScheduledRuns, type ScheduleSource } from '../scheduler'
 
 type Peek = Awaited<ReturnType<typeof peekJobSchedules>>

@@ -8,10 +8,10 @@ import {
 } from 'react'
 import { MessageCircleMoreIcon, Undo2Icon } from 'lucide-react'
 
-import { PhoneHeaderActions } from '@agent-center/app/shells/PhoneLayout/PhoneHeaderSlot'
+import { PhoneHeaderActions } from '../../../../../app/shells/PhoneLayout/PhoneHeaderSlot'
 import { Button } from '../../../../../components/ui/button'
-import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
-import { splitPinnedConversations } from '@agent-center/modules/conversations/lib/sidebarConversations/sidebarConversations'
+import { usePhoneLayout } from '../../../../../utils/host/host/usePhoneLayout'
+import { splitPinnedConversations } from '../../../../conversations/lib/sidebarConversations/sidebarConversations'
 import type {
   EmailAccount,
   EmailFolder,

@@ -1,18 +1,18 @@
 import { createContext, useContext, useEffect, type ReactNode } from 'react'
 
-import { AgentRailRevealHandle } from '@agent-center/modules/conversations/ui/AgentRailRevealHandle/AgentRailRevealHandle'
-import { AgentSidebar } from '@agent-center/pages/AgentCenterPage/AgentSidebar/AgentSidebar'
+import { AgentRailRevealHandle } from '../../../modules/conversations/ui/AgentRailRevealHandle/AgentRailRevealHandle'
+import { AgentSidebar } from '../../../pages/AgentCenterPage/AgentSidebar/AgentSidebar'
 import { ProjectRightSidebar } from '../ProjectRightSidebar/ProjectRightSidebar'
-import { useAgentRailOpen } from '@agent-center/modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
+import { useAgentRailOpen } from '../../../modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
 import {
   composerViewWindowWidth,
   useComposerView,
-} from '@agent-center/utils/host/useComposerView/useComposerView'
-import { useSetupConversationBootstrap } from '@agent-center/modules/projectSetup/lib/useSetupConversationBootstrap/useSetupConversationBootstrap'
-import { useActiveWorkspaceId } from '@agent-center/modules/workspace/lib/workspaceScope/workspaceScope'
-import { useWorkspaces } from '@agent-center/modules/workspace/lib/workspaceServers/workspaceServers'
+} from '../../../utils/host/useComposerView/useComposerView'
+import { useSetupConversationBootstrap } from '../../../modules/projectSetup/lib/useSetupConversationBootstrap/useSetupConversationBootstrap'
+import { useActiveWorkspaceId } from '../../../modules/workspace/lib/workspaceScope/workspaceScope'
+import { useWorkspaces } from '../../../modules/workspace/lib/workspaceServers/workspaceServers'
 import { cn } from 'cn'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { desktopBridge } from '../../../utils/host/host/host'
 
 const SetupConversation = createContext<string | null>(null)
 

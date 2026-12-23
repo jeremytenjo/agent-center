@@ -1,6 +1,6 @@
 import { useState, type ReactElement } from 'react'
 
-import { FileSearch } from '@agent-center/modules/workspace/ui/FileSearch/FileSearch'
+import { FileSearch } from '../../../modules/workspace/ui/FileSearch/FileSearch'
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
 import {
@@ -11,7 +11,7 @@ import {
   CardTitle,
 } from '../../../components/ui/card'
 import { Field, FieldDescription, FieldLabel } from '../../../components/ui/field'
-import { apiUrl } from '@agent-center/utils/api/api/api'
+import { apiUrl } from '../../../utils/api/api/api'
 
 const isLogoImage = (path: string): boolean => /\.(png|ico|jpe?g|webp|svg)$/i.test(path)
 

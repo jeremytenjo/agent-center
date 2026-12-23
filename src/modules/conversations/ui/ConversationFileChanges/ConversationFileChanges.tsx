@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { ChevronDownIcon, FileCodeIcon } from 'lucide-react'
 
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../components/ui/button'
 import { cn } from 'cn'
 import { summarizeFileChanges } from '../../lib/fileChanges/fileChanges'
 import { type ConversationItem } from '../../lib/useConversation/useConversation'

@@ -10,7 +10,8 @@ import type {
   HandoffConversationRef,
   HandoffRunEvidence,
 } from '../../../../schemas/handoffView.schema'
-import { getHandoffOverview, getHandoffView } from '../../core'
+import { getHandoffOverview } from '../../core/handoffOverview/handoffOverview'
+import { getHandoffView } from '../../core/handoffViews/handoffViews'
 import { runEvidence } from '../handoffCoordinator/utils/threadEvidence'
 import { buildRunExecution } from '../handoffObservability/buildRunExecution'
 import {

@@ -27,7 +27,7 @@ Open <http://127.0.0.1:5174>. `npm run dev` starts Agent Center from `scripts/de
 
 The dev server exposes the Agent Center API. `npm run agent-center:build` builds the UI, and `npm run agent-center:preview` serves the preview with the same API plugin. The built `dist/` is not a standalone backend: static hosting without the API cannot read repository data.
 
-The UI stack is configured through `components.json`, `@tailwindcss/vite`, and `src/app/styles.css`. shadcn components live in `src/components/ui/`. The `@agent-center` alias maps to `src/` in both TypeScript and Vite.
+The UI stack is configured through `components.json`, `@tailwindcss/vite`, and `src/app/styles.css`. shadcn components live in `src/components/ui/`. Imports use relative paths; there is no path alias.
 
 ### UI system
 

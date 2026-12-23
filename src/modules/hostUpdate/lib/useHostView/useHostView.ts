@@ -1,6 +1,6 @@
 import useSWR from 'swr'
 
-import type { HostView } from '@agent-center/utils/host/desktopBridgeTypes/desktopBridgeTypes'
+import type { HostView } from '../../../../utils/host/desktopBridgeTypes/desktopBridgeTypes'
 import { desktopBridge } from '../../../../utils/host/host/host'
 
 /**

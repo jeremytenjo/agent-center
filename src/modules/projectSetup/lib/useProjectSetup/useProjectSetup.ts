@@ -1,6 +1,6 @@
 import useSWR from 'swr'
 
-import type { ProjectConfigView } from '@agent-center/schemas/projectConfig.schema'
+import type { ProjectConfigView } from '../../../../schemas/projectConfig.schema'
 import {
   deriveProjectSetupIssues,
   type ProjectSetupIssue,
@@ -8,9 +8,9 @@ import {
 import {
   scopedProjectPath,
   useActiveWorkspaceId,
-} from '@agent-center/modules/workspace/lib/workspaceScope/workspaceScope'
-import { apiGet } from '@agent-center/utils/api/api/api'
-import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
+} from '../../../workspace/lib/workspaceScope/workspaceScope'
+import { apiGet } from '../../../../utils/api/api/api'
+import { useHostCapability } from '../../../../utils/host/host/hostCapabilities'
 
 type SourceControlStatus = { isRepo: boolean }
 

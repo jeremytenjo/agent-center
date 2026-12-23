@@ -1,13 +1,10 @@
 import { useEffect } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
 
-import {
-  PageHeader,
-  PageHeaderTabs,
-} from '@agent-center/app/shells/PageHeader/PageHeader'
+import { PageHeader, PageHeaderTabs } from '../../app/shells/PageHeader/PageHeader'
 import { Button } from '../../components/ui/button'
 import { Tabs, TabsContent } from '../../components/ui/tabs'
-import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { withAgentCenterParams } from '../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
 import { BrowserSettings } from './BrowserSettings/BrowserSettings'
 import { DangerZoneSettings } from './DangerZoneSettings/DangerZoneSettings'
@@ -21,8 +18,8 @@ import {
   ProviderSourceSettings,
   useProviderSource,
 } from './ProviderSourceSettings/ProviderSourceSettings'
-import { ProjectSetupBanner } from '@agent-center/modules/projectSetup/ui/ProjectSetup/ProjectSetupBanner'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { ProjectSetupBanner } from '../../modules/projectSetup/ui/ProjectSetup/ProjectSetupBanner'
+import { desktopBridge } from '../../utils/host/host/host'
 
 export type AgentSettingsTab = 'general' | 'browser' | 'config' | 'shortcuts' | 'danger'
 

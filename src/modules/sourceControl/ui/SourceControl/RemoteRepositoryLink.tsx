@@ -11,8 +11,8 @@ import {
 import { GlobeIcon } from 'lucide-react'
 
 import type { GitRemoteHost, GitRemoteLink } from '../../core/gitRemote/gitRemote'
-import { openWorkspaceBrowser } from '@agent-center/modules/workspace/lib/workspaceBrowser/workspaceBrowser'
-import { Button } from '@agent-center/components/ui/button'
+import { openWorkspaceBrowser } from '../../../workspace/lib/workspaceBrowser/workspaceBrowser'
+import { Button } from '../../../../components/ui/button'
 
 const hostIcons: Partial<Record<GitRemoteHost, SimpleIcon>> = {
   github: siGithub,

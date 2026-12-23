@@ -1,17 +1,17 @@
 import { useState } from 'react'
 import { ArrowLeftIcon } from 'lucide-react'
 
-import { AgentTypeEditor } from '@agent-center/modules/conversations/ui/AgentTypeEditor/AgentTypeEditor'
+import { AgentTypeEditor } from '../../modules/conversations/ui/AgentTypeEditor/AgentTypeEditor'
 import { Badge, ErrorState, Section } from '../../components/ui/Ui'
 import { Button } from '../../components/ui/button'
 import { Card, CardContent, CardHeader } from '../../components/ui/card'
 import { Skeleton } from '../../components/ui/skeleton'
 import type { AgentTypeOrigins } from '../../core/agents/agentTypes/agentTypes'
-import { useApiResource } from '@agent-center/utils/api/useApiResource/useApiResource'
-import { capitalizeName } from '@agent-center/utils/lib/formatName/formatName'
+import { useApiResource } from '../../utils/api/useApiResource/useApiResource'
+import { capitalizeName } from '../../utils/lib/formatName/formatName'
 import type { AgentModelSettingsView } from '../../schemas/agentModel.schema'
 import { FEATURE_AGENT_TYPE_ID, type AgentType } from '../../schemas/agentType.schema'
-import { apiPost } from '@agent-center/utils/api/api/api'
+import { apiPost } from '../../utils/api/api/api'
 import {
   agentTypeNote,
   agentTypesHref,

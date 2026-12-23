@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { ShieldAlertIcon } from 'lucide-react'
 
-import { Alert, AlertDescription, AlertTitle } from '@agent-center/components/ui/alert'
-import { Button } from '@agent-center/components/ui/button'
+import { Alert, AlertDescription, AlertTitle } from '../../../../components/ui/alert'
+import { Button } from '../../../../components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -10,20 +10,20 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@agent-center/components/ui/dialog'
-import { Field, FieldLabel } from '@agent-center/components/ui/field'
-import { Input } from '@agent-center/components/ui/input'
+} from '../../../../components/ui/dialog'
+import { Field, FieldLabel } from '../../../../components/ui/field'
+import { Input } from '../../../../components/ui/input'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@agent-center/components/ui/select'
-import { Textarea } from '@agent-center/components/ui/textarea'
-import type { AgentModelSummary } from '@agent-center/schemas/agentModel.schema'
-import type { AgentType } from '@agent-center/schemas/agentType.schema'
-import { apiPost, apiUrl } from '@agent-center/utils/api/api/api'
+} from '../../../../components/ui/select'
+import { Textarea } from '../../../../components/ui/textarea'
+import type { AgentModelSummary } from '../../../../schemas/agentModel.schema'
+import type { AgentType } from '../../../../schemas/agentType.schema'
+import { apiPost, apiUrl } from '../../../../utils/api/api/api'
 
 export type AgentTypeEditorProps = {
   open: boolean

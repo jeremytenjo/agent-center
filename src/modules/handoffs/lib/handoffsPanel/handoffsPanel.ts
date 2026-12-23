@@ -1,4 +1,4 @@
-import type { HandoffFilter } from '@agent-center/schemas/handoffView.schema'
+import type { HandoffFilter } from '../../../../schemas/handoffView.schema'
 
 /** The Handoffs panel's id in the workspace dock. */
 export const HANDOFFS_PANEL_ID = 'handoffs'

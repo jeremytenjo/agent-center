@@ -1,4 +1,4 @@
-import { Skeleton } from '@agent-center/components/ui/skeleton'
+import { Skeleton } from '../../../../../components/ui/skeleton'
 
 export function ConversationLoadingSkeleton() {
   return (

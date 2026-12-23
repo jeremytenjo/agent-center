@@ -1,17 +1,17 @@
 import { useState, type ReactNode } from 'react'
 
-import type { InitiativeScopeVersion } from '@agent-center/schemas/handoff.schema'
+import type { InitiativeScopeVersion } from '../../../../schemas/handoff.schema'
 import { useInitiativeDetails } from '../../lib/useHandoffs/useHandoffs'
-import { Badge, formatStatusLabel, type Tone } from '@agent-center/components/ui/Ui'
-import { Button } from '@agent-center/components/ui/button'
+import { Badge, formatStatusLabel, type Tone } from '../../../../components/ui/Ui'
+import { Button } from '../../../../components/ui/button'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from '@agent-center/components/ui/dialog'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+} from '../../../../components/ui/dialog'
+import { desktopBridge } from '../../../../utils/host/host/host'
 
 type ControlAction = 'authorize' | 'pause' | 'resume' | 'revoke' | 'cancel'
 

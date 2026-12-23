@@ -19,7 +19,7 @@ import type {
   EmailFolder,
   EmailThreadSummary,
 } from '../../../../../../schemas/email.schema'
-import { handleSearchNavigation } from '@agent-center/utils/navigation/searchNavigation/searchNavigation'
+import { handleSearchNavigation } from '../../../../../../utils/navigation/searchNavigation/searchNavigation'
 import { EMAIL_FOLDERS } from '../../../EmailInboxList/EmailInboxList'
 import { EmailSearchBox, resetEmailSearch } from '../../../EmailSearchBox/EmailSearchBox'
 import {

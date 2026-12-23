@@ -19,7 +19,7 @@ import {
   publishingApi,
   type PublishingCatalog,
 } from '../ContentStudio/Publishing/publishingApi'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { desktopBridge } from '../../../../utils/host/host/host'
 
 /** Matches PORTFOLIO_DESTINATION in core/publishing/portfolioSite. */
 const PORTFOLIO_DESTINATION = 'portfolio'

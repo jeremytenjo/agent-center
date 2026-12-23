@@ -1,16 +1,16 @@
 import { ChevronRightIcon, FolderGit2Icon, TerminalIcon } from 'lucide-react'
 
 import type { HandoffsPanelTab } from '../../../lib/handoffsPanel/handoffsPanel'
-import type { HandoffEvent, HandoffRevision } from '@agent-center/schemas/handoff.schema'
-import type { HandoffView } from '@agent-center/schemas/handoffView.schema'
+import type { HandoffEvent, HandoffRevision } from '../../../../../schemas/handoff.schema'
+import type { HandoffView } from '../../../../../schemas/handoffView.schema'
 import { cn } from 'cn'
-import { MessageText } from '@agent-center/modules/conversations/ui/ConversationMessage/ConversationMessage'
-import { Button } from '@agent-center/components/ui/button'
+import { MessageText } from '../../../../conversations/ui/ConversationMessage/ConversationMessage'
+import { Button } from '../../../../../components/ui/button'
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '@agent-center/components/ui/collapsible'
+} from '../../../../../components/ui/collapsible'
 import { ConversationLink } from '../ConversationLink/ConversationLink'
 import { HandoffClarificationList } from '../HandoffClarificationList/HandoffClarificationList'
 import { HandoffReviewDetails } from '../HandoffReviewDetails/HandoffReviewDetails'

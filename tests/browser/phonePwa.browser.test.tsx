@@ -10,7 +10,8 @@ import {
   readAgentDraft,
 } from '../../src/modules/conversations/lib/agentDrafts/agentDrafts'
 import { useDraftAttachments } from '../../src/modules/conversations/lib/useDraftAttachments/useDraftAttachments'
-import { usePhoneShareImport, usePhoneWakeLock } from '../../src/modules/phoneAccess/ui'
+import { usePhoneShareImport } from '../../src/modules/phoneAccess/ui/phoneShareImport/phoneShareImport'
+import { usePhoneWakeLock } from '../../src/modules/phoneAccess/ui/phoneWakeLock/phoneWakeLock'
 
 const originalUrl = window.location.href
 afterEach(async () => {

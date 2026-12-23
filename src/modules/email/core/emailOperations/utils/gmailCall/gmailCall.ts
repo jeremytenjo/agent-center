@@ -1,10 +1,8 @@
 import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
-import {
-  type EmailStoredAccount,
-  GMAIL_KEYCHAIN_ACCOUNT,
-  getValidGmailAccessToken,
-} from '../../../../../personalConnections/core'
+import { type EmailStoredAccount } from '../../../../../personalConnections/core/gmailStore/gmailStore'
+import { GMAIL_KEYCHAIN_ACCOUNT } from '../../../../../personalConnections/core/gmailKeychain/gmailKeychain'
+import { getValidGmailAccessToken } from '../../../../../personalConnections/core/gmailOAuth/gmailOAuth'
 import {
   AgentCenterError,
   ERROR_CODES,

@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 
-import type { Route } from '@agent-center/app/routing/useHashRoute/useHashRoute'
+import type { Route } from '../../../app/routing/useHashRoute/useHashRoute'
 import type { FeatureDetailView } from '../../../core/presentation/buildFeatureViews/buildFeatureViews'
-import { apiGet } from '@agent-center/utils/api/api/api'
+import { apiGet } from '../../../utils/api/api/api'
 import {
   selectWorkspace,
   type WorkspaceSummary,
   type WorkspacesResponse,
-} from '@agent-center/modules/workspace/lib/workspaceServers/workspaceServers'
+} from '../../../modules/workspace/lib/workspaceServers/workspaceServers'
 
 export type WorkspaceFeatureRoute = Extract<
   Route,

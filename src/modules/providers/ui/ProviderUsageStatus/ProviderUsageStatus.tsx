@@ -4,10 +4,10 @@ import { SettingsIcon } from 'lucide-react'
 import type {
   AgentModelSettingsView,
   AgentModelSummary,
-} from '@agent-center/schemas/agentModel.schema'
-import { apiGet } from '@agent-center/utils/api/api/api'
-import { agentCenterSettingsLink } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
-import { useNow } from '@agent-center/utils/lib/useNow/useNow'
+} from '../../../../schemas/agentModel.schema'
+import { apiGet } from '../../../../utils/api/api/api'
+import { agentCenterSettingsLink } from '../../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { useNow } from '../../../../utils/lib/useNow/useNow'
 import { useProviderUsage } from '../../lib/useProviderUsage/useProviderUsage'
 import { ProviderLogo } from '../ProviderLogo/ProviderLogo'
 import {

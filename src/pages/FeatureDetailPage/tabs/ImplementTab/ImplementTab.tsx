@@ -1,22 +1,17 @@
 import { ExternalLinkIcon, ListChecksIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 
-import type { FeatureDetailView } from '@agent-center/core/presentation/buildFeatureViews/buildFeatureViews'
-import { Button } from '@agent-center/components/ui/button'
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@agent-center/components/ui/tabs'
+import type { FeatureDetailView } from '../../../../core/presentation/buildFeatureViews/buildFeatureViews'
+import { Button } from '../../../../components/ui/button'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../components/ui/tabs'
 import {
   EmptyState,
   EvaluationStatusBadge,
   Section,
   TaskStatusBadge,
-} from '@agent-center/components/ui/Ui'
+} from '../../../../components/ui/Ui'
 import { EvidenceLink } from '../EvalsTab/EvalsTab'
-import { apiPost } from '@agent-center/utils/api/api/api'
+import { apiPost } from '../../../../utils/api/api/api'
 
 export function ImplementTab(props: {
   detail: FeatureDetailView

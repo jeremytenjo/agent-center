@@ -17,18 +17,15 @@ import {
 import {
   readAgentChatParam,
   readAgentConversationParam,
-} from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
-import { gatewayScope } from '@agent-center/utils/host/host/gatewayScope'
-import { useHostCapabilities } from '@agent-center/utils/host/host/hostCapabilities'
-import { listHostProjects } from '@agent-center/utils/host/host/hostProjects'
-import { apiGet } from '@agent-center/utils/api/api/api'
-import type {
-  ProjectPanelId,
-  Route,
-} from '@agent-center/app/routing/useHashRoute/useHashRoute'
-import type { HostCapability } from '@agent-center/schemas/hostCapabilities.schema'
-import { MacOnlyNotice } from '@agent-center/components/ui/Ui'
-import { Skeleton } from '@agent-center/components/ui/skeleton'
+} from '../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { gatewayScope } from '../../../utils/host/host/gatewayScope'
+import { useHostCapabilities } from '../../../utils/host/host/hostCapabilities'
+import { listHostProjects } from '../../../utils/host/host/hostProjects'
+import { apiGet } from '../../../utils/api/api/api'
+import type { ProjectPanelId, Route } from '../../routing/useHashRoute/useHashRoute'
+import type { HostCapability } from '../../../schemas/hostCapabilities.schema'
+import { MacOnlyNotice } from '../../../components/ui/Ui'
+import { Skeleton } from '../../../components/ui/skeleton'
 import { cn } from 'cn'
 import { phoneScrollUnder } from './phoneInsets'
 import { PhoneHeader, PhoneLayout, PhoneSections } from './PhoneLayout'

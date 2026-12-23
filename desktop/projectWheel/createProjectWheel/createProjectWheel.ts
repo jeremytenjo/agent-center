@@ -4,13 +4,13 @@ import path from 'node:path'
 import { globalShortcut, screen, type BrowserWindow } from 'electron'
 import { z, ZodError } from 'zod'
 
+import { acceleratorHoldModifiers } from '../../../src/modules/projectWheel/core/shortcutAccelerator/shortcutAccelerator'
 import {
-  acceleratorHoldModifiers,
   type HoldModifier,
   type ProjectRequest,
-  type ProjectWheelStatus,
   type WheelGlobalPage,
-} from '../../../src/modules/projectWheel/core'
+} from '../../../src/modules/projectWheel/core/projectWheelTypes'
+import { type ProjectWheelStatus } from '../../../src/modules/projectWheel/core/projectWheelSettings/projectWheelSettings'
 import { runningAgentCount } from '../../hostUpdater/hostUpdater'
 import { ipcRouteFor, type IpcSenders } from '../../ipcRoutes/ipcRoute'
 import { readProjectLogo } from '../../projects/projects'

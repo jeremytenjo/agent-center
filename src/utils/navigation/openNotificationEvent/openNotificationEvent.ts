@@ -1,7 +1,7 @@
-import { openAgentRail } from '@agent-center/modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
-import type { NotificationItem } from '@agent-center/app/shells/NotificationPopover/NotificationPopover'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
-import { isPhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
+import { openAgentRail } from '../../../modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
+import type { NotificationItem } from '../../../app/shells/NotificationPopover/NotificationPopover'
+import { desktopBridge } from '../../host/host/host'
+import { isPhoneLayout } from '../../host/host/usePhoneLayout'
 
 /**
  * Asks the agents rail to open a notification's agent. The desktop title bar

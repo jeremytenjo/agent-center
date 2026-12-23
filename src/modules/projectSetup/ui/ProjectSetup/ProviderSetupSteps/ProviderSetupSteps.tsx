@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react'
 
-import { useProviderOwner } from '@agent-center/modules/providers/lib/useProviderOwner/useProviderOwner'
-import type { QuestionAnswerRecord } from '@agent-center/schemas/agentType.schema'
-import { Button } from '@agent-center/components/ui/button'
+import { useProviderOwner } from '../../../../providers/lib/useProviderOwner/useProviderOwner'
+import type { QuestionAnswerRecord } from '../../../../../schemas/agentType.schema'
+import { Button } from '../../../../../components/ui/button'
 import {
   SetupProviderConnect,
   type SetupProviderChoice,

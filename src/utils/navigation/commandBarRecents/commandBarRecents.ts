@@ -1,4 +1,4 @@
-import { projectStorageKey } from '@agent-center/utils/project/projectStorage/projectStorage'
+import { projectStorageKey } from '../../project/projectStorage/projectStorage'
 
 export const COMMAND_BAR_RECENTS_KEY = 'agent-center.command-bar-recents'
 export const COMMAND_BAR_RECENTS_LIMIT = 5

@@ -6,7 +6,7 @@ import {
   type AgentConversation,
 } from '../../../../schemas/agentType.schema'
 import type { AgentMcpServerSpec } from '../../../../server/agents/agentCapabilities/resolveAgentCapabilities/resolveAgentCapabilities'
-import { isGmailConnected } from '../../core'
+import { isGmailConnected } from '../../core/gmailStore/gmailStore'
 
 export const GMAIL_MCP_SERVER_NAME = 'agent-center-gmail'
 

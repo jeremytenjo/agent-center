@@ -15,28 +15,33 @@ import test from 'node:test'
 
 import {
   addHqChartToDashboard,
+  listHqCharts,
+  readHqDashboard,
+  saveHqChart,
+  seedHqCharts,
+} from '../src/modules/hq/core/hqCharts/hqCharts'
+import {
   createHqFolder,
   createHqPage,
   deleteHqPage,
-  hqAssetSource,
-  hqProjectId,
-  listHqCharts,
-  listHqEntries,
   listHqPages,
-  listHqProjects,
   orderHqPages,
-  parseHqPage,
-  readHqDashboard,
   readHqPage,
-  resolveHqProject,
-  runPosthogHogql,
-  saveHqChart,
   saveHqPage,
-  seedHqCharts,
+} from '../src/modules/hq/core/hqPages/hqPages'
+import { hqAssetSource } from '../src/modules/hq/core/hqImages/hqImages'
+import {
+  hqProjectId,
+  listHqProjects,
+  resolveHqProject,
+} from '../src/modules/hq/core/hqProjectId/hqProjectId'
+import { listHqEntries, writeHqEntry } from '../src/modules/hq/core/hqEntries/hqEntries'
+import {
+  parseHqPage,
   serializeHqPage,
-  writeHqEntry,
-} from '../src/modules/hq/core'
-import { callHqTool } from '../src/modules/hq/server'
+} from '../src/modules/hq/core/hqFrontMatter/hqFrontMatter'
+import { runPosthogHogql } from '../src/modules/hq/core/posthogQuery/posthogQuery'
+import { callHqTool } from '../src/modules/hq/server/hqTools/hqTools'
 import {
   filterSlashCommands,
   type SlashCommand,

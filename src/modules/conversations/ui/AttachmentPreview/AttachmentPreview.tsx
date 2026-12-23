@@ -16,7 +16,7 @@ import {
   XIcon,
 } from 'lucide-react'
 
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -24,13 +24,13 @@ import {
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from '@agent-center/components/ui/dialog'
+} from '../../../../components/ui/dialog'
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
 import { cn } from 'cn'
 import {
   MAX_ZOOM_SCALE,
   ZoomControls,
-} from '@agent-center/components/ui/ZoomableImage/ZoomableImage'
+} from '../../../../components/ui/ZoomableImage/ZoomableImage'
 
 type AttachmentPreviewProps = {
   file: File

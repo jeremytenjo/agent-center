@@ -5,9 +5,9 @@ import { motion, useReducedMotion } from 'motion/react'
 import {
   PULL_TRIGGER_PX,
   usePullToRefresh,
-} from '@agent-center/utils/lib/usePullToRefresh/usePullToRefresh'
+} from '../../../utils/lib/usePullToRefresh/usePullToRefresh'
 import { cn } from 'cn'
-import { phoneScrollUnder } from '@agent-center/app/shells/PhoneLayout/phoneInsets'
+import { phoneScrollUnder } from '../../../app/shells/PhoneLayout/phoneInsets'
 
 /**
  * A scroll container that refreshes its list when pulled down from the top on

@@ -20,8 +20,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../../components/ui/select'
-import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { apiGet, apiPost } from '../../../utils/api/api/api'
+import { desktopBridge } from '../../../utils/host/host/host'
 
 export type ProviderSourceView = {
   scope: 'global' | 'project'

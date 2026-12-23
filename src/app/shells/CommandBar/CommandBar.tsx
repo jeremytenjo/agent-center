@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from 'react'
 import useSWR from 'swr'
-import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
+import { useHostCapability } from '../../../utils/host/host/hostCapabilities'
 import {
   ArrowRightLeftIcon,
   BotIcon,
@@ -33,34 +33,37 @@ import {
   CommandList,
   CommandSeparator,
   CommandShortcut,
-} from '@agent-center/components/ui/command'
+} from '../../../components/ui/command'
 import {
   KEYBOARD_SHORTCUTS_PATH,
   formatShortcut,
   isMacPlatform,
   resolveKeyboardShortcuts,
-} from '@agent-center/utils/navigation/keyboardShortcuts/keyboardShortcuts'
-import type { AgentType } from '@agent-center/schemas/agentType.schema'
+} from '../../../utils/navigation/keyboardShortcuts/keyboardShortcuts'
+import type { AgentType } from '../../../schemas/agentType.schema'
 import {
   type KeyboardShortcutActionId,
   type KeyboardShortcutsResponse,
   keyboardShortcutsResponseSchema,
-} from '@agent-center/schemas/keyboardShortcut.schema'
-import { apiGet } from '@agent-center/utils/api/api/api'
+} from '../../../schemas/keyboardShortcut.schema'
+import { apiGet } from '../../../utils/api/api/api'
 import {
   readCommandBarRecents,
   recordCommandBarRecent,
-} from '@agent-center/utils/navigation/commandBarRecents/commandBarRecents'
+} from '../../../utils/navigation/commandBarRecents/commandBarRecents'
 import { buildAgentTypeCommands } from './utils/buildAgentTypeCommands/buildAgentTypeCommands'
-import { listStudioPosts, requestOpenStudioPost } from '@agent-center/modules/content/ui'
+import {
+  listStudioPosts,
+  requestOpenStudioPost,
+} from '../../../modules/content/ui/ContentStudio/utils/openStudioPost/openStudioPost'
 import {
   resolveTitleBarMenuActions,
   type TitleBarMenuIcon,
-} from '@agent-center/utils/host/titleBarMenuActions/titleBarMenuActions'
+} from '../../../utils/host/titleBarMenuActions/titleBarMenuActions'
 import {
   dispatchTitleBarMenuAction,
   useTitleBarMenuState,
-} from '@agent-center/utils/host/titleBarMenuBridge/titleBarMenuBridge'
+} from '../../../utils/host/titleBarMenuBridge/titleBarMenuBridge'
 
 const TITLE_BAR_MENU_ICONS: Record<TitleBarMenuIcon, typeof GlobeIcon> = {
   'panel-left': PanelLeftIcon,

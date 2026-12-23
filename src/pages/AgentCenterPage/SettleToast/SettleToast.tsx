@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom'
-import { SwipeableToast } from '@agent-center/components/ui/SwipeableToast/SwipeableToast'
+import { SwipeableToast } from '../../../components/ui/SwipeableToast/SwipeableToast'
 import { Button } from '../../../components/ui/button'
-import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
+import { usePhoneLayout } from '../../../utils/host/host/usePhoneLayout'
 import { cn } from 'cn'
 import { type ListedFeature } from '../agentCenterTypes'
 

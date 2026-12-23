@@ -15,7 +15,9 @@ import type {
   HandoffRunArtifacts,
   HandoffRunDiff,
 } from '../../../../schemas/handoffView.schema'
-import { getHandoffView, openHandoffStore, readHandoffRunSnapshot } from '../../core'
+import { getHandoffView } from '../../core/handoffViews/handoffViews'
+import { openHandoffStore } from '../../core/handoffWork/handoffWork'
+import { readHandoffRunSnapshot } from '../../core/handoffRunSnapshots/handoffRunSnapshots'
 import { resolveConversationWorkspaceDir } from '../handoffCoordinator/utils/runCorrelation'
 import {
   isImagePath,

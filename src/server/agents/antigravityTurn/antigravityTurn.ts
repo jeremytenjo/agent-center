@@ -2,7 +2,7 @@ import { startAntigravity } from '../../../core/agents/startAntigravity/startAnt
 import type { ProviderEvent } from '../../../schemas/providerEvent.schema'
 import type { PerTurnEvent } from '../claudeStream/claudeStream'
 import type { AgentMcpServerSpec } from '../agentCapabilities/resolveAgentCapabilities/resolveAgentCapabilities'
-import { HANDOFF_MCP_SERVER_NAME } from '../../../modules/handoffs/server'
+import { HANDOFF_MCP_SERVER_NAME } from '../../../modules/handoffs/server/handoffCapability/handoffCapability'
 
 /**
  * Antigravity asks before every MCP tool call. Agent Center's own handoff

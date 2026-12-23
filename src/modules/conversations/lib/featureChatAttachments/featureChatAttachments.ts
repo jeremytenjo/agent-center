@@ -1,4 +1,4 @@
-import { apiUrl } from '@agent-center/utils/api/api/api'
+import { apiUrl } from '../../../../utils/api/api/api'
 
 export type FeatureChatAttachment = { name: string; ref?: string }
 

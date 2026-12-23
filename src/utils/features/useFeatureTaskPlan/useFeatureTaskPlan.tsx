@@ -1,9 +1,9 @@
 import { useMemo } from 'react'
 
-import type { AgentPlanCardItem } from '@agent-center/modules/conversations/ui/AgentPlanCard/AgentPlanCard'
-import type { ConversationPlan } from '@agent-center/modules/conversations/ui/ConversationThread/ConversationThread'
-import { TaskStatusBadge } from '@agent-center/components/ui/Ui'
-import { useApiResource } from '@agent-center/utils/api/useApiResource/useApiResource'
+import type { AgentPlanCardItem } from '../../../modules/conversations/ui/AgentPlanCard/AgentPlanCard'
+import type { ConversationPlan } from '../../../modules/conversations/ui/ConversationThread/ConversationThread'
+import { TaskStatusBadge } from '../../../components/ui/Ui'
+import { useApiResource } from '../../api/useApiResource/useApiResource'
 
 type FeatureTasksResponse = {
   tasks: { id: string; title: string; status: string }[]

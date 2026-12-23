@@ -5,7 +5,7 @@ import type {
   Point,
   ProjectWheelOpening,
   ProjectWheelSnapshot,
-} from '../../../src/modules/projectWheel/core'
+} from '../../../src/modules/projectWheel/core/projectWheelTypes'
 
 /** The part of a BrowserWindow the overlay uses, so tests can pass a fake. */
 export type OverlayWindowLike = {

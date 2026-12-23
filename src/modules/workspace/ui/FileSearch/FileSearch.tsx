@@ -6,12 +6,12 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
-} from '@agent-center/components/ui/dialog'
-import { Input } from '@agent-center/components/ui/input'
-import { Button } from '@agent-center/components/ui/button'
+} from '../../../../components/ui/dialog'
+import { Input } from '../../../../components/ui/input'
+import { Button } from '../../../../components/ui/button'
 import { cn } from 'cn'
-import { apiGet, apiUrl } from '@agent-center/utils/api/api/api'
-import { getProjectMedia } from '@agent-center/utils/project/projectMedia/projectMedia'
+import { apiGet, apiUrl } from '../../../../utils/api/api/api'
+import { getProjectMedia } from '../../../../utils/project/projectMedia/projectMedia'
 import {
   scopedProjectPath,
   useActiveWorkspaceId,

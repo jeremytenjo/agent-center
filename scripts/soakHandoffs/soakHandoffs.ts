@@ -20,13 +20,11 @@ import assert from 'node:assert/strict'
 
 import { appendAgentConversationMessages } from '../../src/core/agents/agentConversations/agentConversations'
 import { getDatabase } from '../../src/core/database/databaseConnection/databaseConnection'
-import {
-  decideClarification,
-  getHandoffOverview,
-  requestInitiativeAuthorization,
-  authorizeInitiative,
-} from '../../src/modules/handoffs/core'
-import { createHandoffCoordinator } from '../../src/modules/handoffs/server'
+import { decideClarification } from '../../src/modules/handoffs/core/handoffClarifications/handoffClarifications'
+import { getHandoffOverview } from '../../src/modules/handoffs/core/handoffOverview/handoffOverview'
+import { requestInitiativeAuthorization } from '../../src/modules/handoffs/core/initiatives/initiatives'
+import { authorizeInitiative } from '../../src/modules/handoffs/core/initiativeAuthorization/initiativeAuthorization'
+import { createHandoffCoordinator } from '../../src/modules/handoffs/server/handoffCoordinator/handoffCoordinator'
 import {
   callTool,
   completedReport,

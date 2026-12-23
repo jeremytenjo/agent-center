@@ -1,6 +1,6 @@
 import { PatchDiffView } from '../../PatchDiffView/PatchDiffView'
-import { Button } from '@agent-center/components/ui/button'
-import { apiUrl } from '@agent-center/utils/api/api/api'
+import { Button } from '../../../../../components/ui/button'
+import { apiUrl } from '../../../../../utils/api/api/api'
 import { firstChangedLine } from '../../../lib/sourceControl/diffLine'
 import type { OpenDiff } from '../useWorkingTree/useWorkingTree'
 

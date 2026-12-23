@@ -8,20 +8,18 @@ import {
 import { connect as netConnect } from 'node:net'
 
 import { PERSONAL_NOTIFICATION_SOURCE } from '../../../src/core/agents/notifications/notifications'
-import { EMAIL_NOTIFICATION_SOURCE } from '../../../src/modules/email/core'
+import { EMAIL_NOTIFICATION_SOURCE } from '../../../src/modules/email/core/emailNotifications/emailNotifications'
 import {
   isPersonalPhoneApiRequestAllowed,
   isPhoneApiRequestAllowed,
-  phoneCapabilities,
-  phonePageUrl,
-  phonePushSubscriptionSchema,
-  pushRoute,
-} from '../../../src/modules/phoneAccess/core'
-import {
-  phoneProjectId,
-  type PhoneDevices,
-  type PhonePairingCodes,
-} from '../../../src/modules/phoneAccess/server'
+} from '../../../src/modules/phoneAccess/core/phoneApiAccess/phoneApiAccess'
+import { phoneCapabilities } from '../../../src/modules/phoneAccess/core/phoneCapabilities/phoneCapabilities'
+import { phonePageUrl } from '../../../src/modules/phoneAccess/core/phoneUrls/phoneUrls'
+import { phonePushSubscriptionSchema } from '../../../src/modules/phoneAccess/core/phonePushSubscription/phonePushSubscription'
+import { pushRoute } from '../../../src/modules/phoneAccess/core/phonePushEvents/phonePushEvents'
+import { phoneProjectId } from '../../../src/modules/phoneAccess/server/phoneProjectId/phoneProjectId'
+import { type PhoneDevices } from '../../../src/modules/phoneAccess/server/phoneDevices/phoneDevices'
+import { type PhonePairingCodes } from '../../../src/modules/phoneAccess/server/phonePairing/phonePairing'
 import type {
   HostNotification,
   HostNotificationList,

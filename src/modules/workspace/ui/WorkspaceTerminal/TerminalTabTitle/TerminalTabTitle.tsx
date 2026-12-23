@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import { TerminalIcon } from 'lucide-react'
-import { PanelTitle } from '@agent-center/components/ui/PanelTitle/PanelTitle'
+import { PanelTitle } from '../../../../../components/ui/PanelTitle/PanelTitle'
 
-import { Badge } from '@agent-center/components/ui/Ui'
-import { useTabAccessibleName } from '@agent-center/utils/lib/tabAccessibleName/tabAccessibleName'
+import { Badge } from '../../../../../components/ui/Ui'
+import { useTabAccessibleName } from '../../../../../utils/lib/tabAccessibleName/tabAccessibleName'
 import { useActiveWorkspaceId } from '../../../lib/workspaceScope/workspaceScope'
 import {
   getTerminalActivitySnapshot,

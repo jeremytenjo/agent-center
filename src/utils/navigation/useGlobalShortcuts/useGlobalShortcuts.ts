@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import useSWR from 'swr'
-import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
+import { useHostCapability } from '../../host/host/hostCapabilities'
 
 import {
   KEYBOARD_SHORTCUT_ACTIONS,
@@ -14,8 +14,8 @@ import {
   type KeyboardShortcutActionId,
   type KeyboardShortcutsResponse,
   keyboardShortcutsResponseSchema,
-} from '@agent-center/schemas/keyboardShortcut.schema'
-import { apiGet } from '@agent-center/utils/api/api/api'
+} from '../../../schemas/keyboardShortcut.schema'
+import { apiGet } from '../../api/api/api'
 
 export type GlobalShortcutHandlers = Partial<Record<KeyboardShortcutActionId, () => void>>
 

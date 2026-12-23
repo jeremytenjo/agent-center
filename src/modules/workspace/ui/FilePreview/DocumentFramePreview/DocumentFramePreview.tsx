@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { Skeleton } from '@agent-center/components/ui/skeleton'
+import { Skeleton } from '../../../../../components/ui/skeleton'
 
 // No scripts, no network: only inline styles and embedded images render.
 const framePolicy =

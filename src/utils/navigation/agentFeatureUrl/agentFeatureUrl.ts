@@ -1,4 +1,4 @@
-import { projectStorageKey } from '@agent-center/utils/project/projectStorage/projectStorage'
+import { projectStorageKey } from '../../project/projectStorage/projectStorage'
 
 /** The header settings control. */
 export function agentCenterSettingsLink(): { href: string; target?: '_blank' } {

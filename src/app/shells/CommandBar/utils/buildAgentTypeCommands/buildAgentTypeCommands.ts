@@ -1,8 +1,8 @@
-import { capitalizeName } from '@agent-center/utils/lib/formatName/formatName'
+import { capitalizeName } from '../../../../../utils/lib/formatName/formatName'
 import {
   FEATURE_AGENT_TYPE_ID,
   type AgentType,
-} from '@agent-center/schemas/agentType.schema'
+} from '../../../../../schemas/agentType.schema'
 
 export type AgentTypeCommandSpec = {
   id: string

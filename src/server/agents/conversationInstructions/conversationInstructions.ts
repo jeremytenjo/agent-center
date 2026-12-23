@@ -9,9 +9,10 @@ import {
 } from '../../../schemas/agentType.schema'
 import { buildAgentPrompt } from '../../../core/agents/agentPrompt/buildAgentPrompt'
 import { resolveFeaturesRoot } from '../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
-import { readEffectiveWritingStyleForRoot } from '../../../modules/content/core'
-import { jobWorkFolder, readJobHabits } from '../../../modules/jobs/core'
-import { hqSubjectGuidance } from '../../../modules/hq/server'
+import { readEffectiveWritingStyleForRoot } from '../../../modules/content/core/writing/writingStyle/writingStyle'
+import { jobWorkFolder } from '../../../modules/jobs/core/jobPaths/jobPaths'
+import { readJobHabits } from '../../../modules/jobs/core/jobHabits/jobHabits'
+import { hqSubjectGuidance } from '../../../modules/hq/server/hqCapability/hqCapability'
 import {
   appendCapabilityPrompts,
   resolveAgentCapabilities,

@@ -6,9 +6,9 @@ import { z } from 'zod'
 
 import {
   phonePushSubscriptionSchema,
-  type PhoneDeviceView,
   type PhonePushSubscription,
-} from '../../core'
+} from '../../core/phonePushSubscription/phonePushSubscription'
+import { type PhoneDeviceView } from '../../core/phoneAccessSettings/phoneAccessSettings'
 
 const storedDeviceSchema = z.object({
   id: z.string().min(1),

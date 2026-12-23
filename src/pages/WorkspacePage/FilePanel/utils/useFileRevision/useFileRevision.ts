@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import {
   sameProjectRelativePath,
   WORKSPACE_PROJECT_FILE_CHANGED,
-} from '@agent-center/modules/workspace/lib/workspaceProjectFile/workspaceProjectFile'
+} from '../../../../../modules/workspace/lib/workspaceProjectFile/workspaceProjectFile'
 
 /**
  * Counts the changes to one project file reported while it is open, so a media

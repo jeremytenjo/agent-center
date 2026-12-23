@@ -13,7 +13,7 @@ import { resolveMainAppUrl } from './src/utils/navigation/mainAppUrl/mainAppUrl'
 import {
   phonePrecacheFiles,
   type PrecacheBundleFile,
-} from './src/modules/phoneAccess/core'
+} from './src/modules/phoneAccess/core/phonePrecache/phonePrecache'
 import { resolveServerRoot } from './src/server/resolveServerRoot/resolveServerRoot'
 import type { TerminalRuntime } from './src/server/terminalPlugin/terminalRuntime'
 
@@ -205,7 +205,6 @@ const compressGzip = promisify(gzip)
 
 export default defineConfig(async ({ mode, isPreview }) => {
   const build = { outDir: 'dist', sourcemap: true }
-  const alias = { '@agent-center': resolve(integrationDirectory, 'src') }
   // The Project Wheel overlay: one page the desktop host loads from a file.
   if (mode === 'project-wheel')
     return {
@@ -213,7 +212,6 @@ export default defineConfig(async ({ mode, isPreview }) => {
       base: './',
       publicDir: false as const,
       plugins: [react(), tailwindcss()],
-      resolve: { alias },
       build: {
         outDir: resolve(integrationDirectory, 'desktop/.build/project-wheel'),
         emptyOutDir: true,
@@ -231,7 +229,6 @@ export default defineConfig(async ({ mode, isPreview }) => {
     return {
       base: '/',
       plugins: [react(), tailwindcss(), phonePwa()],
-      resolve: { alias },
       build: {
         outDir: resolve(integrationDirectory, 'desktop/.build/phone'),
         emptyOutDir: true,
@@ -240,7 +237,6 @@ export default defineConfig(async ({ mode, isPreview }) => {
   if (mode === 'desktop-renderer')
     return {
       plugins: [react(), tailwindcss()],
-      resolve: { alias },
       build: { outDir: 'desktop/.build/renderer', emptyOutDir: true },
     }
   const plugins =
@@ -291,7 +287,6 @@ export default defineConfig(async ({ mode, isPreview }) => {
       port: 5174,
       allowedHosts: tailnetHosts,
     },
-    resolve: { alias },
     build,
   }
 })

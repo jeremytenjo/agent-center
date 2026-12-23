@@ -6,15 +6,17 @@ import {
   initialWheelStack,
   reduceWheelStack,
   stackCenters,
-  WHEEL_CAPACITY,
-  WHEEL_DIMENSIONS,
   wheelAtPoint,
-  wheelPages,
-  type ProjectWheelProject,
   type WheelPageShape,
   type WheelStack,
   type WheelStackEvent,
-} from '../src/modules/projectWheel/core'
+} from '../src/modules/projectWheel/core/wheelStack/wheelStack'
+import {
+  WHEEL_CAPACITY,
+  wheelPages,
+} from '../src/modules/projectWheel/core/wheelItems/wheelItems'
+import { WHEEL_DIMENSIONS } from '../src/modules/projectWheel/core/wheelGeometry/wheelGeometry'
+import { type ProjectWheelProject } from '../src/modules/projectWheel/core/projectWheelTypes'
 
 const project = (index: number): ProjectWheelProject => ({
   id: `/projects/p${index}`,

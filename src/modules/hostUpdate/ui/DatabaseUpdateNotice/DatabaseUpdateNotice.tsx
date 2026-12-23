@@ -7,11 +7,11 @@ import {
   AlertAction,
   AlertDescription,
   AlertTitle,
-} from '@agent-center/components/ui/alert'
-import { Button } from '@agent-center/components/ui/button'
+} from '../../../../components/ui/alert'
+import { Button } from '../../../../components/ui/button'
 import { useHostView } from '../../lib/useHostView/useHostView'
-import type { HostView } from '@agent-center/utils/host/desktopBridgeTypes/desktopBridgeTypes'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import type { HostView } from '../../../../utils/host/desktopBridgeTypes/desktopBridgeTypes'
+import { desktopBridge } from '../../../../utils/host/host/host'
 
 type Notice =
   | { visible: false }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import type { SystemPermissionStatus } from '@agent-center/utils/host/desktopBridgeTypes/desktopBridgeTypes'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import type { SystemPermissionStatus } from '../../../../utils/host/desktopBridgeTypes/desktopBridgeTypes'
+import { desktopBridge } from '../../../../utils/host/host/host'
 
 export type SystemPermission = 'screen' | 'accessibility'
 

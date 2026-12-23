@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import { readAgentConversationParam } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { readAgentConversationParam } from '../../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
 
 /** The conversation open in the agents rail (`#/?conversation=<id>`), following navigation. */
 export function useActiveConversationId(): { conversationId: string | null } {

@@ -1,9 +1,6 @@
 import { useState } from 'react'
 import useSWR from 'swr'
-import {
-  PanelTabList,
-  PanelTabTrigger,
-} from '@agent-center/components/ui/PanelTab/PanelTab'
+import { PanelTabList, PanelTabTrigger } from '../../../components/ui/PanelTab/PanelTab'
 import { Tabs, TabsContent } from '../../../components/ui/tabs'
 import {
   Select,
@@ -17,8 +14,8 @@ import {
   debugSectionSchema,
   type DebugSection,
 } from '../../../schemas/debug.schema'
-import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
-import { apiGet } from '@agent-center/utils/api/api/api'
+import { withAgentCenterParams } from '../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { apiGet } from '../../../utils/api/api/api'
 import { DebugSectionView } from './DebugSectionView/DebugSectionView'
 
 const DEBUG_SECTIONS: { id: DebugSection; label: string }[] = [

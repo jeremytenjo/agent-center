@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
-import { DragHandle } from '@agent-center/components/ui/DragHandle/DragHandle'
+import { DragHandle } from '../../../../components/ui/DragHandle/DragHandle'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -26,7 +26,7 @@ import {
   ContextMenuTrigger,
 } from '../../../../components/ui/context-menu'
 import { cn } from 'cn'
-import { dragDropSensors } from '@agent-center/utils/lib/dragDropSensors/dragDropSensors'
+import { dragDropSensors } from '../../../../utils/lib/dragDropSensors/dragDropSensors'
 import type { HqPageSummary } from '../../../../schemas/hq.schema'
 
 export type HqView = { kind: 'page'; id: string } | { kind: 'journal' }

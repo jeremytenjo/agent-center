@@ -1,19 +1,19 @@
-import { featureChatAttachmentUrl } from '@agent-center/modules/conversations/lib/featureChatAttachments/featureChatAttachments'
-import { type OptimisticChatMessage } from '@agent-center/modules/conversations/lib/useOptimisticMessages/useOptimisticMessages'
-import { writeAgentDraft } from '@agent-center/modules/conversations/lib/agentDrafts/agentDrafts'
+import { featureChatAttachmentUrl } from '../../../modules/conversations/lib/featureChatAttachments/featureChatAttachments'
+import { type OptimisticChatMessage } from '../../../modules/conversations/lib/useOptimisticMessages/useOptimisticMessages'
+import { writeAgentDraft } from '../../../modules/conversations/lib/agentDrafts/agentDrafts'
 import {
   ConversationThread,
   groupConversationItems,
   type ConversationGroup,
-} from '@agent-center/modules/conversations/ui/ConversationThread/ConversationThread'
-import { AgentQuestionCard } from '@agent-center/modules/conversations/ui/AgentInteractionCards/AgentInteractionCards'
+} from '../../../modules/conversations/ui/ConversationThread/ConversationThread'
+import { AgentQuestionCard } from '../../../modules/conversations/ui/AgentInteractionCards/AgentInteractionCards'
 import {
   attachmentLimitError,
   attachmentsFit,
-} from '@agent-center/modules/conversations/core/chatAttachments/chatAttachments'
+} from '../../../modules/conversations/core/chatAttachments/chatAttachments'
 import { useEffect, useMemo, type ReactNode } from 'react'
-import { FeaturePlanNotice } from '@agent-center/components/plan/FeaturePlanNotice/FeaturePlanNotice'
-import { requestWorkspaceDiff } from '@agent-center/modules/sourceControl/lib/workspaceDiffRequest/workspaceDiffRequest'
+import { FeaturePlanNotice } from '../../../components/plan/FeaturePlanNotice/FeaturePlanNotice'
+import { requestWorkspaceDiff } from '../../../modules/sourceControl/lib/workspaceDiffRequest/workspaceDiffRequest'
 import type { useFeatureAgentSession } from '../useFeatureAgentSession/useFeatureAgentSession'
 import type { useFeatureAgentActions } from '../useFeatureAgentActions/useFeatureAgentActions'
 

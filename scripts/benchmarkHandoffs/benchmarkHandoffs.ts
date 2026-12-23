@@ -17,17 +17,15 @@ import { statSync } from 'node:fs'
 import { performance } from 'node:perf_hooks'
 
 import { getDatabase } from '../../src/core/database/databaseConnection/databaseConnection'
-import {
-  getHandoffOverview,
-  getHandoffView,
-  listInitiativeHistory,
-  openHandoffStore,
-} from '../../src/modules/handoffs/core'
+import { getHandoffOverview } from '../../src/modules/handoffs/core/handoffOverview/handoffOverview'
+import { getHandoffView } from '../../src/modules/handoffs/core/handoffViews/handoffViews'
+import { listInitiativeHistory } from '../../src/modules/handoffs/core/initiatives/initiatives'
+import { openHandoffStore } from '../../src/modules/handoffs/core/handoffWork/handoffWork'
 import {
   handoffAttentionCountSql,
   handoffAttentionSql,
 } from '../../src/modules/handoffs/core/handoffAttention/handoffAttention'
-import { createHandoffCoordinator } from '../../src/modules/handoffs/server'
+import { createHandoffCoordinator } from '../../src/modules/handoffs/server/handoffCoordinator/handoffCoordinator'
 import {
   authorizedInitiativeViaTools,
   completedReport,

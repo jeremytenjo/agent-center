@@ -10,8 +10,8 @@ import {
   shortcutConflict,
   shortcutKeycaps,
   type KeyboardShortcutAction as ShortcutAction,
-} from '@agent-center/utils/navigation/keyboardShortcuts/keyboardShortcuts'
-import type { KeyboardShortcutActionId } from '@agent-center/schemas/keyboardShortcut.schema'
+} from '../../../utils/navigation/keyboardShortcuts/keyboardShortcuts'
+import type { KeyboardShortcutActionId } from '../../../schemas/keyboardShortcut.schema'
 import { Button } from '../button'
 import {
   Dialog,

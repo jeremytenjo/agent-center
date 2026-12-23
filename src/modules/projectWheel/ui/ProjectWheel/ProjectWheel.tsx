@@ -4,13 +4,13 @@ import { EllipsisIcon, FolderGit2Icon, FolderOpenIcon, PlusIcon } from 'lucide-r
 
 import { Button } from '../../../../components/ui/button'
 import { cn } from 'cn'
+import { FALLBACK_ACCENT } from '../../core/accentColor/accentColor'
 import {
-  FALLBACK_ACCENT,
   SELECTED_GRADIENT_STOPS,
   WHEEL_DIMENSIONS,
   wheelWedges,
-  type WheelItem,
-} from '../../core'
+} from '../../core/wheelGeometry/wheelGeometry'
+import { type WheelItem } from '../../core/projectWheelTypes'
 
 /** Room around the outer ring for the wheel's backdrop disc. */
 export const WHEEL_PADDING = 12

@@ -1,5 +1,5 @@
-import { matchesSearchQuery } from '@agent-center/utils/lib/searchText/searchText'
-import { apiGet } from '@agent-center/utils/api/api/api'
+import { matchesSearchQuery } from '../../../utils/lib/searchText/searchText'
+import { apiGet } from '../../../utils/api/api/api'
 import {
   type FeatureAgentsResponse,
   type ListedAgentConversationGroup,

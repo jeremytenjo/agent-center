@@ -1,6 +1,6 @@
 import { CheckIcon, LoaderIcon, Undo2Icon } from 'lucide-react'
 
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../components/ui/button'
 
 /** Header button to settle or un-settle an open conversation. */
 export function SettleConversationButton(props: {

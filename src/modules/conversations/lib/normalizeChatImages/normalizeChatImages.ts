@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { apiPost } from '@agent-center/utils/api/api/api'
+import { apiPost } from '../../../../utils/api/api/api'
 
 const convertedImageSchema = z.object({ data: z.string() })
 

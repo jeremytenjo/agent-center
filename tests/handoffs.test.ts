@@ -13,31 +13,39 @@ import {
 } from '../src/core/database/databaseConnection/databaseConnection'
 import {
   assignHandoffDestination,
-  authorizeInitiative,
   cancelHandoff,
-  cancelInitiative,
-  closeInitiative,
   createHandoff,
   createHandoffRevision,
-  createInitiative,
-  finishHandoffRun,
   getHandoff,
-  getInitiative,
   listHandoffs,
+} from '../src/modules/handoffs/core/handoffs/handoffs'
+import {
+  authorizeInitiative,
+  cancelInitiative,
+  closeInitiative,
+  pauseInitiative,
+  resumeInitiative,
+  revokeInitiativeAuthorization,
+} from '../src/modules/handoffs/core/initiativeAuthorization/initiativeAuthorization'
+import {
+  createInitiative,
+  getInitiative,
   listInitiativeHistory,
   listInitiatives,
-  pauseInitiative,
+  requestInitiativeAuthorization,
+  reviseInitiativeScope,
+} from '../src/modules/handoffs/core/initiatives/initiatives'
+import {
+  finishHandoffRun,
+  releaseHandoffRun,
+  reserveHandoffRun,
+  startHandoffRun,
+} from '../src/modules/handoffs/core/handoffRuns/handoffRuns'
+import {
   recordHandoffDelivery,
   recordHandoffDeliveryOutcome,
-  releaseHandoffRun,
-  requestInitiativeAuthorization,
-  reserveHandoffRun,
-  resumeInitiative,
-  reviewHandoff,
-  reviseInitiativeScope,
-  revokeInitiativeAuthorization,
-  startHandoffRun,
-} from '../src/modules/handoffs/core'
+} from '../src/modules/handoffs/core/handoffDeliveries/handoffDeliveries'
+import { reviewHandoff } from '../src/modules/handoffs/core/handoffReviews/handoffReviews'
 import { MANAGER_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
 import type { ExecutionLimits } from '../src/schemas/handoff.schema'
 import { createTempRepository } from './helpers/fixtures'

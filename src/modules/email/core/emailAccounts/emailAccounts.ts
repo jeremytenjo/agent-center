@@ -2,14 +2,16 @@ import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCent
 import type { EmailAccount, EmailCliKind } from '../../../../schemas/email.schema'
 import {
   deleteGmailTokens,
-  detectLocalGmailClis,
   GMAIL_KEYCHAIN_ACCOUNT,
+} from '../../../personalConnections/core/gmailKeychain/gmailKeychain'
+import {
+  detectLocalGmailClis,
   readPersonalConnections,
   writePersonalConnections,
   type DetectedGmailCli,
   type EmailStoredAccount,
   type GmailConnectionMeta,
-} from '../../../personalConnections/core'
+} from '../../../personalConnections/core/gmailStore/gmailStore'
 
 const LEGACY_ACCOUNT_ID = 'default'
 

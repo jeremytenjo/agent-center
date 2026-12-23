@@ -26,7 +26,7 @@ import {
 import type { DatabaseSchema } from '../src/core/database/databaseSchemas/databaseSchemas'
 import { migrateDatabase } from '../src/core/database/migrateDatabase/migrateDatabase'
 import { openDatabase } from '../src/core/database/openDatabase/openDatabase'
-import { createInitiative } from '../src/modules/handoffs/core'
+import { createInitiative } from '../src/modules/handoffs/core/initiatives/initiatives'
 import { setupManager } from './helpers/fakeHandoffRuntime'
 import { createTempRepository } from './helpers/fixtures'
 

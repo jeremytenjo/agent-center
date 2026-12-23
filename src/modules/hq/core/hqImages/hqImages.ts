@@ -2,7 +2,7 @@ import { writeFile, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCenterError'
-import { checkMediaBytes } from '../../../content/core'
+import { checkMediaBytes } from '../../../content/core/content/contentRepository/utils/contentMarkdown'
 import { uniqueMediaName } from '../../../../utils/project/uniqueMediaName/uniqueMediaName'
 import { hqPageIdSchema } from '../../../../schemas/hq.schema'
 import { resolveHqDirectory } from '../hqDirectory/hqDirectory'

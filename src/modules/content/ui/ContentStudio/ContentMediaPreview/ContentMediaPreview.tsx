@@ -1,7 +1,7 @@
 import { Button } from '../../../../../components/ui/button'
-import { getProjectMedia } from '@agent-center/utils/project/projectMedia/projectMedia'
+import { getProjectMedia } from '../../../../../utils/project/projectMedia/projectMedia'
 import { StudioText } from '../StudioControls'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { desktopBridge } from '../../../../../utils/host/host/host'
 
 /** Reveals a colocated media attachment in Finder / Explorer (desktop app only). */
 export function RevealMediaButton(props: {

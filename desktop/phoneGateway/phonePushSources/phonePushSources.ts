@@ -7,7 +7,7 @@ import {
 import type {
   PushAttention,
   PushConversation,
-} from '../../../src/modules/phoneAccess/core'
+} from '../../../src/modules/phoneAccess/core/phonePushEvents/phonePushEvents'
 import {
   ping,
   request,

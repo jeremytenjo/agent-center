@@ -3,7 +3,7 @@ import useSWR from 'swr'
 import { useEffect, useState } from 'react'
 
 import type { FeatureSummaryView } from '../../core/presentation/buildFeatureViews/buildFeatureViews'
-import { apiGet, apiPost } from '@agent-center/utils/api/api/api'
+import { apiGet, apiPost } from '../../utils/api/api/api'
 import { Button } from '../../components/ui/button'
 import {
   AlertDialog,
@@ -18,17 +18,17 @@ import {
 import { ErrorState, StatusBadge } from '../../components/ui/Ui'
 import { Badge } from '../../components/ui/badge'
 import { Skeleton } from '../../components/ui/skeleton'
-import { WorkspacesSkeletonRows } from '@agent-center/modules/workspace/ui/WorkspacesSkeleton/WorkspacesSkeleton'
+import { WorkspacesSkeletonRows } from '../../modules/workspace/ui/WorkspacesSkeleton/WorkspacesSkeleton'
 import {
   selectWorkspace,
   useWorkspaces,
   type WorkspaceSummary,
-} from '@agent-center/modules/workspace/lib/workspaceServers/workspaceServers'
+} from '../../modules/workspace/lib/workspaceServers/workspaceServers'
 import {
   setActiveWorkspaceId,
   useActiveWorkspaceId,
-} from '@agent-center/modules/workspace/lib/workspaceScope/workspaceScope'
-import { writeAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+} from '../../modules/workspace/lib/workspaceScope/workspaceScope'
+import { writeAgentCenterParams } from '../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import {
   Table,
   TableBody,
@@ -37,7 +37,7 @@ import {
   TableHeader,
   TableRow,
 } from '../../components/ui/table'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { desktopBridge } from '../../utils/host/host/host'
 
 type FeaturesResponse = { features: FeatureSummaryView[] }
 

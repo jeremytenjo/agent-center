@@ -18,10 +18,10 @@ import type {
 } from '../../core/content/discoverContentOpportunities/discoverContentOpportunities'
 import { StudioError } from './StudioControls'
 import { generationApi, type StudioProject } from './studioApi'
-import { apiPost } from '@agent-center/utils/api/api/api'
-import { encodeAttachments } from '@agent-center/modules/conversations/core/chatAttachments/chatAttachments'
-import { openAgentRail } from '@agent-center/modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
-import { writeAgentConversationParam } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { apiPost } from '../../../../utils/api/api/api'
+import { encodeAttachments } from '../../../conversations/core/chatAttachments/chatAttachments'
+import { openAgentRail } from '../../../conversations/lib/useAgentRailOpen/useAgentRailOpen'
+import { writeAgentConversationParam } from '../../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { CONTENT_AGENT_TYPE_ID } from '../../../../schemas/agentType.schema'
 
 const outcomes: Record<ConversationOutcome, { label: string; tone: Tone }> = {

@@ -1,5 +1,8 @@
-import type { HandoffRevision, HandoffRun } from '@agent-center/schemas/handoff.schema'
-import type { HandoffView } from '@agent-center/schemas/handoffView.schema'
+import type {
+  HandoffRevision,
+  HandoffRun,
+} from '../../../../../../schemas/handoff.schema'
+import type { HandoffView } from '../../../../../../schemas/handoffView.schema'
 
 export type ExecutionSelection = {
   revision: HandoffRevision | null

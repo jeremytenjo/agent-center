@@ -133,40 +133,11 @@ const moduleLayerOf = (file: string): { module: string; layer: string } | null =
   return match ? { module: match[1]!, layer: match[2]! } : null
 }
 
-test('a module layer with an index is reached through it', () => {
-  // Layers without an index.ts are imported file by file. The content module
-  // has its own list of entry points below. A lazy import() may name one
-  // component file, so it stays a separate chunk.
-  const offenders = sourceFiles({ prefixes: ['src', 'desktop'] }).flatMap((file) =>
-    staticImports(file)
-      .filter((target) => {
-        const layer = moduleLayerOf(target)
-        if (!layer || layer.module === 'content') return false
-        if (file.startsWith(`src/modules/${layer.module}/`)) return false
-        const layerRoot = `src/modules/${layer.module}/${layer.layer}/`
-        const indexes = [`${layerRoot}index.ts`, `${layerRoot}index.tsx`]
-        if (!indexes.some((index) => existsSync(index))) return false
-        // core/databaseSchemas.ts is the database registry's entry point.
-        const entryPoints = [
-          ...indexes,
-          `src/modules/${layer.module}/core/databaseSchemas.ts`,
-        ]
-        return !entryPoints.includes(target)
-      })
-      .map((target) => `${file} -> ${target}`),
+test('there are no barrel index files: import the file that defines a name', () => {
+  const offenders = sourceFiles({ prefixes: ['src', 'desktop'] }).filter((file) =>
+    /\/index\.tsx?$/.test(file),
   )
-  assert.deepEqual(offenders, [], 'Import a module layer from its index.')
-})
-
-test('barrels never chain: an index file never re-exports another index file', () => {
-  const offenders = sourceFiles({ prefixes: ['src'] })
-    .filter((file) => /\/index\.tsx?$/.test(file))
-    .flatMap((file) =>
-      localImports(file)
-        .filter((target) => /\/index\.tsx?$/.test(target))
-        .map((target) => `${file} -> ${target}`),
-    )
-  assert.deepEqual(offenders, [], 'Re-export from the defining file, not another index.')
+  assert.deepEqual(offenders, [], 'Delete the index and import the defining file.')
 })
 
 test('a module lib never imports its UI, server or CLI layers', () => {
@@ -198,25 +169,17 @@ test('module core never imports a server, UI, lib or CLI layer, or the app UI', 
   assert.deepEqual(offenders, [])
 })
 
-test('code Node loads imports with relative paths, never the @agent-center alias', () => {
-  // The CLI and agents run tsx from other folders, where tsconfig paths do not
-  // resolve, so everything reachable from a Node entry point stays relative.
-  const isNodeRoot = (file: string) =>
-    /^src\/(core|server|cli|mcp|schemas)\/|^src\/modules\/[^/]+\/(core|server|cli)\/|^desktop\//.test(
-      file,
-    )
-  const queue = sourceFiles({ prefixes: ['src', 'desktop'] }).filter(isNodeRoot)
-  const reached = new Set<string>()
-  while (queue.length > 0) {
-    const file = queue.pop()!
-    if (reached.has(file)) continue
-    reached.add(file)
-    queue.push(...localImports(file).filter((target) => /\.tsx?$/.test(target)))
-  }
-  const offenders = [...reached].filter((file) =>
-    /(?:from|import\(|import)\s*'@agent-center\/(?!schemas\/define')/.test(read(file)),
+test('imports always use relative paths, never an @agent-center alias', () => {
+  // `@agent-center/schemas/define` is the package projects import; it appears
+  // only inside generated config text, never as an import of this repository.
+  const offenders = sourceFiles({
+    prefixes: ['src', 'desktop', 'tests', 'scripts'],
+  }).filter((file) =>
+    /(?:^|\n)\s*(?:import|export)[^'\n]*?'@agent-center\/(?!schemas\/define')|(?:from|import\()\s*'@agent-center\/(?!schemas\/define')/.test(
+      read(file),
+    ),
   )
-  assert.deepEqual(offenders, [], 'Use a relative import in code the Node side loads.')
+  assert.deepEqual(offenders, [], 'Use a relative import.')
 })
 
 test('the server never imports a module UI or lib layer', () => {
@@ -229,34 +192,6 @@ test('the server never imports a module UI or lib layer', () => {
 })
 
 const CONTENT_MODULE = 'src/modules/content/'
-const CONTENT_ENTRY_POINTS = [
-  'src/modules/content/core/index.ts',
-  'src/modules/content/core/databaseSchemas.ts',
-  'src/modules/content/core/coreHooks.ts',
-  'src/modules/content/server/index.ts',
-  'src/modules/content/ui/index.tsx',
-  'src/modules/content/ui/index.ts',
-  'src/modules/content/cli/index.ts',
-]
-
-test('the content module is reached only through its entry points', () => {
-  const offenders = sourceFiles({ prefixes: ['src', 'desktop'] })
-    .filter((file) => !file.startsWith(CONTENT_MODULE))
-    .flatMap((file) =>
-      relativeImports(file)
-        .filter(
-          (target) =>
-            target.startsWith(CONTENT_MODULE) && !CONTENT_ENTRY_POINTS.includes(target),
-        )
-        .map((target) => `${file} -> ${target}`),
-    )
-  assert.deepEqual(
-    offenders,
-    [],
-    'Import the content module from its core, server, ui or cli index.',
-  )
-})
-
 test('src/core reaches the content module only through coreHooks and databaseSchemas', () => {
   const offenders = sourceFiles({ prefixes: ['src/core'] }).flatMap((file) =>
     relativeImports(file)

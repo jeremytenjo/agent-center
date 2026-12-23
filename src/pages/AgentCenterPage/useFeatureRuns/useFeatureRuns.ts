@@ -1,7 +1,7 @@
 import useSWR from 'swr'
 
-import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
-import { apiGet } from '@agent-center/utils/api/api/api'
+import { useHostCapability } from '../../../utils/host/host/hostCapabilities'
+import { apiGet } from '../../../utils/api/api/api'
 import type { ListedRun } from '../agentCenterTypes'
 
 /**

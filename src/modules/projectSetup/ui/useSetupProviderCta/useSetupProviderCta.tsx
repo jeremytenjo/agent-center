@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-import { SetupProviderDialog } from '@agent-center/modules/projectSetup/ui/ProjectSetup/SetupProviderDialog/SetupProviderDialog'
-import { providerLabel } from '@agent-center/modules/projectSetup/ui/ProjectSetup/ProviderSetupSteps/ProviderSetupSteps'
-import type { SetupProviderChoice } from '@agent-center/modules/projectSetup/ui/ProjectSetup/SetupProviderConnect/SetupProviderConnect'
+import { SetupProviderDialog } from '../ProjectSetup/SetupProviderDialog/SetupProviderDialog'
+import { providerLabel } from '../ProjectSetup/ProviderSetupSteps/ProviderSetupSteps'
+import type { SetupProviderChoice } from '../ProjectSetup/SetupProviderConnect/SetupProviderConnect'
 import { finishProviderSetup } from '../../lib/projectSetup/projectSetup'
-import { requestComposerFocus } from '@agent-center/modules/conversations/lib/composerFocus/composerFocus'
+import { requestComposerFocus } from '../../../conversations/lib/composerFocus/composerFocus'
 import type {
   AgentConversationCta,
   QuestionAnswerRecord,
-} from '@agent-center/schemas/agentType.schema'
+} from '../../../../schemas/agentType.schema'
 import { useSetupProvider } from '../../lib/useSetupProvider/useSetupProvider'
 
 type Pending = { provider: string; answers: QuestionAnswerRecord[] }

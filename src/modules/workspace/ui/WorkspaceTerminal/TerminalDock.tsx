@@ -1,4 +1,4 @@
-import { projectStorageKey } from '@agent-center/utils/project/projectStorage/projectStorage'
+import { projectStorageKey } from '../../../../utils/project/projectStorage/projectStorage'
 import {
   createContext,
   lazy,
@@ -18,15 +18,15 @@ import {
   type IDockviewPanelProps,
 } from 'dockview-react'
 import { PlusIcon, TerminalIcon } from 'lucide-react'
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../components/ui/button'
 import { cn } from 'cn'
-import { panelTabsClassName } from '@agent-center/components/ui/PanelTab/PanelTab'
-import { PanelTab } from '@agent-center/components/ui/PanelTab/DockPanelTab/DockPanelTab'
+import { panelTabsClassName } from '../../../../components/ui/PanelTab/PanelTab'
+import { PanelTab } from '../../../../components/ui/PanelTab/DockPanelTab/DockPanelTab'
 import { forgetTerminalCommand } from './utils/terminalCommands/terminalCommands'
 import { useDockPanelVisibility } from '../DockableWorkspace/DockableWorkspace'
-import { Skeleton } from '@agent-center/components/ui/skeleton'
-import { useDockviewTabNavigation } from '@agent-center/utils/navigation/useDockviewTabNavigation/useDockviewTabNavigation'
-import { useDockTabCycle } from '@agent-center/utils/navigation/useDockTabCycle/useDockTabCycle'
+import { Skeleton } from '../../../../components/ui/skeleton'
+import { useDockviewTabNavigation } from '../../../../utils/navigation/useDockviewTabNavigation/useDockviewTabNavigation'
+import { useDockTabCycle } from '../../../../utils/navigation/useDockTabCycle/useDockTabCycle'
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import {
   subscribePreviewTerminalRun,
@@ -39,10 +39,10 @@ import {
   startNpmScriptRun,
   stopNpmScriptRun,
 } from '../../lib/npmScriptRuns/npmScriptRuns'
-import { readWorkspaceLayout } from '@agent-center/pages/WorkspacePage/utils/workspaceLayout'
+import { readWorkspaceLayout } from '../../../../pages/WorkspacePage/utils/workspaceLayout'
 import { prepareTerminalLayout } from './utils/prepareTerminalLayout/prepareTerminalLayout'
 import { idleShellPanel } from './utils/idleShellPanel/idleShellPanel'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { desktopBridge } from '../../../../utils/host/host/host'
 
 const WorkspaceTerminal = lazy(() =>
   import('./WorkspaceTerminal').then((module) => ({ default: module.WorkspaceTerminal })),

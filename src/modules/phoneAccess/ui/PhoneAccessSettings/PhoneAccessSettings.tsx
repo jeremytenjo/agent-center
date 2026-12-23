@@ -11,9 +11,9 @@ import {
   phonePairingSchema,
   type PhoneAccessStatus,
   type PhonePairing,
-} from '../../core'
+} from '../../core/phoneAccessSettings/phoneAccessSettings'
 import { openPhoneAppOnMac } from '../openPhoneAppOnMac/openPhoneAppOnMac'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { desktopBridge } from '../../../../utils/host/host/host'
 
 const messageOf = (reason: unknown): string =>
   reason instanceof Error

@@ -12,10 +12,10 @@ import { z } from 'zod'
 import {
   getGmailMessage,
   getGmailThread,
-  getValidGmailAccessToken,
   listGmailLabels,
   searchGmailMessages,
-} from '../modules/personalConnections/core'
+} from '../modules/personalConnections/core/gmailClient/gmailClient'
+import { getValidGmailAccessToken } from '../modules/personalConnections/core/gmailOAuth/gmailOAuth'
 
 const runExec = promisify(execFile)
 

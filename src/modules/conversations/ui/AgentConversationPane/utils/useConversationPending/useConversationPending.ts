@@ -1,6 +1,6 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 
-import type { AgentConversation } from '@agent-center/schemas/agentType.schema'
+import type { AgentConversation } from '../../../../../../schemas/agentType.schema'
 
 /**
  * The work state shown between sending and the server reporting `busy`, so the

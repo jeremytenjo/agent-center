@@ -4,7 +4,7 @@ import { Badge, ErrorState, Section } from '../../components/ui/Ui'
 import { Button } from '../../components/ui/button'
 import { Card, CardContent, CardHeader } from '../../components/ui/card'
 import { Skeleton } from '../../components/ui/skeleton'
-import { useApiResource } from '@agent-center/utils/api/useApiResource/useApiResource'
+import { useApiResource } from '../../utils/api/useApiResource/useApiResource'
 
 type HistoryResponse = {
   featureId: string

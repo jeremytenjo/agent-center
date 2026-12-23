@@ -1,7 +1,7 @@
 import { ArrowRightLeftIcon } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 
-import { useActiveConversationId } from '@agent-center/modules/conversations/lib/useActiveConversationId/useActiveConversationId'
+import { useActiveConversationId } from '../../../conversations/lib/useActiveConversationId/useActiveConversationId'
 import { useHandoffOverviewPages } from '../../lib/useHandoffOverviewPages/useHandoffOverviewPages'
 import { useHandoffOverview } from '../../lib/useHandoffs/useHandoffs'
 import {
@@ -12,23 +12,23 @@ import {
 import type {
   HandoffFilter,
   HandoffSummary,
-} from '@agent-center/schemas/handoffView.schema'
+} from '../../../../schemas/handoffView.schema'
 import { cn } from 'cn'
-import { EmptyState } from '@agent-center/components/ui/Ui'
-import { Button } from '@agent-center/components/ui/button'
+import { EmptyState } from '../../../../components/ui/Ui'
+import { Button } from '../../../../components/ui/button'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@agent-center/components/ui/select'
-import { Skeleton } from '@agent-center/components/ui/skeleton'
+} from '../../../../components/ui/select'
+import { Skeleton } from '../../../../components/ui/skeleton'
 import {
   PanelTabList,
   PanelTabTrigger,
-} from '@agent-center/components/ui/PanelTab/PanelTab'
-import { Tabs } from '@agent-center/components/ui/tabs'
+} from '../../../../components/ui/PanelTab/PanelTab'
+import { Tabs } from '../../../../components/ui/tabs'
 import { HandoffDetail } from './HandoffDetail/HandoffDetail'
 import { HandoffsList } from './HandoffsList/HandoffsList'
 import { groupByManager } from './utils/groupByManager/groupByManager'

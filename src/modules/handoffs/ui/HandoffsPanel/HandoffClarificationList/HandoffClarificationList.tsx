@@ -1,5 +1,5 @@
-import type { HandoffClarification } from '@agent-center/schemas/handoffClarification.schema'
-import type { HandoffConversationRef } from '@agent-center/schemas/handoffView.schema'
+import type { HandoffClarification } from '../../../../../schemas/handoffClarification.schema'
+import type { HandoffConversationRef } from '../../../../../schemas/handoffView.schema'
 import { ConversationLink } from '../ConversationLink/ConversationLink'
 import { StatusText } from '../StatusText/StatusText'
 import {

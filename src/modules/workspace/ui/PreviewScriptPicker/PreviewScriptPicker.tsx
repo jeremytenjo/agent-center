@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { PlayIcon } from 'lucide-react'
 
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../components/ui/button'
 import {
   Select,
   SelectContent,
@@ -9,7 +9,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@agent-center/components/ui/select'
+} from '../../../../components/ui/select'
 import { savePreviewScript } from '../../lib/savePreviewScript/savePreviewScript'
 import { suggestPreviewScript } from './utils/suggestPreviewScript/suggestPreviewScript'
 

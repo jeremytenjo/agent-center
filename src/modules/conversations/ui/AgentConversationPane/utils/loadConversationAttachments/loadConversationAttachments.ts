@@ -1,5 +1,5 @@
-import type { AgentConversationMessage } from '@agent-center/schemas/agentType.schema'
-import { apiUrl } from '@agent-center/utils/api/api/api'
+import type { AgentConversationMessage } from '../../../../../../schemas/agentType.schema'
+import { apiUrl } from '../../../../../../utils/api/api/api'
 
 /** Downloads a conversation's stored attachments as files, to edit or resend a message. */
 export async function loadConversationAttachments(props: {

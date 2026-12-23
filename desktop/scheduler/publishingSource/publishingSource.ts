@@ -1,12 +1,12 @@
 import { relative, isAbsolute } from 'node:path'
 
+import { peekPortfolioSchedules } from '../../../src/modules/content/core/publishing/portfolioSchedule/portfolioSchedule'
+import { peekPublishingPlans } from '../../../src/modules/content/core/publishing/autoSchedulePlan/autoSchedulePlan'
 import {
-  peekPortfolioSchedules,
-  peekPublishingPlans,
   peekPublishingSchedule,
-  readPublishingPreferences,
   type PublishingCheckoutSchedule,
-} from '../../../src/modules/content/core'
+} from '../../../src/modules/content/core/publishing/peekPublishingSchedule/peekPublishingSchedule'
+import { readPublishingPreferences } from '../../../src/modules/content/core/publishing/publishingPreferences/publishingPreferences'
 import { postScheduledRuns, type ScheduleSource } from '../scheduler'
 
 const inside = (props: { directory: string; root: string }): boolean => {

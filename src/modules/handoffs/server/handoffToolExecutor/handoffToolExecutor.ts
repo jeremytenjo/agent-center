@@ -8,30 +8,40 @@ import {
   handoffToolDefinitions,
   type HandoffToolName,
 } from '../../../../schemas/handoffTools.schema'
+import { assertOwnedByCaller } from '../../core/handoffConversations/handoffConversations'
 import {
-  assertOwnedByCaller,
   closeInitiative,
+  requestInitiativeDecision,
+} from '../../core/initiativeAuthorization/initiativeAuthorization'
+import {
   createHandoff,
   createHandoffRevision,
-  createInitiative,
-  escalateClarification,
-  getCallerAssignment,
-  getClarificationForManager,
   getHandoff,
-  getInitiative,
-  getRunReport,
-  listClarificationsForManager,
   listHandoffs,
+} from '../../core/handoffs/handoffs'
+import {
+  createInitiative,
+  getInitiative,
   listInitiatives,
-  requestHandoffClarification,
-  requestHandoffDispatch,
   requestInitiativeAuthorization,
-  requestInitiativeDecision,
-  reviewHandoff,
-  respondToClarification,
   reviseInitiativeScope,
+} from '../../core/initiatives/initiatives'
+import {
+  escalateClarification,
+  requestHandoffClarification,
+  respondToClarification,
+} from '../../core/handoffClarifications/handoffClarifications'
+import {
+  getCallerAssignment,
+  getRunReport,
   submitHandoffReport,
-} from '../../core'
+} from '../../core/handoffReports/handoffReports'
+import {
+  getClarificationForManager,
+  listClarificationsForManager,
+} from '../../core/handoffClarifications/clarificationQueries'
+import { requestHandoffDispatch } from '../../core/handoffDispatch/handoffDispatch'
+import { reviewHandoff } from '../../core/handoffReviews/handoffReviews'
 import { summarizeRunEvidence } from '../handoffObservability/summarizeRunEvidence'
 import { verifyHandoffCredential } from '../handoffCredentials/handoffCredentials'
 

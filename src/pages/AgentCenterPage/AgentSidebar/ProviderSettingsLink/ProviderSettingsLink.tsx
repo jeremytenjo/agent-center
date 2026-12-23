@@ -1,8 +1,8 @@
 import { SettingsIcon } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
-import { agentCenterSettingsLink } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
-import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
+import { agentCenterSettingsLink } from '../../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { useHostCapability } from '../../../../utils/host/host/hostCapabilities'
 
 /** The rail's link to AI provider settings, which only the Mac changes. */
 export function ProviderSettingsLink() {

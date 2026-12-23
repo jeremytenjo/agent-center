@@ -1,5 +1,8 @@
-import { phonePairingSchema, type PhonePairing } from '../../core'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import {
+  phonePairingSchema,
+  type PhonePairing,
+} from '../../core/phoneAccessSettings/phoneAccessSettings'
+import { desktopBridge } from '../../../../utils/host/host/host'
 
 /**
  * Opens the phone app in the Mac's browser with a one-time pairing link, so

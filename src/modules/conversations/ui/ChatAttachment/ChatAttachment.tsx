@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import { PaperclipIcon, XIcon } from 'lucide-react'
 
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../components/ui/button'
 import {
   Dialog,
   DialogClose,
   DialogContent,
   DialogTitle,
-} from '@agent-center/components/ui/dialog'
-import { ZoomableImage } from '@agent-center/components/ui/ZoomableImage/ZoomableImage'
-import { NativeAttachmentShareButton } from '@agent-center/components/ui/NativeShareButton/NativeAttachmentShareButton'
+} from '../../../../components/ui/dialog'
+import { ZoomableImage } from '../../../../components/ui/ZoomableImage/ZoomableImage'
+import { NativeAttachmentShareButton } from '../../../../components/ui/NativeShareButton/NativeAttachmentShareButton'
 
 export function ChatImage(props: { src: string; alt?: string; thumbnail?: boolean }) {
   const [failed, setFailed] = useState(false)

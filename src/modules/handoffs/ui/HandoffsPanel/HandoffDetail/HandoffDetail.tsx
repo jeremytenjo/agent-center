@@ -9,25 +9,25 @@ import { useEffect, useState } from 'react'
 import { useHandoffHistory, useHandoffView } from '../../../lib/useHandoffs/useHandoffs'
 import { type HandoffsPanelTab } from '../../../lib/handoffsPanel/handoffsPanel'
 import { InitiativeControls } from '../../InitiativeControls/InitiativeControls'
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../../components/ui/button'
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from '@agent-center/components/ui/collapsible'
+} from '../../../../../components/ui/collapsible'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@agent-center/components/ui/select'
-import { Skeleton } from '@agent-center/components/ui/skeleton'
+} from '../../../../../components/ui/select'
+import { Skeleton } from '../../../../../components/ui/skeleton'
 import {
   PanelTabList,
   PanelTabTrigger,
-} from '@agent-center/components/ui/PanelTab/PanelTab'
-import { Tabs, TabsContent } from '@agent-center/components/ui/tabs'
+} from '../../../../../components/ui/PanelTab/PanelTab'
+import { Tabs, TabsContent } from '../../../../../components/ui/tabs'
 import { ConversationLink } from '../ConversationLink/ConversationLink'
 import { StatusText } from '../StatusText/StatusText'
 import {

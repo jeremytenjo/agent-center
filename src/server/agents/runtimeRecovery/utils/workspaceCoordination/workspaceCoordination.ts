@@ -5,7 +5,10 @@ import { dirname, join, resolve } from 'node:path'
 
 import { getAgentConversation } from '../../../../../core/agents/agentConversations/agentConversations'
 import { isAgentCenterError } from '../../../../../core/errors/AgentCenterError'
-import { listRuns, openHandoffStore } from '../../../../../modules/handoffs/core'
+import {
+  listRuns,
+  openHandoffStore,
+} from '../../../../../modules/handoffs/core/handoffWork/handoffWork'
 import type { AgentConversation } from '../../../../../schemas/agentType.schema'
 
 export type QueuedWorkspaceTurn = {

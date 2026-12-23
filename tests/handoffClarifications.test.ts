@@ -7,18 +7,20 @@ import {
 } from '../src/core/agents/agentConversations/agentConversations'
 import {
   authorizeInitiative,
-  decideClarification,
-  getClarification,
-  getHandoff,
-  getHandoffOverview,
-  getHandoffView,
-  MAX_CLARIFICATIONS_PER_RUN,
   pauseInitiative,
-  requestInitiativeAuthorization,
   resumeInitiative,
   revokeInitiativeAuthorization,
-} from '../src/modules/handoffs/core'
-import { createHandoffCoordinator } from '../src/modules/handoffs/server'
+} from '../src/modules/handoffs/core/initiativeAuthorization/initiativeAuthorization'
+import {
+  decideClarification,
+  MAX_CLARIFICATIONS_PER_RUN,
+} from '../src/modules/handoffs/core/handoffClarifications/handoffClarifications'
+import { getClarification } from '../src/modules/handoffs/core/handoffClarifications/clarificationQueries'
+import { getHandoff } from '../src/modules/handoffs/core/handoffs/handoffs'
+import { getHandoffOverview } from '../src/modules/handoffs/core/handoffOverview/handoffOverview'
+import { getHandoffView } from '../src/modules/handoffs/core/handoffViews/handoffViews'
+import { requestInitiativeAuthorization } from '../src/modules/handoffs/core/initiatives/initiatives'
+import { createHandoffCoordinator } from '../src/modules/handoffs/server/handoffCoordinator/handoffCoordinator'
 import type { ConversationHandoffMarker } from '../src/schemas/handoff.schema'
 import {
   authorizedInitiativeViaTools,

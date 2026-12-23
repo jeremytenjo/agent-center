@@ -7,53 +7,51 @@ import {
   MessageCircleMoreIcon,
   PlusIcon,
 } from 'lucide-react'
-import { PinStateIcon } from '@agent-center/components/ui/PinStateIcon'
-import { ProviderUsageStatus } from '@agent-center/modules/providers/ui/ProviderUsageStatus/ProviderUsageStatus'
-import { HostUpdateControls } from '@agent-center/modules/hostUpdate/ui/HostUpdateControls/HostUpdateControls'
-import { HostUpdateButton } from '@agent-center/modules/hostUpdate/ui/HostUpdateButton/HostUpdateButton'
-import { BuildBadge } from '@agent-center/modules/hostUpdate/ui/BuildBadge/BuildBadge'
+import { PinStateIcon } from '../../../components/ui/PinStateIcon'
+import { ProviderUsageStatus } from '../../../modules/providers/ui/ProviderUsageStatus/ProviderUsageStatus'
+import { HostUpdateControls } from '../../../modules/hostUpdate/ui/HostUpdateControls/HostUpdateControls'
+import { HostUpdateButton } from '../../../modules/hostUpdate/ui/HostUpdateButton/HostUpdateButton'
+import { BuildBadge } from '../../../modules/hostUpdate/ui/BuildBadge/BuildBadge'
 import useSWR from 'swr'
 
-import { useHashRoute } from '@agent-center/app/routing/useHashRoute/useHashRoute'
-import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { useHashRoute } from '../../routing/useHashRoute/useHashRoute'
+import { withAgentCenterParams } from '../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { cn } from 'cn'
 import {
   Breadcrumbs,
   type BreadcrumbItem,
-} from '@agent-center/components/ui/Breadcrumbs/Breadcrumbs'
+} from '../../../components/ui/Breadcrumbs/Breadcrumbs'
 import {
   selectWorkspace,
   useWorkspaces,
   type WorkspaceSummary,
-} from '@agent-center/modules/workspace/lib/workspaceServers/workspaceServers'
-import { useActiveWorkspaceId } from '@agent-center/modules/workspace/lib/workspaceScope/workspaceScope'
-import { Button } from '@agent-center/components/ui/button'
-import { useAgentRailOpen } from '@agent-center/modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
-import { usePendingConversation } from '@agent-center/modules/conversations/lib/usePendingConversation/usePendingConversation'
-import { usePendingPersonalAssistant } from '@agent-center/modules/conversations/lib/usePendingPersonalAssistant/usePendingPersonalAssistant'
-import { useComposerView } from '@agent-center/utils/host/useComposerView/useComposerView'
-import { getProjectStartup } from '@agent-center/utils/project/projectStartup/projectStartup'
-import { NEW_FEATURE_EVENT } from '@agent-center/utils/features/newFeatureEvent/newFeatureEvent'
-import { requestOpenNotification } from '@agent-center/utils/navigation/openNotificationEvent/openNotificationEvent'
+} from '../../../modules/workspace/lib/workspaceServers/workspaceServers'
+import { useActiveWorkspaceId } from '../../../modules/workspace/lib/workspaceScope/workspaceScope'
+import { Button } from '../../../components/ui/button'
+import { useAgentRailOpen } from '../../../modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
+import { usePendingConversation } from '../../../modules/conversations/lib/usePendingConversation/usePendingConversation'
+import { usePendingPersonalAssistant } from '../../../modules/conversations/lib/usePendingPersonalAssistant/usePendingPersonalAssistant'
+import { useComposerView } from '../../../utils/host/useComposerView/useComposerView'
+import { getProjectStartup } from '../../../utils/project/projectStartup/projectStartup'
+import { NEW_FEATURE_EVENT } from '../../../utils/features/newFeatureEvent/newFeatureEvent'
+import { requestOpenNotification } from '../../../utils/navigation/openNotificationEvent/openNotificationEvent'
 import { NotificationPopover } from '../NotificationPopover/NotificationPopover'
 import { PanelTabsMenu } from './PanelTabsMenu/PanelTabsMenu'
-import {
-  PhoneProjectQrDialog,
-  openPhoneAppOnMac,
-} from '@agent-center/modules/phoneAccess/ui'
-import type { TitleBarMenuState } from '@agent-center/utils/host/titleBarMenuActions/titleBarMenuActions'
+import { PhoneProjectQrDialog } from '../../../modules/phoneAccess/ui/PhoneProjectQrDialog/PhoneProjectQrDialog'
+import { openPhoneAppOnMac } from '../../../modules/phoneAccess/ui/openPhoneAppOnMac/openPhoneAppOnMac'
+import type { TitleBarMenuState } from '../../../utils/host/titleBarMenuActions/titleBarMenuActions'
 import {
   setTitleBarMenuState,
   subscribeTitleBarMenuAction,
-} from '@agent-center/utils/host/titleBarMenuBridge/titleBarMenuBridge'
+} from '../../../utils/host/titleBarMenuBridge/titleBarMenuBridge'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
   DropdownMenuSeparator,
-} from '@agent-center/components/ui/dropdown-menu'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+} from '../../../components/ui/dropdown-menu'
+import { desktopBridge } from '../../../utils/host/host/host'
 
 function BreadcrumbMenu(props: {
   label: string

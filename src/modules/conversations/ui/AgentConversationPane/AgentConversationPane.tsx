@@ -8,7 +8,7 @@ import {
   type Ref,
 } from 'react'
 import useSWR from 'swr'
-import { useHostCapability } from '@agent-center/utils/host/host/hostCapabilities'
+import { useHostCapability } from '../../../../utils/host/host/hostCapabilities'
 
 import {
   type ConversationApproval,
@@ -22,7 +22,7 @@ import {
 import { composerAttachmentHandlers } from '../../lib/composerAttachmentHandlers/composerAttachmentHandlers'
 import { composerFocusEvent } from '../../lib/composerFocus/composerFocus'
 import { conversationMessageItems } from '../../lib/conversationMessageItems/conversationMessageItems'
-import { requestWorkspaceDiff } from '@agent-center/modules/sourceControl/lib/workspaceDiffRequest/workspaceDiffRequest'
+import { requestWorkspaceDiff } from '../../../sourceControl/lib/workspaceDiffRequest/workspaceDiffRequest'
 import type { ComposerCommand } from '../ComposerInput/ComposerInput'
 import { generalCommands } from './utils/generalCommands/generalCommands'
 import {
@@ -33,28 +33,28 @@ import {
 import { AgentComposer } from '../AgentComposer/AgentComposer'
 import { AgentQuestionCard } from '../AgentInteractionCards/AgentInteractionCards'
 import { ConversationWaitingNotice } from './ConversationWaitingNotice/ConversationWaitingNotice'
-import { ScrollToBottomButton } from '@agent-center/components/ui/ScrollToBottomButton/ScrollToBottomButton'
-import { useStickToBottom } from '@agent-center/utils/lib/useStickToBottom/useStickToBottom'
+import { ScrollToBottomButton } from '../../../../components/ui/ScrollToBottomButton/ScrollToBottomButton'
+import { useStickToBottom } from '../../../../utils/lib/useStickToBottom/useStickToBottom'
 import { ConversationLoadingSkeleton } from './ConversationLoadingSkeleton/ConversationLoadingSkeleton'
-import type { AgentModelSettingsView } from '@agent-center/schemas/agentModel.schema'
+import type { AgentModelSettingsView } from '../../../../schemas/agentModel.schema'
 import {
   type AgentConversation,
   type AgentConversationCta,
   MANAGER_AGENT_TYPE_ID,
-} from '@agent-center/schemas/agentType.schema'
+} from '../../../../schemas/agentType.schema'
 import { useAgentRequestAnswers } from './utils/useAgentRequestAnswers/useAgentRequestAnswers'
-import { apiGet, apiPost, apiUrl } from '@agent-center/utils/api/api/api'
+import { apiGet, apiPost, apiUrl } from '../../../../utils/api/api/api'
 import { loadConversationAttachments } from './utils/loadConversationAttachments/loadConversationAttachments'
 import { useConversationSourceControl } from './utils/useConversationSourceControl/useConversationSourceControl'
 import { useConversationInspection } from './utils/useConversationInspection/useConversationInspection'
 import { useConversationDraft } from './utils/useConversationDraft/useConversationDraft'
 import { useConversationSendQueue } from './utils/useConversationSendQueue/useConversationSendQueue'
 import { encodeAttachments } from '../../core/chatAttachments/chatAttachments'
-import { withAgentCenterParams } from '@agent-center/utils/navigation/agentFeatureUrl/agentFeatureUrl'
-import { useSetupProviderCta } from '@agent-center/modules/projectSetup/ui/useSetupProviderCta/useSetupProviderCta'
-import { SetupConversationProgress } from '@agent-center/modules/projectSetup/ui/ProjectSetup/SetupConversationProgress/SetupConversationProgress'
-import { InitiativeAuthorizationCard } from '@agent-center/modules/handoffs/ui/InitiativeAuthorizationCard/InitiativeAuthorizationCard'
-import { aiProviderRequiredMessage } from '@agent-center/modules/projectSetup/core/providerSetupSteps/providerSetupSteps'
+import { withAgentCenterParams } from '../../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import { useSetupProviderCta } from '../../../projectSetup/ui/useSetupProviderCta/useSetupProviderCta'
+import { SetupConversationProgress } from '../../../projectSetup/ui/ProjectSetup/SetupConversationProgress/SetupConversationProgress'
+import { InitiativeAuthorizationCard } from '../../../handoffs/ui/InitiativeAuthorizationCard/InitiativeAuthorizationCard'
+import { aiProviderRequiredMessage } from '../../../projectSetup/core/providerSetupSteps/providerSetupSteps'
 import { ConversationAlerts } from './ConversationAlerts/ConversationAlerts'
 import { ConversationLoadError } from './ConversationLoadError/ConversationLoadError'
 import { useConversationPending } from './utils/useConversationPending/useConversationPending'

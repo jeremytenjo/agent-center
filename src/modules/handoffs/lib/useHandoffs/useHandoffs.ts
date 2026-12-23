@@ -4,8 +4,8 @@ import type {
   InitiativeAuthorization,
   InitiativeScopeVersion,
   Handoff,
-} from '@agent-center/schemas/handoff.schema'
-import type { HandoffClarification } from '@agent-center/schemas/handoffClarification.schema'
+} from '../../../../schemas/handoff.schema'
+import type { HandoffClarification } from '../../../../schemas/handoffClarification.schema'
 import {
   handoffOverviewSchema,
   handoffRunArtifactsSchema,
@@ -18,9 +18,9 @@ import {
   type HandoffRunDiff,
   type HandoffRunExecution,
   type HandoffView,
-} from '@agent-center/schemas/handoffView.schema'
-import type { ApiEventFilter } from '@agent-center/utils/api/apiEvents/matchesApiEvent/matchesApiEvent'
-import { useApiResource } from '@agent-center/utils/api/useApiResource/useApiResource'
+} from '../../../../schemas/handoffView.schema'
+import type { ApiEventFilter } from '../../../../utils/api/apiEvents/matchesApiEvent/matchesApiEvent'
+import { useApiResource } from '../../../../utils/api/useApiResource/useApiResource'
 
 /**
  * Shared handoff data. Every surface (the Handoffs panel, the inline

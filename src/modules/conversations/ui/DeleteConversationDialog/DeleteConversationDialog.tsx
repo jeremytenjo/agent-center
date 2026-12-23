@@ -1,4 +1,4 @@
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -6,7 +6,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from '@agent-center/components/ui/dialog'
+} from '../../../../components/ui/dialog'
 
 /** Confirmation dialog shared by the project and Personal Assistant rails. */
 export function DeleteConversationDialog(props: {

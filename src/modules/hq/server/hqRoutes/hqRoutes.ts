@@ -15,30 +15,35 @@ import {
 import {
   createHqFolder,
   createHqPage,
-  deleteHqChart,
   deleteHqPage,
-  deletePosthogKey,
-  HQ_IMAGE_MAX_BYTES,
-  hqProjectId,
-  listHqCharts,
-  listHqEntries,
   listHqPages,
   orderHqPages,
-  readHqAnalyticsConnection,
+  readHqPage,
+  saveHqPage,
+} from '../../core/hqPages/hqPages'
+import {
+  deleteHqChart,
+  listHqCharts,
   readHqChart,
   readHqDashboard,
-  readHqPage,
-  resolveHqDirectory,
-  runHqChart,
-  runHqQuery,
   saveHqChart,
-  saveHqPage,
-  saveHqPosthogSettings,
   seedHqCharts,
   writeHqDashboard,
-  writeHqImage,
+} from '../../core/hqCharts/hqCharts'
+import {
+  deletePosthogKey,
   writePosthogKey,
-} from '../../core'
+} from '../../core/posthogKeychain/posthogKeychain'
+import { HQ_IMAGE_MAX_BYTES, writeHqImage } from '../../core/hqImages/hqImages'
+import { hqProjectId } from '../../core/hqProjectId/hqProjectId'
+import { listHqEntries } from '../../core/hqEntries/hqEntries'
+import {
+  readHqAnalyticsConnection,
+  runHqChart,
+  runHqQuery,
+  saveHqPosthogSettings,
+} from '../../core/posthogQuery/posthogQuery'
+import { resolveHqDirectory } from '../../core/hqDirectory/hqDirectory'
 
 /**
  * HQ endpoints. Pages and entries always use the canonical checkout, next to

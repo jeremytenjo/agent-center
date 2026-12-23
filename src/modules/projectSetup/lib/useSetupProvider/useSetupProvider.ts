@@ -1,8 +1,8 @@
 import useSWR from 'swr'
 
-import type { AgentModelSettingsView } from '@agent-center/schemas/agentModel.schema'
+import type { AgentModelSettingsView } from '../../../../schemas/agentModel.schema'
 import { readSetupProvider } from '../projectSetup/projectSetup'
-import { apiGet } from '@agent-center/utils/api/api/api'
+import { apiGet } from '../../../../utils/api/api/api'
 
 /** Whether the project has a usable provider for the setup chat. */
 export function useSetupProvider(): {

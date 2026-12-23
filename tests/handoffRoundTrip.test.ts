@@ -12,10 +12,10 @@ import {
 } from '../src/core/agents/agentConversations/agentConversations'
 import {
   assignHandoffDestination,
-  authorizeInitiative,
   getHandoff,
-  getRunReport,
-} from '../src/modules/handoffs/core'
+} from '../src/modules/handoffs/core/handoffs/handoffs'
+import { authorizeInitiative } from '../src/modules/handoffs/core/initiativeAuthorization/initiativeAuthorization'
+import { getRunReport } from '../src/modules/handoffs/core/handoffReports/handoffReports'
 import { createConversationRuntimeSupervisor } from '../src/server/agents/runtimeRecovery/supervisor'
 import { MANAGER_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
 import { createTempRepository } from './helpers/fixtures'

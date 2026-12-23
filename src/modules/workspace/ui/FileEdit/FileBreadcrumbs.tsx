@@ -1,6 +1,6 @@
 import useSWR from 'swr'
 import { ChevronRightIcon, FileIcon, FolderIcon } from 'lucide-react'
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,8 +9,8 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from '@agent-center/components/ui/dropdown-menu'
-import { apiGet } from '@agent-center/utils/api/api/api'
+} from '../../../../components/ui/dropdown-menu'
+import { apiGet } from '../../../../utils/api/api/api'
 import { cn } from 'cn'
 import {
   scopedProjectPath,

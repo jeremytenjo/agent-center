@@ -5,25 +5,35 @@ import {
   acceleratorFromKeyEvent,
   acceleratorHoldModifiers,
   acceleratorLabels,
+  parseAccelerator,
+} from '../src/modules/projectWheel/core/shortcutAccelerator/shortcutAccelerator'
+import {
   clampWheelCenter,
+  WHEEL_DIMENSIONS,
+  wheelWedges,
+} from '../src/modules/projectWheel/core/wheelGeometry/wheelGeometry'
+import {
   dominantColor,
   FALLBACK_ACCENT,
-  initialWheelInteraction,
   normalizeAccent,
-  parseAccelerator,
-  pointerAngle,
   projectAccent,
-  reduceWheelInteraction,
   rgbToHsl,
-  WHEEL_CAPACITY,
-  WHEEL_DIMENSIONS,
-  wedgeAtPoint,
-  wheelItems,
-  wheelWedges,
-  type ProjectWheelProject,
+} from '../src/modules/projectWheel/core/accentColor/accentColor'
+import {
+  initialWheelInteraction,
+  reduceWheelInteraction,
   type WheelEvent,
   type WheelInteraction,
-} from '../src/modules/projectWheel/core'
+} from '../src/modules/projectWheel/core/wheelInteraction/wheelInteraction'
+import {
+  pointerAngle,
+  wedgeAtPoint,
+} from '../src/modules/projectWheel/core/wedgeAtPoint/wedgeAtPoint'
+import {
+  WHEEL_CAPACITY,
+  wheelItems,
+} from '../src/modules/projectWheel/core/wheelItems/wheelItems'
+import { type ProjectWheelProject } from '../src/modules/projectWheel/core/projectWheelTypes'
 
 const close = (actual: number, expected: number, epsilon = 0.01): void =>
   assert.ok(

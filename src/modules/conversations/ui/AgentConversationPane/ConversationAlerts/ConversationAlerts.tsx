@@ -1,4 +1,4 @@
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../../components/ui/button'
 
 export type ConversationAlertsProps = {
   /** The run's last error, unless the thread already shows it as a message. */

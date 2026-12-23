@@ -1,7 +1,7 @@
-import type { PersonalAssistantTab } from '@agent-center/app/routing/useHashRoute/useHashRoute'
-import { JobsPanel } from '../../modules/jobs/ui'
-import { phonePageScroller } from '@agent-center/app/shells/PhoneLayout/phoneInsets'
-import { usePhoneLayout } from '@agent-center/utils/host/host/usePhoneLayout'
+import type { PersonalAssistantTab } from '../../app/routing/useHashRoute/useHashRoute'
+import { JobsPanel } from '../../modules/jobs/ui/JobsPanel/JobsPanel'
+import { phonePageScroller } from '../../app/shells/PhoneLayout/phoneInsets'
+import { usePhoneLayout } from '../../utils/host/host/usePhoneLayout'
 import { cn } from 'cn'
 
 /**

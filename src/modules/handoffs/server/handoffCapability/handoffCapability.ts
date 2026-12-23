@@ -5,7 +5,8 @@ import type { AgentConversation } from '../../../../schemas/agentType.schema'
 import { MANAGER_AGENT_TYPE_ID } from '../../../../schemas/agentType.schema'
 import type { HandoffCaller } from '../../../../schemas/handoff.schema'
 import type { AgentMcpServerSpec } from '../../../../server/agents/agentCapabilities/resolveAgentCapabilities/resolveAgentCapabilities'
-import { hasHandoffAssignment, isManagerConversation } from '../../core'
+import { hasHandoffAssignment } from '../../core/handoffWork/handoffWork'
+import { isManagerConversation } from '../../core/handoffConversations/handoffConversations'
 import {
   handoffToolSocket,
   issueHandoffCredential,

@@ -1,6 +1,6 @@
 import { SearchIcon } from 'lucide-react'
 
-import { Input } from '@agent-center/components/ui/input'
+import { Input } from '../../../../components/ui/input'
 
 /** Search box shared by the project and Personal Assistant conversation rails. */
 export function ConversationSearchInput(props: {

@@ -1,11 +1,11 @@
 import { useContext, useEffect, useState } from 'react'
 import { type IDockviewPanelHeaderProps } from 'dockview-react'
 
-import { PanelTab } from '@agent-center/components/ui/PanelTab/DockPanelTab/DockPanelTab'
+import { PanelTab } from '../../../../components/ui/PanelTab/DockPanelTab/DockPanelTab'
 import { PinStateIcon } from '../../../../components/ui/PinStateIcon'
-import { WorkingBorder } from '@agent-center/components/ui/WorkingBorder/WorkingBorder'
-import { useBrowserAgentActive } from '@agent-center/modules/browser/lib/useBrowserAgentActive/useBrowserAgentActive'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { WorkingBorder } from '../../../../components/ui/WorkingBorder/WorkingBorder'
+import { useBrowserAgentActive } from '../../../../modules/browser/lib/useBrowserAgentActive/useBrowserAgentActive'
+import { desktopBridge } from '../../../../utils/host/host/host'
 import { WorkspaceIdentityContext, previewIdFor } from '../../workspaceDockContext'
 import type { WebsiteParams } from '../WebsitePanel'
 

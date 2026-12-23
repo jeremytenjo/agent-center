@@ -9,7 +9,7 @@ import {
   CommandList,
 } from '../../../../components/ui/command'
 import { SplitButton } from '../../../../components/ui/split-button'
-import type { PreviewScriptOption } from '@agent-center/modules/workspace/ui/PreviewScriptPicker/PreviewScriptPicker'
+import type { PreviewScriptOption } from '../../../../modules/workspace/ui/PreviewScriptPicker/PreviewScriptPicker'
 
 export function PreviewCommandButton(props: {
   scripts: PreviewScriptOption[]

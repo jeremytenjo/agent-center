@@ -2,7 +2,7 @@ import path from 'node:path'
 
 import { z } from 'zod'
 
-import { hqProjectId } from '../../src/modules/hq/core'
+import { hqProjectId } from '../../src/modules/hq/core/hqProjectId/hqProjectId'
 import { PERSONAL_ASSISTANT_TYPE_ID } from '../../src/schemas/agentType.schema'
 import { hqPageIdSchema } from '../../src/schemas/hq.schema'
 

@@ -18,7 +18,7 @@ import {
 } from '../src/core/agents/agentTypes/agentTypes'
 import { buildManagerAgentPrompt } from '../src/core/agents/managerAgentPrompt/managerAgentPrompt'
 import { resolveAgentInstructionProfile } from '../src/core/agents/agentProfiles/agentProfiles'
-import { isManagerConversation } from '../src/modules/handoffs/core'
+import { isManagerConversation } from '../src/modules/handoffs/core/handoffConversations/handoffConversations'
 import { MANAGER_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
 import { createTempRepository } from './helpers/fixtures'
 

@@ -1,9 +1,7 @@
 import type { GlobalShortcut } from 'electron'
 
-import {
-  parseAccelerator,
-  type ProjectWheelSettings,
-} from '../../../src/modules/projectWheel/core'
+import { parseAccelerator } from '../../../src/modules/projectWheel/core/shortcutAccelerator/shortcutAccelerator'
+import { type ProjectWheelSettings } from '../../../src/modules/projectWheel/core/projectWheelSettings/projectWheelSettings'
 
 export type ShortcutRegistration = { registered: boolean; error?: string }
 

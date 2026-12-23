@@ -27,7 +27,7 @@ import {
   type PublicationPreview,
   type PublishingCatalog,
 } from './publishingApi'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { desktopBridge } from '../../../../../utils/host/host/host'
 
 export function PublishingInspector(props: {
   entry: StudioEntry

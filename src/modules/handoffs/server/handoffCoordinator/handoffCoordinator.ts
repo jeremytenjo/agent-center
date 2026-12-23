@@ -11,14 +11,27 @@ import type {
   HandoffDelivery,
   HandoffRun,
 } from '../../../../schemas/handoff.schema'
+import { assignHandoffDestination } from '../../core/handoffs/handoffs'
 import {
-  assignHandoffDestination,
   buildInstructionMessage,
   buildOutcomeMessage,
   buildReportRequestMessage,
+} from '../../core/handoffMessages/handoffMessages'
+import {
   clearHandoffAttention,
+  noteHandoffWaiting,
+} from '../../core/handoffWaiting/handoffWaiting'
+import {
   finishHandoffRun,
+  releaseHandoffRun,
+  reserveHandoffRun,
+  startHandoffRun,
+} from '../../core/handoffRuns/handoffRuns'
+import {
   flagHandoffAttention,
+  markRunReportRequested,
+} from '../../core/handoffDispatch/handoffDispatch'
+import {
   initiativeExecutable,
   listDeliveries,
   listManagerConversationIds,
@@ -27,21 +40,20 @@ import {
   listUnroutedRuns,
   managerBoundPurposes,
   markDeliverySubmission,
-  markRunReportRequested,
-  noteHandoffWaiting,
   openHandoffStore,
-  planHandoffAssignment,
   readInstructionDelivery,
   readRunContext,
+  type QueuedHandoff,
+} from '../../core/handoffWork/handoffWork'
+import { planHandoffAssignment } from '../../core/handoffAssignment/handoffAssignment'
+import {
   recordHandoffDelivery,
   recordHandoffDeliveryOutcome,
-  releaseHandoffRun,
+} from '../../core/handoffDeliveries/handoffDeliveries'
+import {
   requireDestinationConversation,
   requireManagerConversation,
-  reserveHandoffRun,
-  startHandoffRun,
-  type QueuedHandoff,
-} from '../../core'
+} from '../../core/handoffConversations/handoffConversations'
 import {
   findDeliveredMessage,
   NO_REPORT_FAILURE,
@@ -52,59 +64,7 @@ import { captureRunSnapshot, readHeadCommitSha } from './utils/runCorrelation'
 import { appendManagerNotices } from './utils/managerNotices'
 import { createClarificationSteps } from './utils/clarificationSteps'
 import { summarizeRunEvidence } from '../handoffObservability/summarizeRunEvidence'
-
-/**
- * What the coordinator needs from the runtime that owns conversations. The
- * runtime supervisor provides it, so handoff turns run through the same
- * runner, locks, journal, and recovery as every other conversation turn.
- */
-export type HandoffRuntimePort = {
-  /** Serializes with every other action on the conversation, including deletion. */
-  withConversationLock: <T>(
-    conversationId: string,
-    action: () => Promise<T>,
-  ) => Promise<T>
-  inspect: (conversationId: string) => Promise<{
-    busy: boolean
-    ownershipUncertain: boolean
-    runtimeError: string | null
-    /** A provider question (never a permission) waiting for an answer, if any. */
-    question: unknown
-    /** A privileged permission request; only the user answers it. */
-    approval?: unknown
-    activities?: Record<string, unknown>[]
-    model?: string
-    runtime?: string | null
-  }>
-  /** Starts a turn with this message; the caller holds the conversation's lock. */
-  send: (args: {
-    conversationId: string
-    message: string
-    handoff: ConversationHandoffMarker
-  }) => Promise<unknown>
-  stop: (conversationId: string) => Promise<unknown>
-  /** Checks whether the effective workspace for a conversation is busy with another active execution. */
-  checkWorkspace?: (args: {
-    conversationId?: string
-    usesWorktree: boolean
-    excludeHandoffId?: string
-  }) => Promise<{ busy: boolean; reason?: string }>
-  /**
-   * Whether two conversations execute in the same effective workspace. When it
-   * is absent the coordinator assumes they do not.
-   */
-  sharesWorkspace?: (args: {
-    conversationId: string
-    otherConversationId: string
-  }) => Promise<boolean>
-  /** Answers the exact pending provider question; throws when it no longer waits. */
-  answerQuestion?: (args: {
-    conversationId: string
-    questionId: string
-    answer: unknown
-    handoff?: ConversationHandoffMarker
-  }) => Promise<unknown>
-}
+import type { HandoffRuntimePort } from './utils/handoffRuntimePort'
 
 const MAX_DELIVERY_ATTEMPTS = 3
 

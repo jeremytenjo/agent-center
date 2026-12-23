@@ -1,18 +1,20 @@
 import { PERSONAL_NOTIFICATION_SOURCE } from '../../../src/core/agents/notifications/notifications'
-import { EMAIL_NOTIFICATION_SOURCE } from '../../../src/modules/email/core'
+import { EMAIL_NOTIFICATION_SOURCE } from '../../../src/modules/email/core/emailNotifications/emailNotifications'
 import {
   detectPushEvents,
-  phonePageUrl,
   pushNotificationText,
   pushRoute,
-  type PhonePushPayload,
-  type PhonePushSubscription,
   type PushAttention,
   type PushConversation,
   type PushEvent,
   type PushProjectState,
-} from '../../../src/modules/phoneAccess/core'
-import { phoneProjectId } from '../../../src/modules/phoneAccess/server'
+} from '../../../src/modules/phoneAccess/core/phonePushEvents/phonePushEvents'
+import { phonePageUrl } from '../../../src/modules/phoneAccess/core/phoneUrls/phoneUrls'
+import {
+  type PhonePushPayload,
+  type PhonePushSubscription,
+} from '../../../src/modules/phoneAccess/core/phonePushSubscription/phonePushSubscription'
+import { phoneProjectId } from '../../../src/modules/phoneAccess/server/phoneProjectId/phoneProjectId'
 
 type Project = { name: string; path: string; available: boolean }
 type Target = { id: string; subscription: PhonePushSubscription }

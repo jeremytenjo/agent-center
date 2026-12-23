@@ -1,5 +1,5 @@
 import { PERSONAL_NOTIFICATION_SOURCE } from '../../src/core/agents/notifications/notifications'
-import { EMAIL_NOTIFICATION_SOURCE } from '../../src/modules/email/core'
+import { EMAIL_NOTIFICATION_SOURCE } from '../../src/modules/email/core/emailNotifications/emailNotifications'
 import type {
   HostNotification,
   HostNotificationList,

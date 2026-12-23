@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
-import { projectStorageKey } from '@agent-center/utils/project/projectStorage/projectStorage'
-import { desktopBridge } from '@agent-center/utils/host/host/host'
+import { projectStorageKey } from '../../project/projectStorage/projectStorage'
+import { desktopBridge } from '../../host/host/host'
 
 const storageKey = 'ac:hidden-panels'
 const changeEvent = 'ac:hidden-panels-change'

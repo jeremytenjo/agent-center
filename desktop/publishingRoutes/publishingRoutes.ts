@@ -1,11 +1,9 @@
 import { randomBytes } from 'node:crypto'
 import { BrowserWindow, dialog, shell } from 'electron'
 import { z } from 'zod'
-import {
-  defaultPublishingRegistry,
-  publishingOAuth,
-  writePublishingCredential,
-} from '../../src/modules/content/core'
+import { defaultPublishingRegistry } from '../../src/modules/content/core/publishing/defaultPublishingRegistry/defaultPublishingRegistry'
+import { publishingOAuth } from '../../src/modules/content/core/publishing/publishingOAuth/publishingOAuth'
+import { writePublishingCredential } from '../../src/modules/content/core/publishing/publishingCredentials/publishingCredentials'
 import { ipcRouteFor } from '../ipcRoutes/ipcRoute'
 import { publishingConfirmRoute } from './publishingConfirm'
 

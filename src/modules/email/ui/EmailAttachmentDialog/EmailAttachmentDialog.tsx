@@ -1,5 +1,5 @@
 import { DownloadIcon } from 'lucide-react'
-import { NativeShareButton } from '@agent-center/components/ui/NativeShareButton/NativeShareButton'
+import { NativeShareButton } from '../../../../components/ui/NativeShareButton/NativeShareButton'
 
 import {
   downloadFile,
@@ -7,7 +7,7 @@ import {
   FilePreviewSkeleton,
   type PreviewedFile,
   useFilePreview,
-} from '@agent-center/modules/workspace/ui/FilePreview/FilePreview'
+} from '../../../workspace/ui/FilePreview/FilePreview'
 import { Button } from '../../../../components/ui/button'
 import {
   Dialog,

@@ -8,9 +8,9 @@ import {
 } from 'lucide-react'
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch'
 
-import type { ProjectMedia } from '@agent-center/utils/project/projectMedia/projectMedia'
+import type { ProjectMedia } from '../../../../utils/project/projectMedia/projectMedia'
 import { cn } from 'cn'
-import { Button } from '@agent-center/components/ui/button'
+import { Button } from '../../../../components/ui/button'
 
 export type BinarySide = 'working' | 'head'
 type PreviewMode = 'compare' | 'working' | 'head'
