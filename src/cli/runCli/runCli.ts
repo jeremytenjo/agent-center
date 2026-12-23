@@ -322,73 +322,12 @@ export async function runCli(props: {
       ...(commandRoot ? { root: commandRoot } : {}),
     })
 
-    let result: CommandResult
-    if (command === 'status') {
-      result = await runStatusCommand({ root: repository.root, args })
-    } else if (command === 'activity') {
-      result = await runActivityCommand({ root: repository.root, args })
-    } else if (command === 'content') {
-      result = await runContentCommand({ root: repository.root, cwd: props.cwd, args })
-    } else if (command === 'writing') {
-      result = await runWritingCommand({ root: repository.root, cwd: props.cwd, args })
-    } else if (command === 'knowledge') {
-      result = await runKnowledgeCommand({ root: repository.root, args })
-    } else if (command === 'feature') {
-      result = await runFeatureCommand({ root: repository.root, args })
-    } else if (command === 'discovery') {
-      result = await runDiscoveryCommand({ root: repository.root, args })
-    } else if (command === 'task') {
-      result = await runTaskCommand({ root: repository.root, args, cwd: props.cwd })
-    } else if (command === 'context') {
-      result = await runContextCommand({ root: repository.root, args })
-    } else if (command === 'rubric') {
-      result = await runRubricCommand({ root: repository.root, args })
-    } else if (command === 'eval') {
-      result = await runEvaluationCommand({ root: repository.root, args })
-    } else if (command === 'production') {
-      result = await runProductionCommand({ root: repository.root, args })
-    } else if (command === 'decision') {
-      result = await runDecisionCommand({ root: repository.root, args })
-    } else if (command === 'question') {
-      result = await runQuestionCommand({ root: repository.root, args })
-    } else if (command === 'branch') {
-      result = await runBranchCommand({ root: repository.root, args })
-    } else {
-      const featureId = args.positionals[1]
-      if (!featureId) {
-        throw new AgentCenterError({
-          code: ERROR_CODES.invalidArguments,
-          message: 'A feature id is required. Example: ac architecture user-onboarding',
-        })
-      }
-      const { detail } = await loadFeatureDetail({
-        root: repository.root,
-        featureId,
-        includeRepository: true,
-      })
-      result = {
-        data: {
-          featureId,
-          planVersion: detail.planVersion,
-          repository: detail.repository,
-          findings: detail.validation.findings.filter(
-            (finding) => finding.source === 'repository',
-          ),
-        },
-        human: detail.repository
-          ? [
-              `Architecture for ${featureId}  plan ${detail.planVersion}`,
-              `Planned files: ${detail.repository.plannedFiles.length}`,
-              `Present: ${detail.repository.plannedFiles.filter((file) => file.status === 'present').length}`,
-              `Expected (create): ${detail.repository.plannedFiles.filter((file) => file.status === 'expected').length}`,
-              `Unexpected: ${detail.repository.plannedFiles.filter((file) => file.status === 'unexpected_present').length}`,
-              `Missing: ${detail.repository.plannedFiles.filter((file) => file.status === 'missing').length}`,
-              `Unplanned dependencies: ${detail.repository.unplannedFiles.length}`,
-            ].join('\n')
-          : `No repository comparison available for ${featureId}.`,
-      }
-    }
-
+    const result = await runProjectCommand({
+      command,
+      args,
+      cwd: props.cwd,
+      root: repository.root,
+    })
     return {
       exitCode: 0,
       stdout: `${wantsJson ? JSON.stringify(result.data, null, 2) : result.human}\n`,
@@ -411,4 +350,85 @@ export async function runCli(props: {
       stderr: wantsJson ? '' : `Error [${ERROR_CODES.internal}]: ${message}\n`,
     }
   }
+}
+
+async function runProjectCommand({
+  command,
+  args,
+  cwd,
+  root,
+}: {
+  command: ReturnType<typeof resolveCommand>
+  args: ReturnType<typeof parseArgs>
+  cwd: string
+  root: string
+}): Promise<CommandResult> {
+  let result: CommandResult
+  if (command === 'status') {
+    result = await runStatusCommand({ root, args })
+  } else if (command === 'activity') {
+    result = await runActivityCommand({ root, args })
+  } else if (command === 'content') {
+    result = await runContentCommand({ root, cwd, args })
+  } else if (command === 'writing') {
+    result = await runWritingCommand({ root, cwd, args })
+  } else if (command === 'knowledge') {
+    result = await runKnowledgeCommand({ root, args })
+  } else if (command === 'feature') {
+    result = await runFeatureCommand({ root, args })
+  } else if (command === 'discovery') {
+    result = await runDiscoveryCommand({ root, args })
+  } else if (command === 'task') {
+    result = await runTaskCommand({ root, args, cwd })
+  } else if (command === 'context') {
+    result = await runContextCommand({ root, args })
+  } else if (command === 'rubric') {
+    result = await runRubricCommand({ root, args })
+  } else if (command === 'eval') {
+    result = await runEvaluationCommand({ root, args })
+  } else if (command === 'production') {
+    result = await runProductionCommand({ root, args })
+  } else if (command === 'decision') {
+    result = await runDecisionCommand({ root, args })
+  } else if (command === 'question') {
+    result = await runQuestionCommand({ root, args })
+  } else if (command === 'branch') {
+    result = await runBranchCommand({ root, args })
+  } else {
+    const featureId = args.positionals[1]
+    if (!featureId) {
+      throw new AgentCenterError({
+        code: ERROR_CODES.invalidArguments,
+        message: 'A feature id is required. Example: ac architecture user-onboarding',
+      })
+    }
+    const { detail } = await loadFeatureDetail({
+      root,
+      featureId,
+      includeRepository: true,
+    })
+    result = {
+      data: {
+        featureId,
+        planVersion: detail.planVersion,
+        repository: detail.repository,
+        findings: detail.validation.findings.filter(
+          (finding) => finding.source === 'repository',
+        ),
+      },
+      human: detail.repository
+        ? [
+            `Architecture for ${featureId}  plan ${detail.planVersion}`,
+            `Planned files: ${detail.repository.plannedFiles.length}`,
+            `Present: ${detail.repository.plannedFiles.filter((file) => file.status === 'present').length}`,
+            `Expected (create): ${detail.repository.plannedFiles.filter((file) => file.status === 'expected').length}`,
+            `Unexpected: ${detail.repository.plannedFiles.filter((file) => file.status === 'unexpected_present').length}`,
+            `Missing: ${detail.repository.plannedFiles.filter((file) => file.status === 'missing').length}`,
+            `Unplanned dependencies: ${detail.repository.unplannedFiles.length}`,
+          ].join('\n')
+        : `No repository comparison available for ${featureId}.`,
+    }
+  }
+
+  return result
 }

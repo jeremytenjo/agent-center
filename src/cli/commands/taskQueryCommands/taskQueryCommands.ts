@@ -86,132 +86,135 @@ export async function runTaskQueryCommand(
     }
   }
 
-  if (action === 'show') {
-    const taskId = props.args.positionals[2]
-    if (!taskId) {
-      throw new AgentCenterError({
-        code: ERROR_CODES.invalidArguments,
-        message:
-          'A task id is required. Example: ac task show T-02 --feature user-onboarding',
-      })
-    }
-    const resolved = await resolveTaskBundle({
-      root: props.root,
-      args: props.args,
-      taskId,
-    })
-    const validation = validateFeature({
-      feature: resolved.bundle.feature,
-      state: resolved.bundle.state,
-      planVersion: resolved.bundle.planVersion,
-      loaderDiagnostics: resolved.bundle.diagnostics,
-    })
-    const readiness = validation.readiness.tasks.find((task) => task.task.id === taskId)
-    if (!readiness) {
-      throw new AgentCenterError({
-        code: ERROR_CODES.taskNotFound,
-        message: `Task ${taskId} does not exist in feature ${resolved.featureId}.`,
-      })
-    }
-    return {
-      data: {
-        featureId: resolved.featureId,
-        planVersion: resolved.bundle.planVersion,
-        task: readiness.task,
-        state: readiness.state,
-        effectiveStatus: readiness.effectiveStatus,
-        ready: readiness.ready,
-        parallelizable: readiness.parallelizable,
-        dependencies: readiness.dependencies,
-        blockers: readiness.blockers,
-        staleClaim: readiness.staleClaim,
-        planConflict: readiness.planConflict,
-      },
-      human: [
-        `${readiness.task.id}  ${readiness.task.title}`,
-        `Status: ${readiness.effectiveStatus}  Ready: ${readiness.ready ? 'yes' : 'no'}  Parallelizable: ${readiness.parallelizable ? 'yes' : 'no'}`,
-        `Feature: ${resolved.featureId}  Plan: ${resolved.bundle.planVersion}`,
-        '',
-        section({ title: 'Description', body: readiness.task.description }),
-        '',
-        section({
-          title: 'Dependencies',
-          body: bulletList({
-            items: readiness.dependencies.map(
-              (dependency) =>
-                `${dependency.id} (${dependency.status}) ${dependency.title}`,
-            ),
-            empty: '(none)',
-          }),
-        }),
-        '',
-        section({
-          title: 'Blockers',
-          body: bulletList({
-            items: readiness.blockers.map(
-              (blocker) => `${blocker.code}: ${blocker.message}`,
-            ),
-            empty: '(none)',
-          }),
-        }),
-        '',
-        `Claimed by: ${readiness.state.claimedBy ?? '(nobody)'}${
-          readiness.state.claimSession ? ` / ${readiness.state.claimSession}` : ''
-        }`,
-        `Files: ${bulletList({
-          items: readiness.task.files.map((file) => `${file.operation} ${file.path}`),
-          empty: '(none)',
-        })}`,
-      ].join('\n'),
-    }
-  }
+  if (action === 'show') return runTaskQueryShow(props)
 
-  if (action === 'recover') {
-    const featureId =
-      props.args.positionals[2] ?? getStringFlag({ args: props.args, name: 'feature' })
-    if (!featureId) {
-      throw new AgentCenterError({
-        code: ERROR_CODES.invalidArguments,
-        message:
-          'A feature id is required. Example: ac task recover user-onboarding --older-than-minutes 60 --agent codex',
-      })
-    }
-    const bundle = await loadBundleForFeature({ root: props.root, featureId })
-    const agent = requireString({
-      args: props.args,
-      name: 'agent',
-      hint: 'Name the recovering agent.',
-    })
-    const minutesRaw =
-      getStringFlag({ args: props.args, name: 'older-than-minutes' }) ?? '60'
-    const olderThanMinutes = Number(minutesRaw)
-    if (!Number.isFinite(olderThanMinutes) || olderThanMinutes < 0) {
-      throw new AgentCenterError({
-        code: ERROR_CODES.invalidArguments,
-        message: '--older-than-minutes must be a non-negative number.',
-      })
-    }
-    const result = await recoverStaleClaims({
-      root: props.root,
-      feature: bundle.feature,
-      stateFile: bundle.stateFile,
-      olderThanMinutes,
-      agent,
-      ...(optionalRevision(props.args) !== undefined
-        ? { expectedRevision: optionalRevision(props.args) }
-        : {}),
-    })
-    return {
-      data: {
-        featureId,
-        recoveredTaskIds: result.recoveredTaskIds,
-        revision: result.state.revision,
-      },
-      human:
-        result.recoveredTaskIds.length === 0
-          ? 'No stale claims found.'
-          : `Recovered stale claims: ${result.recoveredTaskIds.join(', ')}. State revision ${result.state.revision}.`,
-    }
-  }
+  if (action === 'recover') return runTaskQueryRecover(props)
   return null
+}
+
+async function runTaskQueryShow(props: CommandContext): Promise<CommandResult> {
+  const taskId = props.args.positionals[2]
+  if (!taskId) {
+    throw new AgentCenterError({
+      code: ERROR_CODES.invalidArguments,
+      message:
+        'A task id is required. Example: ac task show T-02 --feature user-onboarding',
+    })
+  }
+  const resolved = await resolveTaskBundle({
+    root: props.root,
+    args: props.args,
+    taskId,
+  })
+  const validation = validateFeature({
+    feature: resolved.bundle.feature,
+    state: resolved.bundle.state,
+    planVersion: resolved.bundle.planVersion,
+    loaderDiagnostics: resolved.bundle.diagnostics,
+  })
+  const readiness = validation.readiness.tasks.find((task) => task.task.id === taskId)
+  if (!readiness) {
+    throw new AgentCenterError({
+      code: ERROR_CODES.taskNotFound,
+      message: `Task ${taskId} does not exist in feature ${resolved.featureId}.`,
+    })
+  }
+  return {
+    data: {
+      featureId: resolved.featureId,
+      planVersion: resolved.bundle.planVersion,
+      task: readiness.task,
+      state: readiness.state,
+      effectiveStatus: readiness.effectiveStatus,
+      ready: readiness.ready,
+      parallelizable: readiness.parallelizable,
+      dependencies: readiness.dependencies,
+      blockers: readiness.blockers,
+      staleClaim: readiness.staleClaim,
+      planConflict: readiness.planConflict,
+    },
+    human: [
+      `${readiness.task.id}  ${readiness.task.title}`,
+      `Status: ${readiness.effectiveStatus}  Ready: ${readiness.ready ? 'yes' : 'no'}  Parallelizable: ${readiness.parallelizable ? 'yes' : 'no'}`,
+      `Feature: ${resolved.featureId}  Plan: ${resolved.bundle.planVersion}`,
+      '',
+      section({ title: 'Description', body: readiness.task.description }),
+      '',
+      section({
+        title: 'Dependencies',
+        body: bulletList({
+          items: readiness.dependencies.map(
+            (dependency) => `${dependency.id} (${dependency.status}) ${dependency.title}`,
+          ),
+          empty: '(none)',
+        }),
+      }),
+      '',
+      section({
+        title: 'Blockers',
+        body: bulletList({
+          items: readiness.blockers.map(
+            (blocker) => `${blocker.code}: ${blocker.message}`,
+          ),
+          empty: '(none)',
+        }),
+      }),
+      '',
+      `Claimed by: ${readiness.state.claimedBy ?? '(nobody)'}${
+        readiness.state.claimSession ? ` / ${readiness.state.claimSession}` : ''
+      }`,
+      `Files: ${bulletList({
+        items: readiness.task.files.map((file) => `${file.operation} ${file.path}`),
+        empty: '(none)',
+      })}`,
+    ].join('\n'),
+  }
+}
+
+async function runTaskQueryRecover(props: CommandContext): Promise<CommandResult> {
+  const featureId =
+    props.args.positionals[2] ?? getStringFlag({ args: props.args, name: 'feature' })
+  if (!featureId) {
+    throw new AgentCenterError({
+      code: ERROR_CODES.invalidArguments,
+      message:
+        'A feature id is required. Example: ac task recover user-onboarding --older-than-minutes 60 --agent codex',
+    })
+  }
+  const bundle = await loadBundleForFeature({ root: props.root, featureId })
+  const agent = requireString({
+    args: props.args,
+    name: 'agent',
+    hint: 'Name the recovering agent.',
+  })
+  const minutesRaw =
+    getStringFlag({ args: props.args, name: 'older-than-minutes' }) ?? '60'
+  const olderThanMinutes = Number(minutesRaw)
+  if (!Number.isFinite(olderThanMinutes) || olderThanMinutes < 0) {
+    throw new AgentCenterError({
+      code: ERROR_CODES.invalidArguments,
+      message: '--older-than-minutes must be a non-negative number.',
+    })
+  }
+  const result = await recoverStaleClaims({
+    root: props.root,
+    feature: bundle.feature,
+    stateFile: bundle.stateFile,
+    olderThanMinutes,
+    agent,
+    ...(optionalRevision(props.args) !== undefined
+      ? { expectedRevision: optionalRevision(props.args) }
+      : {}),
+  })
+  return {
+    data: {
+      featureId,
+      recoveredTaskIds: result.recoveredTaskIds,
+      revision: result.state.revision,
+    },
+    human:
+      result.recoveredTaskIds.length === 0
+        ? 'No stale claims found.'
+        : `Recovered stale claims: ${result.recoveredTaskIds.join(', ')}. State revision ${result.state.revision}.`,
+  }
 }

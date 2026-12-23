@@ -241,104 +241,9 @@ export async function runEvaluationCommand(
     }
   }
 
-  if (action === 'promote') {
-    const runId =
-      props.args.positionals[3] ??
-      requireFlag({ args: props.args, name: 'run', hint: 'Provide a run id.' })
-    const promotedBy = requireFlag({
-      args: props.args,
-      name: 'by',
-      hint: 'Provide the reviewer promoting the regression case.',
-    })
-    const command = requireFlag({
-      args: props.args,
-      name: 'command',
-      hint: 'Provide the command that reproduces the failure and should pass after the fix.',
-    })
-    const caseId = getStringFlag({ args: props.args, name: 'case-id' })
-    const title = getStringFlag({ args: props.args, name: 'title' })
-    const note = getStringFlag({ args: props.args, name: 'note' })
-    const expectedExitCodeRaw = getStringFlag({
-      args: props.args,
-      name: 'expected-exit-code',
-    })
-    const timeoutRaw = getStringFlag({ args: props.args, name: 'timeout-ms' })
-    const expectedExitCode = expectedExitCodeRaw ? Number(expectedExitCodeRaw) : undefined
-    const timeoutMs = timeoutRaw ? Number(timeoutRaw) : undefined
-    if (expectedExitCode !== undefined && !Number.isInteger(expectedExitCode)) {
-      throw new AgentCenterError({
-        code: ERROR_CODES.invalidArguments,
-        message: '--expected-exit-code must be an integer.',
-      })
-    }
-    if (timeoutMs !== undefined && (!Number.isInteger(timeoutMs) || timeoutMs <= 0)) {
-      throw new AgentCenterError({
-        code: ERROR_CODES.invalidArguments,
-        message: '--timeout-ms must be a positive integer.',
-      })
-    }
-    const result = await promoteEvaluationRun({
-      feature: bundle.feature,
-      stateFile: bundle.stateFile,
-      runId,
-      promotedBy,
-      command,
-      ...(caseId ? { caseId } : {}),
-      ...(title ? { title } : {}),
-      ...(expectedExitCode !== undefined ? { expectedExitCode } : {}),
-      ...(timeoutMs !== undefined ? { timeoutMs } : {}),
-      ...(note ? { notes: note } : {}),
-    })
-    return {
-      data: {
-        featureId,
-        regressionCase: result.regressionCase,
-        revision: result.state.revision,
-      },
-      human: `Promoted ${result.regressionCase.caseId} from ${runId} (${result.regressionCase.observedResult}). Expected: ${result.regressionCase.expectedBehavior}. State revision ${result.state.revision}.`,
-    }
-  }
+  if (action === 'promote') return runEvaluationPromote({ props, featureId, bundle })
 
-  if (action === 'record') {
-    const raw = await readJsonInput({ args: props.args })
-    const parsed = evaluationRecordInputSchema.safeParse(raw)
-    if (!parsed.success) {
-      throw new AgentCenterError({
-        code: ERROR_CODES.invalidArguments,
-        message: `Evaluation input failed validation: ${parsed.error.issues
-          .map((issue) => `${issue.path.map(String).join('.')}: ${issue.message}`)
-          .join('; ')}`,
-      })
-    }
-    const result = await recordEvaluation({
-      feature: bundle.feature,
-      stateFile: bundle.stateFile,
-      planVersion: bundle.planVersion,
-      evaluationId: parsed.data.evaluationId,
-      result: parsed.data.result,
-      evaluatedBy: parsed.data.evaluatedBy,
-      findings: parsed.data.findings,
-      evidence: parsed.data.evidence,
-      remediationTaskIds: parsed.data.remediationTaskIds,
-      ...(parsed.data.score !== undefined ? { score: parsed.data.score } : {}),
-      ...(parsed.data.notes ? { notes: parsed.data.notes } : {}),
-      ...(parsed.data.gitRevision ? { gitRevision: parsed.data.gitRevision } : {}),
-      ...(parsed.data.harness ? { harness: parsed.data.harness } : {}),
-      ...(parsed.data.runId ? { runId: parsed.data.runId } : {}),
-    })
-    const harness = result.run.harness
-    const harnessSummary = harness
-      ? ` Harness: ${[harness.agent, harness.provider, harness.model].filter(Boolean).join(' / ') || 'unspecified'}.`
-      : ''
-    return {
-      data: {
-        featureId,
-        run: result.run,
-        revision: result.state.revision,
-      },
-      human: `Recorded ${result.run.result} for ${result.run.evaluationId} (${result.run.runId}). Evidence files: ${result.run.evidence.length}.${harnessSummary} State revision ${result.state.revision}.`,
-    }
-  }
+  if (action === 'record') return runEvaluationRecord({ props, featureId, bundle })
 
   throw new AgentCenterError({
     code: ERROR_CODES.invalidArguments,
@@ -481,4 +386,119 @@ export async function runProductionCommand(
     code: ERROR_CODES.invalidArguments,
     message: `Unknown production command: ${action ?? '(missing)'}. Try: list, record.`,
   })
+}
+
+async function runEvaluationPromote({
+  props,
+  featureId,
+  bundle,
+}: {
+  props: CommandContext
+  featureId: string
+  bundle: Awaited<ReturnType<typeof loadFeatureBundle>>
+}): Promise<CommandResult> {
+  const runId =
+    props.args.positionals[3] ??
+    requireFlag({ args: props.args, name: 'run', hint: 'Provide a run id.' })
+  const promotedBy = requireFlag({
+    args: props.args,
+    name: 'by',
+    hint: 'Provide the reviewer promoting the regression case.',
+  })
+  const command = requireFlag({
+    args: props.args,
+    name: 'command',
+    hint: 'Provide the command that reproduces the failure and should pass after the fix.',
+  })
+  const caseId = getStringFlag({ args: props.args, name: 'case-id' })
+  const title = getStringFlag({ args: props.args, name: 'title' })
+  const note = getStringFlag({ args: props.args, name: 'note' })
+  const expectedExitCodeRaw = getStringFlag({
+    args: props.args,
+    name: 'expected-exit-code',
+  })
+  const timeoutRaw = getStringFlag({ args: props.args, name: 'timeout-ms' })
+  const expectedExitCode = expectedExitCodeRaw ? Number(expectedExitCodeRaw) : undefined
+  const timeoutMs = timeoutRaw ? Number(timeoutRaw) : undefined
+  if (expectedExitCode !== undefined && !Number.isInteger(expectedExitCode)) {
+    throw new AgentCenterError({
+      code: ERROR_CODES.invalidArguments,
+      message: '--expected-exit-code must be an integer.',
+    })
+  }
+  if (timeoutMs !== undefined && (!Number.isInteger(timeoutMs) || timeoutMs <= 0)) {
+    throw new AgentCenterError({
+      code: ERROR_CODES.invalidArguments,
+      message: '--timeout-ms must be a positive integer.',
+    })
+  }
+  const result = await promoteEvaluationRun({
+    feature: bundle.feature,
+    stateFile: bundle.stateFile,
+    runId,
+    promotedBy,
+    command,
+    ...(caseId ? { caseId } : {}),
+    ...(title ? { title } : {}),
+    ...(expectedExitCode !== undefined ? { expectedExitCode } : {}),
+    ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+    ...(note ? { notes: note } : {}),
+  })
+  return {
+    data: {
+      featureId,
+      regressionCase: result.regressionCase,
+      revision: result.state.revision,
+    },
+    human: `Promoted ${result.regressionCase.caseId} from ${runId} (${result.regressionCase.observedResult}). Expected: ${result.regressionCase.expectedBehavior}. State revision ${result.state.revision}.`,
+  }
+}
+
+async function runEvaluationRecord({
+  props,
+  featureId,
+  bundle,
+}: {
+  props: CommandContext
+  featureId: string
+  bundle: Awaited<ReturnType<typeof loadFeatureBundle>>
+}): Promise<CommandResult> {
+  const raw = await readJsonInput({ args: props.args })
+  const parsed = evaluationRecordInputSchema.safeParse(raw)
+  if (!parsed.success) {
+    throw new AgentCenterError({
+      code: ERROR_CODES.invalidArguments,
+      message: `Evaluation input failed validation: ${parsed.error.issues
+        .map((issue) => `${issue.path.map(String).join('.')}: ${issue.message}`)
+        .join('; ')}`,
+    })
+  }
+  const result = await recordEvaluation({
+    feature: bundle.feature,
+    stateFile: bundle.stateFile,
+    planVersion: bundle.planVersion,
+    evaluationId: parsed.data.evaluationId,
+    result: parsed.data.result,
+    evaluatedBy: parsed.data.evaluatedBy,
+    findings: parsed.data.findings,
+    evidence: parsed.data.evidence,
+    remediationTaskIds: parsed.data.remediationTaskIds,
+    ...(parsed.data.score !== undefined ? { score: parsed.data.score } : {}),
+    ...(parsed.data.notes ? { notes: parsed.data.notes } : {}),
+    ...(parsed.data.gitRevision ? { gitRevision: parsed.data.gitRevision } : {}),
+    ...(parsed.data.harness ? { harness: parsed.data.harness } : {}),
+    ...(parsed.data.runId ? { runId: parsed.data.runId } : {}),
+  })
+  const harness = result.run.harness
+  const harnessSummary = harness
+    ? ` Harness: ${[harness.agent, harness.provider, harness.model].filter(Boolean).join(' / ') || 'unspecified'}.`
+    : ''
+  return {
+    data: {
+      featureId,
+      run: result.run,
+      revision: result.state.revision,
+    },
+    human: `Recorded ${result.run.result} for ${result.run.evaluationId} (${result.run.runId}). Evidence files: ${result.run.evidence.length}.${harnessSummary} State revision ${result.state.revision}.`,
+  }
 }

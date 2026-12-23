@@ -57,39 +57,7 @@ export async function runContentCommand(props: {
     const expected = flag('expected')
     let mutation: unknown
     if (action === 'create' || action === 'update') {
-      let fields: Record<string, unknown> = {}
-      const value = flag('fields')
-      if (value) {
-        try {
-          const parsed: unknown = JSON.parse(value)
-          if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
-            throw new Error('Expected a JSON object.')
-          fields = parsed as Record<string, unknown>
-        } catch {
-          contentError({
-            message: 'Pass a JSON object to --fields.',
-            code: ERROR_CODES.invalidArguments,
-          })
-        }
-      }
-      const title = flag('title')
-      const type = flag('type')
-      const status = flag('status')
-      if (title !== undefined) fields.title = title
-      if (type !== undefined) fields.type = type
-      if (status !== undefined) fields.status = status
-      const bodyPath = flag('body-file')
-      if (bodyPath && flag('body') !== undefined)
-        contentError({
-          message: 'Use --body or --body-file.',
-          code: ERROR_CODES.invalidArguments,
-        })
-      const body = bodyPath
-        ? new TextDecoder('utf-8', { fatal: true }).decode(
-            readContentFile({ path: resolve(props.cwd, bodyPath), limit: markdownLimit })
-              .bytes,
-          )
-        : flag('body')
+      const { body, fields } = readPostFields({ flag, cwd: props.cwd })
       mutation =
         action === 'create'
           ? {
@@ -181,4 +149,46 @@ export async function runContentCommand(props: {
           ].join('\n')
         : JSON.stringify(data, null, 2)
   return { data, human }
+}
+
+function readPostFields({
+  flag,
+  cwd,
+}: {
+  flag: (name: string) => string | undefined
+  cwd: string
+}) {
+  let fields: Record<string, unknown> = {}
+  const value = flag('fields')
+  if (value) {
+    try {
+      const parsed: unknown = JSON.parse(value)
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
+        throw new Error('Expected a JSON object.')
+      fields = parsed as Record<string, unknown>
+    } catch {
+      contentError({
+        message: 'Pass a JSON object to --fields.',
+        code: ERROR_CODES.invalidArguments,
+      })
+    }
+  }
+  const title = flag('title')
+  const type = flag('type')
+  const status = flag('status')
+  if (title !== undefined) fields.title = title
+  if (type !== undefined) fields.type = type
+  if (status !== undefined) fields.status = status
+  const bodyPath = flag('body-file')
+  if (bodyPath && flag('body') !== undefined)
+    contentError({
+      message: 'Use --body or --body-file.',
+      code: ERROR_CODES.invalidArguments,
+    })
+  const body = bodyPath
+    ? new TextDecoder('utf-8', { fatal: true }).decode(
+        readContentFile({ path: resolve(cwd, bodyPath), limit: markdownLimit }).bytes,
+      )
+    : flag('body')
+  return { fields, body }
 }

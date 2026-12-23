@@ -115,68 +115,8 @@ export async function runExternalActivityCommand(props: {
   const { adapters } = externalAdapterRegistry
   const rootFlag = getStringFlag({ args: props.args, name: 'root' })
   const root = rootFlag ? resolve(props.cwd, rootFlag) : undefined
-  if (action === 'list' || action === 'detect') {
-    const integrations = await Promise.all(
-      [...adapters.values(), gitPolicy].map(async (adapter) => {
-        const hook = managedHookCommand({ adapter })
-        return (
-          await describeExternalIntegration({
-            adapter,
-            hookCommand: hook.command,
-            hookFile: hook.file,
-          })
-        ).integration
-      }),
-    )
-    return {
-      data: { integrations },
-      human: integrations
-        .map(
-          (item) =>
-            `${item.id} · ${item.enabled ? 'enabled' : 'disabled'} · ${
-              item.detection
-                .filter((client) => client.installed)
-                .map((client) => client.id)
-                .join(', ') || 'no detected clients'
-            }`,
-        )
-        .join('\n'),
-    }
-  }
-  if (action === 'poll') {
-    const external = await pollExternalIntegrations({ adapters })
-    const publishing =
-      props.args.flags.scheduled === true ? await runPublishingWorker() : undefined
-    const result = {
-      ...external,
-      ...(await pollGitActivity({})),
-      ...(publishing ? { publishing } : {}),
-    }
-    if (
-      props.args.flags.scheduled === true &&
-      (result.git.some((report) => report.result.state !== 'enabled') ||
-        result.reports.some(
-          (report) =>
-            report.result.state === 'unavailable' ||
-            ('failed' in report.result && report.result.failed > 0),
-        ))
-    )
-      throw new Error(
-        'Scheduled activity reconciliation had failures. Run ac activity external poll --json for details.',
-      )
-    return {
-      data: result,
-      human:
-        result.reports.length || result.git.length
-          ? [
-              ...result.reports,
-              ...result.git.map((item) => ({ ...item, integration: 'git' })),
-            ]
-              .map((item) => `${item.integration} ${item.root} · ${item.result.state}`)
-              .join('\n')
-          : 'No enabled integrations with authorized workspaces.',
-    }
-  }
+  if (action === 'list' || action === 'detect') return runExternalActivityList()
+  if (action === 'poll') return runExternalActivityPoll(props)
   if (action === 'command') {
     const { command } = collectorCommand({
       args: ['activity', 'external', 'poll', '--json'],
@@ -308,4 +248,73 @@ export async function runExternalActivityCommand(props: {
     message:
       'Unknown external activity command. Run ac --help for the available actions.',
   })
+}
+
+async function runExternalActivityList(): Promise<CommandResult> {
+  const { adapters } = externalAdapterRegistry
+  const integrations = await Promise.all(
+    [...adapters.values(), gitPolicy].map(async (adapter) => {
+      const hook = managedHookCommand({ adapter })
+      return (
+        await describeExternalIntegration({
+          adapter,
+          hookCommand: hook.command,
+          hookFile: hook.file,
+        })
+      ).integration
+    }),
+  )
+  return {
+    data: { integrations },
+    human: integrations
+      .map(
+        (item) =>
+          `${item.id} · ${item.enabled ? 'enabled' : 'disabled'} · ${
+            item.detection
+              .filter((client) => client.installed)
+              .map((client) => client.id)
+              .join(', ') || 'no detected clients'
+          }`,
+      )
+      .join('\n'),
+  }
+}
+
+async function runExternalActivityPoll(props: {
+  args: ParsedArgs
+  cwd: string
+}): Promise<CommandResult> {
+  const { adapters } = externalAdapterRegistry
+  const external = await pollExternalIntegrations({ adapters })
+  const publishing =
+    props.args.flags.scheduled === true ? await runPublishingWorker() : undefined
+  const result = {
+    ...external,
+    ...(await pollGitActivity({})),
+    ...(publishing ? { publishing } : {}),
+  }
+  if (
+    props.args.flags.scheduled === true &&
+    (result.git.some((report) => report.result.state !== 'enabled') ||
+      result.reports.some(
+        (report) =>
+          report.result.state === 'unavailable' ||
+          ('failed' in report.result && report.result.failed > 0),
+      ))
+  )
+    throw new Error(
+      'Scheduled activity reconciliation had failures. Run ac activity external poll --json for details.',
+    )
+  return {
+    data: result,
+    human:
+      result.reports.length || result.git.length
+        ? [
+            ...result.reports,
+            ...result.git.map((item) => ({ ...item, integration: 'git' })),
+          ]
+            .map((item) => `${item.integration} ${item.root} · ${item.result.state}`)
+            .join('\n')
+        : 'No enabled integrations with authorized workspaces.',
+  }
 }

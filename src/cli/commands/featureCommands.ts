@@ -100,272 +100,15 @@ export async function runFeatureCommand(props: CommandContext): Promise<CommandR
     }
   }
 
-  if (action === 'show') {
-    const featureId = requireFeatureId({ args: props.args })
-    const { detail } = await loadFeatureDetail({
-      root: props.root,
-      featureId,
-      includeRepository: !getBooleanFlag({ args: props.args, name: 'no-repository' }),
-    })
-    const summary = detail.summary
-    return {
-      data: { feature: detail },
-      human: [
-        `${summary.title} (${summary.id})`,
-        `Status: ${summary.status}  Approval: ${
-          summary.approval.approved
-            ? 'approved'
-            : summary.approval.stale
-              ? 'stale'
-              : 'pending'
-        }  Plan: ${summary.planVersion}`,
-        `Tasks: ${summary.taskProgress.verified}/${summary.taskProgress.total} verified  Evaluation: ${summary.latestEvaluation.overall}`,
-        '',
-        section({ title: 'Problem', body: detail.feature.discovery.problem }),
-        '',
-        section({
-          title: 'Desired outcome',
-          body: detail.feature.discovery.desiredOutcome,
-        }),
-        '',
-        section({
-          title: 'Blockers',
-          body: bulletList({
-            items: summary.blockers.map(
-              (blocker) => `${blocker.code}: ${blocker.message}`,
-            ),
-            empty: '(none)',
-          }),
-        }),
-        '',
-        `Open the Agent Center UI for the seven detail tabs: Summary, Flow, Architecture, Tasks, Rubrics, Evals, Decisions.`,
-      ].join('\n'),
-    }
-  }
+  if (action === 'show') return runFeatureShow(props)
 
-  if (action === 'validate') {
-    const featureId = requireFeatureId({ args: props.args })
-    const { detail } = await loadFeatureDetail({
-      root: props.root,
-      featureId,
-      includeRepository: true,
-    })
-    const validation = detail.validation
-    return {
-      data: {
-        featureId,
-        status: detail.summary.status,
-        planVersion: detail.planVersion,
-        approved: detail.approval.approved,
-        blocking: validation.blocking,
-        errors: validation.errors,
-        warnings: validation.warnings,
-        findings: validation.findings,
-      },
-      human: [
-        `${featureId}  plan ${detail.planVersion}  approved=${detail.approval.approved}`,
-        `${validation.errors.length} error(s), ${validation.warnings.length} warning(s)`,
-        '',
-        bulletList({
-          items: validation.findings.map(
-            (finding) =>
-              `${finding.severity.toUpperCase()} ${finding.code} ${finding.entityId ?? ''}: ${finding.message}`,
-          ),
-          empty: 'No findings.',
-        }),
-      ].join('\n'),
-    }
-  }
+  if (action === 'validate') return runFeatureValidate(props)
 
-  if (action === 'approval') {
-    const featureId = requireFeatureId({ args: props.args })
-    const { detail } = await loadFeatureDetail({
-      root: props.root,
-      featureId,
-      includeRepository: true,
-    })
-    const validation = detail.validation
-    const data = {
-      featureId,
-      status: detail.summary.status,
-      planVersion: detail.planVersion,
-      approval: detail.approval,
-      approvalHistory: detail.approvalHistory,
-      requiredAcknowledgements: validation.criticalUnvalidatedAssumptionIds,
-      blockingQuestionIds: validation.blockingQuestionIds,
-      rubrics: detail.rubrics.map((rubric) => ({
-        id: rubric.rubric.id,
-        version: rubric.rubric.version,
-        approved: rubric.approved,
-        stale: rubric.stale,
-        approvedBy: rubric.approval?.approvedBy,
-        approvedAt: rubric.approval?.approvedAt,
-      })),
-    }
-    return {
-      data,
-      human: [
-        `${featureId}  plan ${detail.planVersion}`,
-        `Approved: ${detail.approval.approved ? 'yes' : 'no'}${
-          detail.approval.stale ? ' (stale)' : ''
-        }`,
-        detail.approval.approvedBy
-          ? `Approved by ${detail.approval.approvedBy} at ${detail.approval.approvedAt}`
-          : 'No human approval for the current plan.',
-        '',
-        `Critical assumptions requiring acknowledgement: ${bulletList({
-          items: validation.criticalUnvalidatedAssumptionIds,
-          empty: '(none)',
-        })}`,
-        '',
-        section({
-          title: 'Rubrics',
-          body: bulletList({
-            items: detail.rubrics.map(
-              (rubric) =>
-                `${rubric.rubric.id} v${rubric.rubric.version}: ${
-                  rubric.approved
-                    ? 'approved'
-                    : rubric.stale
-                      ? 'stale approval'
-                      : 'pending'
-                }`,
-            ),
-          }),
-        }),
-      ].join('\n'),
-    }
-  }
+  if (action === 'approval') return runFeatureApproval(props)
 
-  if (action === 'approve') {
-    const featureId = requireFeatureId({ args: props.args })
-    if (!getBooleanFlag({ args: props.args, name: 'confirm-human' })) {
-      throw new AgentCenterError({
-        code: ERROR_CODES.invalidArguments,
-        message:
-          'Plan approval requires --confirm-human. Only a human reviewer may approve success criteria.',
-      })
-    }
-    const approvedBy = requireFlag({
-      args: props.args,
-      name: 'by',
-      hint: 'Provide the human reviewer name.',
-    })
-    const checklist = {
-      problemUnderstood: getBooleanFlag({ args: props.args, name: 'confirm-problem' }),
-      usersIdentified: getBooleanFlag({ args: props.args, name: 'confirm-users' }),
-      outcomeClear: getBooleanFlag({ args: props.args, name: 'confirm-outcome' }),
-      worthBuilding: getBooleanFlag({ args: props.args, name: 'confirm-worth-building' }),
-    }
-    if (
-      !checklist.problemUnderstood ||
-      !checklist.usersIdentified ||
-      !checklist.outcomeClear ||
-      !checklist.worthBuilding
-    ) {
-      throw new AgentCenterError({
-        code: ERROR_CODES.invalidArguments,
-        message:
-          'Confirm all four review statements before approving: --confirm-problem --confirm-users --confirm-outcome --confirm-worth-building.',
-      })
-    }
+  if (action === 'approve') return runFeatureApprove(props)
 
-    const bundle = await loadFeatureBundle({ root: props.root, featureId })
-    const { detail: approvalDetail } = await loadFeatureDetail({
-      root: props.root,
-      featureId,
-      includeRepository: true,
-    })
-    const repositoryFindings = approvalDetail.validation.findings.filter(
-      (finding) => finding.source === 'repository',
-    )
-    const acknowledged = getStringFlags({ args: props.args, name: 'acknowledge' })
-    const note = getStringFlag({ args: props.args, name: 'note' })
-    const mutated = await mutateFeatureState({
-      activityRoot: props.root,
-      featureId,
-      stateFile: bundle.stateFile,
-      mutate: (state) => {
-        const result = approvePlan({
-          feature: bundle.feature,
-          state,
-          planVersion: bundle.planVersion,
-          approvedBy,
-          actor: getBooleanFlag({ args: props.args, name: 'agent-approved' })
-            ? 'agent'
-            : 'human',
-          ...(note ? { note } : {}),
-          acknowledgedAssumptionIds: acknowledged,
-          checklist,
-          approveRubrics: !getBooleanFlag({ args: props.args, name: 'skip-rubrics' }),
-          additionalFindings: repositoryFindings,
-        })
-        return { state: result.state, result }
-      },
-    })
-    return {
-      data: {
-        featureId,
-        planVersion: mutated.result.approval.planVersion,
-        approval: mutated.result.approval,
-        rubricApprovals: mutated.result.rubricApprovals,
-        revision: mutated.state.revision,
-      },
-      human: `Approved ${featureId} plan ${mutated.result.approval.planVersion} by ${approvedBy}. ${mutated.result.rubricApprovals.length} rubric approval(s) recorded. State revision ${mutated.state.revision}.`,
-    }
-  }
-
-  if (action === 'section-approve') {
-    const featureId = requireFeatureId({ args: props.args })
-    if (!getBooleanFlag({ args: props.args, name: 'confirm-human' })) {
-      throw new AgentCenterError({
-        code: ERROR_CODES.invalidArguments,
-        message:
-          'Section approval requires --confirm-human. Only a human reviewer may approve a plan section.',
-      })
-    }
-    const approvedBy = requireFlag({
-      args: props.args,
-      name: 'by',
-      hint: 'Provide the human reviewer name.',
-    })
-    const sections = resolveSections({ args: props.args })
-    const note = getStringFlag({ args: props.args, name: 'note' })
-    const bundle = await loadFeatureBundle({ root: props.root, featureId })
-    const mutated = await mutateFeatureState({
-      activityRoot: props.root,
-      featureId,
-      stateFile: bundle.stateFile,
-      mutate: (state) => {
-        let next = state
-        const approvals = []
-        for (const section of sections) {
-          const result = approveSection({
-            state: next,
-            planVersion: bundle.planVersion,
-            section,
-            approvedBy,
-            actor: getBooleanFlag({ args: props.args, name: 'agent-approved' })
-              ? 'agent'
-              : 'human',
-            ...(note ? { note } : {}),
-          })
-          next = result.state
-          approvals.push(result.approval)
-        }
-        return { state: next, result: { approvals } }
-      },
-    })
-    return {
-      data: {
-        featureId,
-        planVersion: bundle.planVersion,
-        approvals: mutated.result.approvals,
-        revision: mutated.state.revision,
-      },
-      human: `Approved ${sections.length} section(s) for ${featureId} plan ${bundle.planVersion} by ${approvedBy}: ${sections.join(', ')}. State revision ${mutated.state.revision}.`,
-    }
-  }
+  if (action === 'section-approve') return runFeatureSectionApprove(props)
 
   if (action === 'archive' || action === 'unarchive') {
     const featureId = requireFeatureId({ args: props.args })
@@ -474,5 +217,266 @@ export async function runDiscoveryCommand(props: CommandContext): Promise<Comman
         ),
       })}`,
     ].join('\n'),
+  }
+}
+
+async function runFeatureShow(props: CommandContext): Promise<CommandResult> {
+  const featureId = requireFeatureId({ args: props.args })
+  const { detail } = await loadFeatureDetail({
+    root: props.root,
+    featureId,
+    includeRepository: !getBooleanFlag({ args: props.args, name: 'no-repository' }),
+  })
+  const summary = detail.summary
+  return {
+    data: { feature: detail },
+    human: [
+      `${summary.title} (${summary.id})`,
+      `Status: ${summary.status}  Approval: ${
+        summary.approval.approved
+          ? 'approved'
+          : summary.approval.stale
+            ? 'stale'
+            : 'pending'
+      }  Plan: ${summary.planVersion}`,
+      `Tasks: ${summary.taskProgress.verified}/${summary.taskProgress.total} verified  Evaluation: ${summary.latestEvaluation.overall}`,
+      '',
+      section({ title: 'Problem', body: detail.feature.discovery.problem }),
+      '',
+      section({
+        title: 'Desired outcome',
+        body: detail.feature.discovery.desiredOutcome,
+      }),
+      '',
+      section({
+        title: 'Blockers',
+        body: bulletList({
+          items: summary.blockers.map((blocker) => `${blocker.code}: ${blocker.message}`),
+          empty: '(none)',
+        }),
+      }),
+      '',
+      `Open the Agent Center UI for the seven detail tabs: Summary, Flow, Architecture, Tasks, Rubrics, Evals, Decisions.`,
+    ].join('\n'),
+  }
+}
+
+async function runFeatureValidate(props: CommandContext): Promise<CommandResult> {
+  const featureId = requireFeatureId({ args: props.args })
+  const { detail } = await loadFeatureDetail({
+    root: props.root,
+    featureId,
+    includeRepository: true,
+  })
+  const validation = detail.validation
+  return {
+    data: {
+      featureId,
+      status: detail.summary.status,
+      planVersion: detail.planVersion,
+      approved: detail.approval.approved,
+      blocking: validation.blocking,
+      errors: validation.errors,
+      warnings: validation.warnings,
+      findings: validation.findings,
+    },
+    human: [
+      `${featureId}  plan ${detail.planVersion}  approved=${detail.approval.approved}`,
+      `${validation.errors.length} error(s), ${validation.warnings.length} warning(s)`,
+      '',
+      bulletList({
+        items: validation.findings.map(
+          (finding) =>
+            `${finding.severity.toUpperCase()} ${finding.code} ${finding.entityId ?? ''}: ${finding.message}`,
+        ),
+        empty: 'No findings.',
+      }),
+    ].join('\n'),
+  }
+}
+
+async function runFeatureApproval(props: CommandContext): Promise<CommandResult> {
+  const featureId = requireFeatureId({ args: props.args })
+  const { detail } = await loadFeatureDetail({
+    root: props.root,
+    featureId,
+    includeRepository: true,
+  })
+  const validation = detail.validation
+  const data = {
+    featureId,
+    status: detail.summary.status,
+    planVersion: detail.planVersion,
+    approval: detail.approval,
+    approvalHistory: detail.approvalHistory,
+    requiredAcknowledgements: validation.criticalUnvalidatedAssumptionIds,
+    blockingQuestionIds: validation.blockingQuestionIds,
+    rubrics: detail.rubrics.map((rubric) => ({
+      id: rubric.rubric.id,
+      version: rubric.rubric.version,
+      approved: rubric.approved,
+      stale: rubric.stale,
+      approvedBy: rubric.approval?.approvedBy,
+      approvedAt: rubric.approval?.approvedAt,
+    })),
+  }
+  return {
+    data,
+    human: [
+      `${featureId}  plan ${detail.planVersion}`,
+      `Approved: ${detail.approval.approved ? 'yes' : 'no'}${
+        detail.approval.stale ? ' (stale)' : ''
+      }`,
+      detail.approval.approvedBy
+        ? `Approved by ${detail.approval.approvedBy} at ${detail.approval.approvedAt}`
+        : 'No human approval for the current plan.',
+      '',
+      `Critical assumptions requiring acknowledgement: ${bulletList({
+        items: validation.criticalUnvalidatedAssumptionIds,
+        empty: '(none)',
+      })}`,
+      '',
+      section({
+        title: 'Rubrics',
+        body: bulletList({
+          items: detail.rubrics.map(
+            (rubric) =>
+              `${rubric.rubric.id} v${rubric.rubric.version}: ${
+                rubric.approved ? 'approved' : rubric.stale ? 'stale approval' : 'pending'
+              }`,
+          ),
+        }),
+      }),
+    ].join('\n'),
+  }
+}
+
+async function runFeatureApprove(props: CommandContext): Promise<CommandResult> {
+  const featureId = requireFeatureId({ args: props.args })
+  if (!getBooleanFlag({ args: props.args, name: 'confirm-human' })) {
+    throw new AgentCenterError({
+      code: ERROR_CODES.invalidArguments,
+      message:
+        'Plan approval requires --confirm-human. Only a human reviewer may approve success criteria.',
+    })
+  }
+  const approvedBy = requireFlag({
+    args: props.args,
+    name: 'by',
+    hint: 'Provide the human reviewer name.',
+  })
+  const checklist = {
+    problemUnderstood: getBooleanFlag({ args: props.args, name: 'confirm-problem' }),
+    usersIdentified: getBooleanFlag({ args: props.args, name: 'confirm-users' }),
+    outcomeClear: getBooleanFlag({ args: props.args, name: 'confirm-outcome' }),
+    worthBuilding: getBooleanFlag({ args: props.args, name: 'confirm-worth-building' }),
+  }
+  if (
+    !checklist.problemUnderstood ||
+    !checklist.usersIdentified ||
+    !checklist.outcomeClear ||
+    !checklist.worthBuilding
+  ) {
+    throw new AgentCenterError({
+      code: ERROR_CODES.invalidArguments,
+      message:
+        'Confirm all four review statements before approving: --confirm-problem --confirm-users --confirm-outcome --confirm-worth-building.',
+    })
+  }
+
+  const bundle = await loadFeatureBundle({ root: props.root, featureId })
+  const { detail: approvalDetail } = await loadFeatureDetail({
+    root: props.root,
+    featureId,
+    includeRepository: true,
+  })
+  const repositoryFindings = approvalDetail.validation.findings.filter(
+    (finding) => finding.source === 'repository',
+  )
+  const acknowledged = getStringFlags({ args: props.args, name: 'acknowledge' })
+  const note = getStringFlag({ args: props.args, name: 'note' })
+  const mutated = await mutateFeatureState({
+    activityRoot: props.root,
+    featureId,
+    stateFile: bundle.stateFile,
+    mutate: (state) => {
+      const result = approvePlan({
+        feature: bundle.feature,
+        state,
+        planVersion: bundle.planVersion,
+        approvedBy,
+        actor: getBooleanFlag({ args: props.args, name: 'agent-approved' })
+          ? 'agent'
+          : 'human',
+        ...(note ? { note } : {}),
+        acknowledgedAssumptionIds: acknowledged,
+        checklist,
+        approveRubrics: !getBooleanFlag({ args: props.args, name: 'skip-rubrics' }),
+        additionalFindings: repositoryFindings,
+      })
+      return { state: result.state, result }
+    },
+  })
+  return {
+    data: {
+      featureId,
+      planVersion: mutated.result.approval.planVersion,
+      approval: mutated.result.approval,
+      rubricApprovals: mutated.result.rubricApprovals,
+      revision: mutated.state.revision,
+    },
+    human: `Approved ${featureId} plan ${mutated.result.approval.planVersion} by ${approvedBy}. ${mutated.result.rubricApprovals.length} rubric approval(s) recorded. State revision ${mutated.state.revision}.`,
+  }
+}
+
+async function runFeatureSectionApprove(props: CommandContext): Promise<CommandResult> {
+  const featureId = requireFeatureId({ args: props.args })
+  if (!getBooleanFlag({ args: props.args, name: 'confirm-human' })) {
+    throw new AgentCenterError({
+      code: ERROR_CODES.invalidArguments,
+      message:
+        'Section approval requires --confirm-human. Only a human reviewer may approve a plan section.',
+    })
+  }
+  const approvedBy = requireFlag({
+    args: props.args,
+    name: 'by',
+    hint: 'Provide the human reviewer name.',
+  })
+  const sections = resolveSections({ args: props.args })
+  const note = getStringFlag({ args: props.args, name: 'note' })
+  const bundle = await loadFeatureBundle({ root: props.root, featureId })
+  const mutated = await mutateFeatureState({
+    activityRoot: props.root,
+    featureId,
+    stateFile: bundle.stateFile,
+    mutate: (state) => {
+      let next = state
+      const approvals = []
+      for (const section of sections) {
+        const result = approveSection({
+          state: next,
+          planVersion: bundle.planVersion,
+          section,
+          approvedBy,
+          actor: getBooleanFlag({ args: props.args, name: 'agent-approved' })
+            ? 'agent'
+            : 'human',
+          ...(note ? { note } : {}),
+        })
+        next = result.state
+        approvals.push(result.approval)
+      }
+      return { state: next, result: { approvals } }
+    },
+  })
+  return {
+    data: {
+      featureId,
+      planVersion: bundle.planVersion,
+      approvals: mutated.result.approvals,
+      revision: mutated.state.revision,
+    },
+    human: `Approved ${sections.length} section(s) for ${featureId} plan ${bundle.planVersion} by ${approvedBy}: ${sections.join(', ')}. State revision ${mutated.state.revision}.`,
   }
 }

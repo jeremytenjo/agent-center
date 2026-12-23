@@ -45,8 +45,6 @@ export async function runKnowledgeCommand(props: {
   args: ParsedArgs
 }): Promise<CommandResult> {
   const flag = (name: string) => getStringFlag({ args: props.args, name })
-  const required = (value: string | undefined, name: string) =>
-    value ?? invalid({ message: 'Specify ' + name + '.' })
   const action = props.args.positionals[1]
   const id = props.args.positionals[2]
   const featureId = flag('feature')
@@ -59,7 +57,7 @@ export async function runKnowledgeCommand(props: {
       message: 'Knowledge access must stay in this feature agent’s configured project.',
     })
   const { project } = await resolveActivityProject({ root: props.root })
-  const reply = (data: unknown, human: string): CommandResult => ({ data, human })
+
   try {
     if (action === 'create') {
       const data = await createKnowledgeContext({
@@ -77,35 +75,8 @@ export async function runKnowledgeCommand(props: {
           'No development contexts.',
       )
     }
-    if (action === 'search') {
-      const data = readKnowledge({
-        project,
-        query: {
-          contextId: flag('context'),
-          featureId,
-          conversationId: flag('conversation'),
-          revision: flag('revision'),
-          source: flag('source'),
-          search: flag('search') ?? id,
-          type: flag('type') as KnowledgeQuery['type'],
-          confidence: flag('confidence') as KnowledgeQuery['confidence'],
-          completeness: flag('completeness') as KnowledgeQuery['completeness'],
-          provenance: flag('provenance') as KnowledgeQuery['provenance'],
-          since: flag('since'),
-          until: flag('until'),
-          limit: flag('limit') === undefined ? undefined : Number(flag('limit')),
-        },
-      })
-      return reply(
-        data,
-        data.records
-          .map(
-            (claim) =>
-              `${claim.id}  ${claim.provenance}  ${claim.title}\n${claim.description}`,
-          )
-          .join('\n\n') || 'No matching knowledge.',
-      )
-    }
+    if (action === 'search') return searchContexts({ project, featureId, id, flag })
+
     if (
       ![
         'show',
@@ -179,77 +150,13 @@ export async function runKnowledgeCommand(props: {
         `Updated ${data.projected} records, removed ${data.removed} stale records, and found ${data.ambiguousGitRevisions} ambiguous Git revisions.`,
       )
     }
-    if (action === 'extract' || action === 'consolidate') {
-      const authorizeModelUse = getBooleanFlag({
-        args: props.args,
-        name: 'authorize-model-use',
-      })
-      if (!authorizeModelUse)
-        return invalid({
-          message:
-            'Pass --authorize-model-use to send bounded private context to the selected model provider.',
-        })
-      const budgetFlag = flag('input-budget')
-      const inputBudget = budgetFlag === undefined ? undefined : Number(budgetFlag)
-      if (
-        inputBudget !== undefined &&
-        (!Number.isInteger(inputBudget) || inputBudget < 7000 || inputBudget > 19000)
-      )
-        return invalid({ message: 'Use --input-budget with 7000 to 19000 UTF-8 bytes.' })
-      await flushActivityQueue({ root: project.repositoryRoot }).flushed
-      const refresh = await refreshKnowledge({ project, contextId })
-      const data = await processKnowledge({
-        project,
-        contextId,
-        authorizeModelUse,
-        inputBudget,
-        completedOnly:
-          action === 'extract' &&
-          getBooleanFlag({ args: props.args, name: 'completed-only' }),
-        operation: action === 'extract' ? 'extraction' : 'consolidation',
-        model: createKnowledgeModel({
-          root: project.repositoryRoot,
-          modelId: flag('model'),
-        }).execute,
-      })
-      return reply(
-        { refresh, ...data },
-        `Knowledge processing ${data.status}. Processed ${data.processed} inputs, updated ${data.changed} records, used ${data.modelCalls} model calls.`,
-      )
-    }
-    if (action === 'snapshot' || action === 'index-snapshot') {
-      const data = await readKnowledgeSnapshot({
-        project,
-        contextId,
-        featureId,
-        reindex: action === 'index-snapshot',
-      })
-      const notice = data.referencesDeletedSource
-        ? '\nSnapshot references a permanently deleted conversation. Review tracked content and Git history.'
-        : ''
-      return reply(
-        data,
-        action === 'snapshot'
-          ? data.markdown + notice
-          : 'Indexed ' + data.path + '.' + notice,
-      )
-    }
-    const ids = getStringFlags({ args: props.args, name: 'record' })
-    const data = await writeKnowledgeSnapshot({
+    return await processContext({
       project,
       contextId,
-      recordIds: ids.length ? ids : undefined,
-      approvedDigest:
-        action === 'persist'
-          ? required(flag('digest'), 'the reviewed --digest from preview')
-          : undefined,
+      action,
+      featureId,
+      args: props.args,
     })
-    return reply(
-      data,
-      data.written
-        ? 'Wrote ' + data.path + '.'
-        : data.markdown + '\nReview digest ' + data.digest,
-    )
   } catch (error) {
     if (error instanceof ZodError)
       return invalid({
@@ -260,4 +167,134 @@ export async function runKnowledgeCommand(props: {
       })
     throw error
   }
+}
+
+const required = (value: string | undefined, name: string) =>
+  value ?? invalid({ message: 'Specify ' + name + '.' })
+const reply = (data: unknown, human: string): CommandResult => ({ data, human })
+
+async function processContext({
+  project,
+  contextId,
+  action,
+  featureId,
+  args,
+}: {
+  project: Awaited<ReturnType<typeof resolveActivityProject>>['project']
+  contextId: string
+  action: string
+  featureId: string | undefined
+  args: ParsedArgs
+}): Promise<CommandResult> {
+  const flag = (name: string) => getStringFlag({ args, name })
+  if (action === 'extract' || action === 'consolidate') {
+    const authorizeModelUse = getBooleanFlag({
+      args,
+      name: 'authorize-model-use',
+    })
+    if (!authorizeModelUse)
+      return invalid({
+        message:
+          'Pass --authorize-model-use to send bounded private context to the selected model provider.',
+      })
+    const budgetFlag = flag('input-budget')
+    const inputBudget = budgetFlag === undefined ? undefined : Number(budgetFlag)
+    if (
+      inputBudget !== undefined &&
+      (!Number.isInteger(inputBudget) || inputBudget < 7000 || inputBudget > 19000)
+    )
+      return invalid({ message: 'Use --input-budget with 7000 to 19000 UTF-8 bytes.' })
+    await flushActivityQueue({ root: project.repositoryRoot }).flushed
+    const refresh = await refreshKnowledge({ project, contextId })
+    const data = await processKnowledge({
+      project,
+      contextId,
+      authorizeModelUse,
+      inputBudget,
+      completedOnly:
+        action === 'extract' && getBooleanFlag({ args, name: 'completed-only' }),
+      operation: action === 'extract' ? 'extraction' : 'consolidation',
+      model: createKnowledgeModel({
+        root: project.repositoryRoot,
+        modelId: flag('model'),
+      }).execute,
+    })
+    return reply(
+      { refresh, ...data },
+      `Knowledge processing ${data.status}. Processed ${data.processed} inputs, updated ${data.changed} records, used ${data.modelCalls} model calls.`,
+    )
+  }
+  if (action === 'snapshot' || action === 'index-snapshot') {
+    const data = await readKnowledgeSnapshot({
+      project,
+      contextId,
+      featureId,
+      reindex: action === 'index-snapshot',
+    })
+    const notice = data.referencesDeletedSource
+      ? '\nSnapshot references a permanently deleted conversation. Review tracked content and Git history.'
+      : ''
+    return reply(
+      data,
+      action === 'snapshot'
+        ? data.markdown + notice
+        : 'Indexed ' + data.path + '.' + notice,
+    )
+  }
+  const ids = getStringFlags({ args, name: 'record' })
+  const data = await writeKnowledgeSnapshot({
+    project,
+    contextId,
+    recordIds: ids.length ? ids : undefined,
+    approvedDigest:
+      action === 'persist'
+        ? required(flag('digest'), 'the reviewed --digest from preview')
+        : undefined,
+  })
+  return reply(
+    data,
+    data.written
+      ? 'Wrote ' + data.path + '.'
+      : data.markdown + '\nReview digest ' + data.digest,
+  )
+}
+
+function searchContexts({
+  project,
+  featureId,
+  id,
+  flag,
+}: {
+  project: Awaited<ReturnType<typeof resolveActivityProject>>['project']
+  featureId: string | undefined
+  id: string | undefined
+  flag: (name: string) => string | undefined
+}): CommandResult {
+  const data = readKnowledge({
+    project,
+    query: {
+      contextId: flag('context'),
+      featureId,
+      conversationId: flag('conversation'),
+      revision: flag('revision'),
+      source: flag('source'),
+      search: flag('search') ?? id,
+      type: flag('type') as KnowledgeQuery['type'],
+      confidence: flag('confidence') as KnowledgeQuery['confidence'],
+      completeness: flag('completeness') as KnowledgeQuery['completeness'],
+      provenance: flag('provenance') as KnowledgeQuery['provenance'],
+      since: flag('since'),
+      until: flag('until'),
+      limit: flag('limit') === undefined ? undefined : Number(flag('limit')),
+    },
+  })
+  return reply(
+    data,
+    data.records
+      .map(
+        (claim) =>
+          `${claim.id}  ${claim.provenance}  ${claim.title}\n${claim.description}`,
+      )
+      .join('\n\n') || 'No matching knowledge.',
+  )
 }

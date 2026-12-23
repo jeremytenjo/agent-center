@@ -34,186 +34,17 @@ export async function runTaskActionCommand(
   action: string | undefined,
   target: TaskCommandTarget,
 ): Promise<CommandResult | null> {
-  const { taskId, resolved, worktreeRoot } = target
+  const { taskId, resolved } = target
   const bundle = resolved.bundle
-  if (action === 'claim') {
-    const agent = requireString({
-      args: props.args,
-      name: 'agent',
-      hint: 'Name the claiming agent.',
-    })
-    const session = getStringFlag({ args: props.args, name: 'session' })
-    const model = getStringFlag({ args: props.args, name: 'model' })
-    const provider = getStringFlag({ args: props.args, name: 'provider' })
-    const result = await claimTask({
-      feature: bundle.feature,
-      stateFile: bundle.stateFile,
-      planVersion: bundle.planVersion,
-      taskId,
-      agent,
-      root: props.root,
-      ...(worktreeRoot ? { worktreeRoot } : {}),
-      ...(session ? { session } : {}),
-      ...(model ? { model } : {}),
-      ...(provider ? { provider } : {}),
-      ...(optionalRevision(props.args) !== undefined
-        ? { expectedRevision: optionalRevision(props.args) }
-        : {}),
-    })
-    return {
-      data: {
-        featureId: resolved.featureId,
-        taskId,
-        status: result.taskState.status,
-        claimedBy: result.taskState.claimedBy,
-        session: result.session,
-        planVersion: bundle.planVersion,
-        revision: result.state.revision,
-      },
-      human: `Claimed ${taskId} for ${agent}. Session: ${result.session}. Plan: ${bundle.planVersion}. State revision ${result.state.revision}.`,
-    }
-  }
+  if (action === 'claim') return runTaskActionClaim({ props, target })
 
-  if (action === 'complete') {
-    const agent = requireString({
-      args: props.args,
-      name: 'agent',
-      hint: 'Name the implementing agent.',
-    })
-    const session = requireString({
-      args: props.args,
-      name: 'session',
-      hint: 'Use the session returned by ac task claim.',
-    })
-    const note = getStringFlag({ args: props.args, name: 'note' })
-    const result = await completeTask({
-      feature: bundle.feature,
-      stateFile: bundle.stateFile,
-      planVersion: bundle.planVersion,
-      taskId,
-      agent,
-      session,
-      root: props.root,
-      ...(worktreeRoot ? { worktreeRoot } : {}),
-      ...(note ? { note } : {}),
-      ...(optionalRevision(props.args) !== undefined
-        ? { expectedRevision: optionalRevision(props.args) }
-        : {}),
-    })
-    return {
-      data: {
-        featureId: resolved.featureId,
-        taskId,
-        status: result.taskState.status,
-        revision: result.state.revision,
-      },
-      human: `Task ${taskId} marked implemented. It is not verified. Scope check: ${result.scope?.checked ? `${result.scope.changedFiles.length} changed file(s), no out-of-scope files` : 'not available (not a git worktree)'}. State revision ${result.state.revision}.`,
-    }
-  }
+  if (action === 'complete') return runTaskActionComplete({ props, target })
 
-  if (action === 'release') {
-    const agent = requireString({
-      args: props.args,
-      name: 'agent',
-      hint: 'Name the agent releasing the claim.',
-    })
-    const session = requireString({
-      args: props.args,
-      name: 'session',
-      hint: 'Provide the claim session.',
-    })
-    const result = await releaseTask({
-      root: props.root,
-      feature: bundle.feature,
-      stateFile: bundle.stateFile,
-      taskId,
-      agent,
-      session,
-      ...(getStringFlag({ args: props.args, name: 'reason' })
-        ? { reason: getStringFlag({ args: props.args, name: 'reason' }) }
-        : {}),
-      force: getBooleanFlag({ args: props.args, name: 'force' }),
-      ...(optionalRevision(props.args) !== undefined
-        ? { expectedRevision: optionalRevision(props.args) }
-        : {}),
-    })
-    return {
-      data: {
-        featureId: resolved.featureId,
-        taskId,
-        status: result.taskState.status,
-        revision: result.state.revision,
-      },
-      human: `Released claim on ${taskId}. Status is now ${result.taskState.status}.`,
-    }
-  }
+  if (action === 'release') return runTaskActionRelease({ props, target })
 
-  if (action === 'block') {
-    const agent = requireString({
-      args: props.args,
-      name: 'agent',
-      hint: 'Name the agent recording the blocker.',
-    })
-    const reason = requireString({
-      args: props.args,
-      name: 'reason',
-      hint: 'Explain why the task is blocked.',
-    })
-    const result = await blockTask({
-      root: props.root,
-      feature: bundle.feature,
-      stateFile: bundle.stateFile,
-      taskId,
-      agent,
-      reason,
-      ...(getStringFlag({ args: props.args, name: 'session' })
-        ? { session: getStringFlag({ args: props.args, name: 'session' }) }
-        : {}),
-      ...(optionalRevision(props.args) !== undefined
-        ? { expectedRevision: optionalRevision(props.args) }
-        : {}),
-    })
-    return {
-      data: {
-        featureId: resolved.featureId,
-        taskId,
-        status: result.taskState.status,
-        reason,
-        revision: result.state.revision,
-      },
-      human: `Blocked ${taskId}: ${reason}`,
-    }
-  }
+  if (action === 'block') return runTaskActionBlock({ props, target })
 
-  if (action === 'unblock') {
-    const agent = requireString({
-      args: props.args,
-      name: 'agent',
-      hint: 'Name the agent unblocking the task.',
-    })
-    const result = await unblockTask({
-      root: props.root,
-      feature: bundle.feature,
-      stateFile: bundle.stateFile,
-      taskId,
-      agent,
-      ...(getStringFlag({ args: props.args, name: 'reason' })
-        ? { reason: getStringFlag({ args: props.args, name: 'reason' }) }
-        : {}),
-      ...(optionalRevision(props.args) !== undefined
-        ? { expectedRevision: optionalRevision(props.args) }
-        : {}),
-    })
-    return {
-      data: {
-        featureId: resolved.featureId,
-        taskId,
-        status: result.taskState.status,
-        revision: result.state.revision,
-      },
-      human: `Unblocked ${taskId}. Status is now ${result.taskState.status}.`,
-    }
-  }
+  if (action === 'unblock') return runTaskActionUnblock({ props, target })
 
   if (action === 'start-review') {
     const reviewer = requireString({
@@ -314,42 +145,271 @@ export async function runTaskActionCommand(
     }
   }
 
-  if (action === 'verify') {
-    const reviewer = requireString({
-      args: props.args,
-      name: 'by',
-      hint: 'Name the reviewer.',
-    })
-    const note = getStringFlag({ args: props.args, name: 'note' })
-    const reviewerModel = getStringFlag({ args: props.args, name: 'model' })
-    const reviewerProvider = getStringFlag({ args: props.args, name: 'provider' })
-    const result = await verifyTask({
-      feature: bundle.feature,
-      stateFile: bundle.stateFile,
-      planVersion: bundle.planVersion,
-      taskId,
-      reviewer,
-      root: props.root,
-      ...(worktreeRoot ? { worktreeRoot } : {}),
-      ...(reviewerModel ? { reviewerModel } : {}),
-      ...(reviewerProvider ? { reviewerProvider } : {}),
-      ...(note ? { note } : {}),
-      allowSelfReview: getBooleanFlag({ args: props.args, name: 'allow-self-review' }),
-      ...(optionalRevision(props.args) !== undefined
-        ? { expectedRevision: optionalRevision(props.args) }
-        : {}),
-    })
-    return {
-      data: {
-        featureId: resolved.featureId,
-        taskId,
-        status: result.taskState.status,
-        reviewer,
-        scope: result.scope,
-        revision: result.state.revision,
-      },
-      human: `Verified ${taskId} by ${reviewer}. Scope check: ${result.scope?.checked ? 'passed' : 'not available (not a git worktree)'}. State revision ${result.state.revision}.`,
-    }
-  }
+  if (action === 'verify') return runTaskActionVerify({ props, target })
   return null
+}
+
+async function runTaskActionClaim({
+  props,
+  target,
+}: {
+  props: CommandContext
+  target: TaskCommandTarget
+}): Promise<CommandResult> {
+  const { taskId, resolved, worktreeRoot } = target
+  const bundle = resolved.bundle
+  const agent = requireString({
+    args: props.args,
+    name: 'agent',
+    hint: 'Name the claiming agent.',
+  })
+  const session = getStringFlag({ args: props.args, name: 'session' })
+  const model = getStringFlag({ args: props.args, name: 'model' })
+  const provider = getStringFlag({ args: props.args, name: 'provider' })
+  const result = await claimTask({
+    feature: bundle.feature,
+    stateFile: bundle.stateFile,
+    planVersion: bundle.planVersion,
+    taskId,
+    agent,
+    root: props.root,
+    ...(worktreeRoot ? { worktreeRoot } : {}),
+    ...(session ? { session } : {}),
+    ...(model ? { model } : {}),
+    ...(provider ? { provider } : {}),
+    ...(optionalRevision(props.args) !== undefined
+      ? { expectedRevision: optionalRevision(props.args) }
+      : {}),
+  })
+  return {
+    data: {
+      featureId: resolved.featureId,
+      taskId,
+      status: result.taskState.status,
+      claimedBy: result.taskState.claimedBy,
+      session: result.session,
+      planVersion: bundle.planVersion,
+      revision: result.state.revision,
+    },
+    human: `Claimed ${taskId} for ${agent}. Session: ${result.session}. Plan: ${bundle.planVersion}. State revision ${result.state.revision}.`,
+  }
+}
+
+async function runTaskActionComplete({
+  props,
+  target,
+}: {
+  props: CommandContext
+  target: TaskCommandTarget
+}): Promise<CommandResult> {
+  const { taskId, resolved, worktreeRoot } = target
+  const bundle = resolved.bundle
+  const agent = requireString({
+    args: props.args,
+    name: 'agent',
+    hint: 'Name the implementing agent.',
+  })
+  const session = requireString({
+    args: props.args,
+    name: 'session',
+    hint: 'Use the session returned by ac task claim.',
+  })
+  const note = getStringFlag({ args: props.args, name: 'note' })
+  const result = await completeTask({
+    feature: bundle.feature,
+    stateFile: bundle.stateFile,
+    planVersion: bundle.planVersion,
+    taskId,
+    agent,
+    session,
+    root: props.root,
+    ...(worktreeRoot ? { worktreeRoot } : {}),
+    ...(note ? { note } : {}),
+    ...(optionalRevision(props.args) !== undefined
+      ? { expectedRevision: optionalRevision(props.args) }
+      : {}),
+  })
+  return {
+    data: {
+      featureId: resolved.featureId,
+      taskId,
+      status: result.taskState.status,
+      revision: result.state.revision,
+    },
+    human: `Task ${taskId} marked implemented. It is not verified. Scope check: ${result.scope?.checked ? `${result.scope.changedFiles.length} changed file(s), no out-of-scope files` : 'not available (not a git worktree)'}. State revision ${result.state.revision}.`,
+  }
+}
+
+async function runTaskActionRelease({
+  props,
+  target,
+}: {
+  props: CommandContext
+  target: TaskCommandTarget
+}): Promise<CommandResult> {
+  const { taskId, resolved } = target
+  const bundle = resolved.bundle
+  const agent = requireString({
+    args: props.args,
+    name: 'agent',
+    hint: 'Name the agent releasing the claim.',
+  })
+  const session = requireString({
+    args: props.args,
+    name: 'session',
+    hint: 'Provide the claim session.',
+  })
+  const result = await releaseTask({
+    root: props.root,
+    feature: bundle.feature,
+    stateFile: bundle.stateFile,
+    taskId,
+    agent,
+    session,
+    ...(getStringFlag({ args: props.args, name: 'reason' })
+      ? { reason: getStringFlag({ args: props.args, name: 'reason' }) }
+      : {}),
+    force: getBooleanFlag({ args: props.args, name: 'force' }),
+    ...(optionalRevision(props.args) !== undefined
+      ? { expectedRevision: optionalRevision(props.args) }
+      : {}),
+  })
+  return {
+    data: {
+      featureId: resolved.featureId,
+      taskId,
+      status: result.taskState.status,
+      revision: result.state.revision,
+    },
+    human: `Released claim on ${taskId}. Status is now ${result.taskState.status}.`,
+  }
+}
+
+async function runTaskActionBlock({
+  props,
+  target,
+}: {
+  props: CommandContext
+  target: TaskCommandTarget
+}): Promise<CommandResult> {
+  const { taskId, resolved } = target
+  const bundle = resolved.bundle
+  const agent = requireString({
+    args: props.args,
+    name: 'agent',
+    hint: 'Name the agent recording the blocker.',
+  })
+  const reason = requireString({
+    args: props.args,
+    name: 'reason',
+    hint: 'Explain why the task is blocked.',
+  })
+  const result = await blockTask({
+    root: props.root,
+    feature: bundle.feature,
+    stateFile: bundle.stateFile,
+    taskId,
+    agent,
+    reason,
+    ...(getStringFlag({ args: props.args, name: 'session' })
+      ? { session: getStringFlag({ args: props.args, name: 'session' }) }
+      : {}),
+    ...(optionalRevision(props.args) !== undefined
+      ? { expectedRevision: optionalRevision(props.args) }
+      : {}),
+  })
+  return {
+    data: {
+      featureId: resolved.featureId,
+      taskId,
+      status: result.taskState.status,
+      reason,
+      revision: result.state.revision,
+    },
+    human: `Blocked ${taskId}: ${reason}`,
+  }
+}
+
+async function runTaskActionUnblock({
+  props,
+  target,
+}: {
+  props: CommandContext
+  target: TaskCommandTarget
+}): Promise<CommandResult> {
+  const { taskId, resolved } = target
+  const bundle = resolved.bundle
+  const agent = requireString({
+    args: props.args,
+    name: 'agent',
+    hint: 'Name the agent unblocking the task.',
+  })
+  const result = await unblockTask({
+    root: props.root,
+    feature: bundle.feature,
+    stateFile: bundle.stateFile,
+    taskId,
+    agent,
+    ...(getStringFlag({ args: props.args, name: 'reason' })
+      ? { reason: getStringFlag({ args: props.args, name: 'reason' }) }
+      : {}),
+    ...(optionalRevision(props.args) !== undefined
+      ? { expectedRevision: optionalRevision(props.args) }
+      : {}),
+  })
+  return {
+    data: {
+      featureId: resolved.featureId,
+      taskId,
+      status: result.taskState.status,
+      revision: result.state.revision,
+    },
+    human: `Unblocked ${taskId}. Status is now ${result.taskState.status}.`,
+  }
+}
+
+async function runTaskActionVerify({
+  props,
+  target,
+}: {
+  props: CommandContext
+  target: TaskCommandTarget
+}): Promise<CommandResult> {
+  const { taskId, resolved, worktreeRoot } = target
+  const bundle = resolved.bundle
+  const reviewer = requireString({
+    args: props.args,
+    name: 'by',
+    hint: 'Name the reviewer.',
+  })
+  const note = getStringFlag({ args: props.args, name: 'note' })
+  const reviewerModel = getStringFlag({ args: props.args, name: 'model' })
+  const reviewerProvider = getStringFlag({ args: props.args, name: 'provider' })
+  const result = await verifyTask({
+    feature: bundle.feature,
+    stateFile: bundle.stateFile,
+    planVersion: bundle.planVersion,
+    taskId,
+    reviewer,
+    root: props.root,
+    ...(worktreeRoot ? { worktreeRoot } : {}),
+    ...(reviewerModel ? { reviewerModel } : {}),
+    ...(reviewerProvider ? { reviewerProvider } : {}),
+    ...(note ? { note } : {}),
+    allowSelfReview: getBooleanFlag({ args: props.args, name: 'allow-self-review' }),
+    ...(optionalRevision(props.args) !== undefined
+      ? { expectedRevision: optionalRevision(props.args) }
+      : {}),
+  })
+  return {
+    data: {
+      featureId: resolved.featureId,
+      taskId,
+      status: result.taskState.status,
+      reviewer,
+      scope: result.scope,
+      revision: result.state.revision,
+    },
+    human: `Verified ${taskId} by ${reviewer}. Scope check: ${result.scope?.checked ? 'passed' : 'not available (not a git worktree)'}. State revision ${result.state.revision}.`,
+  }
 }
