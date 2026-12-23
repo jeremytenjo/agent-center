@@ -3,8 +3,8 @@ import { buildTaskContext } from '../../../core/context/buildTaskContext/buildTa
 import { AgentCenterError, ERROR_CODES } from '../../../core/errors/AgentCenterError'
 import { loadFeatureBundle } from '../../../core/features/loadFeatureBundle/loadFeatureBundle'
 import { validateFeature } from '../../../core/validation/validateFeature/validateFeature'
-import { bounded, safeTool } from '.././helpers'
-import { resolveTaskBundleForTool } from '.././taskBundle'
+import { bounded, safeTool } from '../helpers'
+import { resolveTaskBundleForTool } from '../taskBundle'
 import type { ReadToolContext } from '../readTools'
 export function registerTaskQueries(props: ReadToolContext): void {
   props.server.registerTool(

@@ -9,16 +9,20 @@ import {
   PROJECT_RIGHT_SIDEBAR_WIDTH_KEY,
 } from '../../src/app/shells/ProjectRightSidebar/useProjectRightSidebarWidth/useProjectRightSidebarWidth'
 
+const email = vi.hoisted(() => ({ fail: false }))
 vi.mock('../../src/pages/EmailPage/EmailPage', () => ({
-  EmailPage: (props: { compact?: boolean; embedded?: boolean }) => (
-    <div
-      data-testid='mock-email-client'
-      data-compact={String(Boolean(props.compact))}
-      data-embedded={String(Boolean(props.embedded))}
-    >
-      Email content
-    </div>
-  ),
+  EmailPage: (props: { compact?: boolean; embedded?: boolean }) => {
+    if (email.fail) throw new Error('Mailbox unavailable')
+    return (
+      <div
+        data-testid='mock-email-client'
+        data-compact={String(Boolean(props.compact))}
+        data-embedded={String(Boolean(props.embedded))}
+      >
+        Email content
+      </div>
+    )
+  },
 }))
 
 vi.mock('../../src/pages/GlobalBrowserPage/GlobalBrowserPage', () => ({
@@ -174,4 +178,31 @@ test('resizes the right sidebar with keyboard and persists width', async () => {
   expect(localStorage.getItem(PROJECT_RIGHT_SIDEBAR_WIDTH_KEY)).toBe(
     String(MIN_RIGHT_SIDEBAR_WIDTH),
   )
+})
+
+test('a failed panel can retry and does not disable the other destinations', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  try {
+    const screen = await render(
+      <div className='h-screen w-screen'>
+        <ProjectRightSidebar />
+      </div>,
+    )
+    email.fail = true
+    await screen.getByRole('button', { name: 'Email' }).click()
+    await expect.element(screen.getByText('Email could not be shown')).toBeVisible()
+    email.fail = false
+    await screen.getByRole('button', { name: 'Try again' }).click()
+    await expect.element(screen.getByTestId('mock-email-client')).toBeVisible()
+    await screen.getByRole('button', { name: 'Email' }).click()
+    email.fail = true
+    await screen.getByRole('button', { name: 'Email' }).click()
+    await expect.element(screen.getByText('Mailbox unavailable')).toBeVisible()
+    await screen.getByRole('button', { name: 'Browser' }).click()
+    await expect.element(screen.getByTestId('mock-global-browser')).toBeVisible()
+    await expect.element(screen.getByRole('alert')).not.toBeInTheDocument()
+  } finally {
+    email.fail = false
+    log.mockRestore()
+  }
 })

@@ -9,7 +9,7 @@ import {
   evaluationRecordInputSchema,
   productionRecordInputSchema,
 } from '../../../cli/commands/qualityInput.schema'
-import { safeTool } from '.././helpers'
+import { safeTool } from '../helpers'
 import type { MutationToolContext } from '../mutationTools'
 export function registerEvaluationWrites(props: MutationToolContext): void {
   props.server.registerTool(

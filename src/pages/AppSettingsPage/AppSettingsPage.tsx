@@ -1,3 +1,4 @@
+import { SectionErrorBoundary } from '../../components/ui/SectionErrorBoundary/SectionErrorBoundary'
 import { useLayoutEffect, useState } from 'react'
 import { SWRConfig, mutate } from 'swr'
 
@@ -159,212 +160,253 @@ function AppSettingsContent(props: {
         >
           <PageHeaderTabs label='Agent Center settings sections' tabs={settingsTabs} />
           <div className='mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 @[580px]:p-6'>
-            {isPhoneGateway && !phoneAccess ? <PhoneHostUpdate /> : null}
+            {isPhoneGateway && !phoneAccess ? (
+              <SectionErrorBoundary label='Host update'>
+                <PhoneHostUpdate />
+              </SectionErrorBoundary>
+            ) : null}
             <TabsContent value='ai-providers' className='flex flex-col gap-8'>
-              {error ? (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>Could not load the provider accounts</EmptyTitle>
-                    <EmptyDescription>
-                      {error instanceof Error ? error.message : String(error)}
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              ) : !data ? (
-                <div className='flex flex-col gap-8'>
-                  <AgentModelsSkeleton view='ai-providers' />
-                  <AgentModelsSkeleton view='defaults' />
-                </div>
-              ) : data.scope !== 'global' ? (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>Agent Center accounts need the desktop app</EmptyTitle>
-                    <EmptyDescription className='text-pretty'>
-                      Accounts shared by every project are available when Agent Center
-                      runs as the desktop app.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              ) : (
-                <ProviderScopeProvider value='global'>
-                  <AgentModelsPage
-                    view='ai-providers'
-                    headerActionsTarget={headerActions}
-                  />
-                  <AgentModelsPage view='defaults' />
-                </ProviderScopeProvider>
-              )}
+              <SectionErrorBoundary label='AI Providers'>
+                {error ? (
+                  <Empty>
+                    <EmptyHeader>
+                      <EmptyTitle>Could not load the provider accounts</EmptyTitle>
+                      <EmptyDescription>
+                        {error instanceof Error ? error.message : String(error)}
+                      </EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
+                ) : !data ? (
+                  <div className='flex flex-col gap-8'>
+                    <AgentModelsSkeleton view='ai-providers' />
+                    <AgentModelsSkeleton view='defaults' />
+                  </div>
+                ) : data.scope !== 'global' ? (
+                  <Empty>
+                    <EmptyHeader>
+                      <EmptyTitle>Agent Center accounts need the desktop app</EmptyTitle>
+                      <EmptyDescription className='text-pretty'>
+                        Accounts shared by every project are available when Agent Center
+                        runs as the desktop app.
+                      </EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
+                ) : (
+                  <ProviderScopeProvider value='global'>
+                    <AgentModelsPage
+                      view='ai-providers'
+                      headerActionsTarget={headerActions}
+                    />
+                    <AgentModelsPage view='defaults' />
+                  </ProviderScopeProvider>
+                )}
+              </SectionErrorBoundary>
             </TabsContent>
             <TabsContent value='agent-types' className='flex flex-col gap-6'>
-              {error ? null : !data ? (
-                props.typeId ? (
-                  <div
-                    className='flex w-full flex-col gap-6'
-                    role='status'
-                    aria-label='Loading agent type'
-                  >
-                    <Skeleton aria-hidden='true' className='h-8 w-28 rounded-md' />
-                    <div aria-hidden='true' className='flex flex-col gap-2'>
-                      <div className='flex items-center gap-2'>
-                        <Skeleton className='h-8 w-48' />
-                        <Skeleton className='h-5 w-16 rounded-full' />
-                      </div>
-                      <Skeleton className='h-4 w-96 max-w-full' />
-                    </div>
-                    <Card aria-hidden='true' className='gap-0'>
-                      <CardHeader className='pb-3'>
-                        <Skeleton className='h-4 w-20' />
-                      </CardHeader>
-                      <CardContent className='flex flex-col gap-4'>
-                        <Skeleton className='h-4 w-5/6' />
-                        <dl className='grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2'>
-                          {[0, 1, 2, 3, 4, 5].map((item) => (
-                            <div key={item} className='flex flex-col gap-1.5'>
-                              <Skeleton className='h-3 w-24' />
-                              <Skeleton className='h-4 w-36' />
-                            </div>
-                          ))}
-                        </dl>
-                      </CardContent>
-                    </Card>
-                    <Card aria-hidden='true' className='gap-0'>
-                      <CardHeader className='pb-3'>
-                        <Skeleton className='h-4 w-28' />
-                      </CardHeader>
-                      <CardContent className='flex flex-col gap-3'>
-                        <Skeleton className='h-3.5 w-3/4' />
-                        <Skeleton className='h-32 w-full rounded-lg' />
-                      </CardContent>
-                    </Card>
-                  </div>
+              <SectionErrorBoundary label='Agent Types' resetKey={props.typeId}>
+                {error ? null : !data ? (
+                  <AgentTypesLoading detail={Boolean(props.typeId)} />
+                ) : data.scope !== 'global' ? (
+                  <Empty>
+                    <EmptyHeader>
+                      <EmptyTitle>Shared agent types need the desktop app</EmptyTitle>
+                      <EmptyDescription className='text-pretty'>
+                        Agent types shared by every project are available when Agent
+                        Center runs as the desktop app. Each project can still define its
+                        own.
+                      </EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
+                ) : props.typeId ? (
+                  <AgentTypeDetailPage
+                    key={props.typeId}
+                    typeId={props.typeId}
+                    scope='global'
+                    onBack={
+                      props.onSelectType ? () => props.onSelectType?.(null) : undefined
+                    }
+                  />
                 ) : (
-                  <div
-                    className='flex flex-col gap-6'
-                    role='status'
-                    aria-label='Loading agent types'
-                  >
-                    <div
-                      aria-hidden='true'
-                      className='flex flex-wrap items-start justify-between gap-3'
-                    >
-                      <div className='flex flex-col gap-1.5'>
-                        <Skeleton className='h-6 w-40' />
-                        <Skeleton className='h-4 w-96 max-w-full' />
-                      </div>
-                      <Skeleton className='h-9 w-24 rounded-md' />
-                    </div>
-                    <div aria-hidden='true' className='flex flex-col gap-3'>
-                      {[0, 1, 2].map((item) => (
-                        <Card key={item}>
-                          <CardHeader>
-                            <div className='flex items-center gap-2'>
-                              <Skeleton className='h-5 w-36' />
-                              <Skeleton className='h-5 w-16 rounded-full' />
-                            </div>
-                            <Skeleton className='h-4 w-3/4' />
-                          </CardHeader>
-                          <CardContent className='flex flex-col gap-2'>
-                            <div className='flex flex-wrap items-center gap-3'>
-                              <Skeleton className='h-8 w-44 rounded-md' />
-                              <Skeleton className='h-8 w-28 rounded-md' />
-                            </div>
-                            <Skeleton className='h-3.5 w-5/6' />
-                            <Skeleton className='h-3.5 w-2/3' />
-                          </CardContent>
-                          <CardFooter>
-                            <div className='flex items-center gap-2'>
-                              <Skeleton className='h-8 w-24 rounded-md' />
-                              <Skeleton className='h-8 w-16 rounded-md' />
-                            </div>
-                          </CardFooter>
-                        </Card>
-                      ))}
-                    </div>
-                  </div>
-                )
-              ) : data.scope !== 'global' ? (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>Shared agent types need the desktop app</EmptyTitle>
-                    <EmptyDescription className='text-pretty'>
-                      Agent types shared by every project are available when Agent Center
-                      runs as the desktop app. Each project can still define its own.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              ) : props.typeId ? (
-                <AgentTypeDetailPage
-                  key={props.typeId}
-                  typeId={props.typeId}
-                  scope='global'
-                  onBack={
-                    props.onSelectType ? () => props.onSelectType?.(null) : undefined
-                  }
-                />
-              ) : (
-                <AgentTypesPage
-                  scope='global'
-                  onSelectType={
-                    props.onSelectType
-                      ? (typeId) => props.onSelectType?.(typeId)
-                      : undefined
-                  }
-                />
-              )}
+                  <AgentTypesPage
+                    scope='global'
+                    onSelectType={
+                      props.onSelectType
+                        ? (typeId) => props.onSelectType?.(typeId)
+                        : undefined
+                    }
+                  />
+                )}
+              </SectionErrorBoundary>
             </TabsContent>
-            <TabsContent value='content-studio' className='flex flex-col gap-6'>
-              <ContentStudioSettings
-                section={props.contentStudioSection}
-                onSectionChange={props.onContentStudioSectionChange}
-              />
-            </TabsContent>
-            <TabsContent value='permissions' className='flex flex-col gap-6'>
-              <ComputerUseSetting />
-              <KeepAwakeSetting />
-            </TabsContent>
-            <TabsContent value='project-wheel' className='flex flex-col gap-6'>
-              {desktopBridge()?.projectWheelSettings ? (
-                <ProjectWheelSettings />
-              ) : (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>The Project Wheel needs the desktop app</EmptyTitle>
-                    <EmptyDescription className='text-pretty'>
-                      Its global shortcut is available when Agent Center runs as the
-                      desktop app.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              )}
-            </TabsContent>
-            <TabsContent value='phone-access' className='flex flex-col gap-6'>
-              {desktopBridge()?.phoneAccessStatus ? (
-                <PhoneAccessSettings />
-              ) : isPhoneGateway ? (
-                <PhoneDeviceSettings />
-              ) : (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>Phone access needs the desktop app</EmptyTitle>
-                    <EmptyDescription className='text-pretty'>
-                      Agent Center serves the phone app when it runs as the desktop app.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              )}
-            </TabsContent>
-            <TabsContent value='email' className='flex flex-col gap-6'>
-              <EmailSettings />
-            </TabsContent>
-            <TabsContent value='debug' className='flex flex-col gap-6'>
-              <DebugSettings
-                section={props.section ?? 'overview'}
-                onSectionChange={props.onDebugSectionChange}
-              />
-            </TabsContent>
+            <DeviceSettingsTabs
+              section={props.section}
+              onDebugSectionChange={props.onDebugSectionChange}
+              contentStudioSection={props.contentStudioSection}
+              onContentStudioSectionChange={props.onContentStudioSectionChange}
+              isPhoneGateway={isPhoneGateway}
+            />
           </div>
         </Tabs>
       </Content>
     </div>
+  )
+}
+
+function AgentTypesLoading(props: { detail: boolean }) {
+  return props.detail ? (
+    <div
+      className='flex w-full flex-col gap-6'
+      role='status'
+      aria-label='Loading agent type'
+    >
+      <Skeleton aria-hidden='true' className='h-8 w-28 rounded-md' />
+      <div aria-hidden='true' className='flex flex-col gap-2'>
+        <div className='flex items-center gap-2'>
+          <Skeleton className='h-8 w-48' />
+          <Skeleton className='h-5 w-16 rounded-full' />
+        </div>
+        <Skeleton className='h-4 w-96 max-w-full' />
+      </div>
+      <Card aria-hidden='true' className='gap-0'>
+        <CardHeader className='pb-3'>
+          <Skeleton className='h-4 w-20' />
+        </CardHeader>
+        <CardContent className='flex flex-col gap-4'>
+          <Skeleton className='h-4 w-5/6' />
+          <dl className='grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2'>
+            {[0, 1, 2, 3, 4, 5].map((item) => (
+              <div key={item} className='flex flex-col gap-1.5'>
+                <Skeleton className='h-3 w-24' />
+                <Skeleton className='h-4 w-36' />
+              </div>
+            ))}
+          </dl>
+        </CardContent>
+      </Card>
+      <Card aria-hidden='true' className='gap-0'>
+        <CardHeader className='pb-3'>
+          <Skeleton className='h-4 w-28' />
+        </CardHeader>
+        <CardContent className='flex flex-col gap-3'>
+          <Skeleton className='h-3.5 w-3/4' />
+          <Skeleton className='h-32 w-full rounded-lg' />
+        </CardContent>
+      </Card>
+    </div>
+  ) : (
+    <div className='flex flex-col gap-6' role='status' aria-label='Loading agent types'>
+      <div
+        aria-hidden='true'
+        className='flex flex-wrap items-start justify-between gap-3'
+      >
+        <div className='flex flex-col gap-1.5'>
+          <Skeleton className='h-6 w-40' />
+          <Skeleton className='h-4 w-96 max-w-full' />
+        </div>
+        <Skeleton className='h-9 w-24 rounded-md' />
+      </div>
+      <div aria-hidden='true' className='flex flex-col gap-3'>
+        {[0, 1, 2].map((item) => (
+          <Card key={item}>
+            <CardHeader>
+              <div className='flex items-center gap-2'>
+                <Skeleton className='h-5 w-36' />
+                <Skeleton className='h-5 w-16 rounded-full' />
+              </div>
+              <Skeleton className='h-4 w-3/4' />
+            </CardHeader>
+            <CardContent className='flex flex-col gap-2'>
+              <div className='flex flex-wrap items-center gap-3'>
+                <Skeleton className='h-8 w-44 rounded-md' />
+                <Skeleton className='h-8 w-28 rounded-md' />
+              </div>
+              <Skeleton className='h-3.5 w-5/6' />
+              <Skeleton className='h-3.5 w-2/3' />
+            </CardContent>
+            <CardFooter>
+              <div className='flex items-center gap-2'>
+                <Skeleton className='h-8 w-24 rounded-md' />
+                <Skeleton className='h-8 w-16 rounded-md' />
+              </div>
+            </CardFooter>
+          </Card>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function DeviceSettingsTabs(props: {
+  isPhoneGateway: boolean
+  section?: DebugSection
+  contentStudioSection?: ContentStudioSection
+  onDebugSectionChange?: (section: DebugSection) => void
+  onContentStudioSectionChange?: (section: ContentStudioSection) => void
+}) {
+  return (
+    <>
+      <TabsContent value='content-studio' className='flex flex-col gap-6'>
+        <SectionErrorBoundary label='Content Studio'>
+          <ContentStudioSettings
+            section={props.contentStudioSection}
+            onSectionChange={props.onContentStudioSectionChange}
+          />
+        </SectionErrorBoundary>
+      </TabsContent>
+      <TabsContent value='permissions' className='flex flex-col gap-6'>
+        <SectionErrorBoundary label='Permissions'>
+          <ComputerUseSetting />
+          <KeepAwakeSetting />
+        </SectionErrorBoundary>
+      </TabsContent>
+      <TabsContent value='project-wheel' className='flex flex-col gap-6'>
+        <SectionErrorBoundary label='Project Wheel'>
+          {desktopBridge()?.projectWheelSettings ? (
+            <ProjectWheelSettings />
+          ) : (
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>The Project Wheel needs the desktop app</EmptyTitle>
+                <EmptyDescription className='text-pretty'>
+                  Its global shortcut is available when Agent Center runs as the desktop
+                  app.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          )}
+        </SectionErrorBoundary>
+      </TabsContent>
+      <TabsContent value='phone-access' className='flex flex-col gap-6'>
+        <SectionErrorBoundary label='Phone Access'>
+          {desktopBridge()?.phoneAccessStatus ? (
+            <PhoneAccessSettings />
+          ) : props.isPhoneGateway ? (
+            <PhoneDeviceSettings />
+          ) : (
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>Phone access needs the desktop app</EmptyTitle>
+                <EmptyDescription className='text-pretty'>
+                  Agent Center serves the phone app when it runs as the desktop app.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          )}
+        </SectionErrorBoundary>
+      </TabsContent>
+      <TabsContent value='email' className='flex flex-col gap-6'>
+        <SectionErrorBoundary label='Email'>
+          <EmailSettings />
+        </SectionErrorBoundary>
+      </TabsContent>
+      <TabsContent value='debug' className='flex flex-col gap-6'>
+        <SectionErrorBoundary label='Debug'>
+          <DebugSettings
+            section={props.section ?? 'overview'}
+            onSectionChange={props.onDebugSectionChange}
+          />
+        </SectionErrorBoundary>
+      </TabsContent>
+    </>
   )
 }

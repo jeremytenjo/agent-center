@@ -4,7 +4,7 @@ import { AgentCenterError, ERROR_CODES } from '../../../core/errors/AgentCenterE
 import { resolveEvaluationStatus } from '../../../core/evaluation/resolveEvaluationStatus/resolveEvaluationStatus'
 import { loadFeatureBundle } from '../../../core/features/loadFeatureBundle/loadFeatureBundle'
 import { resolveRubrics } from '../../../core/rubrics/resolveRubrics/resolveRubrics'
-import { bounded, safeTool, MAX_ITEMS } from '.././helpers'
+import { bounded, safeTool, MAX_ITEMS } from '../helpers'
 import type { ReadToolContext } from '../readTools'
 export function registerRubricQueries(props: ReadToolContext): void {
   props.server.registerTool(

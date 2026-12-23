@@ -274,3 +274,17 @@ export function useHashRoute(): {
 
   return { route, navigate }
 }
+
+export type GlobalRoute = Extract<
+  Route,
+  { name: 'projects' | 'email' | 'browser' | 'personal-assistant' | 'app-settings' }
+>
+export function isGlobalRoute(route: Route): route is GlobalRoute {
+  return (
+    route.name === 'projects' ||
+    route.name === 'email' ||
+    route.name === 'browser' ||
+    route.name === 'personal-assistant' ||
+    route.name === 'app-settings'
+  )
+}

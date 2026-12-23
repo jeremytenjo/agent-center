@@ -1,3 +1,4 @@
+import { SectionErrorBoundary } from '../../../components/ui/SectionErrorBoundary/SectionErrorBoundary'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { XIcon } from 'lucide-react'
 import { SWRConfig } from 'swr'
@@ -246,66 +247,39 @@ export function ProjectRightSidebar() {
           </div>
 
           <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'>
-            <Suspense fallback={<SidebarFallback page={activePage} />}>
-              {activePage === 'email' ? (
-                <EmailPage compact embedded />
-              ) : activePage === 'browser' ? (
-                <GlobalBrowserPage embedded />
-              ) : activePage === 'personal-assistant' ? (
-                <SWRConfig value={{ provider: () => new Map() }}>
-                  <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'>
-                    <div className='shrink-0 border-b border-border/70 px-3 py-1.5'>
-                      <Tabs
-                        value={paTab}
-                        onValueChange={(value) => {
-                          if (value === 'chat' || value === 'jobs') setPaTab(value)
-                        }}
-                      >
-                        <PanelTabList animated aria-label='Personal Assistant views'>
-                          <PanelTabTrigger value='chat' className='px-2.5'>
-                            Chat
-                          </PanelTabTrigger>
-                          <PanelTabTrigger value='jobs' className='px-2.5'>
-                            Jobs
-                          </PanelTabTrigger>
-                        </PanelTabList>
-                      </Tabs>
-                    </div>
-                    {paTab === 'chat' ? (
-                      <PersonalAssistantSidebar
-                        embedded
-                        conversationId={paConversationId}
-                        onSelectConversation={(id) => setPaConversationId(id)}
-                        onClearConversation={() => setPaConversationId(undefined)}
-                      />
-                    ) : (
-                      <PersonalAssistantPage
-                        tab='jobs'
-                        conversationId={paConversationId}
-                        onOpenConversation={(id) => {
-                          setPaConversationId(id)
-                          setPaTab('chat')
-                        }}
-                      />
-                    )}
-                  </div>
-                </SWRConfig>
-              ) : activePage === 'settings' ? (
-                <AppSettingsPage
-                  tab={settingsTab}
-                  section={debugSection}
-                  contentStudioSection={contentStudioSection}
-                  {...(agentTypeId ? { typeId: agentTypeId } : {})}
-                  onTabChange={(tab) => {
-                    setSettingsTab(tab)
-                    setAgentTypeId(null)
-                  }}
-                  onDebugSectionChange={setDebugSection}
-                  onContentStudioSectionChange={setContentStudioSection}
-                  onSelectType={setAgentTypeId}
-                />
-              ) : null}
-            </Suspense>
+            <SectionErrorBoundary
+              label={activeDestination.label}
+              resetKey={activePage === 'personal-assistant' ? paTab : activePage}
+            >
+              <Suspense fallback={<SidebarFallback page={activePage} />}>
+                {activePage === 'email' ? (
+                  <EmailPage compact embedded />
+                ) : activePage === 'browser' ? (
+                  <GlobalBrowserPage embedded />
+                ) : activePage === 'personal-assistant' ? (
+                  <AssistantPanel
+                    paTab={paTab}
+                    setPaTab={setPaTab}
+                    paConversationId={paConversationId}
+                    setPaConversationId={setPaConversationId}
+                  />
+                ) : activePage === 'settings' ? (
+                  <AppSettingsPage
+                    tab={settingsTab}
+                    section={debugSection}
+                    contentStudioSection={contentStudioSection}
+                    {...(agentTypeId ? { typeId: agentTypeId } : {})}
+                    onTabChange={(tab) => {
+                      setSettingsTab(tab)
+                      setAgentTypeId(null)
+                    }}
+                    onDebugSectionChange={setDebugSection}
+                    onContentStudioSectionChange={setContentStudioSection}
+                    onSelectType={setAgentTypeId}
+                  />
+                ) : null}
+              </Suspense>
+            </SectionErrorBoundary>
           </div>
         </aside>
       ) : null}
@@ -343,5 +317,58 @@ export function ProjectRightSidebar() {
         })}
       </nav>
     </div>
+  )
+}
+
+function AssistantPanel({
+  paTab,
+  setPaTab,
+  paConversationId,
+  setPaConversationId,
+}: {
+  paTab: 'chat' | 'jobs'
+  setPaTab: (value: 'chat' | 'jobs') => void
+  paConversationId: string | undefined
+  setPaConversationId: (value: string | undefined) => void
+}) {
+  return (
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <div className='flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'>
+        <div className='shrink-0 border-b border-border/70 px-3 py-1.5'>
+          <Tabs
+            value={paTab}
+            onValueChange={(value) => {
+              if (value === 'chat' || value === 'jobs') setPaTab(value)
+            }}
+          >
+            <PanelTabList animated aria-label='Personal Assistant views'>
+              <PanelTabTrigger value='chat' className='px-2.5'>
+                Chat
+              </PanelTabTrigger>
+              <PanelTabTrigger value='jobs' className='px-2.5'>
+                Jobs
+              </PanelTabTrigger>
+            </PanelTabList>
+          </Tabs>
+        </div>
+        {paTab === 'chat' ? (
+          <PersonalAssistantSidebar
+            embedded
+            conversationId={paConversationId}
+            onSelectConversation={(id) => setPaConversationId(id)}
+            onClearConversation={() => setPaConversationId(undefined)}
+          />
+        ) : (
+          <PersonalAssistantPage
+            tab='jobs'
+            conversationId={paConversationId}
+            onOpenConversation={(id) => {
+              setPaConversationId(id)
+              setPaTab('chat')
+            }}
+          />
+        )}
+      </div>
+    </SWRConfig>
   )
 }
