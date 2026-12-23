@@ -74,7 +74,8 @@ export async function mirrorNativeViews(props: {
         })
         image.src = view.image
       }
-      for (const child of [...root.children]) if (!seen.has(child.id)) child.remove()
+      for (const child of Array.from(root.children))
+        if (!seen.has(child.id)) child.remove()
     }, frames)
   const loop = (async () => {
     while (running) {

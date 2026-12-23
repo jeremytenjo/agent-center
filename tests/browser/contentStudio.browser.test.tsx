@@ -75,6 +75,7 @@ test('post edits autosave without a Save button', async () => {
       if (String(url).includes('/api/content/publishing'))
         return Response.json({
           ...catalog,
+          plan: { items: [] },
           accounts: [],
           destinations: [],
           jobs: [],
@@ -275,6 +276,8 @@ test('opportunity controls keep advanced filters out of the browsing view', asyn
     'fetch',
     vi.fn(async (_url: string, request?: RequestInit) => {
       const body = JSON.parse(String(request?.body))
+      if (String(_url).includes('/api/content/publishing'))
+        return Response.json({ plan: { items: [] } })
       if (body.operation === 'projects' || body.operation === 'list')
         return Response.json({
           currentProjectId: 'project-one',
@@ -312,6 +315,8 @@ test('conversations tab lists tracked conversation titles and their discovery ou
       if (url === '/api/knowledge')
         return Response.json({ contexts: [], diagnostics: [] })
       const body = JSON.parse(String(request?.body))
+      if (String(url).includes('/api/content/publishing'))
+        return Response.json({ plan: { items: [] } })
       if (body.operation === 'projects' || body.operation === 'list')
         return Response.json({
           currentProjectId: 'project-one',
@@ -368,6 +373,8 @@ test('exploring a conversation starts a Content Agent chat with the conversation
       if (url === '/api/knowledge')
         return Response.json({ contexts: [], diagnostics: [] })
       const body = JSON.parse(String(request?.body ?? '{}'))
+      if (String(url).includes('/api/content/publishing'))
+        return Response.json({ plan: { items: [] } })
       posts.push({ url: String(url), body })
       if (String(url).endsWith('/api/agent-conversations'))
         return Response.json({ conversation: { id: 'creator-chat' } }, { status: 201 })
@@ -593,6 +600,8 @@ test('the posts homepage toggles between a table and a board with publishing-own
     'fetch',
     vi.fn(async (_url: string, request?: RequestInit) => {
       const body = JSON.parse(String(request?.body))
+      if (String(_url).includes('/api/content/publishing'))
+        return Response.json({ plan: { items: [] } })
       if (body.operation === 'projects') return Response.json(studioCatalog)
       if (body.operation === 'list') {
         lists += 1
@@ -732,6 +741,7 @@ test('the posts calendar shows published posts and scheduled sends on their days
       if (String(url).includes('/api/content/publishing'))
         return Response.json({
           ...studioCatalog,
+          plan: { items: [] },
           accounts: [],
           destinations: [{ id: 'x', label: 'X' }],
           jobs: [
@@ -816,6 +826,7 @@ test('Content Studio Settings holds sources, writing settings and publishing acc
       if (String(url).includes('/api/content/publishing'))
         return Response.json({
           ...studioCatalog,
+          plan: { items: [] },
           accounts: [],
           destinations: [],
           jobs: [],
@@ -854,6 +865,7 @@ function postAgentFetch(props: {
     if (String(url).includes('/api/content/publishing'))
       return Response.json({
         ...studioCatalog,
+        plan: { items: [] },
         accounts: [],
         destinations: [],
         jobs: [],
