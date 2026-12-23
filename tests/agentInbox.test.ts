@@ -6,14 +6,14 @@ import {
   readAgentDraft,
   writeAgentDraft,
 } from '../src/modules/conversations/lib/agentDrafts/agentDrafts'
+import { createFeatureAgent } from '../src/core/agents/featureAgents/featureAgents'
 import {
-  createFeatureAgent,
   markFeatureAgentRead,
   markFeatureAgentUnread,
   noteFeatureAgentActivity,
   setFeatureAgentArchived,
   setFeatureAgentPinned,
-} from '../src/core/agents/featureAgents/featureAgents'
+} from '../src/core/agents/featureAgents/featureAgentActivity/featureAgentActivity'
 import { readFeatureState } from '../src/core/repositories/stateRepository/stateRepository'
 import { searchMatchIndex } from '../src/utils/lib/searchText/searchText'
 

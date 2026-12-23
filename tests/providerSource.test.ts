@@ -36,10 +36,8 @@ import {
   connectedModelFor,
   followDefaultModelId,
 } from '../src/modules/providers/core/agentModels/agentModels'
-import {
-  createFeatureAgent,
-  readFeatureAgents,
-} from '../src/core/agents/featureAgents/featureAgents'
+import { createFeatureAgent } from '../src/core/agents/featureAgents/featureAgents'
+import { readFeatureAgents } from '../src/core/agents/featureAgents/featureAgentStore/featureAgentStore'
 import type { FeatureState } from '../src/schemas/state.schema'
 import { generateSourceControlMessage } from '../src/core/sourceControl/generateCommitMessage'
 import { createTempRepository } from './helpers/fixtures'

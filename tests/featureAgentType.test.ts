@@ -5,8 +5,8 @@ import test from 'node:test'
 import {
   createFeatureAgent,
   listFeatureAgents,
-  resolveFeatureAgentTypeId,
 } from '../src/core/agents/featureAgents/featureAgents'
+import { resolveFeatureAgentTypeId } from '../src/core/agents/featureAgents/featureAgentStore/featureAgentStore'
 import { mutateFeatureState } from '../src/core/repositories/stateRepository/stateRepository'
 import {
   createAgentType,

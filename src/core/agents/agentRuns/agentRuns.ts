@@ -6,7 +6,8 @@ import { validateFeature } from '../../validation/validateFeature/validateFeatur
 import { resolvePlanApproval } from '../../approvals/resolvePlanApproval/resolvePlanApproval'
 import { deriveTaskReadiness } from '../../tasks/deriveTaskReadiness/deriveTaskReadiness'
 import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
-import { featureAgentById, readFeatureAgents } from '../featureAgents/featureAgents'
+import { featureAgentById } from '../featureAgents/featureAgents'
+import { readFeatureAgents } from '../featureAgents/featureAgentStore/featureAgentStore'
 import type { AgentRun } from '../../../schemas/state.schema'
 
 export async function reserveRun(props: {

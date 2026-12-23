@@ -17,8 +17,8 @@ import {
 import {
   createFeatureAgent,
   listFeatureAgents,
-  setFeatureAgentWorktree,
 } from '../src/core/agents/featureAgents/featureAgents'
+import { setFeatureAgentWorktree } from '../src/core/agents/featureAgents/featureAgentSettings/featureAgentSettings'
 import { getSourceControlStatus } from '../src/core/sourceControl/sourceControl'
 import { resolveWorktreeRoot } from '../src/core/repositories/resolveWorktreeRoot/resolveWorktreeRoot'
 
@@ -233,7 +233,7 @@ test('migrates an existing feature session to the feature checkout without repla
     const { loadFeatureBundle } =
       await import('../src/core/features/loadFeatureBundle/loadFeatureBundle')
     const { readFeatureAgents } =
-      await import('../src/core/agents/featureAgents/featureAgents')
+      await import('../src/core/agents/featureAgents/featureAgentStore/featureAgentStore')
     const { resolveAgentRuntimeRoot } =
       await import('../src/core/agents/agentRuntimeRoot/resolveAgentRuntimeRoot')
     const bundle = await loadFeatureBundle({

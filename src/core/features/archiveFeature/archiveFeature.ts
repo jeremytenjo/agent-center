@@ -1,8 +1,6 @@
 import type { FeatureState } from '../../../schemas/state.schema'
-import {
-  readFeatureAgents,
-  setFeatureAgentArchived,
-} from '../../agents/featureAgents/featureAgents'
+import { setFeatureAgentArchived } from '../../agents/featureAgents/featureAgentActivity/featureAgentActivity'
+import { readFeatureAgents } from '../../agents/featureAgents/featureAgentStore/featureAgentStore'
 import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { pruneMergedWorktrees } from '../../repositories/pruneMergedWorktrees/pruneMergedWorktrees'
 import { mutateFeatureState } from '../../repositories/stateRepository/stateRepository'

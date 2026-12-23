@@ -4,14 +4,14 @@ import { recordQuestionAnswers } from '../../../../core/agents/questionAnswers/q
 import { providerActivityItems } from '../../providerEvents/providerEvents'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { renameFeatureAgent } from '../../../../core/agents/featureAgents/featureAgents'
 import {
   appendFeatureAgentMessages,
   noteFeatureAgentActivity,
-  featureAgentStarted,
   markFeatureAgentStarted,
-  renameFeatureAgent,
-  setFeatureAgentModel,
-} from '../../../../core/agents/featureAgents/featureAgents'
+} from '../../../../core/agents/featureAgents/featureAgentActivity/featureAgentActivity'
+import { setFeatureAgentModel } from '../../../../core/agents/featureAgents/featureAgentSettings/featureAgentSettings'
+import { featureAgentStarted } from '../../../../core/agents/featureAgents/featureAgentStore/featureAgentStore'
 import {
   agentModelRuntimeError,
   resolveAgentModelConfig,

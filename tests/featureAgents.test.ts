@@ -9,9 +9,11 @@ import {
   listFeatureAgents,
   renameFeatureAgent,
   setActiveFeatureAgent,
+} from '../src/core/agents/featureAgents/featureAgents'
+import {
   setFeatureAgentEffort,
   setFeatureAgentModel,
-} from '../src/core/agents/featureAgents/featureAgents'
+} from '../src/core/agents/featureAgents/featureAgentSettings/featureAgentSettings'
 import {
   mutateFeatureState,
   readFeatureState,

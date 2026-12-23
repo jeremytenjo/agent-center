@@ -8,7 +8,7 @@ import { codexSandboxMode } from '../../../../core/agents/codexSandboxMode/codex
 import {
   noteFeatureAgentActivity,
   markFeatureAgentStarted,
-} from '../../../../core/agents/featureAgents/featureAgents'
+} from '../../../../core/agents/featureAgents/featureAgentActivity/featureAgentActivity'
 import { agentModelRuntimeError } from '../../../../core/agents/agentModelSettings/agentModelSettings'
 import { loadFeatureBundle } from '../../../../core/features/loadFeatureBundle/loadFeatureBundle'
 import { resolveFeaturesRoot } from '../../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'

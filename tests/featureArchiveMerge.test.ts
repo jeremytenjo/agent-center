@@ -4,12 +4,10 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import {
-  approveMergeReview,
-  listMergeReviews,
-  mergeApprovedReview,
-  syncMergeReviews,
-} from '../src/core/agents/mergeReview/mergeReview'
+import { mergeApprovedReview } from '../src/core/agents/mergeReview/mergeReview'
+import { approveMergeReview } from '../src/core/agents/mergeReview/approveMergeReview/approveMergeReview'
+import { syncMergeReviews } from '../src/core/agents/mergeReview/syncMergeReviews/syncMergeReviews'
+import { listMergeReviews } from '../src/core/agents/mergeReview/mergeReviewStore/mergeReviewStore'
 import { isFeatureArchived } from '../src/core/features/deriveFeatureStage/deriveFeatureStage'
 import { loadFeatureBundle } from '../src/core/features/loadFeatureBundle/loadFeatureBundle'
 import { mutateFeatureState } from '../src/core/repositories/stateRepository/stateRepository'

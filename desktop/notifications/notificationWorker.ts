@@ -1,4 +1,4 @@
-import { syncMergeReviews } from '../../src/core/agents/mergeReview/mergeReview'
+import { syncMergeReviews } from '../../src/core/agents/mergeReview/syncMergeReviews/syncMergeReviews'
 import {
   listNotifications,
   PERSONAL_NOTIFICATION_SOURCE,

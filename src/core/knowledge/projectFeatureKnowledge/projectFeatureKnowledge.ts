@@ -5,7 +5,7 @@ import type {
   KnowledgeSource,
 } from '../../../schemas/knowledge.schema'
 import { loadFeatureBundle } from '../../features/loadFeatureBundle/loadFeatureBundle'
-import { readMergeReviewStore } from '../../agents/mergeReview/mergeReview'
+import { readMergeReviewStore } from '../../agents/mergeReview/mergeReviewStore/mergeReviewStore'
 import { hashContent } from '../../version/computePlanVersion/computePlanVersion'
 import { resolveDecisions } from '../../decisions/resolveDecisions/resolveDecisions'
 import {

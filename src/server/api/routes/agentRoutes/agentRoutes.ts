@@ -10,7 +10,7 @@ import {
   listFeatures,
 } from '../../../../core/features/listFeatures/listFeatures'
 import { searchMatchIndex } from '../../../../utils/lib/searchText/searchText'
-import { readFeatureAgents } from '../../../../core/agents/featureAgents/featureAgents'
+import { readFeatureAgents } from '../../../../core/agents/featureAgents/featureAgentStore/featureAgentStore'
 import {
   listNotifications,
   notificationScopeSchema,
@@ -19,7 +19,7 @@ import {
   syncAgentActivityNotifications,
   type NotificationScope,
 } from '../../../../core/agents/notifications/notifications'
-import { syncMergeReviews } from '../../../../core/agents/mergeReview/mergeReview'
+import { syncMergeReviews } from '../../../../core/agents/mergeReview/syncMergeReviews/syncMergeReviews'
 import { listAgentConversations } from '../../../../core/agents/agentConversations/agentConversations'
 import { groupAgentConversationSummaries } from '../../../../core/agents/agentConversations/agentConversationGroups/agentConversationGroups'
 import { listAgentTypes } from '../../../../core/agents/agentTypes/agentTypes'

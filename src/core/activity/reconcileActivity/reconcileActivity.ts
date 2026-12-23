@@ -237,7 +237,7 @@ export async function reconcileActivity(props: {
         path: join(project.repositoryRoot, '.agent-center', 'merge-reviews.json'),
         projectEvents: async () => {
           const { readMergeReviewStore } =
-            await import('../../agents/mergeReview/mergeReview')
+            await import('../../agents/mergeReview/mergeReviewStore/mergeReviewStore')
           const { reviews } = await readMergeReviewStore({ root: project.repositoryRoot })
           return {
             events: [],

@@ -22,7 +22,7 @@ import {
   resolveAgentTypeModelDefault,
 } from '../../../../core/agents/agentModelSettings/agentModelSettings'
 import { ensureAgentWorktree } from '../../../../core/agents/agentWorktrees/agentWorktrees'
-import { readFeatureAgents } from '../../../../core/agents/featureAgents/featureAgents'
+import { readFeatureAgents } from '../../../../core/agents/featureAgents/featureAgentStore/featureAgentStore'
 import {
   createAgentConversation,
   getAgentConversation,

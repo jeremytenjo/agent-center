@@ -3,7 +3,7 @@ import { relative, resolve, sep } from 'node:path'
 import { runGitOrThrow } from '../../git/runGit/runGit'
 import { ERROR_CODES, AgentCenterError } from '../../errors/AgentCenterError'
 import { loadFeatureBundle } from '../../features/loadFeatureBundle/loadFeatureBundle'
-import { readFeatureAgents } from '../../agents/featureAgents/featureAgents'
+import { readFeatureAgents } from '../../agents/featureAgents/featureAgentStore/featureAgentStore'
 import { listProjectWorkspaces } from '../listProjectWorkspaces/listProjectWorkspaces'
 import { pruneMergedWorktrees } from '../pruneMergedWorktrees/pruneMergedWorktrees'
 

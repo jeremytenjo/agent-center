@@ -4,10 +4,8 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 
-import {
-  createFeatureAgent,
-  readFeatureAgents,
-} from '../src/core/agents/featureAgents/featureAgents'
+import { createFeatureAgent } from '../src/core/agents/featureAgents/featureAgents'
+import { readFeatureAgents } from '../src/core/agents/featureAgents/featureAgentStore/featureAgentStore'
 import { archiveFeature } from '../src/core/features/archiveFeature/archiveFeature'
 import { unarchiveFeature } from '../src/core/features/unarchiveFeature/unarchiveFeature'
 import { loadFeatureBundle } from '../src/core/features/loadFeatureBundle/loadFeatureBundle'

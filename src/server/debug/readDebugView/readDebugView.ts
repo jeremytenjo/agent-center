@@ -14,7 +14,7 @@ import {
   readPortOwnership,
 } from '../../../core/repositories/portOwner/portOwner'
 import { listFeatureEntries } from '../../../core/features/listFeatures/listFeatures'
-import { readFeatureAgents } from '../../../core/agents/featureAgents/featureAgents'
+import { readFeatureAgents } from '../../../core/agents/featureAgents/featureAgentStore/featureAgentStore'
 import { listEmailAccounts } from '../../../modules/email/core/emailAccounts/emailAccounts'
 import { listEmailNotifications } from '../../../modules/email/core/emailNotifications/emailNotifications'
 import { readEmailSyncStatus } from '../../../modules/email/core/emailSyncStatus/emailSyncStatus'

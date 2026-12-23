@@ -3,16 +3,18 @@ import { decodeAttachments } from '../../attachments/attachments'
 import { writeDshPatch } from '../../turnEngine/writeDshPatch/writeDshPatch'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import { featureAgentById } from '../../../../core/agents/featureAgents/featureAgents'
+import { appendFeatureAgentMessages } from '../../../../core/agents/featureAgents/featureAgentActivity/featureAgentActivity'
 import {
-  appendFeatureAgentMessages,
-  featureAgentById,
   handoffFeatureAgentModel,
-  featureAgentStarted,
-  readFeatureAgents,
   setFeatureAgentDshSession,
   setFeatureAgentEffort,
   setFeatureAgentModel,
-} from '../../../../core/agents/featureAgents/featureAgents'
+} from '../../../../core/agents/featureAgents/featureAgentSettings/featureAgentSettings'
+import {
+  featureAgentStarted,
+  readFeatureAgents,
+} from '../../../../core/agents/featureAgents/featureAgentStore/featureAgentStore'
 import {
   createAgentModelConnection,
   resolveAgentModelConfig,

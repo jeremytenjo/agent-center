@@ -2,11 +2,11 @@ import type { MergeReview } from '../mergeReviewStore/mergeReviewStore'
 import { setNotificationsArchived } from '../../notifications/notifications'
 import type { loadFeatureBundle } from '../../../features/loadFeatureBundle/loadFeatureBundle'
 import {
-  readFeatureAgents,
   createFeatureAgent,
   setActiveFeatureAgent,
-  appendFeatureAgentMessages,
 } from '../../featureAgents/featureAgents'
+import { appendFeatureAgentMessages } from '../../featureAgents/featureAgentActivity/featureAgentActivity'
+import { readFeatureAgents } from '../../featureAgents/featureAgentStore/featureAgentStore'
 import { AgentCenterError, ERROR_CODES } from '../../../errors/AgentCenterError'
 
 export const archiveReviewNotifications = async (props: {

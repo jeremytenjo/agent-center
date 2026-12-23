@@ -32,10 +32,10 @@ import {
 } from '../src/core/agents/agentConversations/agentConversations'
 import { appendAgentConversationMessages } from '../src/core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import {
-  appendFeatureAgentMessages,
   deleteFeatureAgent,
   listFeatureAgents,
 } from '../src/core/agents/featureAgents/featureAgents'
+import { appendFeatureAgentMessages } from '../src/core/agents/featureAgents/featureAgentActivity/featureAgentActivity'
 import {
   closeDatabase,
   getDatabase,

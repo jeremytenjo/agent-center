@@ -1,10 +1,8 @@
 import type { AgentRunnerServices } from './agentRunnerTypes'
 import { rm } from 'node:fs/promises'
-import {
-  deleteFeatureAgent,
-  handoffFeatureAgentModel,
-  featureAgentStarted,
-} from '../../../core/agents/featureAgents/featureAgents'
+import { deleteFeatureAgent } from '../../../core/agents/featureAgents/featureAgents'
+import { handoffFeatureAgentModel } from '../../../core/agents/featureAgents/featureAgentSettings/featureAgentSettings'
+import { featureAgentStarted } from '../../../core/agents/featureAgents/featureAgentStore/featureAgentStore'
 import { resolveAgentModelConfig } from '../../../core/agents/agentModelSettings/agentModelSettings'
 import type { FeatureAgentMessage } from '../../../schemas/state.schema'
 import { agentRunId } from './utils/agentRunIds/agentRunIds'

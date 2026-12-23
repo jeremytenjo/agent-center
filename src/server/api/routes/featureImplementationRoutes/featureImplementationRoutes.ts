@@ -3,11 +3,9 @@ import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCent
 import { loadFeatureDetail } from '../../../../core/features/loadFeatureDetail/loadFeatureDetail'
 import { resolveAgentModelConfig } from '../../../../core/agents/agentModelSettings/agentModelSettings'
 import { createFeatureAgent } from '../../../../core/agents/featureAgents/featureAgents'
-import {
-  approveMergeReview,
-  listMergeReviews,
-  mergeApprovedReview,
-} from '../../../../core/agents/mergeReview/mergeReview'
+import { mergeApprovedReview } from '../../../../core/agents/mergeReview/mergeReview'
+import { approveMergeReview } from '../../../../core/agents/mergeReview/approveMergeReview/approveMergeReview'
+import { listMergeReviews } from '../../../../core/agents/mergeReview/mergeReviewStore/mergeReviewStore'
 import { readBody, sendJson } from '../../http/http'
 import type { Route } from '../../routeContext/routeContext'
 

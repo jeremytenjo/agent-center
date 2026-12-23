@@ -8,7 +8,7 @@ import { featureIdSchema } from '../../../schemas/ids'
 import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { discoverFeatures } from '../../features/discoverFeatures/discoverFeatures'
 import { loadFeatureBundle } from '../../features/loadFeatureBundle/loadFeatureBundle'
-import { readFeatureAgents } from '../featureAgents/featureAgents'
+import { readFeatureAgents } from '../featureAgents/featureAgentStore/featureAgentStore'
 import {
   createAgentConversationSummaryReader,
   getAgentConversation,

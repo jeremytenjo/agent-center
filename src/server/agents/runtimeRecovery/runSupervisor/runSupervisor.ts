@@ -16,10 +16,8 @@ import {
   saveJournal,
 } from '../runtimeJournal/runtimeJournal'
 import { loadFeatureBundle } from '../../../../core/features/loadFeatureBundle/loadFeatureBundle'
-import {
-  readFeatureAgents,
-  featureAgentById,
-} from '../../../../core/agents/featureAgents/featureAgents'
+import { featureAgentById } from '../../../../core/agents/featureAgents/featureAgents'
+import { readFeatureAgents } from '../../../../core/agents/featureAgents/featureAgentStore/featureAgentStore'
 import { alive, groupAlive } from '../utils/processAlive/processAlive'
 import { randomUUID } from 'node:crypto'
 import { createWorkspaceCoordinator } from '../utils/workspaceCoordination/workspaceCoordination'

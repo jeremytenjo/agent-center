@@ -9,10 +9,8 @@ import { normalizeCodexHistory } from '../../providerEvents/providerEvents'
 import { randomUUID } from 'node:crypto'
 import { updateRun } from '../../../../core/agents/agentRuns/agentRuns'
 import { codexSandboxMode } from '../../../../core/agents/codexSandboxMode/codexSandboxMode'
-import {
-  readFeatureAgents,
-  setFeatureAgentThread,
-} from '../../../../core/agents/featureAgents/featureAgents'
+import { setFeatureAgentThread } from '../../../../core/agents/featureAgents/featureAgentSettings/featureAgentSettings'
+import { readFeatureAgents } from '../../../../core/agents/featureAgents/featureAgentStore/featureAgentStore'
 import { type AgentModelConnection } from '../../../../core/agents/agentModelSettings/agentModelSettings'
 import { loadFeatureBundle } from '../../../../core/features/loadFeatureBundle/loadFeatureBundle'
 import { resolveFeaturesRoot } from '../../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'

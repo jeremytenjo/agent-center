@@ -35,10 +35,8 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { worktreeSandboxDirectories } from '../../../../core/agents/agentWorktrees/agentWorktrees'
-import {
-  noteFeatureAgentActivity,
-  setFeatureAgentDshSession,
-} from '../../../../core/agents/featureAgents/featureAgents'
+import { noteFeatureAgentActivity } from '../../../../core/agents/featureAgents/featureAgentActivity/featureAgentActivity'
+import { setFeatureAgentDshSession } from '../../../../core/agents/featureAgents/featureAgentSettings/featureAgentSettings'
 import {
   resolveDshHome,
   type AgentModelConnection,

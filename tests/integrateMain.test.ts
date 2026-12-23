@@ -5,10 +5,8 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import { ensureAgentWorktree } from '../src/core/agents/agentWorktrees/agentWorktrees'
-import {
-  createFeatureAgent,
-  setFeatureAgentWorktree,
-} from '../src/core/agents/featureAgents/featureAgents'
+import { createFeatureAgent } from '../src/core/agents/featureAgents/featureAgents'
+import { setFeatureAgentWorktree } from '../src/core/agents/featureAgents/featureAgentSettings/featureAgentSettings'
 import { recordEvaluation } from '../src/core/evaluation/recordEvaluation/recordEvaluation'
 import { integrateMainIntoWorktree } from '../src/core/features/integrateMainIntoWorktree/integrateMainIntoWorktree'
 import { inspectMergeGate } from '../src/core/features/mergeGate/mergeGate'

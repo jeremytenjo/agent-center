@@ -5,11 +5,9 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import { ensureAgentWorktree } from '../src/core/agents/agentWorktrees/agentWorktrees'
-import {
-  createFeatureAgent,
-  readFeatureAgents,
-  setFeatureAgentWorktree,
-} from '../src/core/agents/featureAgents/featureAgents'
+import { createFeatureAgent } from '../src/core/agents/featureAgents/featureAgents'
+import { setFeatureAgentWorktree } from '../src/core/agents/featureAgents/featureAgentSettings/featureAgentSettings'
+import { readFeatureAgents } from '../src/core/agents/featureAgents/featureAgentStore/featureAgentStore'
 import { resolveAgentRuntimeRoot } from '../src/core/agents/agentRuntimeRoot/resolveAgentRuntimeRoot'
 import { recordEvaluation } from '../src/core/evaluation/recordEvaluation/recordEvaluation'
 import { loadFeatureBundle } from '../src/core/features/loadFeatureBundle/loadFeatureBundle'

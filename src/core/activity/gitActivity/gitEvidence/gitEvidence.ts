@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { DatabaseSync } from 'node:sqlite'
 import type { FeatureState } from '../../../../schemas/state.schema'
-import type { MergeReview } from '../../../agents/mergeReview/mergeReview'
+import type { MergeReview } from '../../../agents/mergeReview/mergeReviewStore/mergeReviewStore'
 import { activityKey } from '../../projectActivity/projectActivity'
 import { gitObjectId } from '../contract'
 

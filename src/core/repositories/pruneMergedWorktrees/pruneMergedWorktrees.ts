@@ -2,10 +2,8 @@ import {
   inspectAgentWorktree,
   removeAgentWorktree,
 } from '../../agents/agentWorktrees/agentWorktrees'
-import {
-  markFeatureAgentWorktreePruned,
-  readFeatureAgents,
-} from '../../agents/featureAgents/featureAgents'
+import { markFeatureAgentWorktreePruned } from '../../agents/featureAgents/featureAgentSettings/featureAgentSettings'
+import { readFeatureAgents } from '../../agents/featureAgents/featureAgentStore/featureAgentStore'
 import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { listFeatures } from '../../features/listFeatures/listFeatures'
 import { loadFeatureBundle } from '../../features/loadFeatureBundle/loadFeatureBundle'

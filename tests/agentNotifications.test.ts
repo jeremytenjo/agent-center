@@ -5,12 +5,10 @@ import { dirname, join } from 'node:path'
 import test from 'node:test'
 
 import { createFeatureAgent } from '../src/core/agents/featureAgents/featureAgents'
-import {
-  approveMergeReview,
-  listMergeReviews,
-  mergeApprovedReview,
-  syncMergeReviews,
-} from '../src/core/agents/mergeReview/mergeReview'
+import { mergeApprovedReview } from '../src/core/agents/mergeReview/mergeReview'
+import { approveMergeReview } from '../src/core/agents/mergeReview/approveMergeReview/approveMergeReview'
+import { syncMergeReviews } from '../src/core/agents/mergeReview/syncMergeReviews/syncMergeReviews'
+import { listMergeReviews } from '../src/core/agents/mergeReview/mergeReviewStore/mergeReviewStore'
 import {
   listNotifications,
   setNotificationsArchived,
