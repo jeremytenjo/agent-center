@@ -137,3 +137,5 @@ export function useSummaryReview(props: SummaryTabProps) {
     diffError,
   }
 }
+
+export type SummaryReview = ReturnType<typeof useSummaryReview>

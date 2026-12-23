@@ -1,9 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import useSWR from 'swr'
-import { ArrowLeftIcon } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
 import { Textarea } from '../../../../components/ui/textarea'
-import { Skeleton } from '../../../../components/ui/skeleton'
 import { Tabs, TabsContent } from '../../../../components/ui/tabs'
 import {
   PanelTabList,
@@ -28,45 +26,23 @@ import {
   type StudioConfirmation,
 } from './StudioControls'
 import { ContentEditorToolbar } from './ContentEditorToolbar/ContentEditorToolbar'
-import { ContentMediaItem } from './ContentMediaPreview/ContentMediaPreview'
+import { RecoveredEditsNotice } from './RecoveredEditsNotice/RecoveredEditsNotice'
+import { ContentConflictNotice } from './ContentConflictNotice/ContentConflictNotice'
+import { ContentMediaSection } from './ContentMediaSection/ContentMediaSection'
+import { ContentEditorLoading } from './ContentEditorLoading/ContentEditorLoading'
 import { useContentRecovery } from './useContentRecovery/useContentRecovery'
 import { PostPublishing } from './Publishing/PostPublishing'
 import { GeneratedContentInspector } from './GeneratedContentInspector'
 import { listFields } from './utils/contentListFields/contentListFields'
 import { MarkdownEditor } from '../../../../components/markdown/MarkdownEditor/MarkdownEditor'
 import { CONTENT_ACCEPTED_MEDIA_TYPES } from '../../../../components/markdown/MarkdownEditor/utils/markdownMediaKind/markdownMediaKind'
-import { getProjectMedia } from '../../../../utils/project/projectMedia/projectMedia'
 import { uniqueMediaName } from '../../../../utils/project/uniqueMediaName/uniqueMediaName'
-
-type EditFields = NonNullable<Extract<ContentMutation, { action: 'update' }>['fields']>
-type EditorialDraft = {
-  reference: ContentReference
-  base: StudioEntry
-  body?: string
-  fields: EditFields
-  listDrafts: Record<string, string>
-}
-const retainedDrafts = new Map<string, EditorialDraft>()
-
-export function retainedContentReferences() {
-  const references: Partial<Record<StudioEntry['category'], ContentReference>> = {}
-  retainedDrafts.forEach((draft) => {
-    references[draft.base.category] = draft.reference
-  })
-  return references
-}
-
-function warnBeforeDiscardingDrafts(event: BeforeUnloadEvent) {
-  if (!retainedDrafts.size) return
-  event.preventDefault()
-  event.returnValue = ''
-}
-
-function clearRetainedDraft(props: { key: string }) {
-  retainedDrafts.delete(props.key)
-  if (!retainedDrafts.size)
-    window.removeEventListener('beforeunload', warnBeforeDiscardingDrafts)
-}
+import {
+  retainedDrafts,
+  type EditFields,
+  warnBeforeDiscardingDrafts,
+  clearRetainedDraft,
+} from './utils/retainedContentDrafts/retainedContentDrafts'
 
 const autosaveDelay = 800
 
@@ -96,10 +72,6 @@ export function ContentEditor(props: {
   const [inspector, setInspector] = useState(true)
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<unknown>()
-  const [mediaRename, setMediaRename] = useState<{
-    name: string
-    to: string
-  }>()
   const [confirmation, setConfirmation] = useState<StudioConfirmation | null>(null)
   const [bodyView, setBodyView] = useState('write')
   const dirty =
@@ -192,75 +164,7 @@ export function ContentEditor(props: {
   }
   if (!entry)
     return (
-      <div className='flex h-full min-h-0 flex-col'>
-        <div className='flex items-center gap-2 border-b px-3 py-2'>
-          <Button size='sm' variant='ghost' onClick={props.onBack}>
-            <ArrowLeftIcon data-icon='inline-start' />
-            Posts
-          </Button>
-          {isLoading && (
-            <>
-              <span className='text-muted-foreground' aria-hidden='true'>
-                /
-              </span>
-              <Skeleton className='h-4 w-48 max-w-full' />
-              <div className='ml-auto flex items-center gap-2'>
-                <Skeleton className='h-7 w-20 rounded-md' />
-                <Skeleton className='size-7 rounded-md' />
-              </div>
-            </>
-          )}
-        </div>
-        {error ? (
-          <div className='p-3'>
-            <StudioError error={error} />
-          </div>
-        ) : null}
-        {isLoading && (
-          <div
-            className='grid min-h-0 flex-1 overflow-auto @3xl:grid-cols-[minmax(0,1fr)_auto]'
-            aria-label='Loading post'
-          >
-            <div className='flex min-h-96 min-w-0 flex-col gap-3 p-3 @3xl:min-h-0'>
-              <div className='flex gap-2'>
-                <Skeleton className='h-8 w-20 rounded-md' />
-                <Skeleton className='h-8 w-24 rounded-md' />
-              </div>
-              <div className='flex min-h-64 flex-1 flex-col gap-2.5 rounded-lg border bg-card p-4'>
-                <Skeleton className='h-6 w-2/5' />
-                <Skeleton className='h-4 w-full' />
-                <Skeleton className='h-4 w-11/12' />
-                <Skeleton className='h-4 w-4/5' />
-                <Skeleton className='mt-2 h-4 w-full' />
-                <Skeleton className='h-4 w-3/4' />
-              </div>
-            </div>
-            <aside className='flex min-w-0 flex-col gap-4 border-t p-3 @3xl:w-80 @3xl:border-t-0 @3xl:border-l'>
-              <div className='flex flex-col gap-3'>
-                <Skeleton className='h-4 w-24' />
-                <div className='flex flex-col gap-1.5'>
-                  <Skeleton className='h-3.5 w-14' />
-                  <Skeleton className='h-8 w-full rounded-md' />
-                </div>
-                <div className='flex flex-col gap-1.5'>
-                  <Skeleton className='h-3.5 w-24' />
-                  <Skeleton className='h-8 w-full rounded-md' />
-                </div>
-                <div className='flex flex-col gap-1.5'>
-                  <Skeleton className='h-3.5 w-20' />
-                  <Skeleton className='h-20 w-full rounded-md' />
-                </div>
-              </div>
-              <div className='border-t pt-3'>
-                <Skeleton className='h-4 w-24' />
-              </div>
-              <div className='border-t pt-3'>
-                <Skeleton className='h-4 w-16' />
-              </div>
-            </aside>
-          </div>
-        )}
-      </div>
+      <ContentEditorLoading isLoading={isLoading} error={error} onBack={props.onBack} />
     )
 
   const metadata = { ...entry.metadata, ...fields }
@@ -415,55 +319,22 @@ export function ContentEditor(props: {
         actions={props.actions}
       />
       {recovery.recovered && (
-        <div className='flex flex-col gap-2 border-b p-3'>
-          <p className='font-medium'>Unsaved edits from an earlier session</p>
-          {recovery.recovered.conflict && (
-            <StudioSection title='Compare recovered Markdown'>
-              <p className='text-muted-foreground'>
-                The repository changed. Review these edits before applying them to the
-                current version.
-              </p>
-              <Textarea
-                readOnly
-                aria-label='Recovered Markdown'
-                value={recovery.recovered.draft.body ?? ''}
-              />
-              <Textarea readOnly aria-label='Current Markdown' value={entry.body} />
-            </StudioSection>
-          )}
-          <div className='flex flex-wrap gap-2'>
-            <Button
-              size='sm'
-              variant='outline'
-              disabled={busy}
-              onClick={() => {
-                const recovered = recovery.recovered
-                if (!recovered) return
-                const restore = () => {
-                  setBase(entry)
-                  setBody(recovered.draft.body)
-                  setFields(recovered.draft.fields as EditFields)
-                  setListDrafts(recovered.draft.listDrafts)
-                  recovery.hideRecovery()
-                }
-                if (recovered.conflict)
-                  setConfirmation({
-                    title: 'Apply recovered edits to the current entry?',
-                    message:
-                      'The recovered Markdown and changed fields will replace their current values if you save.',
-                    action: 'Apply edits for review',
-                    confirm: restore,
-                  })
-                else restore()
-              }}
-            >
-              {recovery.recovered.conflict ? 'Apply edits for review' : 'Restore edits'}
-            </Button>
-            <Button size='sm' variant='ghost' onClick={() => void recovery.clear()}>
-              Discard recovered edits
-            </Button>
-          </div>
-        </div>
+        <RecoveredEditsNotice
+          recovered={recovery.recovered}
+          currentBody={entry.body}
+          busy={busy}
+          onRestore={() => {
+            const recovered = recovery.recovered
+            if (!recovered) return
+            setBase(entry)
+            setBody(recovered.draft.body)
+            setFields(recovered.draft.fields as EditFields)
+            setListDrafts(recovered.draft.listDrafts)
+            recovery.hideRecovery()
+          }}
+          onDiscard={() => void recovery.clear()}
+          onConfirm={setConfirmation}
+        />
       )}
       {recovery.error != null && (
         <div className='p-3'>
@@ -471,63 +342,25 @@ export function ContentEditor(props: {
         </div>
       )}
       {(feedback || error || conflict) && (
-        <div className='flex shrink-0 flex-col gap-2 border-b p-3'>
-          <StudioError
-            error={
-              feedback ??
-              error ??
-              'This entry changed on disk. Compare the current Markdown and review your changes before saving.'
-            }
-          />
-          <div className='flex flex-wrap gap-2'>
-            <Button
-              size='sm'
-              variant='outline'
-              disabled={busy}
-              onClick={() =>
-                discard(() => {
-                  reset()
-                  setFeedback(undefined)
-                  void mutate()
-                })
-              }
-            >
-              Reload from disk
-            </Button>
-            {conflict && latest && (
-              <Button
-                size='sm'
-                variant='outline'
-                onClick={() =>
-                  setConfirmation({
-                    title: 'Apply your edits over the newer revision?',
-                    message:
-                      'Your changed fields and any edited Markdown will override the same fields on disk when you next save. Review both versions first.',
-                    action: 'Keep my edits',
-                    confirm: () => {
-                      setBase(latest)
-                      setFeedback(undefined)
-                    },
-                  })
-                }
-              >
-                Keep my edits for review
-              </Button>
-            )}
-          </div>
-          {conflict && latest && (
-            <StudioSection title='Current file on disk'>
-              <p>
-                {latest.metadata.title} · {latest.metadata.status}
-              </p>
-              <Textarea
-                readOnly
-                aria-label='Current Markdown on disk'
-                value={latest.body}
-              />
-            </StudioSection>
-          )}
-        </div>
+        <ContentConflictNotice
+          error={feedback ?? error}
+          busy={busy}
+          conflict={conflict}
+          latest={latest}
+          onReload={() =>
+            discard(() => {
+              reset()
+              setFeedback(undefined)
+              void mutate()
+            })
+          }
+          onKeepEdits={() => {
+            if (!latest) return
+            setBase(latest)
+            setFeedback(undefined)
+          }}
+          onConfirm={setConfirmation}
+        />
       )}
       <div className='grid min-h-0 flex-1 overflow-auto @3xl:grid-cols-[minmax(0,1fr)_auto]'>
         <div className='flex min-h-96 min-w-0 flex-col gap-3 p-3 @3xl:min-h-0'>
@@ -631,91 +464,22 @@ export function ContentEditor(props: {
                 />
               </StudioSection>
             )}
-            <StudioSection title='Media' lazy>
-              <label className='flex flex-col gap-1 text-xs'>
-                Attach local file
-                <input
-                  type='file'
-                  disabled={disabled}
-                  onChange={(event) => {
-                    upload(event.target.files?.[0])
-                    event.target.value = ''
-                  }}
-                  className='max-w-full text-sm file:mr-2'
-                />
-              </label>
-              <p className='text-xs text-muted-foreground'>
-                {dirty
-                  ? 'Save edits before changing attachments.'
-                  : 'Drop a file into the editor or select one above.'}
-              </p>
-              {entry.media.map((asset) => (
-                <ContentMediaItem
-                  key={asset.name}
-                  asset={asset}
-                  path={`${entry.path}/${asset.name}`}
-                  src={useMedia(asset.name)}
-                  active={props.active}
-                  alt={metadata.media.find((item) => item.path === asset.name)?.alt ?? ''}
-                  busy={busy}
-                  disabled={disabled}
-                  onAltChange={(alt) =>
-                    changeField('media', [
-                      ...metadata.media.filter((item) => item.path !== asset.name),
-                      { path: asset.name, alt: alt || undefined },
-                    ])
-                  }
-                  onInsert={() =>
-                    setBody(
-                      `${body ?? entry.body}\n\n${getProjectMedia({ path: asset.name }).media ? '!' : ''}[${asset.name}](./${encodeURIComponent(asset.name)})`,
-                    )
-                  }
-                  onRename={() => setMediaRename({ name: asset.name, to: asset.name })}
-                  onRemove={() =>
-                    setConfirmation({
-                      title: 'Remove attachment?',
-                      message:
-                        asset.name + ' will be removed from the repository directory.',
-                      action: 'Remove attachment',
-                      confirm: () =>
-                        runMutation({
-                          action: 'remove-media',
-                          id,
-                          expected: entry.token,
-                          name: asset.name,
-                          confirm: true,
-                        }),
-                    })
-                  }
-                  onError={setFeedback}
-                />
-              ))}
-              {mediaRename && (
-                <form
-                  className='flex flex-col gap-2'
-                  onSubmit={(event) => {
-                    event.preventDefault()
-                    runMutation({
-                      action: 'rename-media',
-                      id,
-                      expected: entry.token,
-                      name: mediaRename.name,
-                      to: mediaRename.to,
-                    })
-                    setMediaRename(undefined)
-                  }}
-                >
-                  <StudioText
-                    label='New attachment name'
-                    value={mediaRename.to}
-                    onChange={(to) => setMediaRename({ name: mediaRename.name, to })}
-                  />
-                  <Button type='submit' size='sm' disabled={disabled}>
-                    Rename attachment
-                  </Button>
-                </form>
-              )}
-            </StudioSection>
+            <ContentMediaSection
+              id={id}
+              entry={entry}
+              alts={metadata.media}
+              active={props.active}
+              busy={busy}
+              disabled={disabled}
+              dirty={dirty}
+              mediaSrc={useMedia}
+              onUpload={upload}
+              onAltsChange={(media) => changeField('media', media)}
+              onInsert={(markdown) => setBody(`${body ?? entry.body}\n\n${markdown}`)}
+              onConfirm={setConfirmation}
+              onMutate={runMutation}
+              onError={setFeedback}
+            />
             {entry.diagnostics.length > 0 && (
               <StudioSection title='Diagnostics'>
                 {entry.diagnostics.map((item) => (

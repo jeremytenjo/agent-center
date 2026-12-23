@@ -3,11 +3,9 @@ import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
 import { page } from 'vitest/browser'
 
-import {
-  NotificationPopover,
-  type NotificationItem,
-  type NotificationScopeView,
-} from '../../src/app/shells/NotificationPopover/NotificationPopover'
+import { NotificationPopover } from '../../src/app/shells/NotificationPopover/NotificationPopover'
+import { type NotificationScopeView } from '../../src/app/shells/NotificationPopover/notificationSources/notificationSources'
+import { type NotificationItem } from '../../src/app/shells/NotificationPopover/notificationSources/notificationSources'
 import { PhoneHeader, PhoneLayout } from '../../src/app/shells/PhoneLayout/PhoneLayout'
 
 const hoursAgo = (hours: number): string =>

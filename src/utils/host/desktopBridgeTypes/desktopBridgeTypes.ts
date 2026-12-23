@@ -4,7 +4,7 @@ import type {
   PromotionSelection,
 } from '../../../core/git/previewPromotion/previewPromotion'
 import type { BrowserHistoryEntry } from '../../../modules/browser/lib/browserHistory/browserHistory'
-import type { NotificationItem } from '../../../app/shells/NotificationPopover/NotificationPopover'
+import type { NotificationItem } from '../../../app/shells/NotificationPopover/notificationSources/notificationSources'
 import type {
   ProjectCreationResult,
   ProjectDestination,

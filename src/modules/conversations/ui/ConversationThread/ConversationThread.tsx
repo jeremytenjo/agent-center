@@ -16,11 +16,9 @@ import {
   AskedQuestionLines,
 } from '../AgentInteractionCards/AgentInteractionCards'
 import { ConversationFileChanges } from '../ConversationFileChanges/ConversationFileChanges'
-import {
-  ConversationMessage,
-  MessageText,
-  OptimisticConversationMessage,
-} from '../ConversationMessage/ConversationMessage'
+import { ConversationMessage } from '../ConversationMessage/ConversationMessage'
+import { OptimisticConversationMessage } from '../ConversationMessage/OptimisticConversationMessage/OptimisticConversationMessage'
+import { MessageText } from '../ConversationMessage/MessageText/MessageText'
 import { DiffLines } from '../../../sourceControl/ui/DiffLines/DiffLines'
 import { StickyConversationMessage } from './StickyConversationMessage/StickyConversationMessage'
 import { cn } from 'cn'

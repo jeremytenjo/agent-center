@@ -10,7 +10,7 @@ import {
   Section,
   TaskStatusBadge,
 } from '../../../../components/ui/Ui'
-import { EvidenceLink } from '../EvalsTab/EvalsTab'
+import { EvidenceLink } from '../EvalsTab/EvidenceLink/EvidenceLink'
 import { apiPost } from '../../../../utils/api/api/api'
 
 export function ImplementTab(props: {

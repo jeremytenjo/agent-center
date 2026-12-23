@@ -1,6 +1,6 @@
 import type { ElectronApplication } from '@playwright/test'
 
-import type { NotificationItem } from '../../../../src/app/shells/NotificationPopover/NotificationPopover'
+import type { NotificationItem } from '../../../../src/app/shells/NotificationPopover/notificationSources/notificationSources'
 import { stageIpcResponses } from '../stageIpcResponses/stageIpcResponses'
 
 /**

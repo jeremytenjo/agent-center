@@ -1,11 +1,7 @@
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { type IDockviewPanelProps } from 'dockview-react'
-import { PlayIcon } from 'lucide-react'
 import { NativePreview } from '../../../modules/workspace/ui/PreviewWorkspace/NativePreview'
-import {
-  PreviewScriptPicker,
-  type PreviewScriptOption,
-} from '../../../modules/workspace/ui/PreviewScriptPicker/PreviewScriptPicker'
+import { type PreviewScriptOption } from '../../../modules/workspace/ui/PreviewScriptPicker/PreviewScriptPicker'
 import {
   PortConflictNotice,
   type PortConflict,
@@ -14,7 +10,6 @@ import {
   ProcessLogsCard,
   type ProcessLogStep,
 } from '../../../modules/workspace/ui/ProcessLogsCard/ProcessLogsCard'
-import { Button } from '../../../components/ui/button'
 import { ProjectPreviewEmpty } from './ProjectPreviewEmpty/ProjectPreviewEmpty'
 import { useProjectConfigFileChange } from '../../../utils/project/useProjectConfigFileChange/useProjectConfigFileChange'
 import { apiGet } from '../../../utils/api/api/api'
@@ -37,7 +32,6 @@ import {
   subscribePreviewTerminalOutput,
 } from '../../../modules/workspace/lib/previewTerminalOutput/previewTerminalOutput'
 import { savePreviewScript } from '../../../modules/workspace/lib/savePreviewScript/savePreviewScript'
-import { withAgentCenterParams } from '../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { WebsiteToolbar } from '../WebsiteToolbar'
 import { resolvePreviewScript, type PreviewStatus } from '../utils/previewScript'
 import { probePreviewUrl } from '../utils/probePreviewUrl/probePreviewUrl'
@@ -49,6 +43,7 @@ import {
   previewIdFor,
 } from '../workspaceDockContext'
 import { desktopBridge } from '../../../utils/host/host/host'
+import { PreviewUnavailable } from './PreviewUnavailable/PreviewUnavailable'
 
 export type WebsiteParams = {
   url: string
@@ -469,107 +464,19 @@ export function WebsitePanel(props: IDockviewPanelProps<WebsiteParams>) {
             />
           </>
         ) : (
-          <>
-            <p>
-              {!isWorktree &&
-              previewCommand &&
-              !previewSetupError &&
-              !previewStartError &&
-              !devRunning
-                ? 'Dev server not running'
-                : `Project preview is unavailable at ${props.params.url}.`}
-            </p>
-            <ProcessLogsCard
-              label='Development server status'
-              steps={[
-                ...(props.params.devMessage
-                  ? [
-                      {
-                        id: 'dev-message',
-                        text: props.params.devMessage,
-                        state: 'failed' as const,
-                      },
-                    ]
-                  : []),
-                ...(!isWorktree && previewSetupError
-                  ? [
-                      {
-                        id: 'setup-error',
-                        text: previewSetupError,
-                        state: 'failed' as const,
-                      },
-                    ]
-                  : []),
-                ...(!isWorktree && previewStartError
-                  ? [
-                      {
-                        id: 'start-error',
-                        text: previewCommand
-                          ? `${previewCommand} failed`
-                          : 'Dev server failed to start',
-                        state: 'failed' as const,
-                      },
-                    ]
-                  : []),
-              ]}
-              output={
-                !isWorktree && previewStartError
-                  ? previewStartError.split('\n').filter((line) => line.length > 0)
-                  : []
-              }
-              hint={
-                isWorktree
-                  ? 'The dev server for this worktree is not serving yet.'
-                  : previewSetupError && previewScriptFix
-                    ? 'Choose the package.json script that starts the dev server.'
-                    : previewSetupError
-                      ? 'Update the preview script in Project settings, then retry.'
-                      : previewCommand
-                        ? `Run ${previewCommand} to open the preview.`
-                        : 'Run the project’s development server to open the preview.'
-              }
-              actions={
-                <>
-                  {!isWorktree && previewSetupError && previewScriptFix ? (
-                    <PreviewScriptPicker
-                      scripts={previewScriptFix.scripts}
-                      current={previewScriptFix.current}
-                      onSaved={runSelectedScript}
-                    />
-                  ) : null}
-                  {!isWorktree && previewSetupError ? (
-                    <Button
-                      size='sm'
-                      variant={previewScriptFix ? 'outline' : 'default'}
-                      onClick={() => {
-                        window.location.hash = withAgentCenterParams(
-                          '#/agent-center/settings/config',
-                        )
-                        window.dispatchEvent(
-                          new CustomEvent('workspace-show-panel', { detail: 'settings' }),
-                        )
-                      }}
-                    >
-                      Open project settings
-                    </Button>
-                  ) : null}
-                  {isWorktree ? (
-                    <Button size='sm' onClick={restartPreview}>
-                      <PlayIcon />
-                      Restart dev server
-                    </Button>
-                  ) : null}
-                  {!isWorktree && !previewSetupError && previewCommand ? (
-                    commandButton('run')
-                  ) : previewSetupError && previewScriptFix ? null : (
-                    <Button variant='outline' size='sm' onClick={restartPreview}>
-                      Retry
-                    </Button>
-                  )}
-                </>
-              }
-            />
-          </>
+          <PreviewUnavailable
+            isWorktree={isWorktree}
+            url={props.params.url}
+            devMessage={props.params.devMessage}
+            previewCommand={previewCommand}
+            previewSetupError={previewSetupError}
+            previewStartError={previewStartError}
+            previewScriptFix={previewScriptFix}
+            devRunning={devRunning}
+            runButton={commandButton('run')}
+            onRunScript={runSelectedScript}
+            onRestart={restartPreview}
+          />
         )}
       </div>
     )

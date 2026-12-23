@@ -4,7 +4,7 @@ import { Button } from '../../../../components/ui/button'
 import type { GeneratedDraft } from '../../core/content/generateContentDraft/saveContentGeneration/saveContentGeneration'
 import type { WritingPreferenceInput } from '../../../../schemas/writing.schema'
 import { ModelReviewAction } from './ModelReviewAction'
-import { GenerationValidation } from './ContentGeneration'
+import { GenerationValidation } from './GenerationDraftReview/GenerationValidation/GenerationValidation'
 import { generationApi, writingApi, type StudioEntry } from './studioApi'
 import { StudioError, StudioSection, StudioSelect, StudioText } from './StudioControls'
 

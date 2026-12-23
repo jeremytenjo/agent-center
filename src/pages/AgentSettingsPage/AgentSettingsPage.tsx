@@ -9,10 +9,8 @@ import { AgentModelsPage } from '../AgentModelsPage/AgentModelsPage'
 import { BrowserSettings } from './BrowserSettings/BrowserSettings'
 import { DangerZoneSettings } from './DangerZoneSettings/DangerZoneSettings'
 import { KeyboardShortcutsSettings } from './KeyboardShortcutsSettings'
-import {
-  ProjectConfigHeaderActions,
-  ProjectConfigSettings,
-} from './ProjectConfigSettings/ProjectConfigSettings'
+import { ProjectConfigSettings } from './ProjectConfigSettings/ProjectConfigSettings'
+import { ProjectConfigHeaderActions } from './ProjectConfigSettings/ProjectConfigHeaderActions/ProjectConfigHeaderActions'
 import { OpenProjectFolderButton } from './OpenProjectFolderButton/OpenProjectFolderButton'
 import {
   ProviderSourceSettings,

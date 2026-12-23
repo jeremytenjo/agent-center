@@ -1,5 +1,5 @@
 import { openAgentRail } from '../../../modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
-import type { NotificationItem } from '../../../app/shells/NotificationPopover/NotificationPopover'
+import type { NotificationItem } from '../../../app/shells/NotificationPopover/notificationSources/notificationSources'
 import { desktopBridge } from '../../host/host/host'
 import { isPhoneLayout } from '../../host/host/usePhoneLayout'
 

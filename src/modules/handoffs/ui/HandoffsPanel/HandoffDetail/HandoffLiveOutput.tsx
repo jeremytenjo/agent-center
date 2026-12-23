@@ -25,7 +25,7 @@ import {
   AgentPlanCard,
   type AgentPlanCardItem,
 } from '../../../../conversations/ui/AgentPlanCard/AgentPlanCard'
-import { MessageText } from '../../../../conversations/ui/ConversationMessage/ConversationMessage'
+import { MessageText } from '../../../../conversations/ui/ConversationMessage/MessageText/MessageText'
 import {
   ConversationActivity,
   LiveAgentWork,

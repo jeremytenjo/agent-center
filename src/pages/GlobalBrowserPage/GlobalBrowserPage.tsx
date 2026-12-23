@@ -1,20 +1,16 @@
-import { useContext, useEffect, useRef } from 'react'
+import 'dockview-react/dist/styles/dockview.css'
+import { useEffect, useRef } from 'react'
 import {
   DockviewReact,
   themeDark,
   type BuiltInContextMenuItem,
   type DockviewApi,
   type DockviewReadyEvent,
-  type IDockviewHeaderActionsProps,
   type IDockviewPanel,
   type ReactContextMenuItemConfig,
 } from 'dockview-react'
-import 'dockview-react/dist/styles/dockview.css'
-import { PlusIcon } from 'lucide-react'
-
 import { cn } from 'cn'
 import { panelTabsClassName } from '../../components/ui/PanelTab/PanelTab'
-import { Button } from '../../components/ui/button'
 import { useDockTabCycle } from '../../utils/navigation/useDockTabCycle/useDockTabCycle'
 import { useDockviewTabNavigation } from '../../utils/navigation/useDockviewTabNavigation/useDockviewTabNavigation'
 import { projectStorageKey } from '../../utils/project/projectStorage/projectStorage'
@@ -40,6 +36,8 @@ import {
   newTabGroup,
   tabToClose,
 } from '../../modules/browser/lib/browserNewTab/browserNewTab'
+import { AddWebsiteAction } from '../WorkspacePage/AddWebsiteAction/AddWebsiteAction'
+import { useNativePreviewDragSync } from '../WorkspacePage/useNativePreviewDragSync/useNativePreviewDragSync'
 
 const GLOBAL_WORKSPACE_ID = 'global'
 const GLOBAL_PREVIEW_PREFIX = `workspace-${GLOBAL_WORKSPACE_ID}-`
@@ -56,22 +54,6 @@ type ClosedTab = {
 
 const components = { website: WebsitePanel }
 const tabComponents = { websiteTab: WebsiteTab }
-
-function AddWebsiteAction(props: IDockviewHeaderActionsProps) {
-  const open = useContext(AddWebsiteContext)
-  return (
-    <Button
-      variant='ghost'
-      size='icon-sm'
-      className='mr-1.5'
-      aria-label='Add website tab'
-      title='Add website tab'
-      onClick={() => open({ groupId: props.group.id })}
-    >
-      <PlusIcon />
-    </Button>
-  )
-}
 
 /**
  * Global Browser page in the Agent Center shell. Reuses the project browser's
@@ -226,51 +208,7 @@ export function GlobalBrowserPage(props?: { embedded?: boolean }) {
     closePanel({ panel, workspaceId: GLOBAL_WORKSPACE_ID })
   }
 
-  useEffect(() => {
-    let sashDragging = false
-    const updatePreview = (): void => {
-      window.dispatchEvent(new Event('workspace-preview-update'))
-    }
-    const startTabDrag = (): void => {
-      document.body.setAttribute('data-workspace-dragging', '')
-      updatePreview()
-    }
-    const endTabDrag = (): void => {
-      document.body.removeAttribute('data-workspace-dragging')
-      updatePreview()
-    }
-    const pointerDown = (event: PointerEvent): void => {
-      if (!(event.target instanceof Element) || !event.target.closest('.dv-sash')) return
-      sashDragging = true
-      updatePreview()
-    }
-    const pointerEnd = (): void => {
-      if (!sashDragging) return
-      sashDragging = false
-      updatePreview()
-    }
-    const dragStart = (event: DragEvent): void => {
-      if (event.target instanceof Element && dockElement.current?.contains(event.target))
-        startTabDrag()
-    }
-    document.addEventListener('dragstart', dragStart, true)
-    document.addEventListener('dragend', endTabDrag, true)
-    document.addEventListener('drop', endTabDrag, true)
-    document.addEventListener('pointerdown', pointerDown, true)
-    window.addEventListener('pointerup', pointerEnd, true)
-    window.addEventListener('pointercancel', pointerEnd, true)
-    window.addEventListener('blur', endTabDrag)
-    return () => {
-      endTabDrag()
-      document.removeEventListener('dragstart', dragStart, true)
-      document.removeEventListener('dragend', endTabDrag, true)
-      document.removeEventListener('drop', endTabDrag, true)
-      document.removeEventListener('pointerdown', pointerDown, true)
-      window.removeEventListener('pointerup', pointerEnd, true)
-      window.removeEventListener('pointercancel', pointerEnd, true)
-      window.removeEventListener('blur', endTabDrag)
-    }
-  }, [])
+  useNativePreviewDragSync(dockElement)
 
   useEffect(() => {
     const bridge = desktopBridge()

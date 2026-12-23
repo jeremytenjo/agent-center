@@ -384,3 +384,5 @@ export function useWritingStudio(props: WritingStudioProps) {
     confirmation,
   }
 }
+
+export type WritingStudioModel = ReturnType<typeof useWritingStudio>

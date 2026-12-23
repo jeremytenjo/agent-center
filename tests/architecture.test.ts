@@ -113,14 +113,6 @@ function localImports(file: string): string[] {
   })
 }
 
-/** Repository files a source file imports statically; import() is left out. */
-function staticImports(file: string): string[] {
-  return importTargets({
-    file,
-    pattern: /from\s*'((?:\.{1,2}\/|@agent-center\/)[^']+)'/g,
-  })
-}
-
 function importTargets(props: { file: string; pattern: RegExp }): string[] {
   return [...read(props.file).matchAll(props.pattern)]
     .map((match) => resolveImport({ from: props.file, specifier: match[1]! }))

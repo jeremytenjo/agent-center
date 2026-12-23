@@ -16,7 +16,7 @@ import { requestComposerFocus } from '../../../../../modules/conversations/lib/c
 import { useProjectSetup } from '../../../../../modules/projectSetup/lib/useProjectSetup/useProjectSetup'
 import { useSetupProvider } from '../../../../../modules/projectSetup/lib/useSetupProvider/useSetupProvider'
 import { startProjectSetupChat } from '../../../../../modules/projectSetup/lib/projectSetup/projectSetup'
-import { type NotificationItem } from '../../../../../app/shells/NotificationPopover/NotificationPopover'
+import { type NotificationItem } from '../../../../../app/shells/NotificationPopover/notificationSources/notificationSources'
 import {
   OPEN_NOTIFICATION_EVENT,
   takePendingNotification,

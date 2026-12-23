@@ -1,19 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   ArchiveIcon,
-  ArrowUpRightIcon,
   BellIcon,
   CheckCheckIcon,
   CheckIcon,
   CircleAlertIcon,
   InboxIcon,
-  MailIcon,
-  MessageCircleMoreIcon,
-  Undo2Icon,
 } from 'lucide-react'
 import * as PopoverPrimitive from '../../../components/ui/popover'
 import useSWR from 'swr'
-
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,242 +21,18 @@ import {
 } from '../../../components/ui/alert-dialog'
 import { Button } from '../../../components/ui/button'
 import { Skeleton } from '../../../components/ui/skeleton'
-import { SwipeActionRow } from '../../../components/ui/SwipeActionRow/SwipeActionRow'
 import { cn } from 'cn'
-import { apiGet, apiPost } from '../../../utils/api/api/api'
-import { formatNotificationBody } from './utils/formatNotificationBody/formatNotificationBody'
-import { desktopBridge } from '../../../utils/host/host/host'
 import { gatewayScope } from '../../../utils/host/host/gatewayScope'
-
-export type NotificationScopeView =
-  | { kind: 'global' }
-  | { kind: 'feature'; featureId: string }
-  | { kind: 'agent'; featureId: string; agentId: string }
-
-export type NotificationItem = {
-  id: string
-  kind:
-    | 'agent-activity'
-    | 'merge-review'
-    | 'conversation-activity'
-    | 'attention'
-    | 'email'
-  featureId: string
-  agentId?: string
-  conversationId?: string
-  isPersonal?: boolean
-  title: string
-  body?: string
-  dedupeKey: string
-  createdAt: string
-  archivedAt?: string
-  readAt?: string
-  reviewId?: string
-  emailAccountId?: string
-  emailThreadId?: string
-  /** Set by the desktop host, whose inbox spans every registered project and email account. */
-  projectName?: string
-  projectPath?: string
-  /** Behind the phone gateway, the page the notification opens. */
-  url?: string
-}
-
-type NotificationListResponse = {
-  notifications: NotificationItem[]
-  unreadCount: number
-  errors?: { projectName: string; message: string }[]
-}
-
-/** Where the bell reads its inbox: one project's API or the desktop host. */
-type NotificationSource = {
-  key: string
-  list: (props: {
-    includeArchived: boolean
-    refresh: boolean
-  }) => Promise<NotificationListResponse>
-  archive: (props: { archived: boolean; items?: NotificationItem[] }) => Promise<void>
-  /** Without `items`, every inbox entry in this view. */
-  markRead: (props: { items?: NotificationItem[] }) => Promise<void>
-  /** The host polls every project itself; a project view asks its server to sync. */
-  syncInBackground: boolean
-  subscribe?: (onChange: () => void) => () => void
-}
-
-const projectSource = (props: { scope: NotificationScopeView }): NotificationSource => ({
-  key: `project:${notificationsPath({ scope: props.scope, includeArchived: false })}`,
-  syncInBackground: true,
-  list: ({ includeArchived, refresh }) =>
-    refresh
-      ? apiPost<NotificationListResponse>({
-          path: '/api/notifications/sync',
-          body: { scope: props.scope, includeArchived },
-        })
-      : apiGet<NotificationListResponse>({
-          path: notificationsPath({ scope: props.scope, includeArchived }),
-        }),
-  archive: async ({ archived, items }) => {
-    await apiPost<NotificationListResponse>({
-      path: '/api/notifications/archive',
-      body: {
-        action: archived ? 'archive' : 'restore',
-        ...(items ? { ids: items.map((item) => item.id) } : {}),
-        scope: props.scope,
-      },
-    })
-  },
-  markRead: async ({ items }) => {
-    await apiPost<NotificationListResponse>({
-      path: '/api/notifications/read',
-      body: {
-        ...(items ? { ids: items.map((item) => item.id) } : {}),
-        scope: props.scope,
-      },
-    })
-  },
-})
-
-const hostItems = (props: {
-  items?: NotificationItem[]
-}): { items?: { projectPath: string; id: string }[] } =>
-  props.items
-    ? {
-        items: props.items.flatMap((item) =>
-          item.projectPath ? [{ projectPath: item.projectPath, id: item.id }] : [],
-        ),
-      }
-    : {}
-
-const desktopSource = (): NotificationSource | null => {
-  const bridge = desktopBridge()
-  if (
-    !bridge?.listNotifications ||
-    !bridge.archiveNotifications ||
-    !bridge.markNotificationsRead
-  )
-    return null
-  const list = bridge.listNotifications
-  const archive = bridge.archiveNotifications
-  const markRead = bridge.markNotificationsRead
-  return {
-    key: 'desktop:notifications',
-    syncInBackground: false,
-    list: (props) => list(props),
-    archive: async ({ archived, items }) => {
-      await archive({ archived, ...hostItems({ items }) })
-    },
-    markRead: async ({ items }) => {
-      await markRead(hostItems({ items }))
-    },
-    ...(bridge.onNotificationsChanged
-      ? { subscribe: bridge.onNotificationsChanged }
-      : {}),
-  }
-}
-
-type GatewayNotification = {
-  id: string
-  sourceId: string
-  kind: NotificationItem['kind']
-  title: string
-  body?: string
-  projectName: string
-  url: string
-  createdAt: string
-  readAt?: string
-  archivedAt?: string
-}
-
-const gatewayPost = async (path: string, body: unknown): Promise<void> => {
-  const response = await fetch(path, {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify(body),
-  })
-  if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
-}
-
-const gatewayItems = (items?: NotificationItem[]) =>
-  items
-    ? {
-        items: items.flatMap((item) =>
-          item.projectPath ? [{ sourceId: item.projectPath, id: item.id }] : [],
-        ),
-      }
-    : {}
-
-/**
- * Behind the phone gateway the bell reads the desktop host's inbox, which spans
- * every project and email account, through the gateway; each item names the
- * page it opens. The gateway never shows a project's folder.
- */
-const gatewaySource = (): NotificationSource => ({
-  key: 'gateway:notifications',
-  syncInBackground: false,
-  list: async ({ includeArchived, refresh }) => {
-    const query = new URLSearchParams()
-    if (includeArchived) query.set('includeArchived', '1')
-    if (refresh) query.set('refresh', '1')
-    const response = await fetch(`/gateway/notifications?${query.toString()}`, {
-      credentials: 'same-origin',
-      headers: { Accept: 'application/json' },
-    })
-    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`)
-    const body = (await response.json()) as {
-      notifications: GatewayNotification[]
-      unreadCount: number
-    }
-    return {
-      unreadCount: body.unreadCount,
-      notifications: body.notifications.map((item) => ({
-        id: item.id,
-        kind: item.kind,
-        featureId: '',
-        title: item.title,
-        ...(item.body ? { body: item.body } : {}),
-        dedupeKey: `${item.sourceId}:${item.id}`,
-        createdAt: item.createdAt,
-        ...(item.readAt ? { readAt: item.readAt } : {}),
-        ...(item.archivedAt ? { archivedAt: item.archivedAt } : {}),
-        projectName: item.projectName,
-        projectPath: item.sourceId,
-        url: item.url,
-      })),
-    }
-  },
-  archive: ({ archived, items }) =>
-    gatewayPost('/gateway/notifications/archive', { archived, ...gatewayItems(items) }),
-  markRead: ({ items }) =>
-    gatewayPost('/gateway/notifications/read', gatewayItems(items)),
-})
-
-const notificationsPath = (props: {
-  scope: NotificationScopeView
-  includeArchived: boolean
-}): string => {
-  const query = new URLSearchParams()
-  query.set('scope', props.scope.kind)
-  if (props.scope.kind !== 'global') query.set('featureId', props.scope.featureId)
-  if (props.scope.kind === 'agent') query.set('agentId', props.scope.agentId)
-  if (props.includeArchived) query.set('includeArchived', '1')
-  return `/api/notifications?${query.toString()}`
-}
-
-const scopeLabel = (props: { scope: NotificationScopeView }): string => {
-  if (props.scope.kind === 'global') return 'All agents'
-  if (props.scope.kind === 'feature') return 'This feature'
-  return 'This agent'
-}
-
-const formatRelative = (props: { iso: string }): string => {
-  const time = Date.parse(props.iso)
-  if (!Number.isFinite(time)) return ''
-  const seconds = Math.max(0, Math.floor((Date.now() - time) / 1000))
-  if (seconds < 60) return 'Just now'
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`
-  if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h ago`
-  return `${Math.floor(seconds / 86_400)}d ago`
-}
+import { NotificationRow } from './NotificationRow/NotificationRow'
+import {
+  type NotificationItem,
+  desktopSource,
+  gatewaySource,
+  projectSource,
+  type NotificationListResponse,
+} from './notificationSources/notificationSources'
+import { scopeLabel } from './utils/notificationLabels/notificationLabels'
+import type { NotificationScopeView } from './notificationSources/notificationSources'
 
 export function NotificationPopover(props: {
   scope: NotificationScopeView
@@ -568,135 +339,24 @@ export function NotificationPopover(props: {
                   key={`${notification.projectPath ?? ''}:${notification.id}`}
                   className='shrink-0 border-b border-border/60 last:border-b-0'
                 >
-                  <SwipeActionRow
-                    enabled={phone && busy === null}
-                    label={notification.archivedAt ? 'Restore' : 'Archive'}
-                    icon={
-                      notification.archivedAt ? (
-                        <Undo2Icon className='size-4' />
-                      ) : (
-                        <ArchiveIcon className='size-4' />
-                      )
-                    }
-                    onSwipe={() =>
+                  <NotificationRow
+                    notification={notification}
+                    phone={phone}
+                    idle={busy === null}
+                    onOpen={() => {
+                      if (!notification.readAt && !notification.archivedAt)
+                        void markRead([notification])
+                      if (notification.url) window.location.assign(notification.url)
+                      else props.onOpen(notification)
+                      setOpen(false)
+                    }}
+                    onToggleArchive={() =>
                       void archive({
                         items: [notification],
                         archived: !notification.archivedAt,
                       })
                     }
-                  >
-                    <div className='group flex items-stretch gap-1 bg-popover px-1'>
-                      <button
-                        type='button'
-                        className='flex min-w-0 flex-1 flex-col gap-0.5 rounded-md px-2 py-2 text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none'
-                        onClick={() => {
-                          if (!notification.readAt && !notification.archivedAt)
-                            void markRead([notification])
-                          if (notification.url) window.location.assign(notification.url)
-                          else props.onOpen(notification)
-                          setOpen(false)
-                        }}
-                      >
-                        <span className='flex min-w-0 items-center gap-1.5'>
-                          {notification.kind === 'email' ? (
-                            <MailIcon
-                              aria-hidden='true'
-                              className='size-3 shrink-0 text-info'
-                            />
-                          ) : notification.kind === 'conversation-activity' ? (
-                            <MessageCircleMoreIcon
-                              aria-hidden='true'
-                              className='size-3 shrink-0 text-primary'
-                            />
-                          ) : (
-                            <span
-                              className={cn(
-                                'size-1.5 shrink-0 rounded-full',
-                                notification.kind === 'merge-review'
-                                  ? 'bg-review'
-                                  : 'bg-info',
-                              )}
-                              aria-hidden='true'
-                            />
-                          )}
-                          <span
-                            className={cn(
-                              'truncate text-xs',
-                              notification.readAt
-                                ? 'text-muted-foreground'
-                                : 'font-medium',
-                            )}
-                          >
-                            {notification.title}
-                          </span>
-                          <ArrowUpRightIcon
-                            aria-hidden='true'
-                            className='ml-auto size-3 shrink-0 text-muted-foreground/60'
-                          />
-                        </span>
-                        {notification.body ? (
-                          <span className='whitespace-pre-wrap break-words text-[11px] text-muted-foreground'>
-                            {formatNotificationBody({ body: notification.body }).body}
-                          </span>
-                        ) : null}
-                        <span className='flex min-w-0 items-center gap-1.5 text-[10px] text-muted-foreground'>
-                          {notification.projectName ? (
-                            <>
-                              <span className='truncate text-muted-foreground/80'>
-                                {notification.projectName}
-                              </span>
-                              <span aria-hidden='true'>·</span>
-                            </>
-                          ) : null}
-                          <span className='shrink-0'>
-                            {notification.kind === 'merge-review'
-                              ? 'Merge review'
-                              : notification.kind === 'email'
-                                ? 'Email'
-                                : notification.kind === 'conversation-activity'
-                                  ? 'Conversation'
-                                  : notification.kind === 'attention'
-                                    ? 'Needs input'
-                                    : 'Agent activity'}
-                          </span>
-                          <span aria-hidden='true'>·</span>
-                          <span className='shrink-0'>
-                            {formatRelative({ iso: notification.createdAt })}
-                          </span>
-                        </span>
-                      </button>
-                      <button
-                        type='button'
-                        aria-label={
-                          notification.archivedAt
-                            ? `Restore ${notification.title}`
-                            : `Archive ${notification.title}`
-                        }
-                        title={
-                          notification.archivedAt
-                            ? 'Restore notification'
-                            : 'Archive notification'
-                        }
-                        className={cn(
-                          'my-1 self-center rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none disabled:opacity-50',
-                          phone && 'flex size-10 items-center justify-center',
-                        )}
-                        disabled={busy !== null}
-                        onClick={() =>
-                          void archive({
-                            items: [notification],
-                            archived: !notification.archivedAt,
-                          })
-                        }
-                      >
-                        {notification.archivedAt ? (
-                          <Undo2Icon aria-hidden='true' className='size-3.5' />
-                        ) : (
-                          <ArchiveIcon aria-hidden='true' className='size-3.5' />
-                        )}
-                      </button>
-                    </div>
-                  </SwipeActionRow>
+                  />
                 </li>
               ))}
             </ul>

@@ -4,7 +4,7 @@ import { userEvent } from 'vitest/browser'
 import { SWRConfig } from 'swr'
 
 import { AgentConversationPane } from '../../src/modules/conversations/ui/AgentConversationPane/AgentConversationPane'
-import { MessageText } from '../../src/modules/conversations/ui/ConversationMessage/ConversationMessage'
+import { MessageText } from '../../src/modules/conversations/ui/ConversationMessage/MessageText/MessageText'
 import { enqueueConversationMessage } from '../../src/modules/conversations/lib/useConversationQueue/useConversationQueue'
 import {
   aiProviderRequiredMessage,

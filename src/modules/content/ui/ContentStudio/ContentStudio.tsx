@@ -22,7 +22,8 @@ import {
   type StudioList,
 } from './studioApi'
 import { StudioError, StudioText } from './StudioControls'
-import { ContentEditor, retainedContentReferences } from './ContentEditor'
+import { ContentEditor } from './ContentEditor'
+import { retainedContentReferences } from './utils/retainedContentDrafts/retainedContentDrafts'
 import { ContentOpportunities } from './ContentOpportunities'
 import { ContentGeneration, type GenerationTarget } from './ContentGeneration'
 import { PostsHome } from './PostsHome/PostsHome'

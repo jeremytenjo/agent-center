@@ -1,5 +1,5 @@
 import type { HandoffReport } from '../../../../../schemas/handoff.schema'
-import { MessageText } from '../../../../conversations/ui/ConversationMessage/ConversationMessage'
+import { MessageText } from '../../../../conversations/ui/ConversationMessage/MessageText/MessageText'
 import { StatusText } from '../StatusText/StatusText'
 import type { Tone } from '../../../../../components/ui/Ui'
 

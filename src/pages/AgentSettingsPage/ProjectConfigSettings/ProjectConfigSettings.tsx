@@ -1,14 +1,6 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactElement,
-} from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import useSWR, { mutate as mutateSwr } from 'swr'
-import { FileCode2Icon, PlusIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
-
+import { PlusIcon, Trash2Icon } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
 import {
@@ -18,7 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from '../../../components/ui/card'
-import { Field, FieldDescription, FieldLabel } from '../../../components/ui/field'
+import { Field, FieldDescription } from '../../../components/ui/field'
 import { Input } from '../../../components/ui/input'
 import {
   Select,
@@ -27,245 +19,30 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../../components/ui/select'
-import { Skeleton } from '../../../components/ui/skeleton'
 import { Textarea } from '../../../components/ui/textarea'
 import type {
   ProjectConfigPatch,
   ProjectConfigView,
 } from '../../../schemas/projectConfig.schema'
 import { dispatchWorkspaceProjectFileChanged } from '../../../modules/workspace/lib/workspaceProjectFile/workspaceProjectFile'
-import { withAgentCenterParams } from '../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { useProjectConfigFileChange } from '../../../utils/project/useProjectConfigFileChange/useProjectConfigFileChange'
 import { ProjectLogoSettings } from '../ProjectLogoSettings/ProjectLogoSettings'
 import { apiGet, apiPost } from '../../../utils/api/api/api'
-import { desktopBridge } from '../../../utils/host/host/host'
-
-type EnvRow = { key: string; value: string }
-type AgentWorktreesChoice = 'unset' | 'on' | 'off'
-
-function OptionalFieldLabel(props: { htmlFor?: string; label: string }): ReactElement {
-  return (
-    <FieldLabel htmlFor={props.htmlFor}>
-      {props.label} <span className='font-normal text-muted-foreground'>(optional)</span>
-    </FieldLabel>
-  )
-}
-
-type FormSnapshot = {
-  npmScript: string
-  command: string
-  argsText: string
-  port: string
-  envFile: string
-  envRows: EnvRow[]
-  featuresPath: string
-  agentWorktrees: AgentWorktreesChoice
-  logoPath: string
-}
-
-const snapshotFromView = (data: ProjectConfigView): FormSnapshot => {
-  const preview = data.config.preview
-  const configuredPort = preview.port
-  const port =
-    configuredPort !== null
-      ? String(configuredPort)
-      : preview.defaultPort !== null
-        ? String(preview.defaultPort)
-        : ''
-  const worktrees = data.config.workspaces.agentWorktrees
-  return {
-    npmScript: preview.npmScript ?? preview.script ?? '',
-    command: preview.command ?? '',
-    argsText: (preview.args ?? []).join('\n'),
-    port,
-    envFile: preview.envFile ?? '',
-    envRows: preview.envKeys.map((key) => ({ key, value: '' })),
-    featuresPath: data.config.features.path,
-    agentWorktrees: worktrees === null ? 'unset' : worktrees ? 'on' : 'off',
-    logoPath: data.config.project.logoPath ?? '',
-  }
-}
-
-const argsFromText = (text: string): string[] | null => {
-  const args = text
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-  return args.length > 0 ? args : null
-}
-
-const envPatchFromRows = (
-  rows: EnvRow[],
-  baselineRows: EnvRow[],
-): Record<string, string> | null => {
-  const env: Record<string, string> = {}
-  const baselineKeys = new Set(baselineRows.map((row) => row.key.trim()).filter(Boolean))
-  for (const row of rows) {
-    const key = row.key.trim()
-    if (!key) continue
-    const value = row.value.trim()
-    if (value) env[key] = value
-    else if (!baselineKeys.has(key)) continue
-    else env[key] = ''
-  }
-  for (const row of baselineRows) {
-    const key = row.key.trim()
-    if (!key) continue
-    if (!rows.some((entry) => entry.key.trim() === key)) env[key] = ''
-  }
-  return Object.keys(env).length > 0 ? env : null
-}
-
-const envRowsDirty = (rows: EnvRow[], baselineRows: EnvRow[]): boolean =>
-  rows.length !== baselineRows.length ||
-  rows.some(
-    (row, index) =>
-      row.key !== baselineRows[index]?.key || row.value !== baselineRows[index]?.value,
-  )
-
-type ConfigSaveErrorSection =
-  | 'preview'
-  | 'project'
-  | 'features'
-  | 'workspaces'
-  | 'general'
-
-const configSaveErrorSection = (message: string): ConfigSaveErrorSection => {
-  const normalized = message.toLowerCase()
-  if (
-    normalized.includes('preview.') ||
-    normalized.includes('preview ') ||
-    normalized.includes('npm script') ||
-    normalized.includes('runner')
-  )
-    return 'preview'
-  if (normalized.includes('features.')) return 'features'
-  if (normalized.includes('workspaces.')) return 'workspaces'
-  if (
-    normalized.includes('project.') ||
-    normalized.includes('logo') ||
-    normalized.includes('image path')
-  )
-    return 'project'
-  return 'general'
-}
-
-const previewRunnerFromForm = (props: {
-  npmScript: string
-  command: string
-  argsText: string
-}): {
-  npmScript: string | null
-  command: string | null
-  args: string[] | null
-  error: string | null
-} => {
-  const npmScript = props.npmScript.trim() || null
-  const args = argsFromText(props.argsText)
-  const commandRaw = props.command.trim() || null
-  const command = args ? commandRaw : null
-  if (npmScript && command)
-    return {
-      npmScript,
-      command,
-      args,
-      error: 'Set only one of preview.npmScript or preview.command.',
-    }
-  if (args && !command)
-    return {
-      npmScript,
-      command,
-      args,
-      error: 'Set preview.command and preview.args together.',
-    }
-  return { npmScript, command, args, error: null }
-}
-
-function ConfigSaveErrorAlert(props: { message: string }): ReactElement {
-  return (
-    <Alert variant='destructive'>
-      <AlertTitle>Could not save</AlertTitle>
-      <AlertDescription className='text-pretty'>{props.message}</AlertDescription>
-    </Alert>
-  )
-}
-
-const snapshotsEqual = (left: FormSnapshot, right: FormSnapshot): boolean => {
-  if (
-    left.npmScript !== right.npmScript ||
-    left.command !== right.command ||
-    left.argsText !== right.argsText ||
-    left.port !== right.port ||
-    left.envFile !== right.envFile ||
-    left.featuresPath !== right.featuresPath ||
-    left.agentWorktrees !== right.agentWorktrees ||
-    left.logoPath !== right.logoPath
-  )
-    return false
-  if (left.envRows.length !== right.envRows.length) return false
-  return left.envRows.every(
-    (row, index) =>
-      row.key === right.envRows[index]!.key && row.value === right.envRows[index]!.value,
-  )
-}
-
-/** Reload and open actions for the Project Configuration tab header. */
-export function ProjectConfigHeaderActions() {
-  const { data, isLoading, mutate } = useSWR<ProjectConfigView>(
-    '/api/project/config',
-    (path: string) => apiGet<ProjectConfigView>({ path }),
-  )
-  const [reloading, setReloading] = useState(false)
-  const configPath = data?.file ?? 'agent-center.config.ts'
-
-  const reload = async (): Promise<void> => {
-    setReloading(true)
-    try {
-      const next = await apiGet<ProjectConfigView>({
-        path: '/api/project/config?refresh=1',
-      })
-      await mutate(next, false)
-    } catch {
-      // The config form below shows the load error.
-    } finally {
-      setReloading(false)
-    }
-  }
-
-  const openInEditor = (): void => {
-    const open = (): void => {
-      window.dispatchEvent(new CustomEvent('workspace-show-panel', { detail: 'main' }))
-      window.dispatchEvent(
-        new CustomEvent('workspace-open-file', { detail: { path: configPath } }),
-      )
-    }
-    if (!desktopBridge()) {
-      window.location.hash = withAgentCenterParams('#/')
-      requestAnimationFrame(open)
-      return
-    }
-    open()
-  }
-
-  return (
-    <>
-      <Button
-        type='button'
-        variant='outline'
-        size='sm'
-        disabled={isLoading || reloading}
-        onClick={() => void reload()}
-      >
-        <RefreshCwIcon data-icon='inline-start' />
-        Reload
-      </Button>
-      <Button type='button' variant='outline' size='sm' onClick={openInEditor}>
-        <FileCode2Icon data-icon='inline-start' />
-        Open config
-      </Button>
-    </>
-  )
-}
+import { ProjectConfigSkeleton } from './ProjectConfigSkeleton/ProjectConfigSkeleton'
+import {
+  snapshotFromView,
+  type FormSnapshot,
+  snapshotsEqual,
+  previewRunnerFromForm,
+  envRowsDirty,
+  envPatchFromRows,
+  configSaveErrorSection,
+} from './projectConfigForm/projectConfigForm'
+import {
+  ConfigSaveErrorAlert,
+  OptionalFieldLabel,
+} from './ConfigFieldParts/ConfigFieldParts'
+import type { EnvRow, AgentWorktreesChoice } from './projectConfigForm/projectConfigForm'
 
 export function ProjectConfigSettings() {
   const { data, error, isLoading, mutate } = useSWR<ProjectConfigView>(
@@ -393,77 +170,7 @@ export function ProjectConfigSettings() {
     })()
   }
 
-  if (isLoading && !data)
-    return (
-      <div
-        className='flex flex-col gap-4 pb-28'
-        role='status'
-        aria-label='Loading settings'
-      >
-        <Card>
-          <CardHeader>
-            <Skeleton className='h-5 w-28' />
-            <Skeleton className='h-4 w-72 max-w-full' />
-          </CardHeader>
-          <CardContent className='flex flex-col gap-4'>
-            <div className='flex items-center gap-4'>
-              <Skeleton className='size-14 shrink-0 rounded-xl' />
-              <div className='flex flex-1 flex-col gap-2'>
-                <Skeleton className='h-4 w-24' />
-                <Skeleton className='h-9 w-full rounded-md' />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <Skeleton className='h-5 w-20' />
-            <Skeleton className='h-4 w-96 max-w-full' />
-          </CardHeader>
-          <CardContent className='flex flex-col gap-4'>
-            {[0, 1].map((item) => (
-              <div key={item} className='flex flex-col gap-2'>
-                <Skeleton className='h-4 w-24' />
-                <Skeleton className='h-9 w-full rounded-md' />
-              </div>
-            ))}
-            <div className='flex flex-col gap-2'>
-              <Skeleton className='h-4 w-16' />
-              <Skeleton className='h-28 w-full rounded-md' />
-            </div>
-            {[0, 1, 2].map((item) => (
-              <div key={item} className='flex flex-col gap-2'>
-                <Skeleton className='h-4 w-28' />
-                <Skeleton className='h-9 w-full rounded-md' />
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <Skeleton className='h-5 w-24' />
-            <Skeleton className='h-4 w-72 max-w-full' />
-          </CardHeader>
-          <CardContent className='flex flex-col gap-2'>
-            <Skeleton className='h-4 w-16' />
-            <Skeleton className='h-9 w-full rounded-md' />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <Skeleton className='h-5 w-28' />
-            <Skeleton className='h-4 w-72 max-w-full' />
-          </CardHeader>
-          <CardContent className='flex flex-col gap-2'>
-            <Skeleton className='h-4 w-28' />
-            <Skeleton className='h-9 w-full rounded-md sm:w-96' />
-          </CardContent>
-        </Card>
-      </div>
-    )
+  if (isLoading && !data) return <ProjectConfigSkeleton />
 
   const saveErrorSection = actionError ? configSaveErrorSection(actionError) : null
   const showSaveErrorInPreview =

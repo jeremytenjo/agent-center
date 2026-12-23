@@ -4,7 +4,7 @@ import type { HandoffsPanelTab } from '../../../lib/handoffsPanel/handoffsPanel'
 import type { HandoffEvent, HandoffRevision } from '../../../../../schemas/handoff.schema'
 import type { HandoffView } from '../../../../../schemas/handoffView.schema'
 import { cn } from 'cn'
-import { MessageText } from '../../../../conversations/ui/ConversationMessage/ConversationMessage'
+import { MessageText } from '../../../../conversations/ui/ConversationMessage/MessageText/MessageText'
 import { Button } from '../../../../../components/ui/button'
 import {
   Collapsible,
