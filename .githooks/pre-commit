@@ -1,0 +1,37 @@
+#!/bin/sh
+# Fast checks on the code this commit changes: formatting and lint for the
+# staged files, then the architecture and size limits. They take seconds; the
+# full suite is `npm run check`. Skip once with `git commit --no-verify`, or
+# set AC_SKIP_HOOKS=1 for automated commits.
+[ -n "$AC_SKIP_HOOKS" ] && exit 0
+root=$(git rev-parse --show-toplevel) || exit 1
+cd "$root" || exit 1
+if [ ! -d node_modules ]; then
+  echo "pre-commit: node_modules is missing here, so the checks are skipped. Run npm run check before merging." >&2
+  exit 0
+fi
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR |
+  grep -E '^(src|desktop|tests|scripts|packages|e2e)/' |
+  grep -E '\.(ts|tsx|mts|cts|js|mjs|cjs|json)$')
+[ -z "$staged" ] && exit 0
+
+if ! echo "$staged" | xargs npx oxfmt --check; then
+  echo "pre-commit: format the files above with npx oxfmt --write <files>." >&2
+  exit 1
+fi
+
+code=$(echo "$staged" | grep -Ev '\.json$')
+if [ -n "$code" ] && ! echo "$code" | xargs npx oxlint --deny-warnings; then
+  echo "pre-commit: fix the lint findings above." >&2
+  exit 1
+fi
+
+if ! node --import tsx --import ./tests/setupTestEnv.ts --test \
+  tests/architecture.test.ts tests/functionSize.test.ts >/tmp/ac-pre-commit-$$.log 2>&1; then
+  grep -vE '^# Subtest|^ok ' /tmp/ac-pre-commit-$$.log | tail -40 >&2
+  rm -f /tmp/ac-pre-commit-$$.log
+  echo "pre-commit: the architecture or size limits failed (above). Split the file or function instead of raising a limit." >&2
+  exit 1
+fi
+rm -f /tmp/ac-pre-commit-$$.log

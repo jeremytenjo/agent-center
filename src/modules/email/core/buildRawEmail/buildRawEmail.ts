@@ -12,7 +12,8 @@ const encodeBase64Url = (value: string): string =>
 const sanitizeHeaderValue = (value: string): string =>
   value.replace(/[\r\n"]+/g, ' ').trim() || 'attachment'
 
-const wrapBase64 = (value: string): string => value.replace(/.{1,76}/g, '$&\r\n').trimEnd()
+const wrapBase64 = (value: string): string =>
+  value.replace(/.{1,76}/g, '$&\r\n').trimEnd()
 
 /** Builds an RFC 2822 raw MIME email and its base64url form, with optional attachments. */
 export function buildRawEmail(props: {
@@ -74,10 +75,10 @@ export function buildRawEmail(props: {
 }
 
 /** Wraps raw RFC 2822 MIME + metadata for Gmail's `/upload/.../messages/send?uploadType=multipart`. */
-export function buildGmailMultipartUpload(props: {
-  mime: string
-  threadId?: string
-}): { contentType: string; body: string } {
+export function buildGmailMultipartUpload(props: { mime: string; threadId?: string }): {
+  contentType: string
+  body: string
+} {
   const boundary = `ac_upload_${crypto.randomBytes(12).toString('hex')}`
   const metadata = JSON.stringify(props.threadId ? { threadId: props.threadId } : {})
   const body = [
