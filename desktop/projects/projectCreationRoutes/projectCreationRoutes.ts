@@ -44,58 +44,8 @@ export function projectCreationRoutes(props: {
   projectFiles: () => Files
   onCreated: () => void
 }) {
-  const locations = new WeakMap<WebContents, string>()
-  const incomplete = new WeakMap<WebContents, { directory: string; identity: string }>()
-  const location = (event: IpcEvent): string =>
-    locations.get(event.sender) ?? app.getPath('documents')
-  const entries = path.join(app.getPath('userData'), 'unfinished-projects')
-  const recordFile = (directory: string): string =>
-    path.join(entries, createHash('sha256').update(directory).digest('hex'))
-  const recovery = (directory: string): ProjectDestination['recovery'] => {
-    try {
-      const file = path.join(directory, '.git')
-      const identity = `${folderIdentity({ directory })}/${folderIdentity({ directory: file })}`
-      if (readFileSync(recordFile(directory), 'utf8') !== identity) return
-      return hasProjectCreationCommit({ directory }).committed ? 'register' : 'commit'
-    } catch {
-      return
-    }
-  }
-  const destination = (event: IpcEvent, input: unknown): ProjectDestination => {
-    const name = typeof input === 'string' ? input.trim() : ''
-    if (!name || name === '.' || name === '..' || /[/\\:\p{Cc}]/u.test(name))
-      return {
-        path: '',
-        error: 'Enter a project name without slashes, colons, or control characters.',
-      }
-    const parent = location(event)
-    const displayPath = path.join(parent, name)
-    let directory: string
-    try {
-      if (!statSync(parent).isDirectory()) throw new Error()
-      directory = path.join(realpathSync(parent), name)
-    } catch {
-      return {
-        path: displayPath,
-        error: 'Choose a location that exists and can be opened.',
-      }
-    }
-    try {
-      lstatSync(directory)
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { path: displayPath }
-      return { path: displayPath, error: 'The selected location could not be checked.' }
-    }
-    const pending = recovery(directory)
-    return pending
-      ? { path: displayPath, recovery: pending }
-      : {
-          path: displayPath,
-          error:
-            'A file or folder already uses this name. Choose a different name or location.',
-        }
-  }
-
+  const { locations, incomplete, location, entries, recordFile, recovery, destination } =
+    createProjectDestinations()
   return [
     route({
       channel: 'project:create-location',
@@ -225,4 +175,60 @@ export function projectCreationRoutes(props: {
       },
     }),
   ]
+}
+
+function createProjectDestinations() {
+  const locations = new WeakMap<WebContents, string>()
+  const incomplete = new WeakMap<WebContents, { directory: string; identity: string }>()
+  const location = (event: IpcEvent): string =>
+    locations.get(event.sender) ?? app.getPath('documents')
+  const entries = path.join(app.getPath('userData'), 'unfinished-projects')
+  const recordFile = (directory: string): string =>
+    path.join(entries, createHash('sha256').update(directory).digest('hex'))
+  const recovery = (directory: string): ProjectDestination['recovery'] => {
+    try {
+      const file = path.join(directory, '.git')
+      const identity = `${folderIdentity({ directory })}/${folderIdentity({ directory: file })}`
+      if (readFileSync(recordFile(directory), 'utf8') !== identity) return
+      return hasProjectCreationCommit({ directory }).committed ? 'register' : 'commit'
+    } catch {
+      return
+    }
+  }
+  const destination = (event: IpcEvent, input: unknown): ProjectDestination => {
+    const name = typeof input === 'string' ? input.trim() : ''
+    if (!name || name === '.' || name === '..' || /[/\\:\p{Cc}]/u.test(name))
+      return {
+        path: '',
+        error: 'Enter a project name without slashes, colons, or control characters.',
+      }
+    const parent = location(event)
+    const displayPath = path.join(parent, name)
+    let directory: string
+    try {
+      if (!statSync(parent).isDirectory()) throw new Error()
+      directory = path.join(realpathSync(parent), name)
+    } catch {
+      return {
+        path: displayPath,
+        error: 'Choose a location that exists and can be opened.',
+      }
+    }
+    try {
+      lstatSync(directory)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { path: displayPath }
+      return { path: displayPath, error: 'The selected location could not be checked.' }
+    }
+    const pending = recovery(directory)
+    return pending
+      ? { path: displayPath, recovery: pending }
+      : {
+          path: displayPath,
+          error:
+            'A file or folder already uses this name. Choose a different name or location.',
+        }
+  }
+
+  return { locations, incomplete, location, entries, recordFile, recovery, destination }
 }

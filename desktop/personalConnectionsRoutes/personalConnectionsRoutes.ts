@@ -46,8 +46,6 @@ function mainFrameOnly(event: IpcEvent): void {
  * to agents.
  */
 export function personalConnectionsRoutes(props: { settingsRoot: () => string }) {
-  let activeOAuth: AbortController | null = null
-
   return [
     route({
       channel: 'personalConnections:gmail-status',
@@ -89,6 +87,58 @@ export function personalConnectionsRoutes(props: { settingsRoot: () => string })
         return { connected: true, ...gmail }
       },
     }),
+    ...gmailOAuthRoutes(props),
+    route({
+      channel: 'personalConnections:gmail-test',
+      mode: 'invoke',
+      sender: 'window',
+      denied: NOT_OPEN,
+      handle: async ({ event }) => {
+        mainFrameOnly(event)
+        const { connections } = await readPersonalConnections({
+          root: props.settingsRoot(),
+        })
+        if (connections.gmail?.mode === 'cli') {
+          const { clis } = detectLocalGmailClis()
+          const detected = clis.find(
+            (item) =>
+              connections.gmail?.mode === 'cli' && item.cli === connections.gmail.cli,
+          )
+          if (!detected && !connections.gmail.binaryPath)
+            throw new Error(
+              `Could not find local "${connections.gmail.cli}" CLI on this Mac.`,
+            )
+          return {
+            ok: true,
+            email: connections.gmail.account ?? detected?.label ?? connections.gmail.cli,
+          }
+        }
+        const { accessToken } = await getValidGmailAccessToken()
+        const { email } = await getGmailProfile({ accessToken })
+        return { ok: true, email }
+      },
+    }),
+    route({
+      channel: 'personalConnections:gmail-disconnect',
+      mode: 'invoke',
+      sender: 'window',
+      denied: NOT_OPEN,
+      handle: async ({ event }) => {
+        mainFrameOnly(event)
+        await deleteGmailTokens()
+        const root = props.settingsRoot()
+        const { connections } = await readPersonalConnections({ root })
+        const { gmail: _removed, ...rest } = connections
+        await writePersonalConnections({ root, connections: rest })
+        return { connected: false }
+      },
+    }),
+  ]
+}
+
+function gmailOAuthRoutes(props: { settingsRoot: () => string }) {
+  let activeOAuth: AbortController | null = null
+  return [
     route({
       channel: 'personalConnections:gmail-connect',
       mode: 'invoke',
@@ -178,51 +228,6 @@ export function personalConnectionsRoutes(props: { settingsRoot: () => string })
         activeOAuth?.abort()
         activeOAuth = null
         return { cancelled: true }
-      },
-    }),
-    route({
-      channel: 'personalConnections:gmail-test',
-      mode: 'invoke',
-      sender: 'window',
-      denied: NOT_OPEN,
-      handle: async ({ event }) => {
-        mainFrameOnly(event)
-        const { connections } = await readPersonalConnections({
-          root: props.settingsRoot(),
-        })
-        if (connections.gmail?.mode === 'cli') {
-          const { clis } = detectLocalGmailClis()
-          const detected = clis.find(
-            (item) =>
-              connections.gmail?.mode === 'cli' && item.cli === connections.gmail.cli,
-          )
-          if (!detected && !connections.gmail.binaryPath)
-            throw new Error(
-              `Could not find local "${connections.gmail.cli}" CLI on this Mac.`,
-            )
-          return {
-            ok: true,
-            email: connections.gmail.account ?? detected?.label ?? connections.gmail.cli,
-          }
-        }
-        const { accessToken } = await getValidGmailAccessToken()
-        const { email } = await getGmailProfile({ accessToken })
-        return { ok: true, email }
-      },
-    }),
-    route({
-      channel: 'personalConnections:gmail-disconnect',
-      mode: 'invoke',
-      sender: 'window',
-      denied: NOT_OPEN,
-      handle: async ({ event }) => {
-        mainFrameOnly(event)
-        await deleteGmailTokens()
-        const root = props.settingsRoot()
-        const { connections } = await readPersonalConnections({ root })
-        const { gmail: _removed, ...rest } = connections
-        await writePersonalConnections({ root, connections: rest })
-        return { connected: false }
       },
     }),
   ]

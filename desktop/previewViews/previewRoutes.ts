@@ -76,6 +76,30 @@ export function previewRoutes(props: {
         return null
       },
     }),
+    ...previewPageControls(),
+    ...previewSearchAndLinks(),
+    ...previewLayoutRoutes(),
+    appRoute({
+      channel: 'preview:reload',
+      mode: 'send',
+      sender: 'appFrame',
+      args: [z.string()],
+      handle: ({ target, args: [id] }) => {
+        target.views.get(id)?.webContents.reload()
+      },
+    }),
+    appRoute({
+      channel: 'preview:remove',
+      mode: 'send',
+      sender: 'appFrame',
+      args: [z.string()],
+      handle: ({ target, args: [id] }) => removePreview(target, id),
+    }),
+  ]
+}
+
+function previewPageControls() {
+  return [
     appRoute({
       channel: 'preview:page-menu',
       mode: 'send',
@@ -128,6 +152,11 @@ export function previewRoutes(props: {
         if (content) changePreviewZoom(content, action)
       },
     }),
+  ]
+}
+
+function previewSearchAndLinks() {
+  return [
     appRoute({
       channel: 'preview:find',
       mode: 'send',
@@ -173,6 +202,11 @@ export function previewRoutes(props: {
         if (address && /^https?:/i.test(address)) void shell.openExternal(address)
       },
     }),
+  ]
+}
+
+function previewLayoutRoutes() {
+  return [
     appRoute({
       channel: 'preview:bounds',
       mode: 'send',
@@ -229,22 +263,6 @@ export function previewRoutes(props: {
         target.previewEmulations.set(props.id, { width, height })
         applyPreviewEmulation(target, props.id, view)
       },
-    }),
-    appRoute({
-      channel: 'preview:reload',
-      mode: 'send',
-      sender: 'appFrame',
-      args: [z.string()],
-      handle: ({ target, args: [id] }) => {
-        target.views.get(id)?.webContents.reload()
-      },
-    }),
-    appRoute({
-      channel: 'preview:remove',
-      mode: 'send',
-      sender: 'appFrame',
-      args: [z.string()],
-      handle: ({ target, args: [id] }) => removePreview(target, id),
     }),
   ]
 }

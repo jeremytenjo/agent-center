@@ -35,10 +35,6 @@ export function windowControlRoutes(props: {
   onReloadHost?: (window: BrowserWindow) => void
 }) {
   const directory = props.userDataDirectory
-  const preferencesOf = (target: ControlledWindow) => {
-    const project = projectOf(target)
-    return project ? readProjectWindowPreferences({ directory, project }) : undefined
-  }
   return [
     route({
       channel: 'window:share-file',
@@ -108,6 +104,38 @@ export function windowControlRoutes(props: {
       denied: INVALID_WINDOW,
       handle: ({ target }) => target.window.isAlwaysOnTop(),
     }),
+    ...composerPreferenceRoutes({ directory }),
+    route({
+      channel: 'window:title-menu',
+      mode: 'send',
+      sender: 'window',
+      args: [z.unknown()],
+      handle: ({ target: { window }, args: [state] }) => {
+        const { items } = buildTitleBarMenu({
+          ...(state as TitleBarMenuState | undefined),
+          onAction: (action) =>
+            window.webContents.send('window:title-menu-action', action),
+          onReload: () => props.onReloadHost?.(window),
+        })
+        Menu.buildFromTemplate(items).popup({ window })
+      },
+    }),
+    route({
+      channel: 'window:reload-host',
+      mode: 'send',
+      sender: 'window',
+      handle: ({ target }) => props.onReloadHost?.(target.window),
+    }),
+  ]
+}
+
+function composerPreferenceRoutes({ directory }: { directory: string }) {
+  const preferencesOf = (target: ControlledWindow) => {
+    const project = projectOf(target)
+    return project ? readProjectWindowPreferences({ directory, project }) : undefined
+  }
+
+  return [
     route({
       channel: 'window:composer-view',
       mode: 'invoke',
@@ -166,27 +194,6 @@ export function windowControlRoutes(props: {
           preferences: { hiddenPanels },
         })
       },
-    }),
-    route({
-      channel: 'window:title-menu',
-      mode: 'send',
-      sender: 'window',
-      args: [z.unknown()],
-      handle: ({ target: { window }, args: [state] }) => {
-        const { items } = buildTitleBarMenu({
-          ...(state as TitleBarMenuState | undefined),
-          onAction: (action) =>
-            window.webContents.send('window:title-menu-action', action),
-          onReload: () => props.onReloadHost?.(window),
-        })
-        Menu.buildFromTemplate(items).popup({ window })
-      },
-    }),
-    route({
-      channel: 'window:reload-host',
-      mode: 'send',
-      sender: 'window',
-      handle: ({ target }) => props.onReloadHost?.(target.window),
     }),
   ]
 }
