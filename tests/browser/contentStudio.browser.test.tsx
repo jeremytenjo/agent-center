@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest'
+import { expectEveryRequestMocked, stubApi, type ApiRequest } from './utils/stubApi'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
 import { SWRConfig } from 'swr'
@@ -9,19 +10,34 @@ import { PostsBoard } from '../../src/modules/content/ui/ContentStudio/PostsHome
 import { StudioMarkdown } from '../../src/modules/content/ui/ContentStudio/StudioControls'
 
 afterEach(() => vi.unstubAllGlobals())
+afterEach(expectEveryRequestMocked)
+
+/** Requests Content Studio makes on every page, answered with their empty results. */
+function studioBackground(
+  request: Pick<ApiRequest, 'url' | 'body'>,
+): Response | undefined {
+  const { url, body } = request
+  if (url.includes('/api/content/publishing') && body.operation === 'plan')
+    return Response.json({ plan: { items: [] } })
+  if (url.includes('/api/content/publishing') && body.operation === 'catalog')
+    return Response.json({ accounts: [], destinations: [], jobs: [] })
+  if (body.operation === 'generation.pending') return Response.json({ drafts: [] })
+  if (body.operation === 'recovery.list') return Response.json({ edits: [] })
+  // No draft was recovered for this post.
+  if (body.operation === 'recovery.load') return Response.json({})
+  if (body.operation === 'post.conversation') return Response.json({ conversation: null })
+  if (body.operation === 'post.conversations') return Response.json({ conversations: {} })
+  return undefined
+}
 
 test('the shared header switches between Projects and Settings without an app-level Content Studio', async () => {
   const initialUrl = window.location.href
   window.history.replaceState(null, '', '#/projects')
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) => {
-      if (url === '/api/health') return Response.json({ root: '/project-one' })
-      if (url.startsWith('/api/provider-source'))
-        return Response.json({ scope: 'project' })
-      return Response.json({ projects: [], entries: [], diagnostics: [] })
-    }),
-  )
+  stubApi(async ({ url }) => {
+    if (url === '/api/health') return Response.json({ root: '/project-one' })
+    if (url.startsWith('/api/provider-source')) return Response.json({ scope: 'project' })
+    return Response.json({ projects: [], entries: [], diagnostics: [] })
+  })
 
   const screen = await render(
     <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
@@ -68,57 +84,53 @@ test('post edits autosave without a Save button', async () => {
     media: [],
     publications: [],
   }
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string, request?: RequestInit) => {
-      const body = JSON.parse(String(request?.body))
-      if (String(url).includes('/api/content/publishing'))
-        return Response.json({
-          ...catalog,
-          plan: { items: [] },
-          accounts: [],
-          destinations: [],
-          jobs: [],
-        })
-      if (body.operation === 'post.conversation')
-        return Response.json({ conversation: null })
-      if (body.operation === 'post.conversations')
-        return Response.json({ conversations: {} })
-      if (body.operation === 'projects') return Response.json(catalog)
-      if (body.operation === 'list')
-        return Response.json({
-          ...catalog,
-          entries: body.filters.category === 'posts' ? [entry] : [],
-        })
-      const metadata = {
-        id: entry.id,
-        title: entry.title,
-        type: entry.type,
-        status: entry.status,
-        tags: [],
-        audience: [],
-        destinations: [],
-        contexts: [],
-        features: [],
-        relatedPosts: [],
-        revisions: [],
-        knowledgeRecords: [],
-        conversations: [],
-        media: [],
-        publications: [],
-      }
-      if (body.operation === 'mutate') writes.push(body)
+  stubApi(async ({ url, body }) => {
+    if (String(url).includes('/api/content/publishing'))
       return Response.json({
-        entry: {
-          ...entry,
-          category: 'posts',
-          metadata,
-          body: body.mutation?.body ?? 'Saved copy',
-          token: 'test-token',
-        },
+        ...catalog,
+        plan: { items: [] },
+        accounts: [],
+        destinations: [],
+        jobs: [],
       })
-    }),
-  )
+    if (body.operation === 'post.conversation')
+      return Response.json({ conversation: null })
+    if (body.operation === 'post.conversations')
+      return Response.json({ conversations: {} })
+    if (body.operation === 'projects') return Response.json(catalog)
+    if (body.operation === 'list')
+      return Response.json({
+        ...catalog,
+        entries: body.filters.category === 'posts' ? [entry] : [],
+      })
+    const metadata = {
+      id: entry.id,
+      title: entry.title,
+      type: entry.type,
+      status: entry.status,
+      tags: [],
+      audience: [],
+      destinations: [],
+      contexts: [],
+      features: [],
+      relatedPosts: [],
+      revisions: [],
+      knowledgeRecords: [],
+      conversations: [],
+      media: [],
+      publications: [],
+    }
+    if (body.operation === 'mutate') writes.push(body)
+    return Response.json({
+      entry: {
+        ...entry,
+        category: 'posts',
+        metadata,
+        body: body.mutation?.body ?? 'Saved copy',
+        token: 'test-token',
+      },
+    })
+  })
   const renderStudio = () =>
     render(
       <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
@@ -184,64 +196,60 @@ test('Markdown preview renders text and approved media without loading remote im
 
 test('generation asks for model authorization after showing its evidence', async () => {
   const calls: string[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (_url: string, request?: RequestInit) => {
-      const body = JSON.parse(String(request?.body))
-      calls.push(body.operation)
-      if (body.operation === 'profile.list')
-        return Response.json({
-          profiles: [
-            {
-              id: 'writer',
-              name: 'Personal voice',
-              scope: 'personal',
-              isDefault: true,
-            },
-          ],
-        })
-      if (body.operation === 'strategy.list')
-        return Response.json({
-          strategies: [{ id: 'article', config: { name: 'Article', format: 'article' } }],
-        })
-      if (body.operation === 'models')
-        return Response.json({
-          models: [
-            {
-              id: 'fixture',
-              model: 'fixture',
-              enabled: true,
-              runtime: 'claude',
-              auth: { type: 'cli' },
-            },
-          ],
-        })
-      if (body.operation === 'preview')
-        return Response.json({
-          preview: {
-            writing: {
-              profile: { name: 'Personal voice', version: 1 },
-              strategy: { name: 'Article', version: 1 },
-              conflicts: [],
-            },
-            model: { name: 'fixture', mechanism: 'authenticated-cli' },
-            authorizationKey: 'authorization',
-            evidence: {
-              limitations: [],
-              facts: [
-                {
-                  id: 'fixture',
-                  text: 'Measured 20 ms.',
-                  provenance: 'verified',
-                },
-              ],
-            },
-            exampleCount: 0,
+  stubApi(async ({ url, body }) => {
+    calls.push(body.operation)
+    if (body.operation === 'profile.list')
+      return Response.json({
+        profiles: [
+          {
+            id: 'writer',
+            name: 'Personal voice',
+            scope: 'personal',
+            isDefault: true,
           },
-        })
-      return Response.json({})
-    }),
-  )
+        ],
+      })
+    if (body.operation === 'strategy.list')
+      return Response.json({
+        strategies: [{ id: 'article', config: { name: 'Article', format: 'article' } }],
+      })
+    if (body.operation === 'models')
+      return Response.json({
+        models: [
+          {
+            id: 'fixture',
+            model: 'fixture',
+            enabled: true,
+            runtime: 'claude',
+            auth: { type: 'cli' },
+          },
+        ],
+      })
+    if (body.operation === 'preview')
+      return Response.json({
+        preview: {
+          writing: {
+            profile: { name: 'Personal voice', version: 1 },
+            strategy: { name: 'Article', version: 1 },
+            conflicts: [],
+          },
+          model: { name: 'fixture', mechanism: 'authenticated-cli' },
+          authorizationKey: 'authorization',
+          evidence: {
+            limitations: [],
+            facts: [
+              {
+                id: 'fixture',
+                text: 'Measured 20 ms.',
+                provenance: 'verified',
+              },
+            ],
+          },
+          exampleCount: 0,
+        },
+      })
+    return studioBackground({ url, body })
+  })
   const { ContentGeneration } =
     await import('../../src/modules/content/ui/ContentStudio/ContentGeneration')
   const screen = await render(
@@ -272,25 +280,19 @@ test('generation asks for model authorization after showing its evidence', async
 })
 
 test('opportunity controls keep advanced filters out of the browsing view', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (_url: string, request?: RequestInit) => {
-      const body = JSON.parse(String(request?.body))
-      if (String(_url).includes('/api/content/publishing'))
-        return Response.json({ plan: { items: [] } })
-      if (body.operation === 'projects' || body.operation === 'list')
-        return Response.json({
-          currentProjectId: 'project-one',
-          projects: [{ projectId: 'project-one', name: 'Project one' }],
-          entries: [],
-          diagnostics: [],
-        })
-      if (body.operation === 'opportunities') return Response.json({ opportunities: [] })
-      if (body.operation === 'generation.pending') return Response.json({ drafts: [] })
-      if (body.operation === 'recovery.list') return Response.json({ edits: [] })
-      return Response.json({})
-    }),
-  )
+  stubApi(async ({ url, body }) => {
+    if (body.operation === 'projects' || body.operation === 'list')
+      return Response.json({
+        currentProjectId: 'project-one',
+        projects: [{ projectId: 'project-one', name: 'Project one' }],
+        entries: [],
+        diagnostics: [],
+      })
+    if (body.operation === 'opportunities') return Response.json({ opportunities: [] })
+    if (body.operation === 'generation.pending') return Response.json({ drafts: [] })
+    if (body.operation === 'recovery.list') return Response.json({ edits: [] })
+    return studioBackground({ url, body })
+  })
   const screen = await render(
     <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
       <ContentStudio workspaceId='main' onOpenFile={() => {}} />
@@ -309,47 +311,40 @@ test('opportunity controls keep advanced filters out of the browsing view', asyn
 })
 
 test('conversations tab lists tracked conversation titles and their discovery outcome', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string, request?: RequestInit) => {
-      if (url === '/api/knowledge')
-        return Response.json({ contexts: [], diagnostics: [] })
-      const body = JSON.parse(String(request?.body))
-      if (String(url).includes('/api/content/publishing'))
-        return Response.json({ plan: { items: [] } })
-      if (body.operation === 'projects' || body.operation === 'list')
-        return Response.json({
-          currentProjectId: 'project-one',
-          projects: [{ projectId: 'project-one', name: 'Project one' }],
-          entries: [],
-          diagnostics: [],
-        })
-      if (body.operation === 'conversations')
-        return Response.json({
-          conversations: [
-            {
-              conversationId: 'external:one',
-              source: 'external:claude-code',
-              sourceLabel: 'Claude Code session',
-              title: 'Add offline support to the sync pipeline',
-              messages: 4,
-              lastActivityAt: '2026-12-03T10:00:00.000Z',
-              outcome: 'opportunity',
-            },
-            {
-              conversationId: 'external:two',
-              source: 'external:codex',
-              sourceLabel: 'Codex session',
-              title: 'Make the button color blue',
-              messages: 2,
-              lastActivityAt: '2026-12-02T10:00:00.000Z',
-              outcome: 'small-change',
-            },
-          ],
-        })
-      return Response.json({})
-    }),
-  )
+  stubApi(async ({ url, body }) => {
+    if (url === '/api/knowledge') return Response.json({ contexts: [], diagnostics: [] })
+    if (body.operation === 'projects' || body.operation === 'list')
+      return Response.json({
+        currentProjectId: 'project-one',
+        projects: [{ projectId: 'project-one', name: 'Project one' }],
+        entries: [],
+        diagnostics: [],
+      })
+    if (body.operation === 'conversations')
+      return Response.json({
+        conversations: [
+          {
+            conversationId: 'external:one',
+            source: 'external:claude-code',
+            sourceLabel: 'Claude Code session',
+            title: 'Add offline support to the sync pipeline',
+            messages: 4,
+            lastActivityAt: '2026-12-03T10:00:00.000Z',
+            outcome: 'opportunity',
+          },
+          {
+            conversationId: 'external:two',
+            source: 'external:codex',
+            sourceLabel: 'Codex session',
+            title: 'Make the button color blue',
+            messages: 2,
+            lastActivityAt: '2026-12-02T10:00:00.000Z',
+            outcome: 'small-change',
+          },
+        ],
+      })
+    return studioBackground({ url, body })
+  })
   const screen = await render(
     <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
       <ContentStudio workspaceId='main' onOpenFile={() => {}} />
@@ -367,50 +362,43 @@ test('conversations tab lists tracked conversation titles and their discovery ou
 
 test('exploring a conversation starts a Content Agent chat with the conversation attached', async () => {
   const posts: { url: string; body: Record<string, unknown> }[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string, request?: RequestInit) => {
-      if (url === '/api/knowledge')
-        return Response.json({ contexts: [], diagnostics: [] })
-      const body = JSON.parse(String(request?.body ?? '{}'))
-      if (String(url).includes('/api/content/publishing'))
-        return Response.json({ plan: { items: [] } })
-      posts.push({ url: String(url), body })
-      if (String(url).endsWith('/api/agent-conversations'))
-        return Response.json({ conversation: { id: 'creator-chat' } }, { status: 201 })
-      if (String(url).includes('/api/agent-conversations/creator-chat/messages'))
-        return Response.json({ ok: true })
-      if (body.operation === 'projects' || body.operation === 'list')
-        return Response.json({
-          currentProjectId: 'project-one',
-          projects: [{ projectId: 'project-one', name: 'Project one' }],
-          entries: [],
-          diagnostics: [],
-        })
-      if (body.operation === 'conversations')
-        return Response.json({
-          conversations: [
-            {
-              conversationId: 'external:one',
-              source: 'external:claude-code',
-              sourceLabel: 'Claude Code session',
-              title: 'Creator offer ghosting',
-              messages: 135,
-              lastActivityAt: '2026-12-04T10:00:00.000Z',
-              outcome: 'opportunity',
-            },
-          ],
-        })
-      if (body.operation === 'conversation.brief')
-        return Response.json({
-          title: 'Creator offer ghosting',
-          sourceLabel: 'Claude Code session',
-          messages: 135,
-          markdown: '# Creator offer ghosting\n\n## Transcript\n',
-        })
-      return Response.json({})
-    }),
-  )
+  stubApi(async ({ url, body }) => {
+    if (url === '/api/knowledge') return Response.json({ contexts: [], diagnostics: [] })
+    posts.push({ url: String(url), body })
+    if (String(url).endsWith('/api/agent-conversations'))
+      return Response.json({ conversation: { id: 'creator-chat' } }, { status: 201 })
+    if (String(url).includes('/api/agent-conversations/creator-chat/messages'))
+      return Response.json({ ok: true })
+    if (body.operation === 'projects' || body.operation === 'list')
+      return Response.json({
+        currentProjectId: 'project-one',
+        projects: [{ projectId: 'project-one', name: 'Project one' }],
+        entries: [],
+        diagnostics: [],
+      })
+    if (body.operation === 'conversations')
+      return Response.json({
+        conversations: [
+          {
+            conversationId: 'external:one',
+            source: 'external:claude-code',
+            sourceLabel: 'Claude Code session',
+            title: 'Creator offer ghosting',
+            messages: 135,
+            lastActivityAt: '2026-12-04T10:00:00.000Z',
+            outcome: 'opportunity',
+          },
+        ],
+      })
+    if (body.operation === 'conversation.brief')
+      return Response.json({
+        title: 'Creator offer ghosting',
+        sourceLabel: 'Claude Code session',
+        messages: 135,
+        markdown: '# Creator offer ghosting\n\n## Transcript\n',
+      })
+    return studioBackground({ url, body })
+  })
   const screen = await render(
     <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
       <ContentStudio workspaceId='main' onOpenFile={() => {}} />
@@ -463,34 +451,31 @@ test('opportunities show their evidence and support generation and multi-selecti
       topicOnly: false,
     },
   })
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (_url: string, request?: RequestInit) => {
-      const body = JSON.parse(String(request?.body))
-      if (body.operation === 'opportunities')
-        return Response.json({
-          opportunities: [
-            opportunity('first', 'one', 'Search uses a smaller index'),
-            opportunity('second', 'one', 'Cache keeps repeated work local'),
-            opportunity('third', 'one', 'Sync queues offline writes'),
-          ],
-        })
-      if (body.operation === 'opportunity.evidence')
-        return Response.json({
-          facts: [
-            {
-              id: 'proof',
-              text: 'The fixture scanned 20 rows.',
-              provenance: 'verified',
-              kind: 'knowledge',
-            },
-          ],
-          factSources: [{ id: 'proof', references: ['https://example.com/review'] }],
-          limitations: ['Only the fixture was measured.'],
-        })
-      return Response.json({ entries: [] })
-    }),
-  )
+  stubApi(async ({ url, body }) => {
+    if (body.operation === 'opportunities')
+      return Response.json({
+        opportunities: [
+          opportunity('first', 'one', 'Search uses a smaller index'),
+          opportunity('second', 'one', 'Cache keeps repeated work local'),
+          opportunity('third', 'one', 'Sync queues offline writes'),
+        ],
+      })
+    if (body.operation === 'opportunity.evidence')
+      return Response.json({
+        facts: [
+          {
+            id: 'proof',
+            text: 'The fixture scanned 20 rows.',
+            provenance: 'verified',
+            kind: 'knowledge',
+          },
+        ],
+        factSources: [{ id: 'proof', references: ['https://example.com/review'] }],
+        limitations: ['Only the fixture was measured.'],
+      })
+    if (body.operation === 'opportunity.related') return Response.json({ entries: [] })
+    return studioBackground({ url, body })
+  })
   const generate = vi.fn()
   const screen = await render(
     <div className='@container'>
@@ -596,32 +581,26 @@ test('the posts homepage toggles between a table and a board with publishing-own
   ]
   const writes: Record<string, unknown>[] = []
   let lists = 0
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (_url: string, request?: RequestInit) => {
-      const body = JSON.parse(String(request?.body))
-      if (String(_url).includes('/api/content/publishing'))
-        return Response.json({ plan: { items: [] } })
-      if (body.operation === 'projects') return Response.json(studioCatalog)
-      if (body.operation === 'list') {
-        lists += 1
-        return Response.json({ ...studioCatalog, entries: rows })
-      }
-      if (body.operation === 'post.conversations')
-        return Response.json({
-          conversations: { drafted: { id: 'c', unread: true } },
-        })
-      if (body.operation === 'load') {
-        const row = rows.find((item) => item.id === body.id)!
-        return Response.json({ entry: postEntry(row) })
-      }
-      if (body.operation === 'mutate') {
-        writes.push(body.mutation)
-        return Response.json({})
-      }
+  stubApi(async ({ url, body }) => {
+    if (body.operation === 'projects') return Response.json(studioCatalog)
+    if (body.operation === 'list') {
+      lists += 1
+      return Response.json({ ...studioCatalog, entries: rows })
+    }
+    if (body.operation === 'post.conversations')
+      return Response.json({
+        conversations: { drafted: { id: 'c', unread: true } },
+      })
+    if (body.operation === 'load') {
+      const row = rows.find((item) => item.id === body.id)!
+      return Response.json({ entry: postEntry(row) })
+    }
+    if (body.operation === 'mutate') {
+      writes.push(body.mutation)
       return Response.json({})
-    }),
-  )
+    }
+    return studioBackground({ url, body })
+  })
   const screen = await render(
     <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
       <ContentStudio workspaceId='main' />
@@ -734,50 +713,46 @@ test('the posts calendar shows published posts and scheduled sends on their days
     postRow({ id: 'drafted', title: 'Drafted post', status: 'draft' }),
   ]
   const opened: string[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string, request?: RequestInit) => {
-      const body = JSON.parse(String(request?.body))
-      if (String(url).includes('/api/content/publishing'))
-        return Response.json({
-          ...studioCatalog,
-          plan: { items: [] },
-          accounts: [],
-          destinations: [{ id: 'x', label: 'X' }],
-          jobs: [
-            {
-              projectId: 'project-one',
-              contentId: 'queued',
-              title: 'Queued post',
-              destination: 'x',
-              status: 'scheduled',
-              scheduledAt: scheduled.toISOString(),
-              dueAt: scheduled.getTime(),
-            },
-            {
-              projectId: 'project-one',
-              contentId: 'queued',
-              title: 'Queued post',
-              destination: 'x',
-              status: 'scheduled',
-              scheduledAt: nextMonth.toISOString(),
-              dueAt: nextMonth.getTime(),
-            },
-          ],
-        })
-      if (body.operation === 'projects') return Response.json(studioCatalog)
-      if (body.operation === 'list')
-        return Response.json({ ...studioCatalog, entries: rows })
-      if (body.operation === 'post.conversations')
-        return Response.json({ conversations: {} })
-      if (body.operation === 'load') {
-        opened.push(body.id)
-        const row = rows.find((item) => item.id === body.id)!
-        return Response.json({ entry: postEntry(row) })
-      }
-      return Response.json({})
-    }),
-  )
+  stubApi(async ({ url, body }) => {
+    if (String(url).includes('/api/content/publishing'))
+      return Response.json({
+        ...studioCatalog,
+        plan: { items: [] },
+        accounts: [],
+        destinations: [{ id: 'x', label: 'X' }],
+        jobs: [
+          {
+            projectId: 'project-one',
+            contentId: 'queued',
+            title: 'Queued post',
+            destination: 'x',
+            status: 'scheduled',
+            scheduledAt: scheduled.toISOString(),
+            dueAt: scheduled.getTime(),
+          },
+          {
+            projectId: 'project-one',
+            contentId: 'queued',
+            title: 'Queued post',
+            destination: 'x',
+            status: 'scheduled',
+            scheduledAt: nextMonth.toISOString(),
+            dueAt: nextMonth.getTime(),
+          },
+        ],
+      })
+    if (body.operation === 'projects') return Response.json(studioCatalog)
+    if (body.operation === 'list')
+      return Response.json({ ...studioCatalog, entries: rows })
+    if (body.operation === 'post.conversations')
+      return Response.json({ conversations: {} })
+    if (body.operation === 'load') {
+      opened.push(body.id)
+      const row = rows.find((item) => item.id === body.id)!
+      return Response.json({ entry: postEntry(row) })
+    }
+    return studioBackground({ url, body })
+  })
   const screen = await render(
     <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
       <ContentStudio workspaceId='main' />
@@ -817,25 +792,20 @@ test('the posts calendar shows published posts and scheduled sends on their days
 })
 
 test('Content Studio Settings holds sources, writing settings and publishing accounts', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string, request?: RequestInit) => {
-      if (url === '/api/knowledge')
-        return Response.json({ contexts: [], diagnostics: [] })
-      const body = JSON.parse(String(request?.body ?? '{}'))
-      if (String(url).includes('/api/content/publishing'))
-        return Response.json({
-          ...studioCatalog,
-          plan: { items: [] },
-          accounts: [],
-          destinations: [],
-          jobs: [],
-        })
-      if (body.operation === 'projects' || body.operation === 'list')
-        return Response.json({ ...studioCatalog, entries: [] })
-      return Response.json({})
-    }),
-  )
+  stubApi(async ({ url, body }) => {
+    if (url === '/api/knowledge') return Response.json({ contexts: [], diagnostics: [] })
+    if (String(url).includes('/api/content/publishing'))
+      return Response.json({
+        ...studioCatalog,
+        plan: { items: [] },
+        accounts: [],
+        destinations: [],
+        jobs: [],
+      })
+    if (body.operation === 'projects' || body.operation === 'list')
+      return Response.json({ ...studioCatalog, entries: [] })
+    return studioBackground({ url, body })
+  })
   const screen = await render(
     <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
       <ContentStudio workspaceId='main' />
@@ -853,14 +823,13 @@ test('Content Studio Settings holds sources, writing settings and publishing acc
     .toBeVisible()
 })
 
-function postAgentFetch(props: {
+function postAgentApi(props: {
   posts: { url: string; body: Record<string, unknown> }[]
   conversation: () => { id: string } | null
   onCreate?: () => void
 }) {
   const draft = { id: 'launch', title: 'Launch notes', status: 'draft' }
-  return vi.fn(async (url: string, request?: RequestInit) => {
-    const body = JSON.parse(String(request?.body ?? '{}'))
+  return async ({ url, body }: ApiRequest) => {
     props.posts.push({ url: String(url), body })
     if (String(url).includes('/api/content/publishing'))
       return Response.json({
@@ -883,17 +852,16 @@ function postAgentFetch(props: {
     }
     if (body.operation === 'mutate') return Response.json({ entry: postEntry(draft) })
     if (body.operation === 'load') return Response.json({ entry: postEntry(draft) })
-    return Response.json({})
-  })
+    return studioBackground({ url, body })
+  }
 }
 
 test('a post opens its Content Agent conversation in the agents rail, not beside the editor', async () => {
   window.location.hash = '#/'
   const posts: { url: string; body: Record<string, unknown> }[] = []
   let created = false
-  vi.stubGlobal(
-    'fetch',
-    postAgentFetch({
+  stubApi(
+    postAgentApi({
       posts,
       conversation: () => (created ? { id: 'post-chat' } : null),
       onCreate: () => (created = true),
@@ -924,10 +892,7 @@ test('a post opens its Content Agent conversation in the agents rail, not beside
 test('creating a post starts its Content Agent conversation in the agents rail', async () => {
   window.location.hash = '#/'
   const posts: { url: string; body: Record<string, unknown> }[] = []
-  vi.stubGlobal(
-    'fetch',
-    postAgentFetch({ posts, conversation: () => ({ id: 'post-chat' }) }),
-  )
+  stubApi(postAgentApi({ posts, conversation: () => ({ id: 'post-chat' }) }))
   const screen = await render(
     <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
       <ContentStudio workspaceId='main' />
