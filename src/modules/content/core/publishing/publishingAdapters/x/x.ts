@@ -84,56 +84,7 @@ export function xAdapter(props: { fetch?: typeof fetch } = {}): {
       capabilities: [...capabilities],
       manualUrl: 'https://x.com/compose/post',
       formatText: formatXText,
-      async validate(props) {
-        const warnings = [
-          'X can reject posts based on account access or its text and reply rules. Length is an estimate using X weighting.',
-        ]
-        const errors = props.payload.text.flatMap((text, index) => {
-          const { length } = xTextLength({ text })
-          return length > X_MAX_LENGTH
-            ? [
-                `Post ${index + 1} is approximately ${length}/${X_MAX_LENGTH} weighted characters. Edit that segment.`,
-              ]
-            : []
-        })
-        if (props.account) {
-          if (
-            props.account.permissions.length &&
-            !props.account.permissions.includes('tweet.write')
-          )
-            errors.push('Reconnect X with tweet.write permission.')
-          if (
-            props.payload.media.length &&
-            props.account.permissions.length &&
-            !props.account.permissions.includes('media.write')
-          )
-            errors.push('Reconnect X with media.write permission to attach media.')
-          const videos = props.payload.media.filter((media) => /\.mp4$/i.test(media.name))
-          if (
-            videos.length &&
-            (props.payload.media.length !== 1 || videos[0].size > xVideoSize)
-          )
-            errors.push(
-              'Select one MP4 video up to 32 MB, without any other attachments.',
-            )
-          if (!videos.length && props.payload.media.length > 4)
-            errors.push('Select at most four images for API publication.')
-          props.payload.media
-            .filter((media) => !/\.mp4$/i.test(media.name))
-            .forEach((media) => {
-              if (!supportedImage.test(media.name) || media.size > 5_000_000)
-                errors.push(
-                  media.name +
-                    ' must be JPEG, PNG or WebP and at most 5 MB for API publication.',
-                )
-            })
-          if (props.payload.media.length)
-            warnings.push(
-              'Selected media attaches to the first post. X checks media dimensions and encoding when it processes the upload.',
-            )
-        }
-        return { errors, warnings }
-      },
+      validate: validateX,
       async connect(props) {
         const { response } = await transport.request({
           url: endpoint + '/users/me',
@@ -167,82 +118,7 @@ export function xAdapter(props: { fetch?: typeof fetch } = {}): {
           signal: props.signal,
         })
       },
-      async publish(props) {
-        const mediaIds = props.part
-          ? []
-          : props.payload.media.map((item) => {
-              const asset = props.prepared?.find(
-                (prepared) => prepared.name === item.name,
-              )
-              if (!asset || asset.expiresAt <= Date.now())
-                throw new PublishingFailure(
-                  'retryable',
-                  'An approved X attachment needs to be prepared again.',
-                )
-              return asset.remoteId
-            })
-        const priorId = props.previous.at(-1)?.id
-        if (props.part && !id.safeParse(priorId).success)
-          throw new PublishingFailure(
-            'rejected',
-            'The previous thread post needs a valid X identifier.',
-          )
-        if (priorId && props.previous.at(-1)?.verification === 'user-confirmed') {
-          const { response } = await transport.request({
-            url:
-              endpoint +
-              '/tweets/' +
-              priorId +
-              '?tweet.fields=author_id,referenced_tweets',
-            token: props.token,
-          })
-          const { data } = await transport.parse({
-            response,
-            schema: z.object({
-              data: post.shape.data.extend({
-                referenced_tweets: z.array(z.object({ id, type: z.string() })).optional(),
-              }),
-            }),
-          })
-          const expectedText = props.payload.text[props.part - 1]?.trim()
-          const parentId = props.previous.at(-2)?.id
-          if (
-            data.data.id !== priorId ||
-            data.data.author_id !== props.account.externalId ||
-            !expectedText ||
-            data.data.text?.trim() !== expectedText ||
-            (parentId &&
-              !data.data.referenced_tweets?.some(
-                (reference) =>
-                  reference.type === 'replied_to' && reference.id === parentId,
-              ))
-          )
-            throw new PublishingFailure(
-              'rejected',
-              'X could not match the confirmed post to the approved thread. Finish this thread manually.',
-            )
-        }
-
-        const { response } = await transport.request({
-          url: endpoint + '/tweets',
-          token: props.token,
-          mutation: true,
-          body: {
-            text: props.payload.text[props.part],
-            ...(priorId ? { reply: { in_reply_to_tweet_id: priorId } } : {}),
-            ...(mediaIds.length ? { media: { media_ids: mediaIds } } : {}),
-          },
-        })
-        const { data } = await transport.parse({ response, schema: post, mutation: true })
-        return {
-          receipt: {
-            id: data.data.id,
-            url: 'https://x.com/i/web/status/' + data.data.id,
-            at: new Date().toISOString(),
-            verification: 'provider-confirmed',
-          },
-        }
-      },
+      publish: createXPublish({ transport }),
       async verify(props) {
         if (!id.safeParse(props.receipt.id).success) return { verified: false }
         const { response } = await transport.request({
@@ -285,5 +161,131 @@ export function xAdapter(props: { fetch?: typeof fetch } = {}): {
         return { removed: true }
       },
     },
+  }
+}
+
+const validateX: NonNullable<PublishingAdapter['validate']> = async (props) => {
+  const warnings = [
+    'X can reject posts based on account access or its text and reply rules. Length is an estimate using X weighting.',
+  ]
+  const errors = props.payload.text.flatMap((text, index) => {
+    const { length } = xTextLength({ text })
+    return length > X_MAX_LENGTH
+      ? [
+          `Post ${index + 1} is approximately ${length}/${X_MAX_LENGTH} weighted characters. Edit that segment.`,
+        ]
+      : []
+  })
+  if (props.account) {
+    if (
+      props.account.permissions.length &&
+      !props.account.permissions.includes('tweet.write')
+    )
+      errors.push('Reconnect X with tweet.write permission.')
+    if (
+      props.payload.media.length &&
+      props.account.permissions.length &&
+      !props.account.permissions.includes('media.write')
+    )
+      errors.push('Reconnect X with media.write permission to attach media.')
+    const videos = props.payload.media.filter((media) => /\.mp4$/i.test(media.name))
+    if (
+      videos.length &&
+      (props.payload.media.length !== 1 || videos[0].size > xVideoSize)
+    )
+      errors.push('Select one MP4 video up to 32 MB, without any other attachments.')
+    if (!videos.length && props.payload.media.length > 4)
+      errors.push('Select at most four images for API publication.')
+    props.payload.media
+      .filter((media) => !/\.mp4$/i.test(media.name))
+      .forEach((media) => {
+        if (!supportedImage.test(media.name) || media.size > 5_000_000)
+          errors.push(
+            media.name +
+              ' must be JPEG, PNG or WebP and at most 5 MB for API publication.',
+          )
+      })
+    if (props.payload.media.length)
+      warnings.push(
+        'Selected media attaches to the first post. X checks media dimensions and encoding when it processes the upload.',
+      )
+  }
+  return { errors, warnings }
+}
+
+function createXPublish({
+  transport,
+}: {
+  transport: ReturnType<typeof publishingTransport>
+}): NonNullable<PublishingAdapter['publish']> {
+  return async (props) => {
+    const mediaIds = props.part
+      ? []
+      : props.payload.media.map((item) => {
+          const asset = props.prepared?.find((prepared) => prepared.name === item.name)
+          if (!asset || asset.expiresAt <= Date.now())
+            throw new PublishingFailure(
+              'retryable',
+              'An approved X attachment needs to be prepared again.',
+            )
+          return asset.remoteId
+        })
+    const priorId = props.previous.at(-1)?.id
+    if (props.part && !id.safeParse(priorId).success)
+      throw new PublishingFailure(
+        'rejected',
+        'The previous thread post needs a valid X identifier.',
+      )
+    if (priorId && props.previous.at(-1)?.verification === 'user-confirmed') {
+      const { response } = await transport.request({
+        url:
+          endpoint + '/tweets/' + priorId + '?tweet.fields=author_id,referenced_tweets',
+        token: props.token,
+      })
+      const { data } = await transport.parse({
+        response,
+        schema: z.object({
+          data: post.shape.data.extend({
+            referenced_tweets: z.array(z.object({ id, type: z.string() })).optional(),
+          }),
+        }),
+      })
+      const expectedText = props.payload.text[props.part - 1]?.trim()
+      const parentId = props.previous.at(-2)?.id
+      if (
+        data.data.id !== priorId ||
+        data.data.author_id !== props.account.externalId ||
+        !expectedText ||
+        data.data.text?.trim() !== expectedText ||
+        (parentId &&
+          !data.data.referenced_tweets?.some(
+            (reference) => reference.type === 'replied_to' && reference.id === parentId,
+          ))
+      )
+        throw new PublishingFailure(
+          'rejected',
+          'X could not match the confirmed post to the approved thread. Finish this thread manually.',
+        )
+    }
+
+    const { response } = await transport.request({
+      url: endpoint + '/tweets',
+      token: props.token,
+      mutation: true,
+      body: {
+        text: props.payload.text[props.part],
+        ...(priorId ? { reply: { in_reply_to_tweet_id: priorId } } : {}),
+        ...(mediaIds.length ? { media: { media_ids: mediaIds } } : {}),
+      },
+    })
+    const { data } = await transport.parse({ response, schema: post, mutation: true })
+    return {
+      receipt: {
+        id: data.data.id,
+        url: 'https://x.com/i/web/status/' + data.data.id,
+        at: new Date().toISOString(),
+        verification: 'provider-confirmed',
+      },
+    }
   }
 }

@@ -136,237 +136,9 @@ export function linkedInAdapter(props: { fetch?: typeof fetch } = {}): {
         }
         return { errors, warnings }
       },
-      async connect(props) {
-        const target = props.target?.trim()
-        const org = target ? organization.exec(target) : undefined
-        if (org) {
-          const { response } = await transport.request({
-            url: endpoint + '/organizationAcls?q=roleAssignee&state=APPROVED&count=100',
-            token: props.token,
-            headers: restli,
-          })
-          const { data } = await transport.parse({
-            response,
-            schema: z.object({
-              elements: z
-                .array(
-                  z.object({
-                    organization: z.string().optional(),
-                    organizationTarget: z.string().optional(),
-                    role: z.string(),
-                  }),
-                )
-                .max(1000),
-            }),
-          })
-          const roles = data.elements
-            .filter(
-              (item) =>
-                (item.organization ?? item.organizationTarget) ===
-                'urn:li:organization:' + org[1],
-            )
-            .map((item) => item.role)
-          const role = postingRoles.find((item) => roles.includes(item))
-          if (!role)
-            throw new PublishingFailure(
-              'auth',
-              'LinkedIn did not report an approved administrator or content administrator role for that organization.',
-            )
-          const { response: lookup } = await transport.request({
-            url: endpoint + '/organizations/' + org[1],
-            token: props.token,
-            allowMissing: true,
-          })
-          const name = lookup.ok
-            ? (
-                await transport.parse({
-                  response: lookup,
-                  schema: z.object({ localizedName: z.string().min(1).max(240) }),
-                })
-              ).data.localizedName
-            : 'LinkedIn organization ' + org[1]
-          if (!lookup.ok) await lookup.body?.cancel().catch(() => undefined)
-          return {
-            identity: {
-              externalId: 'organization:' + org[1],
-              displayName: name,
-              permissions: ['organization:' + role.toLowerCase()],
-              capabilities: [...capabilities],
-            },
-          }
-        }
-        const { response } = await transport.request({
-          url: endpoint + '/userinfo',
-          token: props.token,
-        })
-        const { data } = await transport.parse({
-          response,
-          schema: z.object({
-            sub: z.string().regex(/^[\w-]{1,120}$/),
-            name: z.string().min(1).max(240),
-          }),
-        })
-        // Re-checks pass the stored subject as the target; a mismatch means
-        // the user typed something that is neither an organization nor them.
-        if (target && target !== data.sub)
-          throw new PublishingFailure(
-            'rejected',
-            'Enter an organization as urn:li:organization:<id>, or leave it empty for your personal profile.',
-          )
-        return {
-          identity: {
-            externalId: data.sub,
-            displayName: data.name,
-            permissions: [],
-            capabilities: [...capabilities],
-          },
-        }
-      },
-      async prepareMedia(props) {
-        const video = /\.mp4$/i.test(props.media.info.name)
-        const { author } = linkedInAuthor({ account: props.account })
-        const { response } = await transport.request({
-          url: endpoint + '/assets?action=registerUpload',
-          token: props.token,
-          signal: props.signal,
-          headers: restli,
-          body: {
-            registerUploadRequest: {
-              recipes: [
-                'urn:li:digitalmediaRecipe:' +
-                  (video ? 'feedshare-video' : 'feedshare-image'),
-              ],
-              owner: author,
-              serviceRelationships: [
-                {
-                  relationshipType: 'OWNER',
-                  identifier: 'urn:li:userGeneratedContent',
-                },
-              ],
-            },
-          },
-        })
-        const { data } = await transport.parse({ response, schema: register })
-        const upload =
-          data.value.uploadMechanism[
-            'com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest'
-          ]
-        // The upload URL comes from the provider; never send the token elsewhere.
-        if (!linkedInHost({ url: upload.uploadUrl }))
-          throw new PublishingFailure(
-            'rejected',
-            'LinkedIn returned an unexpected media upload location.',
-          )
-        const { response: uploaded } = await transport.request({
-          url: upload.uploadUrl,
-          token: props.token,
-          signal: props.signal,
-          method: 'PUT',
-          raw: {
-            bytes: props.media.bytes,
-            contentType: video ? 'video/mp4' : 'application/octet-stream',
-          },
-        })
-        await uploaded.body?.cancel().catch(() => undefined)
-        const id = data.value.asset.split(':').at(-1)!
-        const { signal, token } = props
-        async function available(props: { attempt: number }): Promise<void> {
-          const { response } = await transport.request({
-            url: endpoint + '/assets/' + encodeURIComponent(id),
-            token,
-            signal,
-          })
-          const { data: status } = await transport.parse({
-            response,
-            schema: assetStatus,
-          })
-          const states = [
-            ...(status.recipes ?? []).map((item) => item.status),
-            ...(status.status ? [status.status] : []),
-          ]
-          if (states.length && states.every((state) => state === 'AVAILABLE')) return
-          if (states.some((state) => /ERROR|FAILED|ABANDONED/.test(state)))
-            throw new PublishingFailure(
-              'rejected',
-              'LinkedIn rejected the media during processing. Check its encoding or publish manually.',
-            )
-          if (props.attempt >= 8)
-            throw new PublishingFailure(
-              'retryable',
-              'LinkedIn has not finished processing the media.',
-            )
-          await delay(5_000, undefined, { signal }).catch(() => {
-            throw new PublishingFailure(
-              'retryable',
-              'LinkedIn media processing timed out.',
-            )
-          })
-          return available({ attempt: props.attempt + 1 })
-        }
-        await available({ attempt: 0 })
-        return {
-          prepared: {
-            name: props.media.info.name,
-            remoteId: data.value.asset,
-            // Registered assets stay usable for a day; refresh well before then.
-            expiresAt: Date.now() + 12 * 60 * 60_000,
-          },
-        }
-      },
-      async publish(props) {
-        const assets = props.payload.media.map((item) => {
-          const prepared = props.prepared?.find((entry) => entry.name === item.name)
-          if (!prepared || prepared.expiresAt <= Date.now())
-            throw new PublishingFailure(
-              'retryable',
-              'An approved LinkedIn attachment needs to be prepared again.',
-            )
-          return { item, prepared }
-        })
-        const video = assets.some(({ item }) => /\.mp4$/i.test(item.name))
-        const { author } = linkedInAuthor({ account: props.account })
-        const { response } = await transport.request({
-          url: endpoint + '/ugcPosts',
-          token: props.token,
-          mutation: true,
-          headers: restli,
-          body: {
-            author,
-            lifecycleState: 'PUBLISHED',
-            specificContent: {
-              'com.linkedin.ugc.ShareContent': {
-                shareCommentary: { text: props.payload.text[0] },
-                shareMediaCategory: assets.length ? (video ? 'VIDEO' : 'IMAGE') : 'NONE',
-                ...(assets.length
-                  ? {
-                      media: assets.map(({ item, prepared }) => ({
-                        status: 'READY',
-                        media: prepared.remoteId,
-                        ...(item.alt ? { description: { text: item.alt } } : {}),
-                      })),
-                    }
-                  : {}),
-              },
-            },
-            visibility: { 'com.linkedin.ugc.MemberNetworkVisibility': 'PUBLIC' },
-          },
-        })
-        const id = response.headers.get('x-restli-id')
-        await response.body?.cancel().catch(() => undefined)
-        if (!id || !urn.test(id))
-          throw new PublishingFailure(
-            'uncertain',
-            'LinkedIn accepted the request without a usable post identifier.',
-          )
-        return {
-          receipt: {
-            id,
-            url: 'https://www.linkedin.com/feed/update/' + encodeURIComponent(id) + '/',
-            at: new Date().toISOString(),
-            verification: 'provider-confirmed',
-          },
-        }
-      },
+      connect: createLinkedInConnect({ transport }),
+      prepareMedia: createLinkedInPrepareMedia({ transport }),
+      publish: createLinkedInPublish({ transport }),
       async remove(props) {
         if (!urn.test(props.receipt.id ?? ''))
           throw new PublishingFailure(
@@ -385,5 +157,254 @@ export function linkedInAdapter(props: { fetch?: typeof fetch } = {}): {
         return { removed: true }
       },
     },
+  }
+}
+
+function createLinkedInConnect({
+  transport,
+}: {
+  transport: ReturnType<typeof publishingTransport>
+}): NonNullable<PublishingAdapter['connect']> {
+  return async (props) => {
+    const target = props.target?.trim()
+    const org = target ? organization.exec(target) : undefined
+    if (org) {
+      const { response } = await transport.request({
+        url: endpoint + '/organizationAcls?q=roleAssignee&state=APPROVED&count=100',
+        token: props.token,
+        headers: restli,
+      })
+      const { data } = await transport.parse({
+        response,
+        schema: z.object({
+          elements: z
+            .array(
+              z.object({
+                organization: z.string().optional(),
+                organizationTarget: z.string().optional(),
+                role: z.string(),
+              }),
+            )
+            .max(1000),
+        }),
+      })
+      const roles = data.elements
+        .filter(
+          (item) =>
+            (item.organization ?? item.organizationTarget) ===
+            'urn:li:organization:' + org[1],
+        )
+        .map((item) => item.role)
+      const role = postingRoles.find((item) => roles.includes(item))
+      if (!role)
+        throw new PublishingFailure(
+          'auth',
+          'LinkedIn did not report an approved administrator or content administrator role for that organization.',
+        )
+      const { response: lookup } = await transport.request({
+        url: endpoint + '/organizations/' + org[1],
+        token: props.token,
+        allowMissing: true,
+      })
+      const name = lookup.ok
+        ? (
+            await transport.parse({
+              response: lookup,
+              schema: z.object({ localizedName: z.string().min(1).max(240) }),
+            })
+          ).data.localizedName
+        : 'LinkedIn organization ' + org[1]
+      if (!lookup.ok) await lookup.body?.cancel().catch(() => undefined)
+      return {
+        identity: {
+          externalId: 'organization:' + org[1],
+          displayName: name,
+          permissions: ['organization:' + role.toLowerCase()],
+          capabilities: [...capabilities],
+        },
+      }
+    }
+    const { response } = await transport.request({
+      url: endpoint + '/userinfo',
+      token: props.token,
+    })
+    const { data } = await transport.parse({
+      response,
+      schema: z.object({
+        sub: z.string().regex(/^[\w-]{1,120}$/),
+        name: z.string().min(1).max(240),
+      }),
+    })
+    // Re-checks pass the stored subject as the target; a mismatch means
+    // the user typed something that is neither an organization nor them.
+    if (target && target !== data.sub)
+      throw new PublishingFailure(
+        'rejected',
+        'Enter an organization as urn:li:organization:<id>, or leave it empty for your personal profile.',
+      )
+    return {
+      identity: {
+        externalId: data.sub,
+        displayName: data.name,
+        permissions: [],
+        capabilities: [...capabilities],
+      },
+    }
+  }
+}
+
+function createLinkedInPrepareMedia({
+  transport,
+}: {
+  transport: ReturnType<typeof publishingTransport>
+}): NonNullable<PublishingAdapter['prepareMedia']> {
+  return async (props) => {
+    const video = /\.mp4$/i.test(props.media.info.name)
+    const { author } = linkedInAuthor({ account: props.account })
+    const { response } = await transport.request({
+      url: endpoint + '/assets?action=registerUpload',
+      token: props.token,
+      signal: props.signal,
+      headers: restli,
+      body: {
+        registerUploadRequest: {
+          recipes: [
+            'urn:li:digitalmediaRecipe:' +
+              (video ? 'feedshare-video' : 'feedshare-image'),
+          ],
+          owner: author,
+          serviceRelationships: [
+            {
+              relationshipType: 'OWNER',
+              identifier: 'urn:li:userGeneratedContent',
+            },
+          ],
+        },
+      },
+    })
+    const { data } = await transport.parse({ response, schema: register })
+    const upload =
+      data.value.uploadMechanism[
+        'com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest'
+      ]
+    // The upload URL comes from the provider; never send the token elsewhere.
+    if (!linkedInHost({ url: upload.uploadUrl }))
+      throw new PublishingFailure(
+        'rejected',
+        'LinkedIn returned an unexpected media upload location.',
+      )
+    const { response: uploaded } = await transport.request({
+      url: upload.uploadUrl,
+      token: props.token,
+      signal: props.signal,
+      method: 'PUT',
+      raw: {
+        bytes: props.media.bytes,
+        contentType: video ? 'video/mp4' : 'application/octet-stream',
+      },
+    })
+    await uploaded.body?.cancel().catch(() => undefined)
+    const id = data.value.asset.split(':').at(-1)!
+    const { signal, token } = props
+    async function available(props: { attempt: number }): Promise<void> {
+      const { response } = await transport.request({
+        url: endpoint + '/assets/' + encodeURIComponent(id),
+        token,
+        signal,
+      })
+      const { data: status } = await transport.parse({
+        response,
+        schema: assetStatus,
+      })
+      const states = [
+        ...(status.recipes ?? []).map((item) => item.status),
+        ...(status.status ? [status.status] : []),
+      ]
+      if (states.length && states.every((state) => state === 'AVAILABLE')) return
+      if (states.some((state) => /ERROR|FAILED|ABANDONED/.test(state)))
+        throw new PublishingFailure(
+          'rejected',
+          'LinkedIn rejected the media during processing. Check its encoding or publish manually.',
+        )
+      if (props.attempt >= 8)
+        throw new PublishingFailure(
+          'retryable',
+          'LinkedIn has not finished processing the media.',
+        )
+      await delay(5_000, undefined, { signal }).catch(() => {
+        throw new PublishingFailure('retryable', 'LinkedIn media processing timed out.')
+      })
+      return available({ attempt: props.attempt + 1 })
+    }
+    await available({ attempt: 0 })
+    return {
+      prepared: {
+        name: props.media.info.name,
+        remoteId: data.value.asset,
+        // Registered assets stay usable for a day; refresh well before then.
+        expiresAt: Date.now() + 12 * 60 * 60_000,
+      },
+    }
+  }
+}
+
+function createLinkedInPublish({
+  transport,
+}: {
+  transport: ReturnType<typeof publishingTransport>
+}): NonNullable<PublishingAdapter['publish']> {
+  return async (props) => {
+    const assets = props.payload.media.map((item) => {
+      const prepared = props.prepared?.find((entry) => entry.name === item.name)
+      if (!prepared || prepared.expiresAt <= Date.now())
+        throw new PublishingFailure(
+          'retryable',
+          'An approved LinkedIn attachment needs to be prepared again.',
+        )
+      return { item, prepared }
+    })
+    const video = assets.some(({ item }) => /\.mp4$/i.test(item.name))
+    const { author } = linkedInAuthor({ account: props.account })
+    const { response } = await transport.request({
+      url: endpoint + '/ugcPosts',
+      token: props.token,
+      mutation: true,
+      headers: restli,
+      body: {
+        author,
+        lifecycleState: 'PUBLISHED',
+        specificContent: {
+          'com.linkedin.ugc.ShareContent': {
+            shareCommentary: { text: props.payload.text[0] },
+            shareMediaCategory: assets.length ? (video ? 'VIDEO' : 'IMAGE') : 'NONE',
+            ...(assets.length
+              ? {
+                  media: assets.map(({ item, prepared }) => ({
+                    status: 'READY',
+                    media: prepared.remoteId,
+                    ...(item.alt ? { description: { text: item.alt } } : {}),
+                  })),
+                }
+              : {}),
+          },
+        },
+        visibility: { 'com.linkedin.ugc.MemberNetworkVisibility': 'PUBLIC' },
+      },
+    })
+    const id = response.headers.get('x-restli-id')
+    await response.body?.cancel().catch(() => undefined)
+    if (!id || !urn.test(id))
+      throw new PublishingFailure(
+        'uncertain',
+        'LinkedIn accepted the request without a usable post identifier.',
+      )
+    return {
+      receipt: {
+        id,
+        url: 'https://www.linkedin.com/feed/update/' + encodeURIComponent(id) + '/',
+        at: new Date().toISOString(),
+        verification: 'provider-confirmed',
+      },
+    }
   }
 }

@@ -23,50 +23,53 @@ export function publishingAccounts(props: {
   const { database } = getDatabase({ repositoryRoot: props.project.repositoryRoot })
   const read = props.readCredential ?? readPublishingCredential
   const projectId = props.project.projectId
-  type AccountRow = {
-    id: string
-    external_id: string
-    destination: string
-    metadata: string
-    project_id: string | null
-    connected: number
-    reference: string
-  }
-
-  function view(props: { row: AccountRow }) {
-    const row = props.row
-    const account: PublishingAccount = {
-      ...JSON.parse(row.metadata),
-      id: row.id,
-      destination: row.destination,
-      externalId: row.external_id,
-      projectId: row.project_id ?? undefined,
-      connected: Boolean(row.connected),
-    }
-    return { account }
-  }
-  function find(props: { id: string; active?: boolean }) {
-    const row = database
-      .prepare(`
-      SELECT * FROM publishing_accounts WHERE id = ? AND (project_id IS NULL OR project_id = ?)
-        AND (? = 0 OR connected = 1)
-    `)
-      .get(props.id, projectId, props.active ? 1 : 0) as AccountRow | undefined
-    if (!row)
-      throw new PublishingFailure(
-        'auth',
-        'The selected publishing account is unavailable in this project.',
-      )
-    return { row, ...view({ row }) }
-  }
-  function list() {
-    const rows = database
+  const { list, find } = accountQueries({ database, projectId })
+  const usableCredential = createCredentialReader({ database, read })
+  const { connect, credentials } = adapterConnections({
+    database,
+    projectId,
+    find,
+    usableCredential,
+  })
+  const { connectBrowser, connectPortfolio } = localConnections({
+    database,
+    projectId,
+    find,
+  })
+  function disconnect(props: { id: string }) {
+    find({ id: props.id, active: true })
+    const { changes } = database
       .prepare(
-        'SELECT * FROM publishing_accounts WHERE project_id IS NULL OR project_id = ? ORDER BY connected DESC, id LIMIT 100',
+        'UPDATE publishing_accounts SET connected = 0 WHERE id = ? AND connected = 1',
       )
-      .all(projectId) as AccountRow[]
-    return { accounts: rows.map((row) => view({ row }).account) }
+      .run(props.id)
+    return { disconnected: Boolean(changes) }
   }
+  return {
+    list,
+    find,
+    connect,
+    connectBrowser,
+    connectPortfolio,
+    credentials,
+    disconnect,
+  }
+}
+
+type AccountDatabase = ReturnType<typeof getDatabase>['database']
+type AccountStore = {
+  database: AccountDatabase
+  projectId: string
+  find: ReturnType<typeof accountQueries>['find']
+}
+
+function createCredentialReader({
+  database,
+  read,
+}: {
+  database: AccountDatabase
+  read: CredentialReader
+}) {
   async function usableCredential(props: {
     adapter: PublishingAdapter
     reference: string
@@ -129,6 +132,14 @@ export function publishingAccounts(props: {
         .run(destination, props.reference, lease)
     }
   }
+  return usableCredential
+}
+function adapterConnections({
+  database,
+  projectId,
+  find,
+  usableCredential,
+}: AccountStore & { usableCredential: ReturnType<typeof createCredentialReader> }) {
   async function connect(props: {
     adapter: PublishingAdapter
     reference: string
@@ -241,6 +252,9 @@ export function publishingAccounts(props: {
       )
     return { account: find({ id: props.id }).account, token: credential.accessToken }
   }
+  return { connect, credentials }
+}
+function localConnections({ database, projectId, find }: AccountStore) {
   function connectBrowser(props: {
     destination: string
     username: string
@@ -368,22 +382,59 @@ export function publishingAccounts(props: {
     })
     return { account: result.account }
   }
-  function disconnect(props: { id: string }) {
-    find({ id: props.id, active: true })
-    const { changes } = database
-      .prepare(
-        'UPDATE publishing_accounts SET connected = 0 WHERE id = ? AND connected = 1',
+  return { connectBrowser, connectPortfolio }
+}
+
+function accountQueries({
+  database,
+  projectId,
+}: {
+  database: AccountDatabase
+  projectId: string
+}) {
+  type AccountRow = {
+    id: string
+    external_id: string
+    destination: string
+    metadata: string
+    project_id: string | null
+    connected: number
+    reference: string
+  }
+
+  function view(props: { row: AccountRow }) {
+    const row = props.row
+    const account: PublishingAccount = {
+      ...JSON.parse(row.metadata),
+      id: row.id,
+      destination: row.destination,
+      externalId: row.external_id,
+      projectId: row.project_id ?? undefined,
+      connected: Boolean(row.connected),
+    }
+    return { account }
+  }
+  function find(props: { id: string; active?: boolean }) {
+    const row = database
+      .prepare(`
+      SELECT * FROM publishing_accounts WHERE id = ? AND (project_id IS NULL OR project_id = ?)
+        AND (? = 0 OR connected = 1)
+    `)
+      .get(props.id, projectId, props.active ? 1 : 0) as AccountRow | undefined
+    if (!row)
+      throw new PublishingFailure(
+        'auth',
+        'The selected publishing account is unavailable in this project.',
       )
-      .run(props.id)
-    return { disconnected: Boolean(changes) }
+    return { row, ...view({ row }) }
   }
-  return {
-    list,
-    find,
-    connect,
-    connectBrowser,
-    connectPortfolio,
-    credentials,
-    disconnect,
+  function list() {
+    const rows = database
+      .prepare(
+        'SELECT * FROM publishing_accounts WHERE project_id IS NULL OR project_id = ? ORDER BY connected DESC, id LIMIT 100',
+      )
+      .all(projectId) as AccountRow[]
+    return { accounts: rows.map((row) => view({ row }).account) }
   }
+  return { list, find }
 }

@@ -86,35 +86,7 @@ export function devToAdapter(props: { fetch?: typeof fetch } = {}): {
           platform: 'DEV',
           taskListSymbols: false,
         }),
-      async validate(validateProps) {
-        const errors: string[] = []
-        const title = validateProps.payload.title.trim()
-        if (!title) errors.push('DEV articles need a title.')
-        else if ([...title].length > TITLE_MAX_LENGTH)
-          errors.push(`Shorten the title to ${TITLE_MAX_LENGTH} characters for DEV.`)
-        if (validateProps.payload.text.length > 1)
-          errors.push('DEV publishes a single article. Remove the thread segments.')
-        if (!validateProps.payload.text[0]?.trim())
-          errors.push('The article needs a body.')
-        if (!devToTags({ value: validateProps.payload.options.tags }).valid)
-          errors.push('Use at most four DEV tags made of lowercase letters and numbers.')
-        ;(['canonicalUrl', 'coverImageUrl'] as const).forEach((key) => {
-          const value = validateProps.payload.options[key]
-          if (typeof value === 'string' && value && !/^https:\/\/\S+$/.test(value))
-            errors.push(
-              `The ${key === 'canonicalUrl' ? 'canonical' : 'cover image'} URL must start with https://.`,
-            )
-        })
-        if (validateProps.payload.media.length)
-          errors.push(
-            'DEV cannot receive attachments through its API. Deselect the media and link to hosted images instead.',
-          )
-        const warnings =
-          validateProps.payload.options.draft === true
-            ? ['The article is saved as an unpublished draft on DEV.']
-            : ['The article is published publicly on DEV.']
-        return { errors, warnings }
-      },
+      validate: validateDevTo,
       async connect(connectProps) {
         const { response } = await transport.request({
           url: endpoint + '/users/me',
@@ -212,4 +184,35 @@ export function devToAdapter(props: { fetch?: typeof fetch } = {}): {
       },
     },
   }
+}
+
+const validateDevTo: NonNullable<PublishingAdapter['validate']> = async (
+  validateProps,
+) => {
+  const errors: string[] = []
+  const title = validateProps.payload.title.trim()
+  if (!title) errors.push('DEV articles need a title.')
+  else if ([...title].length > TITLE_MAX_LENGTH)
+    errors.push(`Shorten the title to ${TITLE_MAX_LENGTH} characters for DEV.`)
+  if (validateProps.payload.text.length > 1)
+    errors.push('DEV publishes a single article. Remove the thread segments.')
+  if (!validateProps.payload.text[0]?.trim()) errors.push('The article needs a body.')
+  if (!devToTags({ value: validateProps.payload.options.tags }).valid)
+    errors.push('Use at most four DEV tags made of lowercase letters and numbers.')
+  ;(['canonicalUrl', 'coverImageUrl'] as const).forEach((key) => {
+    const value = validateProps.payload.options[key]
+    if (typeof value === 'string' && value && !/^https:\/\/\S+$/.test(value))
+      errors.push(
+        `The ${key === 'canonicalUrl' ? 'canonical' : 'cover image'} URL must start with https://.`,
+      )
+  })
+  if (validateProps.payload.media.length)
+    errors.push(
+      'DEV cannot receive attachments through its API. Deselect the media and link to hosted images instead.',
+    )
+  const warnings =
+    validateProps.payload.options.draft === true
+      ? ['The article is saved as an unpublished draft on DEV.']
+      : ['The article is published publicly on DEV.']
+  return { errors, warnings }
 }

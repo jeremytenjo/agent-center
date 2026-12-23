@@ -85,6 +85,82 @@ export function blueskyAdapter(props: { fetch?: typeof fetch } = {}): {
   adapter: PublishingAdapter
 } {
   const transport = publishingTransport(props)
+  const { signIn, accountSession, getPost } = createBlueskySession({ transport })
+  return {
+    adapter: {
+      contractVersion: 1,
+      version: 1,
+      id: 'bluesky',
+      label: 'Bluesky',
+      capabilities: [...capabilities],
+      manualUrl: 'https://bsky.app/',
+      accountTarget:
+        'Bluesky handle, for example you.bsky.social (store an app password in Keychain)',
+      accountTargetScope: 'any',
+      formatText: (formatProps) =>
+        formatPlainTextThread({
+          text: formatProps.text,
+          platform: 'Bluesky',
+          maxLength: BLUESKY_MAX_LENGTH,
+          measure: (value) => blueskyTextLength({ text: value }).length,
+        }),
+      validate: validateBluesky,
+      async connect(connectProps) {
+        const identifier = (connectProps.target ?? '').trim().replace(/^@/, '')
+        if (!identifier)
+          throw new PublishingFailure('rejected', 'Enter your Bluesky handle.')
+        const signedIn = await signIn({ identifier, password: connectProps.token })
+        return {
+          identity: {
+            externalId: signedIn.did,
+            displayName: '@' + signedIn.handle,
+            username: signedIn.handle,
+            permissions: [],
+            capabilities: [...capabilities],
+          },
+        }
+      },
+      publish: createBlueskyPublish({ transport, getPost, accountSession }),
+      async verify(verifyProps) {
+        const match = postUri.exec(verifyProps.receipt.id ?? '')
+        if (!match || match[1] !== verifyProps.account.externalId)
+          return { verified: false }
+        const signedIn = await accountSession(verifyProps)
+        const { post } = await getPost({
+          server: signedIn.server,
+          accessJwt: signedIn.accessJwt,
+          uri: verifyProps.receipt.id!,
+          allowMissing: true,
+        })
+        return { verified: post?.uri === verifyProps.receipt.id }
+      },
+      async remove(removeProps) {
+        const match = postUri.exec(removeProps.receipt.id ?? '')
+        if (!match || match[1] !== removeProps.account.externalId)
+          throw new PublishingFailure(
+            'rejected',
+            'This publication has no Bluesky post of this account to delete.',
+          )
+        const signedIn = await accountSession(removeProps)
+        // Deleting a record that is already gone succeeds, so this is idempotent.
+        const { response } = await transport.request({
+          url: signedIn.server + '/xrpc/com.atproto.repo.deleteRecord',
+          token: signedIn.accessJwt,
+          mutation: true,
+          body: { repo: match[1], collection, rkey: match[2] },
+        })
+        await response.body?.cancel().catch(() => undefined)
+        return { removed: true }
+      },
+    },
+  }
+}
+
+function createBlueskySession({
+  transport,
+}: {
+  transport: ReturnType<typeof publishingTransport>
+}) {
   // App-password sessions last about two hours; reuse one per account and password.
   const sessions = new Map<
     string,
@@ -151,194 +227,130 @@ export function blueskyAdapter(props: { fetch?: typeof fetch } = {}): {
     return { post: data }
   }
 
-  return {
-    adapter: {
-      contractVersion: 1,
-      version: 1,
-      id: 'bluesky',
-      label: 'Bluesky',
-      capabilities: [...capabilities],
-      manualUrl: 'https://bsky.app/',
-      accountTarget:
-        'Bluesky handle, for example you.bsky.social (store an app password in Keychain)',
-      accountTargetScope: 'any',
-      formatText: (formatProps) =>
-        formatPlainTextThread({
-          text: formatProps.text,
-          platform: 'Bluesky',
-          maxLength: BLUESKY_MAX_LENGTH,
-          measure: (value) => blueskyTextLength({ text: value }).length,
-        }),
-      async validate(validateProps) {
-        const errors = validateProps.payload.text.flatMap((text, index) => {
-          const { length } = blueskyTextLength({ text })
-          return length > BLUESKY_MAX_LENGTH
-            ? [
-                `Post ${index + 1} is ${length}/${BLUESKY_MAX_LENGTH} characters. Edit that segment.`,
-              ]
-            : []
-        })
-        const media = validateProps.payload.media
-        if (media.length > 4) errors.push('Bluesky accepts at most four images per post.')
-        media.forEach((item) => {
-          if (!imageType.test(item.name))
-            errors.push(
-              item.name + ' must be a JPEG, PNG, WebP or GIF image for Bluesky.',
-            )
-          else if (item.size > IMAGE_MAX_BYTES)
-            errors.push(item.name + ' must be at most 1 MB for Bluesky.')
-        })
-        const warnings = [
-          'Bluesky posts cannot be edited after publishing. Review the text carefully.',
+  return { signIn, accountSession, getPost }
+}
+
+const validateBluesky: NonNullable<PublishingAdapter['validate']> = async (
+  validateProps,
+) => {
+  const errors = validateProps.payload.text.flatMap((text, index) => {
+    const { length } = blueskyTextLength({ text })
+    return length > BLUESKY_MAX_LENGTH
+      ? [
+          `Post ${index + 1} is ${length}/${BLUESKY_MAX_LENGTH} characters. Edit that segment.`,
         ]
-        if (media.length) warnings.push('Selected images attach to the first post.')
-        if (media.some((item) => !item.alt))
-          warnings.push(
-            'Add alt text to every image; Bluesky shows it to screen reader users.',
-          )
-        return { errors, warnings }
-      },
-      async connect(connectProps) {
-        const identifier = (connectProps.target ?? '').trim().replace(/^@/, '')
-        if (!identifier)
-          throw new PublishingFailure('rejected', 'Enter your Bluesky handle.')
-        const signedIn = await signIn({ identifier, password: connectProps.token })
-        return {
-          identity: {
-            externalId: signedIn.did,
-            displayName: '@' + signedIn.handle,
-            username: signedIn.handle,
-            permissions: [],
-            capabilities: [...capabilities],
-          },
-        }
-      },
-      async publish(publishProps) {
-        const signedIn = await accountSession(publishProps)
-        const text = publishProps.payload.text[publishProps.part] ?? ''
-        let reply:
-          | { root: z.infer<typeof strongRef>; parent: z.infer<typeof strongRef> }
-          | undefined
-        if (publishProps.part) {
-          const rootUri = publishProps.previous[0]?.id
-          const parentUri = publishProps.previous.at(-1)?.id
-          const [root, parent] = await Promise.all(
-            [rootUri, parentUri].map(async (uri) =>
-              uri
-                ? (
-                    await getPost({
-                      server: signedIn.server,
-                      accessJwt: signedIn.accessJwt,
-                      uri,
-                    })
-                  ).post
-                : undefined,
-            ),
-          )
-          if (!root || !parent)
-            throw new PublishingFailure(
-              'rejected',
-              'Bluesky could not find the earlier posts of this thread. Finish the thread manually.',
-            )
-          reply = { root, parent }
-        }
-        const images = publishProps.part
-          ? []
-          : await publishProps.media.reduce<Promise<{ alt: string; image: unknown }[]>>(
-              async (uploaded, media) => {
-                const { response } = await transport.request({
-                  url: signedIn.server + '/xrpc/com.atproto.repo.uploadBlob',
-                  token: signedIn.accessJwt,
-                  mutation: true,
-                  raw: {
-                    bytes: media.bytes,
-                    contentType:
-                      'image/' +
-                      media.info.name
-                        .split('.')
-                        .pop()!
-                        .toLowerCase()
-                        .replace('jpg', 'jpeg'),
-                  },
+      : []
+  })
+  const media = validateProps.payload.media
+  if (media.length > 4) errors.push('Bluesky accepts at most four images per post.')
+  media.forEach((item) => {
+    if (!imageType.test(item.name))
+      errors.push(item.name + ' must be a JPEG, PNG, WebP or GIF image for Bluesky.')
+    else if (item.size > IMAGE_MAX_BYTES)
+      errors.push(item.name + ' must be at most 1 MB for Bluesky.')
+  })
+  const warnings = [
+    'Bluesky posts cannot be edited after publishing. Review the text carefully.',
+  ]
+  if (media.length) warnings.push('Selected images attach to the first post.')
+  if (media.some((item) => !item.alt))
+    warnings.push('Add alt text to every image; Bluesky shows it to screen reader users.')
+  return { errors, warnings }
+}
+
+function createBlueskyPublish({
+  transport,
+  getPost,
+  accountSession,
+}: {
+  transport: ReturnType<typeof publishingTransport>
+  getPost: ReturnType<typeof createBlueskySession>['getPost']
+  accountSession: ReturnType<typeof createBlueskySession>['accountSession']
+}): NonNullable<PublishingAdapter['publish']> {
+  return async (publishProps) => {
+    const signedIn = await accountSession(publishProps)
+    const text = publishProps.payload.text[publishProps.part] ?? ''
+    let reply:
+      | { root: z.infer<typeof strongRef>; parent: z.infer<typeof strongRef> }
+      | undefined
+    if (publishProps.part) {
+      const rootUri = publishProps.previous[0]?.id
+      const parentUri = publishProps.previous.at(-1)?.id
+      const [root, parent] = await Promise.all(
+        [rootUri, parentUri].map(async (uri) =>
+          uri
+            ? (
+                await getPost({
+                  server: signedIn.server,
+                  accessJwt: signedIn.accessJwt,
+                  uri,
                 })
-                const { data } = await transport.parse({
-                  response,
-                  schema: z.object({ blob: z.record(z.string(), z.unknown()) }),
-                  mutation: true,
-                })
-                return [
-                  ...(await uploaded),
-                  { alt: media.info.alt ?? '', image: data.blob },
-                ]
+              ).post
+            : undefined,
+        ),
+      )
+      if (!root || !parent)
+        throw new PublishingFailure(
+          'rejected',
+          'Bluesky could not find the earlier posts of this thread. Finish the thread manually.',
+        )
+      reply = { root, parent }
+    }
+    const images = publishProps.part
+      ? []
+      : await publishProps.media.reduce<Promise<{ alt: string; image: unknown }[]>>(
+          async (uploaded, media) => {
+            const { response } = await transport.request({
+              url: signedIn.server + '/xrpc/com.atproto.repo.uploadBlob',
+              token: signedIn.accessJwt,
+              mutation: true,
+              raw: {
+                bytes: media.bytes,
+                contentType:
+                  'image/' +
+                  media.info.name.split('.').pop()!.toLowerCase().replace('jpg', 'jpeg'),
               },
-              Promise.resolve([]),
-            )
-        const { facets } = blueskyFacets({ text })
-        const { response } = await transport.request({
-          url: signedIn.server + '/xrpc/com.atproto.repo.createRecord',
-          token: signedIn.accessJwt,
-          mutation: true,
-          body: {
-            repo: signedIn.did,
-            collection,
-            record: {
-              $type: collection,
-              text,
-              createdAt: new Date().toISOString(),
-              ...(facets.length ? { facets } : {}),
-              ...(reply ? { reply } : {}),
-              ...(images.length
-                ? { embed: { $type: 'app.bsky.embed.images', images } }
-                : {}),
-            },
+            })
+            const { data } = await transport.parse({
+              response,
+              schema: z.object({ blob: z.record(z.string(), z.unknown()) }),
+              mutation: true,
+            })
+            return [...(await uploaded), { alt: media.info.alt ?? '', image: data.blob }]
           },
-        })
-        const { data } = await transport.parse({
-          response,
-          schema: strongRef,
-          mutation: true,
-        })
-        const rkey = postUri.exec(data.uri)![2]
-        return {
-          receipt: {
-            id: data.uri,
-            url: `https://bsky.app/profile/${signedIn.did}/post/${rkey}`,
-            at: new Date().toISOString(),
-            verification: 'provider-confirmed',
-          },
-        }
+          Promise.resolve([]),
+        )
+    const { facets } = blueskyFacets({ text })
+    const { response } = await transport.request({
+      url: signedIn.server + '/xrpc/com.atproto.repo.createRecord',
+      token: signedIn.accessJwt,
+      mutation: true,
+      body: {
+        repo: signedIn.did,
+        collection,
+        record: {
+          $type: collection,
+          text,
+          createdAt: new Date().toISOString(),
+          ...(facets.length ? { facets } : {}),
+          ...(reply ? { reply } : {}),
+          ...(images.length ? { embed: { $type: 'app.bsky.embed.images', images } } : {}),
+        },
       },
-      async verify(verifyProps) {
-        const match = postUri.exec(verifyProps.receipt.id ?? '')
-        if (!match || match[1] !== verifyProps.account.externalId)
-          return { verified: false }
-        const signedIn = await accountSession(verifyProps)
-        const { post } = await getPost({
-          server: signedIn.server,
-          accessJwt: signedIn.accessJwt,
-          uri: verifyProps.receipt.id!,
-          allowMissing: true,
-        })
-        return { verified: post?.uri === verifyProps.receipt.id }
+    })
+    const { data } = await transport.parse({
+      response,
+      schema: strongRef,
+      mutation: true,
+    })
+    const rkey = postUri.exec(data.uri)![2]
+    return {
+      receipt: {
+        id: data.uri,
+        url: `https://bsky.app/profile/${signedIn.did}/post/${rkey}`,
+        at: new Date().toISOString(),
+        verification: 'provider-confirmed',
       },
-      async remove(removeProps) {
-        const match = postUri.exec(removeProps.receipt.id ?? '')
-        if (!match || match[1] !== removeProps.account.externalId)
-          throw new PublishingFailure(
-            'rejected',
-            'This publication has no Bluesky post of this account to delete.',
-          )
-        const signedIn = await accountSession(removeProps)
-        // Deleting a record that is already gone succeeds, so this is idempotent.
-        const { response } = await transport.request({
-          url: signedIn.server + '/xrpc/com.atproto.repo.deleteRecord',
-          token: signedIn.accessJwt,
-          mutation: true,
-          body: { repo: match[1], collection, rkey: match[2] },
-        })
-        await response.body?.cancel().catch(() => undefined)
-        return { removed: true }
-      },
-    },
+    }
   }
 }

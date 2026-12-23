@@ -44,7 +44,7 @@ export function mdxWebsiteAdapter(props: { fetch?: typeof fetch } = {}): {
   const transport = publishingTransport(props)
 
   const repo = mdxWebsiteRepository(transport)
-  const { github, readFile, readManifest, commit, locate, documentPath } = repo
+  const { readFile, readManifest, commit, locate, documentPath } = repo
   const write = (input: Parameters<typeof writeMdxEntry>[1]) => writeMdxEntry(repo, input)
   const readPage = (url: string) => readMdxPage(transport, url)
 
@@ -60,92 +60,8 @@ export function mdxWebsiteAdapter(props: { fetch?: typeof fetch } = {}): {
       accountTargetScope: 'any',
       includeEntryMetadata: true,
       options: websiteOptions.map((option) => ({ ...option })),
-      async validate(props) {
-        const warnings = [
-          'Publishing commits to the website repository; its build validates the post and deploys it.',
-        ]
-        if (!props.account)
-          return {
-            errors: [],
-            warnings: [
-              ...warnings,
-              'Connect the website repository to publish automatically, or record a manual publication.',
-            ],
-          }
-        const prepared = prepareWebsiteEntry({ payload: props.payload })
-        const sources = Object.fromEntries(
-          props.payload.media.map((media) => [
-            media.name,
-            '/' + publishedMediaName(media),
-          ]),
-        )
-        const converted = markdownToWebsiteMdx({
-          markdown: props.payload.text.join('\n\n'),
-          media: sources,
-        })
-        const unused = props.payload.media
-          .filter((media) => !converted.images.includes(media.name))
-          .filter((media) => media.name !== prepared.entry.thumbnail?.name)
-          .map((media) => media.name)
-        return {
-          errors: [...prepared.errors, ...converted.errors],
-          warnings: [
-            ...warnings,
-            ...prepared.warnings,
-            ...converted.warnings,
-            ...(unused.length
-              ? [
-                  `These attachments are committed but not shown in the post: ${unused.join(', ')}.`,
-                ]
-              : []),
-            ...(props.payload.entry?.relatedPosts.length
-              ? [
-                  'Related posts are linked only when they are already published on the website.',
-                ]
-              : []),
-            'Project and plugin ids and the slug are checked against the website repository when publishing.',
-            'Verify after the website finishes deploying; the page is checked live.',
-          ],
-        }
-      },
-      async connect(props) {
-        const target = props.target ?? ''
-        if (!repository.test(target) || target.endsWith('/.') || target.endsWith('/..'))
-          throw new PublishingFailure(
-            'rejected',
-            'Enter the website repository as owner/repo.',
-          )
-        const data = await github({
-          token: props.token,
-          path: target,
-          schema: z.object({
-            full_name: z.string().regex(repository),
-            permissions: z.object({ push: z.boolean() }).optional(),
-          }),
-        })
-        if (!data)
-          throw new PublishingFailure(
-            'rejected',
-            'GitHub could not find that repository.',
-          )
-        if (!data.permissions?.push)
-          throw new PublishingFailure(
-            'auth',
-            'GitHub did not report push permission for that repository.',
-          )
-        const { manifest } = await readManifest({
-          token: props.token,
-          target: data.full_name,
-        })
-        return {
-          identity: {
-            externalId: data.full_name.toLowerCase(),
-            displayName: `${data.full_name} (${new URL(manifest.siteUrl).host})`,
-            permissions: ['repository:push'],
-            capabilities: [...capabilities],
-          },
-        }
-      },
+      validate: validateMdxWebsite,
+      connect: createMdxWebsiteConnect({ github: repo.github, readManifest }),
       async publish(props) {
         if (props.part !== 0 || props.payload.text.length !== 1)
           throw new PublishingFailure('rejected', 'The website publishes one document.')
@@ -222,5 +138,95 @@ export function mdxWebsiteAdapter(props: { fetch?: typeof fetch } = {}): {
         return { removed: true }
       },
     },
+  }
+}
+
+const validateMdxWebsite: NonNullable<PublishingAdapter['validate']> = async (props) => {
+  const warnings = [
+    'Publishing commits to the website repository; its build validates the post and deploys it.',
+  ]
+  if (!props.account)
+    return {
+      errors: [],
+      warnings: [
+        ...warnings,
+        'Connect the website repository to publish automatically, or record a manual publication.',
+      ],
+    }
+  const prepared = prepareWebsiteEntry({ payload: props.payload })
+  const sources = Object.fromEntries(
+    props.payload.media.map((media) => [media.name, '/' + publishedMediaName(media)]),
+  )
+  const converted = markdownToWebsiteMdx({
+    markdown: props.payload.text.join('\n\n'),
+    media: sources,
+  })
+  const unused = props.payload.media
+    .filter((media) => !converted.images.includes(media.name))
+    .filter((media) => media.name !== prepared.entry.thumbnail?.name)
+    .map((media) => media.name)
+  return {
+    errors: [...prepared.errors, ...converted.errors],
+    warnings: [
+      ...warnings,
+      ...prepared.warnings,
+      ...converted.warnings,
+      ...(unused.length
+        ? [
+            `These attachments are committed but not shown in the post: ${unused.join(', ')}.`,
+          ]
+        : []),
+      ...(props.payload.entry?.relatedPosts.length
+        ? [
+            'Related posts are linked only when they are already published on the website.',
+          ]
+        : []),
+      'Project and plugin ids and the slug are checked against the website repository when publishing.',
+      'Verify after the website finishes deploying; the page is checked live.',
+    ],
+  }
+}
+
+function createMdxWebsiteConnect({
+  github,
+  readManifest,
+}: {
+  github: ReturnType<typeof mdxWebsiteRepository>['github']
+  readManifest: ReturnType<typeof mdxWebsiteRepository>['readManifest']
+}): NonNullable<PublishingAdapter['connect']> {
+  return async (props) => {
+    const target = props.target ?? ''
+    if (!repository.test(target) || target.endsWith('/.') || target.endsWith('/..'))
+      throw new PublishingFailure(
+        'rejected',
+        'Enter the website repository as owner/repo.',
+      )
+    const data = await github({
+      token: props.token,
+      path: target,
+      schema: z.object({
+        full_name: z.string().regex(repository),
+        permissions: z.object({ push: z.boolean() }).optional(),
+      }),
+    })
+    if (!data)
+      throw new PublishingFailure('rejected', 'GitHub could not find that repository.')
+    if (!data.permissions?.push)
+      throw new PublishingFailure(
+        'auth',
+        'GitHub did not report push permission for that repository.',
+      )
+    const { manifest } = await readManifest({
+      token: props.token,
+      target: data.full_name,
+    })
+    return {
+      identity: {
+        externalId: data.full_name.toLowerCase(),
+        displayName: `${data.full_name} (${new URL(manifest.siteUrl).host})`,
+        permissions: ['repository:push'],
+        capabilities: [...capabilities],
+      },
+    }
   }
 }
