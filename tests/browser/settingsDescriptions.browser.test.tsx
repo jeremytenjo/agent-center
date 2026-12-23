@@ -1,3 +1,4 @@
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
@@ -20,15 +21,19 @@ test('paired phone settings offers every tab except the Mac-only ones', async ()
   resetHostCapabilities()
   window.history.replaceState(null, '', '/personal/#/settings/ai-providers')
   const requests: string[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string) => {
-      const path = new URL(input, window.location.origin).pathname
-      requests.push(path)
-      if (path === '/gateway/capabilities') return Response.json(phoneCapabilities())
-      return Response.json({ notifications: [], unreadCount: 0, paired: true })
-    }),
-  )
+  mockApi(async ({ url: input }) => {
+    if (input === '/gateway/host-update')
+      return Response.json({ available: false, preparing: false, phase: 'idle' })
+    if (input === '/gateway/session') return Response.json({ paired: true })
+    if (input.startsWith('/gateway/notifications?'))
+      return Response.json({ notifications: [], unreadCount: 0 })
+    if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
+      return Response.json({ notifications: [], unreadCount: 0 })
+    if (input === '/gateway/capabilities') return Response.json(phoneCapabilities())
+    const path = new URL(input, window.location.origin).pathname
+    requests.push(path)
+    return providerResponse(path)
+  })
   const screen = await render(
     <PhoneGlobalShell page='settings'>
       <AppSettingsPage tab='ai-providers' />
@@ -50,38 +55,18 @@ describe.each([
 ] as const)('%s settings', (_name, width, height) => {
   test('AI providers shows one descriptive subtitle and the settings actions', async () => {
     await page.viewport(width, height)
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (input: string) => {
-        const path = new URL(String(input), window.location.origin).pathname
-        if (path === '/api/provider-source')
-          return Response.json({
-            scope: 'global',
-            source: { type: 'global' },
-            providerRoot: '/global',
-            overriddenDefaults: [],
-          })
-        if (path === '/api/agent-models')
-          return Response.json({
-            codexAccountId: null,
-            claudeAccount: 'machine',
-            configuredProviders: [],
-            defaultModelId: '',
-            defaultEffort: '',
-            commitMessageModelId: '',
-            commitMessageEffort: '',
-            planningModelId: '',
-            planningEffort: '',
-            providerDefaults: {},
-            typeDefaults: {},
-            models: [],
-          })
-        if (path === '/api/agent-models/available')
-          return Response.json({ providers: {}, errors: {} })
-        if (path === '/api/agent-types') return Response.json({ types: [] })
-        return Response.json({})
-      }),
-    )
+    mockApi(async ({ url: input }) => {
+      if (input === '/gateway/host-update')
+        return Response.json({ available: false, preparing: false, phase: 'idle' })
+      if (input === '/gateway/session') return Response.json({ paired: true })
+      if (input.startsWith('/gateway/notifications?'))
+        return Response.json({ notifications: [], unreadCount: 0 })
+      if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
+        return Response.json({ notifications: [], unreadCount: 0 })
+      if (input === '/gateway/capabilities') return Response.json(phoneCapabilities())
+      const path = new URL(String(input), window.location.origin).pathname
+      return providerResponse(path)
+    })
     const settings = <AppSettingsPage tab='ai-providers' />
     const screen = await render(
       width < 768 ? (
@@ -106,3 +91,33 @@ describe.each([
       .toBeVisible()
   })
 })
+
+afterEach(expectEveryRequestMocked)
+
+function providerResponse(path: string) {
+  if (path === '/api/provider-source')
+    return Response.json({
+      scope: 'global',
+      source: { type: 'global' },
+      providerRoot: '/global',
+      overriddenDefaults: [],
+    })
+  if (path === '/api/agent-models')
+    return Response.json({
+      codexAccountId: null,
+      claudeAccount: 'machine',
+      configuredProviders: [],
+      defaultModelId: '',
+      defaultEffort: '',
+      commitMessageModelId: '',
+      commitMessageEffort: '',
+      planningModelId: '',
+      planningEffort: '',
+      providerDefaults: {},
+      typeDefaults: {},
+      models: [],
+    })
+  if (path === '/api/agent-models/available')
+    return Response.json({ providers: {}, errors: {} })
+  if (path === '/api/agent-types') return Response.json({ types: [] })
+}

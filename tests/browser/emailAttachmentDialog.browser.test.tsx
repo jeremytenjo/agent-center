@@ -1,3 +1,4 @@
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 
@@ -16,15 +17,14 @@ const pngBytes = Uint8Array.from(
 
 test('an image attachment shows a thumbnail that previews the file with a download button, like the phone app', async () => {
   const requests: string[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (path: string) => {
-      requests.push(path)
-      return new Response(pngBytes, {
-        headers: { 'content-type': 'application/octet-stream' },
-      })
-    }),
-  )
+  mockApi(async ({ url: path }) => {
+    if (!path.startsWith('/api/email/threads/thread-1/messages/message-1/attachments/0?'))
+      return
+    requests.push(path)
+    return new Response(pngBytes, {
+      headers: { 'content-type': 'application/octet-stream' },
+    })
+  })
   const screen = await render(
     <div className='flex h-[600px] w-[800px] flex-col'>
       <EmailThreadView
@@ -91,3 +91,5 @@ test('an image attachment shows a thumbnail that previews the file with a downlo
     ]),
   )
 })
+
+afterEach(expectEveryRequestMocked)

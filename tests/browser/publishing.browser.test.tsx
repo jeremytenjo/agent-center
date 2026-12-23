@@ -1,3 +1,4 @@
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
@@ -77,13 +78,12 @@ afterEach(() => vi.unstubAllGlobals())
 test('manual preview and confirmation preserve the approved payload', async () => {
   const confirmPublishing = vi.fn(async () => ({ job: { status: 'recording' } }))
   vi.stubGlobal('agentCenterDesktop', { confirmPublishing })
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (_url: string, request?: RequestInit) => {
-      const body = JSON.parse(String(request?.body))
-      return Response.json(body.operation === 'preview' ? { preview } : catalog)
-    }),
-  )
+  mockApi(async ({ url, init: request }) => {
+    if (url !== '/api/content/publishing') return
+    const body = JSON.parse(String(request?.body))
+    if (body.operation === 'preview') return Response.json({ preview })
+    if (body.operation === 'catalog') return Response.json(catalog)
+  })
   const mount = await render(
     <SWRConfig value={{ provider: () => new Map() }}>
       <PublishingInspector
@@ -125,16 +125,14 @@ test('manual preview and confirmation preserve the approved payload', async () =
 
 test('a post shows its own publishing jobs and their reconciliation details', async () => {
   const requests: unknown[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (_url: string, request?: RequestInit) => {
-      const body = JSON.parse(String(request?.body))
-      requests.push(body)
-      if (body.operation === 'details')
-        return Response.json({ job: { ...catalog.jobs[0], payload: preview.payload } })
-      return Response.json(catalog)
-    }),
-  )
+  mockApi(async ({ url, init: request }) => {
+    if (url !== '/api/content/publishing') return
+    const body = JSON.parse(String(request?.body))
+    requests.push(body)
+    if (body.operation === 'details')
+      return Response.json({ job: { ...catalog.jobs[0], payload: preview.payload } })
+    if (body.operation === 'catalog') return Response.json(catalog)
+  })
   const onOpenSettings = vi.fn()
   const mount = await render(
     <SWRConfig value={{ provider: () => new Map() }}>
@@ -159,3 +157,5 @@ test('a post shows its own publishing jobs and their reconciliation details', as
   await expect.element(mount.getByText('Provider outcome is uncertain.')).toBeVisible()
   await expect.element(mount.getByText(entry.body)).toBeVisible()
 })
+
+afterEach(expectEveryRequestMocked)

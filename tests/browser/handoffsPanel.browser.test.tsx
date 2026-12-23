@@ -1,3 +1,5 @@
+import { conversationBackground } from './utils/conversationBackground'
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
@@ -34,13 +36,17 @@ afterEach(() => {
 })
 
 function stubApi() {
-  const fetch = vi.fn(async (input: string) => {
+  const fetch = mockApi(async ({ url: input }) => {
+    const background = conversationBackground(input)
+    if (background) return background
+    if (input === '/gateway/capabilities') return new Response('<!doctype html>')
     const path = String(input)
+    if (path === `/api/agent-conversations/${ids.manager}/inbox`)
+      return Response.json({ ok: true })
     if (path in responses) return Response.json(responses[path])
     if (path === '/api/agent-models') return Response.json({ models: [] })
-    return Response.json({})
   })
-  vi.stubGlobal('fetch', fetch)
+
   return { fetch }
 }
 
@@ -238,3 +244,5 @@ test('the exchange shows a question answered by the Manager and its structured r
     .element(detail.getByTestId('handoff-execution-clarification-answer'))
     .toBeVisible()
 })
+
+afterEach(expectEveryRequestMocked)

@@ -39,7 +39,11 @@ test('the shared header switches between Projects and Settings without an app-le
   stubApi(async ({ url }) => {
     if (url === '/api/health') return Response.json({ root: '/project-one' })
     if (url.startsWith('/api/provider-source')) return Response.json({ scope: 'project' })
-    return Response.json({ projects: [], entries: [], diagnostics: [] })
+    if (url === '/api/project/shortcuts') return Response.json({ shortcuts: {} })
+    if (url === '/api/agents/sidebar?scope=global')
+      return Response.json({ agentConversations: { groups: [] } })
+    if (url === '/gateway/projects') return Response.json({ projects: [] })
+    if (url === '/gateway/capabilities') return new Response('<!doctype html>')
   })
 
   const screen = await render(
@@ -842,8 +846,7 @@ function postAgentApi(props: {
         destinations: [],
         jobs: [],
       })
-    if (!String(url).startsWith('/api/content'))
-      return Response.json({ error: { message: 'Not mocked' } }, { status: 404 })
+    if (!String(url).startsWith('/api/content')) return undefined
     if (body.operation === 'projects') return Response.json(studioCatalog)
     if (body.operation === 'list')
       return Response.json({ ...studioCatalog, entries: [postRow(draft)] })

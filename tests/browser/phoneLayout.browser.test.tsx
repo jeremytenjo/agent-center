@@ -1,3 +1,4 @@
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
@@ -21,18 +22,18 @@ const originalUrl = window.location.href
 function pairedProject() {
   resetHostCapabilities()
   window.history.replaceState(null, '', '/p/0123456789abcdef/')
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string) => {
-      const path = new URL(input, window.location.origin).pathname
-      if (path === '/gateway/capabilities') return Response.json(phoneCapabilities())
-      if (path === '/gateway/projects')
-        return Response.json({
-          projects: [{ id: '0123456789abcdef', name: 'Project', available: true }],
-        })
+  mockApi(async ({ url: input }) => {
+    if (input.startsWith('/gateway/notifications?'))
       return Response.json({ notifications: [], unreadCount: 0 })
-    }),
-  )
+    if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
+      return Response.json({ notifications: [], unreadCount: 0 })
+    const path = new URL(input, window.location.origin).pathname
+    if (path === '/gateway/capabilities') return Response.json(phoneCapabilities())
+    if (path === '/gateway/projects')
+      return Response.json({
+        projects: [{ id: '0123456789abcdef', name: 'Project', available: true }],
+      })
+  })
 }
 
 afterEach(async () => {
@@ -144,15 +145,15 @@ test('a paired phone opens any project panel through a deep link', async () => {
 
 test('a panel the gateway does not offer shows the Mac-only notice', async () => {
   pairedProject()
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string) => {
-      const path = new URL(input, window.location.origin).pathname
-      if (path === '/gateway/capabilities')
-        return Response.json({ project: ['conversations.read'], personal: [] })
+  mockApi(async ({ url: input }) => {
+    if (input.startsWith('/gateway/notifications?'))
       return Response.json({ notifications: [], unreadCount: 0 })
-    }),
-  )
+    if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
+      return Response.json({ notifications: [], unreadCount: 0 })
+    const path = new URL(input, window.location.origin).pathname
+    if (path === '/gateway/capabilities')
+      return Response.json({ project: ['conversations.read'], personal: [] })
+  })
   await page.viewport(390, 844)
   const screen = await render(
     <PhoneProjectShell section='files' rail={<p>Agents rail</p>}>
@@ -243,3 +244,5 @@ test('hiding the bottom bar keeps a header the page renders', async () => {
   await expect.element(screen.getByRole('heading', { name: 'Email' })).toBeVisible()
   expect(screen.getByRole('navigation', { name: 'Main navigation' }).query()).toBeNull()
 })
+
+afterEach(expectEveryRequestMocked)

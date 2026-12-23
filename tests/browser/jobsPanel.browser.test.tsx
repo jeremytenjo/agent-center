@@ -1,3 +1,4 @@
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
@@ -106,14 +107,15 @@ afterEach(() => {
 })
 
 function stubApi() {
-  const fetch = vi.fn(async (input: string, init?: RequestInit) => {
+  const fetch = mockApi(async ({ url: input, init }) => {
+    if (input === '/gateway/capabilities') return new Response('<!doctype html>')
     const path = String(input)
     if (path === '/api/jobs') return Response.json({ jobs: summaries, errors: [] })
     if (path === '/api/jobs/daily-standup') return Response.json({ job: standupDetail })
-    if (init?.method === 'POST') return Response.json({ on: true })
-    return Response.json({})
+    if (path === '/api/jobs/show-a-few-options/on' && init?.method === 'POST')
+      return Response.json({ on: true })
   })
-  vi.stubGlobal('fetch', fetch)
+
   return { fetch }
 }
 
@@ -162,14 +164,14 @@ test('toggling a changed habit from the card opens the job page instead of enabl
     schedules: [],
     runs: [],
   }
-  const fetch = vi.fn(async (input: string) => {
+  const fetch = mockApi(async ({ url: input }) => {
+    if (input === '/gateway/capabilities') return new Response('<!doctype html>')
     const path = String(input)
     if (path === '/api/jobs') return Response.json({ jobs: changed, errors: [] })
     if (path === '/api/jobs/show-a-few-options')
       return Response.json({ job: habitDetail })
-    return Response.json({})
   })
-  vi.stubGlobal('fetch', fetch)
+
   const screen = await render(withCache(<JobsPanel />))
   await screen.getByRole('switch', { name: 'Show a few options on' }).click()
   await expect
@@ -179,3 +181,5 @@ test('toggling a changed habit from the card opens the job page instead of enabl
     fetch.mock.calls.some(([path]) => path === '/api/jobs/show-a-few-options/on'),
   ).toBe(false)
 })
+
+afterEach(expectEveryRequestMocked)

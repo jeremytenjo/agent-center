@@ -1,3 +1,5 @@
+import { conversationBackground } from './utils/conversationBackground'
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
@@ -102,21 +104,26 @@ test('using shared content creates an assistant draft without sending it', async
   window.history.replaceState(null, '', target.href)
   const posted: string[] = []
   const openConversation = vi.fn()
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string, init?: RequestInit) => {
-      const path = new URL(String(input), window.location.origin).pathname
-      if (init?.method === 'POST') {
-        posted.push(path)
-        if (path === '/api/agent-conversations')
-          return Response.json({ conversation: { id: conversationId } })
-      }
-      if (path === '/api/agents/sidebar')
-        return Response.json({ agentConversations: { groups: [] } })
-      if (path === '/api/agent-models') return Response.json({ models: [] })
-      return Response.json({})
-    }),
-  )
+  mockApi(async ({ url: input, init }) => {
+    if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
+      return Response.json({ notifications: [], unreadCount: 0 })
+    const background = conversationBackground(input)
+    if (background) return background
+    if (input === '/gateway/capabilities') return new Response('<!doctype html>')
+    const path = new URL(String(input), window.location.origin).pathname
+    if (path === `/api/agent-conversations/${conversationId}`)
+      return Response.json({
+        conversation: { ...assistantConversation, id: conversationId, messages: [] },
+      })
+    if (init?.method === 'POST') {
+      posted.push(path)
+      if (path === '/api/agent-conversations')
+        return Response.json({ conversation: { id: conversationId } })
+    }
+    if (path === '/api/agents/sidebar')
+      return Response.json({ agentConversations: { groups: [] } })
+    if (path === '/api/agent-models') return Response.json({ models: [] })
+  })
   const screen = await render(
     <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
       <PersonalAssistantSidebar embedded onSelectConversation={openConversation} />
@@ -175,27 +182,30 @@ test.each([
   async (props) => {
     await page.viewport(props.width, props.height)
     const posted: { path: string; body: unknown }[] = []
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async (input: string, init?: RequestInit) => {
-        const path = new URL(String(input), window.location.origin).pathname
-        if (init?.method === 'POST')
-          posted.push({
-            path,
-            body: init.body ? JSON.parse(String(init.body)) : undefined,
-          })
-        if (path === '/api/agents/sidebar')
-          return Response.json({
-            agentConversations: { groups: [{ conversations: [assistantConversation] }] },
-          })
-        if (path === '/api/agent-conversations/pa-1')
-          return Response.json({
-            conversation: { ...assistantConversation, messages: [] },
-          })
-        if (path === '/api/agent-models') return Response.json({ models: [] })
-        return Response.json({})
-      }),
-    )
+    mockApi(async ({ url: input, init }) => {
+      if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
+        return Response.json({ notifications: [], unreadCount: 0 })
+      const background = conversationBackground(input)
+      if (background) return background
+      if (input === '/gateway/capabilities') return new Response('<!doctype html>')
+      const path = new URL(String(input), window.location.origin).pathname
+      if (init?.method === 'POST')
+        posted.push({
+          path,
+          body: init.body ? JSON.parse(String(init.body)) : undefined,
+        })
+      if (path === '/api/agents/sidebar')
+        return Response.json({
+          agentConversations: { groups: [{ conversations: [assistantConversation] }] },
+        })
+      if (path === '/api/agent-conversations/pa-1/inbox')
+        return Response.json({ ok: true })
+      if (path === '/api/agent-conversations/pa-1')
+        return Response.json({
+          conversation: { ...assistantConversation, messages: [] },
+        })
+      if (path === '/api/agent-models') return Response.json({ models: [] })
+    })
     const cleared = vi.fn()
     const screen = await render(
       <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
@@ -229,17 +239,18 @@ test.each([
 
 test('on a phone the assistant list scrolls under the header, with Chat and Jobs in it', async () => {
   await page.viewport(390, 844)
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string) => {
-      const path = new URL(String(input), window.location.origin).pathname
-      if (path === '/api/agents/sidebar')
-        return Response.json({
-          agentConversations: { groups: [{ conversations: [assistantConversation] }] },
-        })
+  mockApi(async ({ url: input }) => {
+    if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
       return Response.json({ notifications: [], unreadCount: 0 })
-    }),
-  )
+    const background = conversationBackground(input)
+    if (background) return background
+    if (input === '/gateway/capabilities') return new Response('<!doctype html>')
+    const path = new URL(String(input), window.location.origin).pathname
+    if (path === '/api/agents/sidebar')
+      return Response.json({
+        agentConversations: { groups: [{ conversations: [assistantConversation] }] },
+      })
+  })
   window.location.hash = '#/personal-assistant'
   const screen = await render(
     <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
@@ -261,3 +272,5 @@ test('on a phone the assistant list scrolls under the header, with Chat and Jobs
     .poll(() => parseFloat(getComputedStyle(column).paddingTop))
     .toBeGreaterThan(header.getBoundingClientRect().height)
 })
+
+afterEach(expectEveryRequestMocked)

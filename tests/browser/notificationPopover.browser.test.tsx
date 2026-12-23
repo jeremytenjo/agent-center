@@ -1,3 +1,4 @@
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
@@ -72,26 +73,24 @@ const json = (body: unknown, status = 200): Response =>
 /** Serves `/api/notifications*` from an inbox, as the project API does. */
 function stubProjectApi(props: { inbox: Inbox; failArchive?: boolean }) {
   const requests: { method: string; path: string; body?: unknown }[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string, init?: RequestInit) => {
-      const url = new URL(input, window.location.origin)
-      const method = init?.method ?? 'GET'
-      const body = init?.body ? JSON.parse(String(init.body)) : undefined
-      requests.push({ method, path: url.pathname + url.search, body })
-      if (url.pathname === '/api/notifications' && method === 'GET')
-        return json(props.inbox.view(url.searchParams.get('includeArchived') === '1'))
-      if (url.pathname === '/api/notifications/sync' && method === 'POST')
-        return json(props.inbox.view(Boolean(body?.includeArchived)))
-      if (url.pathname === '/api/notifications/archive' && method === 'POST') {
-        if (props.failArchive)
-          return json({ error: { message: 'Notification store is locked.' } }, 409)
-        props.inbox.setArchived({ archived: body.action === 'archive', ids: body.ids })
-        return json(props.inbox.view(false))
-      }
-      return json({ error: { message: `Unexpected ${method} ${url.pathname}` } }, 404)
-    }),
-  )
+  mockApi(async ({ url: input, init }) => {
+    const url = new URL(input, window.location.origin)
+    const method = init?.method ?? 'GET'
+    const body = init?.body ? JSON.parse(String(init.body)) : undefined
+    requests.push({ method, path: url.pathname + url.search, body })
+    if (url.pathname === '/api/notifications' && method === 'GET')
+      return json(props.inbox.view(url.searchParams.get('includeArchived') === '1'))
+    if (url.pathname === '/api/notifications/sync' && method === 'POST')
+      return json(props.inbox.view(Boolean(body?.includeArchived)))
+    if (url.pathname === '/api/notifications/read' && method === 'POST')
+      return json({ ok: true })
+    if (url.pathname === '/api/notifications/archive' && method === 'POST') {
+      if (props.failArchive)
+        return json({ error: { message: 'Notification store is locked.' } }, 409)
+      props.inbox.setArchived({ archived: body.action === 'archive', ids: body.ids })
+      return json(props.inbox.view(false))
+    }
+  })
   return { requests }
 }
 
@@ -385,10 +384,11 @@ test('choosing a notification opens it and closes the panel', async () => {
 })
 
 test('an unreachable API shows the inbox as unavailable', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => json({ error: { message: 'Server stopped.' } }, 500)),
-  )
+  mockApi(async ({ url }) => {
+    if (url !== '/api/notifications/sync' && !url.startsWith('/api/notifications?'))
+      return
+    return json({ error: { message: 'Server stopped.' } }, 500)
+  })
   const { screen } = await renderPopover()
   await screen.getByRole('button', { name: /Open notifications/ }).click()
   await expect
@@ -434,8 +434,7 @@ test('the desktop source reads every project, tags each row, and archives by pro
     },
   } as unknown as NonNullable<Window['agentCenterDesktop']>
   // The desktop source never calls the project API.
-  const fetchSpy = vi.fn(async () => json({}))
-  vi.stubGlobal('fetch', fetchSpy)
+  const fetchSpy = mockApi(() => undefined)
 
   const { screen } = await renderPopover({ source: 'desktop' })
   const bell = screen.getByRole('button', { name: 'Open notifications, 1 unread' })
@@ -479,3 +478,5 @@ test('the desktop source reads every project, tags each row, and archives by pro
     .toBeInTheDocument()
   expect(fetchSpy).not.toHaveBeenCalled()
 })
+
+afterEach(expectEveryRequestMocked)

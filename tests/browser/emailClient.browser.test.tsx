@@ -1,3 +1,4 @@
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
@@ -14,9 +15,13 @@ afterEach(() => {
 })
 
 function stubEmailApi() {
-  const fetch = vi.fn(async (input: string, init?: RequestInit) => {
+  const fetch = mockApi(async ({ url: input, init }) => {
+    if (input === '/gateway/capabilities') return new Response('<!doctype html>')
     const url = new URL(String(input), 'http://localhost')
     const path = url.pathname
+    if (path === '/api/email/contact-photos') return Response.json({ emails: [] })
+    if (path === '/api/email/contacts')
+      return Response.json({ contacts: [], status: 'ok' })
     if (path === '/api/email/accounts') {
       return Response.json({
         accounts: [
@@ -62,6 +67,7 @@ function stubEmailApi() {
         ],
       })
     }
+    if (path === '/api/email/threads/thread-2') return Response.json({ messages: [] })
     if (path === '/api/email/threads/thread-1') {
       return Response.json({
         messages: [
@@ -161,9 +167,8 @@ function stubEmailApi() {
     if (path.endsWith('/reply') && init?.method === 'POST') {
       return Response.json({ sent: true, id: 'msg-2' })
     }
-    return Response.json({})
   })
-  vi.stubGlobal('fetch', fetch)
+
   return { fetch }
 }
 
@@ -329,3 +334,5 @@ test('asking the agent finds mail in plain language and opens a pick outside the
     ).toBe(true)
   })
 })
+
+afterEach(expectEveryRequestMocked)

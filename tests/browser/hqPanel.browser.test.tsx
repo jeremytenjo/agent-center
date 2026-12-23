@@ -1,3 +1,4 @@
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
@@ -45,7 +46,8 @@ function stubApi() {
     { id: 'notes', title: 'Notes', children: [] },
     { id: 'roadmap', title: 'Roadmap', children: [] },
   ]
-  const fetch = vi.fn(async (input: string, init?: RequestInit) => {
+  const fetch = mockApi(async ({ url: input, init }) => {
+    if (input === '/gateway/capabilities') return new Response('<!doctype html>')
     const url = new URL(String(input), 'http://localhost')
     const path = url.pathname
     if (path === '/api/hq/pages')
@@ -97,9 +99,8 @@ function stubApi() {
       return Response.json({
         result: { columns: ['errors'], rows: [[1234]], truncated: false },
       })
-    return Response.json({})
   })
-  vi.stubGlobal('fetch', fetch)
+
   return { fetch }
 }
 
@@ -214,3 +215,5 @@ test('page actions live in the sidebar right-click context menu', async () => {
     .toBeVisible()
   await expect.element(screen.getByRole('menuitem', { name: 'Delete' })).toBeVisible()
 })
+
+afterEach(expectEveryRequestMocked)

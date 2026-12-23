@@ -1,3 +1,4 @@
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 
@@ -21,35 +22,32 @@ test('a diff request falls back when no project workspace takes it', () => {
 
 test('the Source Code tab opens the diff each request asks for', async () => {
   const diffs: string[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (path: string) => {
-      if (path.startsWith('/api/source-control/diff')) {
-        const file = new URL(path, 'http://x').searchParams.get('path')!
-        diffs.push(file)
-        return Response.json({
-          path: file,
-          diff: `--- a/${file}\n+++ b/${file}\n@@ -1 +1,2 @@\n # App\n+A line\n`,
-          truncated: false,
-          binary: false,
-          media: null,
-          workingAvailable: false,
-          headAvailable: false,
-        })
-      }
+  mockApi(async ({ url: path }) => {
+    if (path.startsWith('/api/source-control/diff')) {
+      const file = new URL(path, 'http://x').searchParams.get('path')!
+      diffs.push(file)
       return Response.json({
-        isRepo: true,
-        branch: 'main',
-        upstream: null,
-        ahead: 0,
-        behind: 0,
-        files: [],
-        changedFiles: 0,
-        commits: [],
-        remoteLink: null,
+        path: file,
+        diff: `--- a/${file}\n+++ b/${file}\n@@ -1 +1,2 @@\n # App\n+A line\n`,
+        truncated: false,
+        binary: false,
+        media: null,
+        workingAvailable: false,
+        headAvailable: false,
       })
-    }),
-  )
+    }
+    return Response.json({
+      isRepo: true,
+      branch: 'main',
+      upstream: null,
+      ahead: 0,
+      behind: 0,
+      files: [],
+      changedFiles: 0,
+      commits: [],
+      remoteLink: null,
+    })
+  })
 
   const screen = await render(
     <SourceControlPanel inline open onOpenChange={() => undefined} diffRequest={null} />,
@@ -74,3 +72,5 @@ test('the Source Code tab opens the diff each request asks for', async () => {
   await expect.element(screen.getByTitle('notes.md').first()).toBeVisible()
   expect(diffs).toEqual(['README.md', 'notes.md'])
 })
+
+afterEach(expectEveryRequestMocked)

@@ -1,3 +1,4 @@
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
@@ -17,20 +18,21 @@ afterEach(async () => {
 test('on a phone, project search is a header button that opens a search sheet', async () => {
   await page.viewport(390, 844)
   window.history.replaceState(null, '', '/personal/')
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string) => {
-      const path = new URL(String(input), window.location.origin).pathname
-      if (path === '/gateway/projects')
-        return Response.json({
-          projects: [
-            { id: '0123456789abcdef', name: 'alpha', available: true },
-            { id: 'fedcba9876543210', name: 'beta', available: true },
-          ],
-        })
-      return Response.json({ notifications: [], unreadCount: 0, root: '/work' })
-    }),
-  )
+  mockApi(async ({ url: input }) => {
+    if (input.startsWith('/gateway/notifications?'))
+      return Response.json({ notifications: [], unreadCount: 0 })
+    if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
+      return Response.json({ notifications: [], unreadCount: 0 })
+    const path = new URL(String(input), window.location.origin).pathname
+    if (path === '/gateway/projects')
+      return Response.json({
+        projects: [
+          { id: '0123456789abcdef', name: 'alpha', available: true },
+          { id: 'fedcba9876543210', name: 'beta', available: true },
+        ],
+      })
+    if (path.endsWith('/api/health')) return Response.json({ root: '/work' })
+  })
   const screen = await render(
     <SWRConfig value={{ provider: () => new Map() }}>
       <PhoneGlobalShell page='projects'>
@@ -63,3 +65,5 @@ test('on a phone, project search is a header button that opens a search sheet', 
   await searchButton.click()
   await expect.element(screen.getByRole('dialog').getByRole('searchbox')).toHaveValue('')
 })
+
+afterEach(expectEveryRequestMocked)

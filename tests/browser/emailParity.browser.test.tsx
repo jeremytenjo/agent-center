@@ -1,3 +1,4 @@
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
@@ -51,111 +52,125 @@ function stubApi(
   } = {},
 ) {
   const calls: Call[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string, init?: RequestInit) => {
-      const url = new URL(String(input), 'http://localhost')
-      const path = url.pathname.replace(/^\/personal/, '')
-      calls.push({
-        method: init?.method ?? 'GET',
-        path,
-        search: url.searchParams,
-        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+  mockApi(async ({ url: input, init }) => {
+    if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
+      return Response.json({ notifications: [], unreadCount: 0 })
+    if (input === '/gateway/capabilities') return new Response('<!doctype html>')
+    const url = new URL(String(input), 'http://localhost')
+    const path = url.pathname.replace(/^\/personal/, '')
+    calls.push({
+      method: init?.method ?? 'GET',
+      path,
+      search: url.searchParams,
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+    })
+    if (init?.method === 'POST') {
+      if (path === '/api/email/threads/thread-1/unarchive')
+        return Response.json({ archived: false })
+      if (path === '/api/email/threads/thread-1/untrash')
+        return Response.json({ trashed: false })
+      if (path === '/api/email/threads/thread-1/archive')
+        return Response.json({ archived: true })
+      if (path === '/api/email/threads/thread-1/trash')
+        return Response.json({ trashed: true })
+      if (path === '/api/email/threads/thread-1/reply')
+        return Response.json({ sent: true, id: 'msg-3' })
+      if (path === '/api/email/threads/thread-1/labels')
+        return Response.json({ updated: true })
+    }
+    if (path === '/api/email/accounts')
+      return Response.json({
+        accounts: [
+          {
+            id: 'work',
+            label: 'Work',
+            email: 'alex@gmail.com',
+            mode: 'oauth',
+            connectedAt: '2026-12-18T10:00:00.000Z',
+          },
+          {
+            id: 'home',
+            label: 'Home',
+            email: 'alex@example.net',
+            mode: 'oauth',
+            connectedAt: '2026-12-18T11:00:00.000Z',
+          },
+        ],
+        detectedClis: [],
       })
-      if (path === '/api/email/accounts')
-        return Response.json({
-          accounts: [
-            {
-              id: 'work',
-              label: 'Work',
-              email: 'alex@gmail.com',
-              mode: 'oauth',
-              connectedAt: '2026-12-18T10:00:00.000Z',
-            },
-            {
-              id: 'home',
-              label: 'Home',
-              email: 'alex@example.net',
-              mode: 'oauth',
-              connectedAt: '2026-12-18T11:00:00.000Z',
-            },
-          ],
-          detectedClis: [],
-        })
-      if (path === '/api/email/threads')
-        return Response.json({
-          threads:
-            url.searchParams.get('accountId') === 'home'
-              ? [{ ...summary, id: 'thread-home', subject: 'Climbing on Saturday' }]
-              : [
-                  { ...summary, unread: props.unread ?? summary.unread },
-                  ...(props.secondThread
-                    ? [
-                        {
-                          ...summary,
-                          id: 'thread-2',
-                          subject: 'Board meeting notes',
-                          starred: Boolean(props.secondStarred),
-                        },
-                      ]
-                    : []),
-                ],
-        })
-      if (path === '/api/email/threads/thread-1')
-        return Response.json({
-          messages: [
-            {
-              id: 'message-1',
-              threadId: 'thread-1',
-              from: summary.from,
-              to: summary.to,
-              subject: summary.subject,
-              date: summary.date,
-              snippet: summary.snippet,
-              body: 'Please sign the attached lease by April 1.',
-              labelIds: ['INBOX'],
-              attachments: props.attachments
-                ? [
-                    {
-                      filename: 'lease.pdf',
-                      mimeType: 'application/octet-stream',
-                      size: 12,
-                    },
-                  ]
-                : [],
-            },
-            ...(props.attachments
+    if (path === '/api/email/threads')
+      return Response.json({
+        threads:
+          url.searchParams.get('accountId') === 'home'
+            ? [{ ...summary, id: 'thread-home', subject: 'Climbing on Saturday' }]
+            : [
+                { ...summary, unread: props.unread ?? summary.unread },
+                ...(props.secondThread
+                  ? [
+                      {
+                        ...summary,
+                        id: 'thread-2',
+                        subject: 'Board meeting notes',
+                        starred: Boolean(props.secondStarred),
+                      },
+                    ]
+                  : []),
+              ],
+      })
+    if (path === '/api/email/threads/thread-2') return Response.json({ messages: [] })
+    if (path === '/api/email/threads/thread-1')
+      return Response.json({
+        messages: [
+          {
+            id: 'message-1',
+            threadId: 'thread-1',
+            from: summary.from,
+            to: summary.to,
+            subject: summary.subject,
+            date: summary.date,
+            snippet: summary.snippet,
+            body: 'Please sign the attached lease by April 1.',
+            labelIds: ['INBOX'],
+            attachments: props.attachments
               ? [
                   {
-                    id: 'message-2',
-                    threadId: 'thread-1',
-                    from: summary.to,
-                    to: summary.from,
-                    subject: summary.subject,
-                    date: summary.date,
-                    snippet: 'Receipt',
-                    body: 'Receipt',
-                    labelIds: ['SENT'],
-                    attachments: [
-                      { filename: 'receipt.txt', mimeType: 'text/plain', size: 14 },
-                    ],
+                    filename: 'lease.pdf',
+                    mimeType: 'application/octet-stream',
+                    size: 12,
                   },
                 ]
-              : []),
-          ],
-        })
-      if (path === '/api/email/threads/thread-1/messages/message-1/attachments/0')
-        return new Response('lease bytes')
-      if (path === '/api/email/threads/thread-1/messages/message-2/attachments/0')
-        return new Response('receipt bytes')
-      if (path === '/api/email/threads/thread-1/conversation')
-        return Response.json({ conversation: { id: 'email-conversation' } })
-      if (path === '/api/email/contacts')
-        return Response.json({ contacts: [], status: 'ok' })
-      if (path === '/api/email/contact-photos') return Response.json({ emails: [] })
-      return Response.json({})
-    }),
-  )
+              : [],
+          },
+          ...(props.attachments
+            ? [
+                {
+                  id: 'message-2',
+                  threadId: 'thread-1',
+                  from: summary.to,
+                  to: summary.from,
+                  subject: summary.subject,
+                  date: summary.date,
+                  snippet: 'Receipt',
+                  body: 'Receipt',
+                  labelIds: ['SENT'],
+                  attachments: [
+                    { filename: 'receipt.txt', mimeType: 'text/plain', size: 14 },
+                  ],
+                },
+              ]
+            : []),
+        ],
+      })
+    if (path === '/api/email/threads/thread-1/messages/message-1/attachments/0')
+      return new Response('lease bytes')
+    if (path === '/api/email/threads/thread-1/messages/message-2/attachments/0')
+      return new Response('receipt bytes')
+    if (path === '/api/email/threads/thread-1/conversation')
+      return Response.json({ conversation: { id: 'email-conversation' } })
+    if (path === '/api/email/contacts')
+      return Response.json({ contacts: [], status: 'ok' })
+    if (path === '/api/email/contact-photos') return Response.json({ emails: [] })
+  })
   const posted = (action: string) =>
     calls.find(
       (call) =>
@@ -737,3 +752,5 @@ test('a thread stays at its latest message while bodies grow, unless the reader 
   await new Promise((resolve) => setTimeout(resolve, 100))
   expect(stream.scrollTop).toBe(0)
 })
+
+afterEach(expectEveryRequestMocked)

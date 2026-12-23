@@ -1,3 +1,5 @@
+import { conversationBackground } from './utils/conversationBackground'
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
@@ -63,73 +65,76 @@ const feature = {
 function stubApi(props: { gateway?: boolean; features?: unknown[] } = {}) {
   const calls: Call[] = []
   let archived = false
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string, init?: RequestInit) => {
-      const url = new URL(String(input), 'http://localhost')
-      calls.push({
-        method: init?.method ?? 'GET',
-        path: url.pathname,
-        body: init?.body ? JSON.parse(String(init.body)) : undefined,
+  mockApi(async ({ url: input, init }) => {
+    if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
+      return Response.json({ notifications: [], unreadCount: 0 })
+    const background = conversationBackground(input)
+    if (background) return background
+    const url = new URL(String(input), 'http://localhost')
+    calls.push({
+      method: init?.method ?? 'GET',
+      path: url.pathname,
+      body: init?.body ? JSON.parse(String(init.body)) : undefined,
+    })
+    if (url.pathname === '/gateway/capabilities')
+      return props.gateway
+        ? Response.json(phoneCapabilities())
+        : new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html' } })
+    if (url.pathname === '/api/health') return Response.json({ root: '/work' })
+    if (url.pathname === '/api/agent-conversations/c-1/inbox')
+      return Response.json({ ok: true })
+    if (url.pathname === '/api/identity')
+      return Response.json({ identity: { handle: 'Sam Reviewer' } })
+    if (url.pathname === '/api/features/project-onboarding/archive') {
+      archived = true
+      return Response.json({ featureId: 'project-onboarding', status: 'archived' })
+    }
+    if (url.pathname === '/api/agents/sidebar')
+      return Response.json({
+        features: archived ? [] : (props.features ?? []),
+        agentConversations: {
+          groups: [
+            {
+              typeId: 'task',
+              typeName: 'Task',
+              archived: false,
+              conversations: [
+                conversation({ id: 'c-1', title: 'Fix the checkout bug' }),
+                conversation({
+                  id: 'c-2',
+                  title: 'Weekly release notes',
+                  pinnedAt: '2026-12-19T10:00:00.000Z',
+                }),
+              ],
+            },
+          ],
+        },
       })
-      if (url.pathname === '/gateway/capabilities')
-        return props.gateway
-          ? Response.json(phoneCapabilities())
-          : new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html' } })
-      if (url.pathname === '/api/identity')
-        return Response.json({ identity: { handle: 'Sam Reviewer' } })
-      if (url.pathname === '/api/features/project-onboarding/archive') {
-        archived = true
-        return Response.json({ featureId: 'project-onboarding', status: 'archived' })
-      }
-      if (url.pathname === '/api/agents/sidebar')
-        return Response.json({
-          features: archived ? [] : (props.features ?? []),
-          agentConversations: {
-            groups: [
-              {
-                typeId: 'task',
-                typeName: 'Task',
-                archived: false,
-                conversations: [
-                  conversation({ id: 'c-1', title: 'Fix the checkout bug' }),
-                  conversation({
-                    id: 'c-2',
-                    title: 'Weekly release notes',
-                    pinnedAt: '2026-12-19T10:00:00.000Z',
-                  }),
-                ],
-              },
-            ],
-          },
-        })
-      if (url.pathname === '/api/agent-conversations/c-1')
-        return Response.json({
-          conversation: {
-            ...conversation({ id: 'c-1', title: 'Fix the checkout bug' }),
-            messages: [
-              {
-                id: 'm-1',
-                role: 'agent',
-                text: 'The checkout total is fixed.',
-                createdAt: '2026-12-20T10:00:00.000Z',
-              },
-            ],
-          },
-        })
-      if (url.pathname === '/api/agent-models') return Response.json({ models: [] })
-      if (url.pathname === '/api/project/config')
-        return Response.json({
-          source: 'config',
-          diagnostics: [],
-          config: { preview: {} },
-        })
-      if (url.pathname === '/api/project/git-checkout')
-        return Response.json({ isRepo: true })
-      if (url.pathname === '/api/agent-types') return Response.json({ types: [] })
-      return Response.json({})
-    }),
-  )
+    if (url.pathname === '/api/agent-conversations/c-1')
+      return Response.json({
+        conversation: {
+          ...conversation({ id: 'c-1', title: 'Fix the checkout bug' }),
+          messages: [
+            {
+              id: 'm-1',
+              role: 'agent',
+              text: 'The checkout total is fixed.',
+              createdAt: '2026-12-20T10:00:00.000Z',
+            },
+          ],
+        },
+      })
+    if (url.pathname === '/api/agent-models') return Response.json({ models: [] })
+    if (url.pathname === '/api/project/config')
+      return Response.json({
+        source: 'config',
+        diagnostics: [],
+        config: { preview: {} },
+      })
+    if (url.pathname === '/api/project/git-checkout')
+      return Response.json({ isRepo: true })
+    if (url.pathname === '/api/agent-types') return Response.json({ types: [] })
+  })
   return { calls }
 }
 
@@ -314,3 +319,5 @@ test('on a phone, the chat list scrolls under the floating header and its sectio
     nav.getBoundingClientRect().height,
   )
 })
+
+afterEach(expectEveryRequestMocked)

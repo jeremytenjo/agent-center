@@ -1,3 +1,4 @@
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
@@ -39,7 +40,9 @@ test('Live Output renders agent plan, tool calls, terminal output, and pending q
   const execPath = `/api/handoffs/${encodeURIComponent(ids.accepted)}/runs/${encodeURIComponent(run.id)}/execution`
   const answeredPayloads: unknown[] = []
 
-  const fetch = vi.fn(async (input: string, init?: RequestInit) => {
+  mockApi(async ({ url: input, init }) => {
+    if (input === '/api/project/workspaces') return Response.json({ workspaces: [] })
+    if (input === '/gateway/capabilities') return new Response('<!doctype html>')
     const path = String(input)
     if (init?.method === 'POST' && path.includes('/questions/q-1')) {
       answeredPayloads.push(JSON.parse(String(init.body)))
@@ -123,9 +126,7 @@ test('Live Output renders agent plan, tool calls, terminal output, and pending q
       })
     }
     if (path in baseResponses) return Response.json(baseResponses[path])
-    return Response.json({})
   })
-  vi.stubGlobal('fetch', fetch)
 
   const screen = await render(withCache(<HandoffsPanel />))
   openHandoffsPanel({ handoffId: ids.accepted, tab: 'live' })
@@ -162,7 +163,8 @@ test('Artifacts tab renders provenance, lazy Git diff, test evidence, screenshot
     browserEvents.push((event as CustomEvent<{ url: string }>).detail.url)
   })
 
-  const fetch = vi.fn(async (input: string) => {
+  const fetch = mockApi(async ({ url: input }) => {
+    if (input === '/gateway/capabilities') return new Response('<!doctype html>')
     const path = String(input)
     if (path === artifactsPath) {
       return Response.json({
@@ -281,9 +283,7 @@ test('Artifacts tab renders provenance, lazy Git diff, test evidence, screenshot
       })
     }
     if (path in baseResponses) return Response.json(baseResponses[path])
-    return Response.json({})
   })
-  vi.stubGlobal('fetch', fetch)
 
   const screen = await render(withCache(<HandoffsPanel />))
   openHandoffsPanel({ handoffId: ids.accepted, tab: 'artifacts' })
@@ -316,3 +316,5 @@ test('Artifacts tab renders provenance, lazy Git diff, test evidence, screenshot
   await artifacts.getByRole('button', { name: 'Open in Browser' }).click()
   expect(browserEvents).toEqual(['http://localhost:5174/'])
 })
+
+afterEach(expectEveryRequestMocked)

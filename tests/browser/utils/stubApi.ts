@@ -26,7 +26,6 @@ let unmocked: string[] = []
  * Call `afterEach(expectEveryRequestMocked)` in a test file that uses it.
  */
 export function stubApi(handler: Handler) {
-  unmocked = []
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input)
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET')
@@ -36,9 +35,14 @@ export function stubApi(handler: Handler) {
     } catch {
       body = {}
     }
-    const response = await handler({ url, method, body, init })
-    if (response) return response
-    const label = `${method} ${url}${typeof body.operation === 'string' ? ` (operation: ${body.operation})` : ''}`
+    const label = `${method} ${url}${typeof body?.operation === 'string' ? ` (operation: ${body.operation})` : ''}`
+    try {
+      const response = await handler({ url, method, body, init })
+      if (response) return response
+    } catch (error) {
+      unmocked.push(`${label}: ${String(error)}`)
+      throw error
+    }
     unmocked.push(label)
     return Response.json(
       { error: { message: `Not mocked by this test: ${label}` } },

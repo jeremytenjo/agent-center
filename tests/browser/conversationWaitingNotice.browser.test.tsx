@@ -1,3 +1,5 @@
+import { conversationBackground } from './utils/conversationBackground'
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
@@ -24,9 +26,12 @@ const renderPane = async (inspection: Record<string, unknown>) => {
     '/api/project/config': { source: 'config', diagnostics: [], config: { preview: {} } },
     '/api/project/git-checkout': { isRepo: true },
   }
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (path: string) => Response.json(responses[path] ?? {})),
+  mockApi(async ({ url: path }) =>
+    path === '/gateway/capabilities'
+      ? new Response('<!doctype html>')
+      : Object.hasOwn(responses, path)
+        ? Response.json(responses[path])
+        : conversationBackground(path),
   )
   return render(
     <SWRConfig value={{ provider: () => new Map() }}>
@@ -57,3 +62,5 @@ test('no notice shows when nothing is waiting', async () => {
   await expect.element(screen.getByRole('textbox')).toBeVisible()
   await expect.element(screen.getByText(/waiting to send/)).not.toBeInTheDocument()
 })
+
+afterEach(expectEveryRequestMocked)

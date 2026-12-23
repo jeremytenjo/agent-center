@@ -1,3 +1,4 @@
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
@@ -48,34 +49,31 @@ afterEach(() => vi.unstubAllGlobals())
 test('drag and menu reorder the models, and changing default pins it first', async () => {
   const settings = initialSettings()
   const orders: string[][] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string, init?: RequestInit) => {
-      const path = new URL(input, location.origin).pathname
-      if (path === '/api/agent-models/provider/reorder') {
-        const { modelIds } = JSON.parse(String(init?.body)) as { modelIds: string[] }
-        orders.push(modelIds)
-        settings.models = modelIds.map(model)
-        return Response.json(settings)
-      }
-      if (path === '/api/agent-models/c/provider-default') {
-        settings.providerDefaults.Example = 'c'
-        return Response.json(settings)
-      }
-      if (path === '/api/agent-models') return Response.json(settings)
-      if (path === '/api/agent-models/available')
-        return Response.json({ providers: {}, errors: {} })
-      if (path === '/api/agent-types') return Response.json({ types: [] })
-      if (path === '/api/provider-source')
-        return Response.json({
-          scope: 'project',
-          source: { type: 'own' },
-          providerRoot: '/example',
-          overriddenDefaults: [],
-        })
-      return Response.json({})
-    }),
-  )
+  mockApi(async ({ url: input, init }) => {
+    if (input === '/gateway/capabilities') return new Response('<!doctype html>')
+    const path = new URL(input, location.origin).pathname
+    if (path === '/api/agent-models/provider/reorder') {
+      const { modelIds } = JSON.parse(String(init?.body)) as { modelIds: string[] }
+      orders.push(modelIds)
+      settings.models = modelIds.map(model)
+      return Response.json(settings)
+    }
+    if (path === '/api/agent-models/c/provider-default') {
+      settings.providerDefaults.Example = 'c'
+      return Response.json(settings)
+    }
+    if (path === '/api/agent-models') return Response.json(settings)
+    if (path === '/api/agent-models/available')
+      return Response.json({ providers: {}, errors: {} })
+    if (path === '/api/agent-types') return Response.json({ types: [] })
+    if (path === '/api/provider-source')
+      return Response.json({
+        scope: 'project',
+        source: { type: 'own' },
+        providerRoot: '/example',
+        overriddenDefaults: [],
+      })
+  })
   const screen = await render(<AgentModelsPage />)
   const rows = screen.getByRole('list', { name: 'Models' }).getByRole('listitem')
   const labels = () =>
@@ -174,3 +172,5 @@ test('the conversation model picker pins the provider default above custom order
   await screen.getByRole('combobox', { name: 'Search models' }).fill('Example')
   await expect.element(options.first()).toHaveAttribute('title', 'B')
 })
+
+afterEach(expectEveryRequestMocked)

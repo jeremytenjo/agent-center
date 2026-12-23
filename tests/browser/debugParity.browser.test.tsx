@@ -1,3 +1,4 @@
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
@@ -32,44 +33,45 @@ for (const target of [
       await page.viewport(target.width, target.height)
       setApiBase(target.gateway ? '/personal' : '')
       const calls: { path: string; method: string; body?: unknown }[] = []
-      vi.stubGlobal(
-        'fetch',
-        vi.fn(async (input: string, init?: RequestInit) => {
-          const path = new URL(input, 'http://localhost').pathname
-          const method = init?.method ?? 'GET'
-          calls.push({
-            path,
-            method,
-            body: init?.body ? JSON.parse(String(init.body)) : undefined,
-          })
-          if (path.endsWith('/debug/projects'))
-            return Response.json({
-              projects: [{ id: projectId, name: 'Demo', port: 5000 }],
-            })
-          if (method === 'POST') return Response.json({ ok: true })
-          const section = debugSectionSchema.parse(path.split('/').at(-1))
+      mockApi(async ({ url: input, init }) => {
+        const path = new URL(input, 'http://localhost').pathname
+        const method = init?.method ?? 'GET'
+        calls.push({
+          path,
+          method,
+          body: init?.body ? JSON.parse(String(init.body)) : undefined,
+        })
+        if (path.endsWith('/debug/projects'))
           return Response.json({
-            section,
-            project: path.includes(projectId) ? 'Demo' : 'Current',
-            sampledAt: new Date().toISOString(),
-            rows: [
-              {
-                id: 'server-1',
-                title: `${section} diagnostic`,
-                fields: [{ label: 'PID', value: '123' }],
-                ...(section === 'project-servers' ? { actions: ['restart-server'] } : {}),
-              },
-            ],
-            ...(section === 'logs'
-              ? {
-                  logs: [
-                    { source: 'Server', level: 'error', message: 'Failed to bind port' },
-                  ],
-                }
-              : {}),
+            projects: [{ id: projectId, name: 'Demo', port: 5000 }],
           })
-        }),
-      )
+        if (method === 'POST')
+          return path.endsWith(`/api/debug/project/${projectId}/action`)
+            ? Response.json({ ok: true })
+            : undefined
+        if (!path.includes('/api/debug/')) return
+        const section = debugSectionSchema.parse(path.split('/').at(-1))
+        return Response.json({
+          section,
+          project: path.includes(projectId) ? 'Demo' : 'Current',
+          sampledAt: new Date().toISOString(),
+          rows: [
+            {
+              id: 'server-1',
+              title: `${section} diagnostic`,
+              fields: [{ label: 'PID', value: '123' }],
+              ...(section === 'project-servers' ? { actions: ['restart-server'] } : {}),
+            },
+          ],
+          ...(section === 'logs'
+            ? {
+                logs: [
+                  { source: 'Server', level: 'error', message: 'Failed to bind port' },
+                ],
+              }
+            : {}),
+        })
+      })
       await render(<Harness />)
       await expect.element(page.getByText('overview diagnostic')).toBeVisible()
       await expect
@@ -119,3 +121,5 @@ for (const target of [
     })
   })
 }
+
+afterEach(expectEveryRequestMocked)

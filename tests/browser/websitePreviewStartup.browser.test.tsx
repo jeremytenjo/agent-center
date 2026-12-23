@@ -1,3 +1,4 @@
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
@@ -22,27 +23,24 @@ afterEach(() => {
 })
 
 test('an idle preview waits for an explicit run and shows errors from that run', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string) => {
-      const path = new URL(input, location.origin).pathname
-      if (path === '/api/project/config')
-        return Response.json({
-          config: { preview: { command: 'npx', args: ['next', 'dev', '-p', '{port}'] } },
-          diagnostics: [],
-        })
-      if (path === '/api/project/npm-scripts') return Response.json({ scripts: [] })
-      if (path === '/api/project/preview-port')
-        return Response.json({
-          port: 3001,
-          listening: false,
-          owner: null,
-          sameProject: false,
-          freePort: null,
-        })
-      throw new Error(`Unexpected request: ${path}`)
-    }),
-  )
+  mockApi(async ({ url: input }) => {
+    const path = new URL(input, location.origin).pathname
+    if (path === '/api/project/config')
+      return Response.json({
+        config: { preview: { command: 'npx', args: ['next', 'dev', '-p', '{port}'] } },
+        diagnostics: [],
+      })
+    if (path === '/api/project/npm-scripts') return Response.json({ scripts: [] })
+    if (path === '/api/project/preview-port')
+      return Response.json({
+        port: 3001,
+        listening: false,
+        owner: null,
+        sameProject: false,
+        freePort: null,
+      })
+    return undefined
+  })
   const screen = await render(
     <div style={{ width: 800, height: 500 }}>
       <DockviewReact
@@ -111,45 +109,42 @@ test('the idle preview offers every npm script and saves the chosen command as d
   let defaultScript = 'dev'
   let failSave = true
   const savedScripts: string[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string, init?: RequestInit) => {
-      const path = new URL(input, location.origin).pathname
-      if (path === '/api/project/config') {
-        if (init?.method === 'POST') {
-          if (failSave)
-            return Response.json(
-              { error: { message: 'Could not save default' } },
-              { status: 400 },
-            )
-          defaultScript = JSON.parse(String(init.body)).preview.npmScript
-          savedScripts.push(defaultScript)
-          return Response.json({ ok: true, file: 'agent-center.config.ts' })
-        }
-        return Response.json({
-          config: { preview: { npmScript: defaultScript } },
-          diagnostics: [],
-        })
+  mockApi(async ({ url: input, init }) => {
+    const path = new URL(input, location.origin).pathname
+    if (path === '/api/project/config') {
+      if (init?.method === 'POST') {
+        if (failSave)
+          return Response.json(
+            { error: { message: 'Could not save default' } },
+            { status: 400 },
+          )
+        defaultScript = JSON.parse(String(init.body)).preview.npmScript
+        savedScripts.push(defaultScript)
+        return Response.json({ ok: true, file: 'agent-center.config.ts' })
       }
-      if (path === '/api/project/npm-scripts')
-        return Response.json({
-          scripts: [
-            { name: 'dev', command: 'vite' },
-            { name: 'web', command: 'expo start --web' },
-            { name: 'build', command: 'vite build' },
-          ],
-        })
-      if (path === '/api/project/preview-port')
-        return Response.json({
-          port: 3001,
-          listening: false,
-          owner: null,
-          sameProject: false,
-          freePort: null,
-        })
-      throw new Error(`Unexpected request: ${path}`)
-    }),
-  )
+      return Response.json({
+        config: { preview: { npmScript: defaultScript } },
+        diagnostics: [],
+      })
+    }
+    if (path === '/api/project/npm-scripts')
+      return Response.json({
+        scripts: [
+          { name: 'dev', command: 'vite' },
+          { name: 'web', command: 'expo start --web' },
+          { name: 'build', command: 'vite build' },
+        ],
+      })
+    if (path === '/api/project/preview-port')
+      return Response.json({
+        port: 3001,
+        listening: false,
+        owner: null,
+        sameProject: false,
+        freePort: null,
+      })
+    return undefined
+  })
   const screen = await render(
     <div style={{ width: 800, height: 500 }}>
       <DockviewReact
@@ -223,3 +218,5 @@ test('the idle preview offers every npm script and saves the chosen command as d
   )
   expect(savedScripts).toEqual(['web'])
 })
+
+afterEach(expectEveryRequestMocked)

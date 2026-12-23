@@ -1,3 +1,4 @@
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
@@ -11,10 +12,10 @@ const projects = [
 ]
 
 beforeEach(() => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => Response.json({ root: '/work/alpha', models: [] })),
-  )
+  mockApi(async ({ url }) => {
+    if (!['/api/agent-models', '/api/health'].includes(url)) return
+    return Response.json({ root: '/work/alpha', models: [] })
+  })
   ;(window as unknown as { agentCenterDesktop: unknown }).agentCenterDesktop = {
     listProjects: async () => ({ projects }),
     setProjectPinned: async () => undefined,
@@ -45,3 +46,5 @@ test('an unpinned card shows its pin only on hover; a pinned card keeps its pin'
   await userEvent.hover(screen.getByRole('button', { name: 'Open beta' }))
   await expect.poll(() => opacityOf(pinBeta.element())).toBe('1')
 })
+
+afterEach(expectEveryRequestMocked)

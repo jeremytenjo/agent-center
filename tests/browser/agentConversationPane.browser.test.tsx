@@ -1,3 +1,5 @@
+import { conversationBackground } from './utils/conversationBackground'
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
@@ -17,15 +19,12 @@ afterEach(() => vi.unstubAllGlobals())
 test('clicking a PDF link with spaces opens the decoded workspace path', async () => {
   const root = '/Users/me/Dev/app'
   const path = 'jobs/deliverables/Resume - Software Engineer.pdf'
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) =>
-      Response.json(
-        url === '/api/project/workspaces'
-          ? { workspaces: [{ path: root, main: true }] }
-          : {},
-      ),
-    ),
+  mockApi(async ({ url }) =>
+    url === '/gateway/capabilities'
+      ? new Response('<!doctype html>')
+      : url === '/api/project/workspaces'
+        ? Response.json({ workspaces: [{ path: root, main: true }] })
+        : undefined,
   )
   const screen = await render(
     <SWRConfig value={{ provider: () => new Map() }}>
@@ -93,9 +92,10 @@ test.each([
     '/api/project/config': { source: 'config', diagnostics: [], config: { preview: {} } },
     '/api/project/git-checkout': { isRepo: true },
   }
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (path: string) => Response.json(responses[path] ?? {})),
+  mockApi(async ({ url: path }) =>
+    Object.hasOwn(responses, path)
+      ? Response.json(responses[path])
+      : conversationBackground(path),
   )
 
   const screen = await render(
@@ -158,9 +158,10 @@ test('a setup step picks on one click and Back returns to the previous step', as
     '/api/project/config': { source: 'config', diagnostics: [], config: { preview: {} } },
     '/api/project/git-checkout': { isRepo: true },
   }
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (path: string) => Response.json(responses[path] ?? {})),
+  mockApi(async ({ url: path }) =>
+    Object.hasOwn(responses, path)
+      ? Response.json(responses[path])
+      : conversationBackground(path),
   )
   const screen = await render(
     <SWRConfig value={{ provider: () => new Map() }}>
@@ -187,13 +188,15 @@ test('typing part of a setup option in the composer picks it', async () => {
     '/api/project/config': { source: 'config', diagnostics: [], config: { preview: {} } },
     '/api/project/git-checkout': { isRepo: false },
   }
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (path: string, init?: RequestInit) => {
-      if (init?.method === 'POST') posted.push(path)
-      return Response.json(responses[path] ?? {})
-    }),
-  )
+  mockApi(async ({ url: path, init }) => {
+    if (init?.method === 'POST') posted.push(path)
+    if (path === '/api/agent-conversations/conversation/setup-messages')
+      return Response.json(setupConversation)
+    if (path === '/api/project/git-init') return Response.json({ isRepo: true })
+    return Object.hasOwn(responses, path)
+      ? Response.json(responses[path])
+      : conversationBackground(path)
+  })
   const screen = await render(
     <SWRConfig value={{ provider: () => new Map() }}>
       <AgentConversationPane conversationId='conversation' />
@@ -212,37 +215,36 @@ test('typing part of a setup option in the composer picks it', async () => {
 
 test('a first message queued before the pane opens shows with the working state while it sends', async () => {
   const posts: string[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (path: string, init?: RequestInit) => {
-      if (init?.method === 'POST' && path.endsWith('/messages')) {
-        posts.push(path)
-        // The server answers only once the agent has started its turn.
-        return new Promise<Response>(() => undefined)
-      }
-      const responses: Record<string, unknown> = {
-        '/api/agent-conversations/first-message': {
-          conversation: {
-            id: 'first-message',
-            typeId: 'task',
-            typeName: 'Task',
-            modelId: 'deepseek-flash',
-            effort: 'medium',
-            messages: [],
-          },
-          busy: false,
+  mockApi(async ({ url: path, init }) => {
+    if (init?.method === 'POST' && path.endsWith('/messages')) {
+      posts.push(path)
+      // The server answers only once the agent has started its turn.
+      return new Promise<Response>(() => undefined)
+    }
+    const responses: Record<string, unknown> = {
+      '/api/agent-conversations/first-message': {
+        conversation: {
+          id: 'first-message',
+          typeId: 'task',
+          typeName: 'Task',
+          modelId: 'deepseek-flash',
+          effort: 'medium',
+          messages: [],
         },
-        '/api/agent-models': readyModels,
-        '/api/project/config': {
-          source: 'config',
-          diagnostics: [],
-          config: { preview: {} },
-        },
-        '/api/project/git-checkout': { isRepo: true },
-      }
-      return Response.json(responses[path] ?? {})
-    }),
-  )
+        busy: false,
+      },
+      '/api/agent-models': readyModels,
+      '/api/project/config': {
+        source: 'config',
+        diagnostics: [],
+        config: { preview: {} },
+      },
+      '/api/project/git-checkout': { isRepo: true },
+    }
+    return Object.hasOwn(responses, path)
+      ? Response.json(responses[path])
+      : conversationBackground(path)
+  })
   await enqueueConversationMessage({
     conversationId: 'first-message',
     message: { id: 'queued-first', text: 'Create a logo for this repo', files: [] },
@@ -286,9 +288,10 @@ test('scrolling up shows a button that returns to the latest message', async () 
     '/api/project/git-checkout': { isRepo: true },
     '/api/project/workspaces': { workspaces: [] },
   }
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (path: string) => Response.json(responses[path] ?? {})),
+  mockApi(async ({ url: path }) =>
+    Object.hasOwn(responses, path)
+      ? Response.json(responses[path])
+      : conversationBackground(path),
   )
   const screen = await render(
     <SWRConfig value={{ provider: () => new Map() }}>
@@ -316,3 +319,5 @@ test('scrolling up shows a button that returns to the latest message', async () 
   await expect.element(button).not.toBeInTheDocument()
   await expect.poll(distanceFromBottom).toBeLessThan(80)
 })
+
+afterEach(expectEveryRequestMocked)

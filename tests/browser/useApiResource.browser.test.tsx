@@ -1,3 +1,4 @@
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { cleanup, render } from 'vitest-browser-react'
 import { SWRConfig } from 'swr'
@@ -31,15 +32,20 @@ beforeEach(() => {
   FakeEventSource.instances = []
   fetches.length = 0
   vi.stubGlobal('EventSource', FakeEventSource)
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string) => {
-      fetches.push(input)
-      return new Response(JSON.stringify({ path: input, count: fetches.length }), {
-        headers: { 'content-type': 'application/json' },
-      })
-    }),
-  )
+  mockApi(async ({ url: input }) => {
+    if (
+      ![
+        '/api/features/checkout',
+        '/api/features/checkout/history',
+        '/api/agent-types',
+      ].includes(input)
+    )
+      return
+    fetches.push(input)
+    return new Response(JSON.stringify({ path: input, count: fetches.length }), {
+      headers: { 'content-type': 'application/json' },
+    })
+  })
 })
 
 afterEach(async () => {
@@ -147,3 +153,5 @@ test('a reconnect refetches, since events may have been missed', async () => {
   source.emit({ type: 'connected' })
   await expect.poll(() => count('/api/agent-types')).toBe(2)
 })
+
+afterEach(expectEveryRequestMocked)

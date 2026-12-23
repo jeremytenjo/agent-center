@@ -1,3 +1,5 @@
+import { conversationBackground } from './utils/conversationBackground'
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
@@ -66,8 +68,13 @@ function stubApi(props: {
     effort: 'medium',
     messages: props.messages ?? [],
   }
-  const fetch = vi.fn(async (input: string) => {
+  const fetch = mockApi(async ({ url: input }) => {
+    const background = conversationBackground(input)
+    if (background) return background
+    if (input === '/gateway/capabilities') return new Response('<!doctype html>')
     const path = String(input)
+    if (path === '/api/handoffs/handoff')
+      return Response.json({ error: { message: 'Unavailable' } }, { status: 404 })
     if (path === '/api/agent-conversations/manager')
       return Response.json({ conversation })
     if (path.startsWith('/api/initiatives?'))
@@ -82,9 +89,8 @@ function stubApi(props: {
     if (path.startsWith('/api/handoffs/decisions?'))
       return Response.json({ clarifications: props.decisions ?? [] })
     if (path === '/api/agent-models') return Response.json({ models: [] })
-    return Response.json({})
   })
-  vi.stubGlobal('fetch', fetch)
+
   return { fetch }
 }
 
@@ -324,3 +330,5 @@ test('a question routed to the Manager says where it came from and keeps the ful
     .element(screen.getByText('Full message delivered to the Manager'))
     .toBeVisible()
 })
+
+afterEach(expectEveryRequestMocked)

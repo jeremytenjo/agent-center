@@ -1,3 +1,4 @@
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 
@@ -17,14 +18,12 @@ const json = (body: unknown, status = 200): Response =>
 
 function stubConfigApi(props: { fail?: string } = {}) {
   const posts: unknown[] = []
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (_input: string, init?: RequestInit) => {
-      posts.push(JSON.parse(String(init?.body)))
-      if (props.fail) return json({ error: { message: props.fail } }, 400)
-      return json({ ok: true, file: 'agent-center.config.ts' })
-    }),
-  )
+  mockApi(async ({ url, init }) => {
+    if (url !== '/api/project/config?workspace=main') return
+    posts.push(JSON.parse(String(init?.body)))
+    if (props.fail) return json({ error: { message: props.fail } }, 400)
+    return json({ ok: true, file: 'agent-center.config.ts' })
+  })
   return { posts }
 }
 
@@ -75,3 +74,5 @@ test('a failed save shows the error and does not start the preview', async () =>
     .element(screen.getByRole('button', { name: 'Save and start' }))
     .toBeEnabled()
 })
+
+afterEach(expectEveryRequestMocked)

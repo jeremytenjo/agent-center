@@ -1,3 +1,4 @@
+import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
@@ -10,22 +11,20 @@ afterEach(() => {
 })
 
 test('the source control drawer resizes from its left edge and remembers the width', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () =>
-      Response.json({
-        isRepo: true,
-        branch: 'main',
-        upstream: null,
-        ahead: 0,
-        behind: 0,
-        files: [],
-        changedFiles: 0,
-        commits: [],
-        remoteLink: null,
-      }),
-    ),
-  )
+  mockApi(async ({ url }) => {
+    if (!url.startsWith('/api/source-control/status')) return
+    return Response.json({
+      isRepo: true,
+      branch: 'main',
+      upstream: null,
+      ahead: 0,
+      behind: 0,
+      files: [],
+      changedFiles: 0,
+      commits: [],
+      remoteLink: null,
+    })
+  })
 
   const screen = await render(<SourceControlPanel open onOpenChange={() => undefined} />)
   const handle = screen.getByRole('separator', { name: 'Resize source control' })
@@ -44,3 +43,5 @@ test('the source control drawer resizes from its left edge and remembers the wid
   await userEvent.keyboard('{Home}')
   await expect.element(handle).toHaveAttribute('aria-valuenow', '400')
 })
+
+afterEach(expectEveryRequestMocked)
