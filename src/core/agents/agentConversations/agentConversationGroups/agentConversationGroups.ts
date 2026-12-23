@@ -7,7 +7,7 @@ import {
   type AgentType,
   MANAGER_AGENT_TYPE_ID,
 } from '../../../../schemas/agentType.schema'
-import { RELOCATED_CUSTOM_MANAGER_TYPE_ID } from '../../agentTypes/agentTypes'
+import { RELOCATED_CUSTOM_MANAGER_TYPE_ID } from '../../agentTypes/agentTypeStore/agentTypeStore'
 import type { AgentConversationSummary } from '../agentConversations'
 
 export type AgentConversationGroup = {

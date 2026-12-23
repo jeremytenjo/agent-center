@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import { createAgentConversation } from '../src/core/agents/agentConversations/agentConversations'
-import { createAgentType } from '../src/core/agents/agentTypes/agentTypes'
+import { createAgentType } from '../src/core/agents/agentTypes/agentTypeMutations/agentTypeMutations'
 import { createConversationRuntimeSupervisor } from '../src/server/agents/runtimeRecovery/supervisor'
 import { createTempRepository } from './helpers/fixtures'
 

@@ -9,7 +9,7 @@ import { createFeatureAgent } from '../src/core/agents/featureAgents/featureAgen
 import { readFeatureState } from '../src/core/repositories/stateRepository/stateRepository'
 import { createConversationRunner } from '../src/server/agents/conversationRunner/conversationRunner'
 import { createAgentConversation } from '../src/core/agents/agentConversations/agentConversations'
-import { createAgentType } from '../src/core/agents/agentTypes/agentTypes'
+import { createAgentType } from '../src/core/agents/agentTypes/agentTypeMutations/agentTypeMutations'
 import { createAgentRunner } from '../src/server/agents/agentRunner/agentRunner'
 
 import { createTempRepository } from './helpers/fixtures'

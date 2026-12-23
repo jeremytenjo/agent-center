@@ -20,7 +20,7 @@ import assert from 'node:assert/strict'
 
 import { appendAgentConversationMessages } from '../../src/core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import { getDatabase } from '../../src/core/database/databaseConnection/databaseConnection'
-import { decideClarification } from '../../src/modules/handoffs/core/handoffClarifications/handoffClarifications'
+import { decideClarification } from '../../src/modules/handoffs/core/handoffClarifications/answerClarification/answerClarification'
 import { getHandoffOverview } from '../../src/modules/handoffs/core/handoffOverview/handoffOverview'
 import { requestInitiativeAuthorization } from '../../src/modules/handoffs/core/initiatives/initiatives'
 import { authorizeInitiative } from '../../src/modules/handoffs/core/initiativeAuthorization/initiativeAuthorization'

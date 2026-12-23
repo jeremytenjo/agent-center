@@ -6,10 +6,8 @@ import {
   TASK_AGENT_BASE,
   taskAgentBoundary,
 } from '../src/core/agents/agentProfiles/agentProfiles'
-import {
-  builtInTaskAgentType,
-  listAgentTypes,
-} from '../src/core/agents/agentTypes/agentTypes'
+import { listAgentTypes } from '../src/core/agents/agentTypes/agentTypes'
+import { builtInTaskAgentType } from '../src/core/agents/agentTypes/builtInAgentTypes/builtInAgentTypes'
 import { isStartableAgentType } from '../src/core/agents/agentTypes/agentTypes'
 import { createTempRepository } from './helpers/fixtures'
 

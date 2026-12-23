@@ -9,15 +9,17 @@ import {
   getAgentConversation,
 } from '../src/core/agents/agentConversations/agentConversations'
 import {
-  builtInFeatureAgentType,
-  createAgentType,
-  deleteAgentType,
   getAgentType,
   listAgentTypes,
   readAgentTypes,
+} from '../src/core/agents/agentTypes/agentTypes'
+import {
+  createAgentType,
+  deleteAgentType,
   setAgentTypeArchived,
   updateAgentType,
-} from '../src/core/agents/agentTypes/agentTypes'
+} from '../src/core/agents/agentTypes/agentTypeMutations/agentTypeMutations'
+import { builtInFeatureAgentType } from '../src/core/agents/agentTypes/builtInAgentTypes/builtInAgentTypes'
 import {
   FEATURE_AGENT_TYPE_ID,
   FEATURE_AGENT_TYPE_PROMPT,

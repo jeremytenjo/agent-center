@@ -9,11 +9,13 @@ import {
 import { resolveFeatureAgentTypeId } from '../src/core/agents/featureAgents/featureAgentStore/featureAgentStore'
 import { mutateFeatureState } from '../src/core/repositories/stateRepository/stateRepository'
 import {
-  createAgentType,
-  deleteAgentType,
   isStartableAgentType,
   listAgentTypes,
 } from '../src/core/agents/agentTypes/agentTypes'
+import {
+  createAgentType,
+  deleteAgentType,
+} from '../src/core/agents/agentTypes/agentTypeMutations/agentTypeMutations'
 import { FEATURE_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
 
 import { createTempRepository } from './helpers/fixtures'

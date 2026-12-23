@@ -4,13 +4,13 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 
+import { listAgentTypes } from '../src/core/agents/agentTypes/agentTypes'
 import {
   createAgentType,
   deleteAgentType,
-  listAgentTypes,
   setAgentTypeArchived,
   updateAgentType,
-} from '../src/core/agents/agentTypes/agentTypes'
+} from '../src/core/agents/agentTypes/agentTypeMutations/agentTypeMutations'
 
 const typeInput = (name: string) => ({
   name,

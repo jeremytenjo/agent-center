@@ -16,12 +16,12 @@ import {
 import { appendAgentConversationMessages } from '../src/core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import { groupAgentConversationsByType } from '../src/core/agents/agentConversations/agentConversationGroups/agentConversationGroups'
 import { recordQuestionAnswers } from '../src/core/agents/questionAnswers/questionAnswers'
+import { listAgentTypes } from '../src/core/agents/agentTypes/agentTypes'
 import {
   createAgentType,
-  listAgentTypes,
   setAgentTypeArchived,
   updateAgentType,
-} from '../src/core/agents/agentTypes/agentTypes'
+} from '../src/core/agents/agentTypes/agentTypeMutations/agentTypeMutations'
 import {
   importProviderModel,
   setAgentTypeDefault,

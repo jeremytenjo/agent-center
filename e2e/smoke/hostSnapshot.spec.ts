@@ -19,7 +19,7 @@ import {
 } from '../fixtures/createTestProject/createTestProject'
 import { waitForProjectPage } from '../fixtures/waitForProjectPage/waitForProjectPage'
 import { registerProject } from '../../desktop/projects/projects'
-import { createAgentType } from '../../src/core/agents/agentTypes/agentTypes'
+import { createAgentType } from '../../src/core/agents/agentTypes/agentTypeMutations/agentTypeMutations'
 import { createAgentConversation } from '../../src/core/agents/agentConversations/agentConversations'
 import { workingTreeCommit } from '../fixtures/workingTreeCommit/workingTreeCommit'
 

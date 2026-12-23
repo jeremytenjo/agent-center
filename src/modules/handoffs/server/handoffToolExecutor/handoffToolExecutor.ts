@@ -28,9 +28,9 @@ import {
 } from '../../core/initiatives/initiatives'
 import {
   escalateClarification,
-  requestHandoffClarification,
   respondToClarification,
-} from '../../core/handoffClarifications/handoffClarifications'
+} from '../../core/handoffClarifications/answerClarification/answerClarification'
+import { requestHandoffClarification } from '../../core/handoffClarifications/requestClarification/requestClarification'
 import {
   getCallerAssignment,
   getRunReport,

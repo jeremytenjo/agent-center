@@ -8,7 +8,7 @@ import {
   createAgentConversation,
   getAgentConversation,
 } from '../src/core/agents/agentConversations/agentConversations'
-import { createAgentType } from '../src/core/agents/agentTypes/agentTypes'
+import { createAgentType } from '../src/core/agents/agentTypes/agentTypeMutations/agentTypeMutations'
 import { createConversationRunner } from '../src/server/agents/conversationRunner/conversationRunner'
 
 process.env.DEEPSEEK_API_KEY ??= 'test-key'

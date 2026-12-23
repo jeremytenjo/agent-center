@@ -11,10 +11,8 @@ import {
   resumeInitiative,
   revokeInitiativeAuthorization,
 } from '../src/modules/handoffs/core/initiativeAuthorization/initiativeAuthorization'
-import {
-  decideClarification,
-  MAX_CLARIFICATIONS_PER_RUN,
-} from '../src/modules/handoffs/core/handoffClarifications/handoffClarifications'
+import { decideClarification } from '../src/modules/handoffs/core/handoffClarifications/answerClarification/answerClarification'
+import { MAX_CLARIFICATIONS_PER_RUN } from '../src/modules/handoffs/core/handoffClarifications/clarificationGuards/clarificationGuards'
 import { getClarification } from '../src/modules/handoffs/core/handoffClarifications/clarificationQueries'
 import { getHandoff } from '../src/modules/handoffs/core/handoffs/handoffs'
 import { getHandoffOverview } from '../src/modules/handoffs/core/handoffOverview/handoffOverview'

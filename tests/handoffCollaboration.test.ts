@@ -34,7 +34,7 @@ import {
 import {
   requestHandoffClarification,
   routeRuntimeQuestion,
-} from '../src/modules/handoffs/core/handoffClarifications/handoffClarifications'
+} from '../src/modules/handoffs/core/handoffClarifications/requestClarification/requestClarification'
 import { requestHandoffDispatch } from '../src/modules/handoffs/core/handoffDispatch/handoffDispatch'
 import { saveHandoffRunSnapshot } from '../src/modules/handoffs/core/handoffRunSnapshots/handoffRunSnapshots'
 import { submitHandoffReport } from '../src/modules/handoffs/core/handoffReports/handoffReports'

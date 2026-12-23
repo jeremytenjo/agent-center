@@ -30,7 +30,7 @@ import {
   requestInitiativeAuthorization,
   reviseInitiativeScope,
 } from '../../core/initiatives/initiatives'
-import { decideClarification } from '../../core/handoffClarifications/handoffClarifications'
+import { decideClarification } from '../../core/handoffClarifications/answerClarification/answerClarification'
 import {
   getClarification,
   listManagerDecisions,

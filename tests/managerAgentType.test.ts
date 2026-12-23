@@ -8,14 +8,16 @@ import {
   getAgentConversation,
 } from '../src/core/agents/agentConversations/agentConversations'
 import {
-  RELOCATED_CUSTOM_MANAGER_TYPE_ID,
-  builtInManagerAgentType,
-  createAgentType,
-  deleteAgentType,
   isStartableAgentType,
   listAgentTypes,
-  updateAgentType,
 } from '../src/core/agents/agentTypes/agentTypes'
+import { RELOCATED_CUSTOM_MANAGER_TYPE_ID } from '../src/core/agents/agentTypes/agentTypeStore/agentTypeStore'
+import {
+  createAgentType,
+  deleteAgentType,
+  updateAgentType,
+} from '../src/core/agents/agentTypes/agentTypeMutations/agentTypeMutations'
+import { builtInManagerAgentType } from '../src/core/agents/agentTypes/builtInAgentTypes/builtInAgentTypes'
 import { buildManagerAgentPrompt } from '../src/core/agents/managerAgentPrompt/managerAgentPrompt'
 import { resolveAgentInstructionProfile } from '../src/core/agents/agentProfiles/agentProfiles'
 import { isManagerConversation } from '../src/modules/handoffs/core/handoffConversations/handoffConversations'

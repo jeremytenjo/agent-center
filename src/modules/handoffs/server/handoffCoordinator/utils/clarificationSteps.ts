@@ -36,10 +36,8 @@ import {
   recordHandoffDelivery,
   recordHandoffDeliveryOutcome,
 } from '../../../core/handoffDeliveries/handoffDeliveries'
-import {
-  routeRuntimeQuestion,
-  settleClarification,
-} from '../../../core/handoffClarifications/handoffClarifications'
+import { settleClarification } from '../../../core/handoffClarifications/handoffClarifications'
+import { routeRuntimeQuestion } from '../../../core/handoffClarifications/requestClarification/requestClarification'
 import type { HandoffRuntimePort } from './handoffRuntimePort'
 import { summarizeRunEvidence } from '../../handoffObservability/summarizeRunEvidence'
 import { findDeliveredMessage } from './threadEvidence'

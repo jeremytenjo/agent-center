@@ -5,11 +5,9 @@ import {
   generalAgentExclusion,
   resolveAgentInstructionProfile,
 } from '../src/core/agents/agentProfiles/agentProfiles'
-import {
-  builtInFeatureAgentType,
-  createAgentType,
-  listAgentTypes,
-} from '../src/core/agents/agentTypes/agentTypes'
+import { listAgentTypes } from '../src/core/agents/agentTypes/agentTypes'
+import { createAgentType } from '../src/core/agents/agentTypes/agentTypeMutations/agentTypeMutations'
+import { builtInFeatureAgentType } from '../src/core/agents/agentTypes/builtInAgentTypes/builtInAgentTypes'
 import { createTempRepository } from './helpers/fixtures'
 
 test('only the built-in Feature Agent resolves the feature profile', async () => {
