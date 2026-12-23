@@ -10,10 +10,8 @@ import {
   flushActivityQueue,
   queueActivity,
 } from '../src/core/activity/activityQueue/activityQueue'
-import {
-  readActivityIntakeDiagnostics,
-  stageActivity,
-} from '../src/core/activity/activitySpool/activitySpool'
+import { stageActivity } from '../src/core/activity/activitySpool/activitySpool'
+import { readActivityIntakeDiagnostics } from '../src/core/activity/activitySpool/activityIntakeDiagnostics/activityIntakeDiagnostics'
 import {
   listActivityEvents,
   readDevelopmentSession,

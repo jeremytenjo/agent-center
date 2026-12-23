@@ -18,7 +18,8 @@ import {
   promotionCandidates,
   preparePromotion,
 } from '../src/core/git/previewPromotion/previewPromotion'
-import { updateHostSnapshot, readHostState } from '../desktop/hostSnapshot/hostSnapshot'
+import { updateHostSnapshot } from '../desktop/hostSnapshot/hostSnapshot'
+import { readHostState } from '../desktop/hostSnapshot/hostState/hostState'
 import { titleBarUpdate } from '../src/utils/host/titleBarUpdate/titleBarUpdate'
 
 async function fixture(t: TestContext) {

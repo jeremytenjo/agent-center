@@ -1,9 +1,7 @@
 import { realpath, stat } from 'node:fs/promises'
 import { dirname, isAbsolute, join } from 'node:path'
-import {
-  drainActivitySpool,
-  readActivityIntakeDiagnostics,
-} from '../../activitySpool/activitySpool'
+import { readActivityIntakeDiagnostics } from '../../activitySpool/activityIntakeDiagnostics/activityIntakeDiagnostics'
+import { drainActivitySpool } from '../../activitySpool/drainActivitySpool/drainActivitySpool'
 import {
   listActivityCheckpoints,
   listInternalNativeSessions,

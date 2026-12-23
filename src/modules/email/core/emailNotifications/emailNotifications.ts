@@ -7,7 +7,7 @@ import type { EmailAccount, EmailThreadSummary } from '../../../../schemas/email
 import { withLocalStoreLock } from '../../../../core/agents/notifications/notifications'
 import { writeEmailSyncStatus } from '../emailSyncStatus/emailSyncStatus'
 import { listEmailAccounts } from '../emailAccounts/emailAccounts'
-import { listEmailThreads } from '../emailOperations/emailOperations'
+import { listEmailThreads } from '../emailOperations/listEmailThreads/listEmailThreads'
 
 export const EMAIL_NOTIFICATION_SOURCE = '__email__'
 

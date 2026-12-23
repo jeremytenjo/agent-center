@@ -9,10 +9,8 @@ import { join, resolve } from 'node:path'
 import { chromium, expect, test, type Browser, type Page } from '@playwright/test'
 
 import { prepareAppBundle } from '../../desktop/appBundle/prepareAppBundle'
-import {
-  updateHostSnapshot,
-  type HostSnapshot,
-} from '../../desktop/hostSnapshot/hostSnapshot'
+import { updateHostSnapshot } from '../../desktop/hostSnapshot/hostSnapshot'
+import { type HostSnapshot } from '../../desktop/hostSnapshot/hostState/hostState'
 import {
   createTestProject,
   type TestProject,

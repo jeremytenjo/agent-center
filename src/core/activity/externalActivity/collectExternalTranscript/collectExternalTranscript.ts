@@ -1,4 +1,4 @@
-import { type ActivityBatch } from '../../activitySpool/activitySpool'
+import { type ActivityBatch } from '../../activitySpool/spoolStore/spoolStore'
 import { readActivityCheckpoint } from '../../activityStorage/activityStorage'
 import {
   activityKey,

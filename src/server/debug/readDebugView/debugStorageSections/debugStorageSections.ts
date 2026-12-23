@@ -13,7 +13,7 @@ import {
   userData,
 } from '../debugViewFormat/debugViewFormat'
 import { runGit } from '../../../../core/git/runGit/runGit'
-import { readHostState } from '../../../../../desktop/hostSnapshot/hostSnapshot'
+import { readHostState } from '../../../../../desktop/hostSnapshot/hostState/hostState'
 import {
   readUpdateLog,
   readUpdateHistory,

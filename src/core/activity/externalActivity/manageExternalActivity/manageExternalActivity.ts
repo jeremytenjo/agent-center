@@ -5,7 +5,7 @@ import { featureIdSchema } from '../../../../schemas/ids'
 import { loadFeatureBundle } from '../../../features/loadFeatureBundle/loadFeatureBundle'
 import { resolveUserDataDirectory } from '../../../storage/resolveUserDataDirectory/resolveUserDataDirectory'
 import { assertOutsideRepository } from '../../../database/resolveDatabasePath/resolveDatabasePath'
-import { readActivityIntakeDiagnostics } from '../../activitySpool/activitySpool'
+import { readActivityIntakeDiagnostics } from '../../activitySpool/activityIntakeDiagnostics/activityIntakeDiagnostics'
 import {
   activityKey,
   activityDirectoryWitness,

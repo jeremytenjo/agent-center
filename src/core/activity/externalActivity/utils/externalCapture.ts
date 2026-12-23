@@ -1,10 +1,8 @@
 import { realpath } from 'node:fs/promises'
 import { isAbsolute, resolve } from 'node:path'
-import {
-  commitActivityCapture,
-  stageActivity,
-  type ActivityBatch,
-} from '../../activitySpool/activitySpool'
+import { stageActivity } from '../../activitySpool/activitySpool'
+import { commitActivityCapture } from '../../activitySpool/drainActivitySpool/drainActivitySpool'
+import { type ActivityBatch } from '../../activitySpool/spoolStore/spoolStore'
 import type {
   ActivityProject,
   ProjectLocation,

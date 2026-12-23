@@ -7,7 +7,7 @@ import {
   type PreservedActivityMessage,
 } from '../../../schemas/activity.schema'
 import { getDatabase } from '../../database/databaseConnection/databaseConnection'
-import { readPendingActivityContext } from '../activitySpool/activitySpool'
+import { readPendingActivityContext } from '../activitySpool/activityIntakeDiagnostics/activityIntakeDiagnostics'
 import type { ActivityProject } from '../projectActivity/projectActivity'
 
 export type ConversationScope = { featureId?: string; conversationId: string }

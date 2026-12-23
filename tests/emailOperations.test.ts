@@ -10,13 +10,17 @@ import {
 } from '../src/modules/email/core/archivedSentThreads/archivedSentThreads'
 
 import {
-  forgetThreadSummary,
-  gmailRetryDelayMs,
-  isGmailRateLimited,
   mapWithConcurrency,
   summarizeListedThreads,
+} from '../src/modules/email/core/emailOperations/listEmailThreads/listEmailThreads'
+import {
+  forgetThreadSummary,
   type ThreadSummaryCache,
-} from '../src/modules/email/core/emailOperations/emailOperations'
+} from '../src/modules/email/core/emailOperations/threadSummaryCache/threadSummaryCache'
+import {
+  gmailRetryDelayMs,
+  isGmailRateLimited,
+} from '../src/modules/email/core/emailOperations/utils/gmailCall/gmailCall'
 
 const quotaBody = JSON.stringify({
   error: {

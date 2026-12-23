@@ -1,45 +1,33 @@
-import { execFile } from 'node:child_process'
-import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
-import {
-  access,
-  mkdir,
-  readdir,
-  readFile,
-  rename,
-  rm,
-  unlink,
-  writeFile,
-} from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
 import path from 'node:path'
-import { promisify } from 'node:util'
 
 import { preparePromotion } from '../../src/core/git/previewPromotion/previewPromotion'
-import { runGitOrThrow } from '../../src/core/git/runGit/runGit'
+
 import {
-  runLogged,
   startUpdateLog,
   type HostUpdateSummary,
   type UpdateLogger,
 } from '../hostUpdateLog/hostUpdateLog'
-import { resolveUserDataDirectory } from '../../src/core/storage/resolveUserDataDirectory/resolveUserDataDirectory'
 
-const execFileAsync = promisify(execFile)
-
-/**
- * The host app runs from a pinned snapshot of local main: a detached git
- * worktree with its own dependencies, outside the working checkout. Agents edit
- * the checkout and their worktrees; the host changes only when the user updates
- * it, and the previous snapshot is kept for one rollback.
- */
-export type HostSnapshot = { commit: string; path: string; createdAt: string }
-export type HostState = { current: HostSnapshot | null; previous: HostSnapshot | null }
-export type HostStatus = HostState & {
-  ref: string
-  latestCommit: string | null
-  behind: number
-  updateAvailable: boolean
-}
+import {
+  type HostSnapshot,
+  readHostState,
+  exists,
+  type HostStatus,
+  git,
+  type Hooks,
+  hostDirectory,
+  type HostState,
+  writeHostState,
+  defaultUserData,
+} from './hostState/hostState'
+import { installDependencies, buildDesktop } from './hostBuild/hostBuild'
+import {
+  withUpdateLock,
+  snapshotsInUse,
+  removeSnapshot,
+  pruneSnapshots,
+} from './snapshotUsage/snapshotUsage'
 /** Electron exits with this code to ask desktop/start.ts to start it again from the current snapshot. */
 export const hostRestartExitCode = 75
 /**
@@ -47,57 +35,6 @@ export const hostRestartExitCode = 75
  * the same mode: from source stays from source, a snapshot runs the current one.
  */
 export const hostReloadExitCode = 76
-
-type Hooks = {
-  /** Installs dependencies when no snapshot or checkout has a matching lock file. */
-  install?: (props: { path: string; log?: UpdateLogger }) => Promise<void>
-  /** Builds what the snapshot needs to start, such as the desktop bundle. */
-  prepare?: (props: { path: string; log?: UpdateLogger }) => Promise<void>
-}
-
-/** Electron's default user data folder for this app, as `app.getPath('userData')` reports it. */
-export function defaultUserData(): string {
-  return resolveUserDataDirectory({}).userDataDirectory
-}
-
-const hostDirectory = (userData: string): string => path.join(userData, 'host')
-const stateFile = (userData: string): string =>
-  path.join(hostDirectory(userData), 'host.json')
-const exists = (file: string): Promise<boolean> =>
-  access(file).then(
-    () => true,
-    () => false,
-  )
-
-async function git(props: { repo: string; args: string[] }): Promise<string> {
-  return runGitOrThrow({
-    root: props.repo,
-    args: props.args,
-    maxBuffer: 10 * 1024 * 1024,
-  })
-}
-
-export async function readHostState(props: { userData: string }): Promise<HostState> {
-  try {
-    const value = JSON.parse(
-      await readFile(stateFile(props.userData), 'utf8'),
-    ) as HostState
-    return { current: value.current ?? null, previous: value.previous ?? null }
-  } catch {
-    return { current: null, previous: null }
-  }
-}
-
-async function writeHostState(props: {
-  userData: string
-  state: HostState
-}): Promise<void> {
-  await mkdir(hostDirectory(props.userData), { recursive: true })
-  const file = stateFile(props.userData)
-  const temp = `${file}.${randomUUID()}.tmp`
-  await writeFile(temp, `${JSON.stringify(props.state, null, 2)}\n`)
-  await rename(temp, file)
-}
 
 /** The snapshot the host should start from, when it is present and installed. */
 export async function resolveHostSnapshot(props: {
@@ -134,293 +71,6 @@ export async function hostStatus(props: {
     behind,
     updateAvailable: Boolean(latestCommit && latestCommit !== state.current?.commit),
   }
-}
-
-async function sameLock(a: string, b: string): Promise<boolean> {
-  const [left, right] = await Promise.all(
-    [a, b].map((dir) =>
-      readFile(path.join(dir, 'package-lock.json'), 'utf8').catch(() => null),
-    ),
-  )
-  return left !== null && left === right
-}
-
-/**
- * Gives `target` a node_modules: a copy-on-write clone from the first candidate
- * whose package-lock.json matches, else a clean `npm ci`.
- */
-export async function installDependencies(props: {
-  target: string
-  candidates: string[]
-  install?: Hooks['install']
-  log?: UpdateLogger
-}): Promise<{ reusedFrom: string | null }> {
-  for (const candidate of props.candidates) {
-    if (!(await exists(path.join(candidate, 'node_modules')))) continue
-    if (!(await sameLock(candidate, props.target))) continue
-    const args =
-      process.platform === 'darwin'
-        ? [
-            '-cR',
-            path.join(candidate, 'node_modules'),
-            path.join(props.target, 'node_modules'),
-          ]
-        : [
-            '-a',
-            '--reflink=auto',
-            path.join(candidate, 'node_modules'),
-            path.join(props.target, 'node_modules'),
-          ]
-    try {
-      props.log?.(`Reusing dependencies from ${candidate}`)
-      await execFileAsync('cp', args, { maxBuffer: 10 * 1024 * 1024 })
-      return { reusedFrom: candidate }
-    } catch {
-      await rm(path.join(props.target, 'node_modules'), { recursive: true, force: true })
-    }
-  }
-  props.log?.('Installing dependencies with npm ci')
-  await (props.install ?? npmCi)({ path: props.target, log: props.log })
-  return { reusedFrom: null }
-}
-
-async function npmCi(props: { path: string; log?: UpdateLogger }): Promise<void> {
-  await runLogged({
-    command: 'npm',
-    args: ['ci', '--no-audit', '--no-fund'],
-    cwd: props.path,
-    log: props.log,
-  })
-}
-
-export const projectWheelEntry = 'src/modules/projectWheel/ui/projectWheel.html'
-
-/** Present in every checkout that has a phone build (`--mode phone`). */
-export const phoneAppEntry = 'src/modules/phoneAccess/ui/public/manifest.webmanifest'
-
-export async function buildDesktopRenderer(props: {
-  path: string
-  log?: UpdateLogger
-}): Promise<void> {
-  await runLogged({
-    command: process.execPath,
-    args: [
-      path.join(props.path, 'node_modules/vite/bin/vite.js'),
-      'build',
-      '--mode',
-      'desktop-renderer',
-    ],
-    cwd: props.path,
-    env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
-    log: props.log,
-  })
-  // The Project Wheel overlay is its own small page, loaded from a file.
-  if (existsSync(path.join(props.path, projectWheelEntry)))
-    await runLogged({
-      command: process.execPath,
-      args: [
-        path.join(props.path, 'node_modules/vite/bin/vite.js'),
-        'build',
-        '--mode',
-        'project-wheel',
-      ],
-      cwd: props.path,
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
-      log: props.log,
-    })
-  // The phone app is served by the phone gateway, not by a project server.
-  if (existsSync(path.join(props.path, phoneAppEntry)))
-    await runLogged({
-      command: process.execPath,
-      args: [
-        path.join(props.path, 'node_modules/vite/bin/vite.js'),
-        'build',
-        '--mode',
-        'phone',
-      ],
-      cwd: props.path,
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
-      log: props.log,
-    })
-}
-
-export async function ensureDesktopRenderer(props: {
-  path: string
-  log?: UpdateLogger
-}): Promise<void> {
-  if (existsSync(path.join(props.path, 'desktop/.build/renderer/index.html'))) return
-  const manifestFile = path.join(props.path, 'package.json')
-  if (!existsSync(manifestFile)) return
-  const manifest = JSON.parse(await readFile(manifestFile, 'utf8'))
-  if (manifest.scripts?.['build:desktop-renderer']) {
-    props.log?.('Building the renderer')
-    await buildDesktopRenderer(props)
-  }
-}
-
-/** Builds the desktop host and static renderer in the snapshot. */
-export async function buildDesktop(props: {
-  path: string
-  log?: UpdateLogger
-}): Promise<void> {
-  const { build } = await import('esbuild')
-  const browserMcpEntry = path.join(props.path, 'src/mcp/browserServer.ts')
-  const handoffMcpEntry = path.join(props.path, 'src/mcp/handoffServer.ts')
-  const gmailMcpEntry = path.join(props.path, 'src/mcp/gmailServer.ts')
-  const hqMcpEntry = path.join(props.path, 'src/mcp/hqServer.ts')
-  const projectWheelPreloadEntry = path.join(
-    props.path,
-    'desktop/projectWheel/projectWheelPreload.ts',
-  )
-  await ensureDesktopRenderer(props)
-  props.log?.('Bundling the desktop host')
-  await build({
-    absWorkingDir: props.path,
-    entryPoints: {
-      main: 'desktop/main.ts',
-      preload: 'desktop/preload.ts',
-      notificationWorker: 'desktop/notifications/notificationWorker.ts',
-      ...(existsSync(browserMcpEntry) ? { browserMcp: 'src/mcp/browserServer.ts' } : {}),
-      ...(existsSync(handoffMcpEntry) ? { handoffMcp: 'src/mcp/handoffServer.ts' } : {}),
-      ...(existsSync(gmailMcpEntry) ? { gmailMcp: 'src/mcp/gmailServer.ts' } : {}),
-      ...(existsSync(hqMcpEntry) ? { hqMcp: 'src/mcp/hqServer.ts' } : {}),
-      ...(existsSync(projectWheelPreloadEntry)
-        ? { projectWheelPreload: 'desktop/projectWheel/projectWheelPreload.ts' }
-        : {}),
-    },
-    outdir: 'desktop/.build',
-    outExtension: { '.js': '.cjs' },
-    bundle: true,
-    platform: 'node',
-    format: 'cjs',
-    // main.ts bundles this module, which loads esbuild lazily; bundling esbuild
-    // itself breaks its binary lookup at runtime.
-    external: ['electron', 'esbuild'],
-    logLevel: 'silent',
-  })
-}
-
-const pidAlive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM'
-  }
-}
-const inUseDirectory = (userData: string): string =>
-  path.join(hostDirectory(userData), 'in-use')
-
-/**
- * Records that this process runs from `snapshotPath`, so an update prepared
- * while it runs (from this app, Agent Center Preview or the CLI) never deletes the
- * folder under it. The record is ignored once the process is gone.
- */
-export async function markSnapshotInUse(props: {
-  userData: string
-  snapshotPath: string
-  pid?: number
-}): Promise<void> {
-  const pid = props.pid ?? process.pid
-  await mkdir(inUseDirectory(props.userData), { recursive: true })
-  await writeFile(
-    path.join(inUseDirectory(props.userData), `${pid}.json`),
-    `${JSON.stringify({ pid, path: props.snapshotPath })}\n`,
-  )
-}
-
-/** Snapshot folders a live Agent Center process runs from. */
-export async function snapshotsInUse(props: { userData: string }): Promise<Set<string>> {
-  const directory = inUseDirectory(props.userData)
-  const files = await readdir(directory).catch(() => [] as string[])
-  const used = new Set<string>()
-  for (const file of files) {
-    try {
-      const record = JSON.parse(await readFile(path.join(directory, file), 'utf8')) as {
-        pid: number
-        path: string
-      }
-      if (pidAlive(record.pid)) used.add(record.path)
-      else await unlink(path.join(directory, file)).catch(() => undefined)
-    } catch {
-      await unlink(path.join(directory, file)).catch(() => undefined)
-    }
-  }
-  return used
-}
-
-/**
- * Only one update prepares a snapshot at a time, whichever process asked for
- * it. A lock left by a process that is gone is taken over.
- */
-async function withUpdateLock<T>(props: {
-  userData: string
-  run: () => Promise<T>
-}): Promise<T> {
-  await mkdir(hostDirectory(props.userData), { recursive: true })
-  const lock = path.join(hostDirectory(props.userData), 'update.lock')
-  for (let attempt = 0; ; attempt++) {
-    try {
-      await writeFile(lock, String(process.pid), { flag: 'wx' })
-      break
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST' || attempt > 0) throw error
-      const owner = Number(await readFile(lock, 'utf8').catch(() => ''))
-      if (Number.isInteger(owner) && owner > 0 && pidAlive(owner))
-        throw new Error('An Agent Center update is already being prepared.')
-      await unlink(lock).catch(() => undefined)
-    }
-  }
-  try {
-    return await props.run()
-  } finally {
-    await unlink(lock).catch(() => undefined)
-  }
-}
-
-/** Whether an update is being prepared right now, by any process. */
-export async function updateInProgress(props: { userData: string }): Promise<boolean> {
-  const owner = Number(
-    await readFile(path.join(hostDirectory(props.userData), 'update.lock'), 'utf8').catch(
-      () => '',
-    ),
-  )
-  return Number.isInteger(owner) && owner > 0 && pidAlive(owner)
-}
-
-/**
- * Removes snapshot folders that are neither current, previous nor in use, such
- * as one a running app kept alive through earlier updates.
- */
-async function pruneSnapshots(props: {
-  repo: string
-  userData: string
-  keep: (string | undefined)[]
-}): Promise<void> {
-  const used = await snapshotsInUse(props)
-  const keep = new Set(props.keep.filter(Boolean))
-  const entries = await readdir(hostDirectory(props.userData)).catch(() => [] as string[])
-  for (const entry of entries) {
-    if (!/^[0-9a-f]{12}$/.test(entry)) continue
-    const folder = path.join(hostDirectory(props.userData), entry)
-    if (keep.has(folder) || used.has(folder)) continue
-    await removeSnapshot({
-      repo: props.repo,
-      snapshot: { commit: entry, path: folder, createdAt: '' },
-    })
-  }
-}
-
-async function removeSnapshot(props: {
-  repo: string
-  snapshot: HostSnapshot
-}): Promise<void> {
-  await git({
-    repo: props.repo,
-    args: ['worktree', 'remove', '--force', props.snapshot.path],
-  }).catch(() => undefined)
-  await rm(props.snapshot.path, { recursive: true, force: true })
-  await git({ repo: props.repo, args: ['worktree', 'prune'] }).catch(() => undefined)
 }
 
 /**

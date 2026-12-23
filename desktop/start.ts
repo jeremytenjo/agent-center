@@ -15,14 +15,16 @@ import {
 import { desktopBuildOptions } from './desktopBuildOptions/desktopBuildOptions'
 import { startBuildWatch } from './viteBuildWatch/viteBuildWatch'
 import {
-  buildDesktopRenderer,
-  ensureDesktopRenderer,
-  defaultUserData,
   hostReloadExitCode,
   hostRestartExitCode,
   resolveHostSnapshot,
   updateHostSnapshot,
 } from './hostSnapshot/hostSnapshot'
+import {
+  buildDesktopRenderer,
+  ensureDesktopRenderer,
+} from './hostSnapshot/hostBuild/hostBuild'
+import { defaultUserData } from './hostSnapshot/hostState/hostState'
 const electron = require('electron')
 const env = { ...process.env }
 delete env.ELECTRON_RUN_AS_NODE

@@ -19,17 +19,21 @@ import {
 import { readBody, sendJson } from '../../../../server/api/http/http'
 import type { Route, RouteProps } from '../../../../server/api/routeContext/routeContext'
 import {
-  archiveEmailThread,
-  unarchiveEmailThread,
   getEmailAttachment,
   getEmailThread,
-  listEmailThreads,
-  modifyEmailThreadLabels,
+} from '../../core/emailOperations/emailOperations'
+import {
   replyEmailThread,
   sendEmailMessage,
+} from '../../core/emailOperations/sendEmail/sendEmail'
+import {
+  archiveEmailThread,
+  unarchiveEmailThread,
+  modifyEmailThreadLabels,
   trashEmailThread,
   untrashEmailThread,
-} from '../../core/emailOperations/emailOperations'
+} from '../../core/emailOperations/emailThreadLabels/emailThreadLabels'
+import { listEmailThreads } from '../../core/emailOperations/listEmailThreads/listEmailThreads'
 import {
   connectEmailCliAccount,
   disconnectEmailAccount,

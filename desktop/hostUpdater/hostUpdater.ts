@@ -5,12 +5,14 @@ import path from 'node:path'
 import type { AgentCenterBuild } from '../buildIdentity/buildIdentity'
 import {
   hostStatus,
-  markSnapshotInUse,
-  readHostState,
   updateHostSnapshot,
-  updateInProgress,
   updateSummary,
 } from '../hostSnapshot/hostSnapshot'
+import {
+  markSnapshotInUse,
+  updateInProgress,
+} from '../hostSnapshot/snapshotUsage/snapshotUsage'
+import { readHostState } from '../hostSnapshot/hostState/hostState'
 import { readUpdateLog } from '../hostUpdateLog/hostUpdateLog'
 import {
   findAgentCenterRepository,
@@ -213,8 +215,7 @@ export async function readPhoneHostUpdateStatus(props: {
     props.phase.phase === 'preparing' ||
     (await updateInProgress({ userData: props.userData }))
   const available =
-    props.build === 'everyday' &&
-    readyPromotion({ home: props.home, current, preparing })
+    props.build === 'everyday' && readyPromotion({ home: props.home, current, preparing })
   return {
     available,
     preparing,

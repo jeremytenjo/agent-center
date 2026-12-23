@@ -6,23 +6,26 @@ import { getDatabase } from '../../../../../core/database/databaseConnection/dat
 import { runTransaction } from '../../../../../core/database/runTransaction/runTransaction'
 import { publishingAccounts } from '../publishingAccounts/publishingAccounts'
 import type { CredentialReader } from '../publishingCredentials/publishingCredentials'
-import {
-  PublishingFailure,
-  type PublicationReceipt,
-  type PreparedPublishingMedia,
-  type PublishingAdapter,
-  type PublishingPayload,
+import type {
+  PublicationReceipt,
+  PublishingAdapter,
+  PublishingPayload,
 } from '../publishingAdapters/publishingAdapters'
-import {
-  publishingEditorialRevision,
-  publishingMediaBytes,
-  publishingPreview,
-} from '../publishingPreview/publishingPreview'
+
 import { jobView, leaseMs, type Job } from './publishingJob/publishingJob'
 import { createPublicationEdits } from './publicationEdits/publicationEdits'
+import {
+  maxAttempts,
+  lateWindow,
+  type PublishingQueueContext,
+} from './publishingQueueContext/publishingQueueContext'
+import { processPublishingJob } from './processPublishingJob/processPublishingJob'
+import {
+  submitPublishingJob,
+  reconcilePublishingJob,
+  verifyPublishingJob,
+} from './publishingJobActions/publishingJobActions'
 export type { PublishingStatus } from './publishingJob/publishingJob'
-const lateWindow = 15 * 60_000
-const maxAttempts = 3
 
 export function publishingQueue(props: {
   project: ActivityProject
@@ -58,81 +61,6 @@ export function publishingQueue(props: {
     `)
       .all(...scope, props.contentId ?? null, props.contentId ?? null) as Job[]
     return { jobs: rows.map((row) => jobView({ row }).job) }
-  }
-
-  function submit(props: {
-    preview: Awaited<ReturnType<typeof publishingPreview>>['preview']
-    receipt?: PublicationReceipt
-    replaces?: string
-  }) {
-    const { payload, fingerprint, duplicateKey } = props.preview
-    const due = payload.scheduledAt ? Date.parse(payload.scheduledAt) : now()
-    const id = randomUUID()
-    const { result } = runTransaction({
-      database,
-      run: () => {
-        if (props.replaces) {
-          const { row } = find({ id: props.replaces })
-          const prior = JSON.parse(row.payload) as PublishingPayload
-          if (
-            !payload.scheduledAt ||
-            row.duplicate_key !== duplicateKey ||
-            prior.revision !== payload.revision ||
-            row.content_id !== payload.contentId ||
-            row.account_id !== payload.accountId
-          )
-            contentError({
-              message:
-                'The earlier payload changed. Cancel the pending job and review a new preview in the editor.',
-            })
-          const cancelled = database
-            .prepare(`
-          UPDATE publishing_jobs SET status = 'cancelled', diagnostic = 'Replaced by a newly authorized schedule.'
-          WHERE id = ? AND status IN ('scheduled','missed','ready') AND claim IS NULL AND receipts = '[]'
-        `)
-            .run(row.id)
-          if (!cancelled.changes)
-            contentError({
-              message:
-                'This job is already active or finished and cannot be rescheduled.',
-            })
-        }
-        const existing = database
-          .prepare(
-            "SELECT id, status FROM publishing_jobs WHERE duplicate_key = ? AND status NOT IN ('cancelled','removed')",
-          )
-          .get(duplicateKey)
-        if (existing)
-          contentError({
-            message:
-              'This payload already has a publication record or pending job. Inspect its history before trying again.',
-          })
-        database
-          .prepare(`
-        INSERT INTO publishing_jobs(id, project_id, checkout, content_id, feature_id, destination, account_id,
-          fingerprint, duplicate_key, payload, status, created_at, due_at, expires_at, receipts)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      `)
-          .run(
-            id,
-            ...scope,
-            payload.contentId,
-            payload.featureId ?? null,
-            payload.destination,
-            payload.accountId ?? null,
-            fingerprint,
-            duplicateKey,
-            JSON.stringify(payload),
-            props.receipt ? 'recording' : payload.scheduledAt ? 'scheduled' : 'ready',
-            now(),
-            due,
-            due + lateWindow,
-            JSON.stringify(props.receipt ? [props.receipt] : []),
-          )
-        return jobView({ row: find({ id }).row })
-      },
-    })
-    return result
   }
 
   function expire() {
@@ -266,235 +194,6 @@ export function publishingQueue(props: {
       .run(status, props.row.id, props.row.claim)
   }
 
-  async function process() {
-    const { row } = claim()
-    if (!row) return { processed: false }
-    if (row.status === 'recording') {
-      try {
-        await record({ row })
-      } catch {
-        database
-          .prepare(`
-          UPDATE publishing_jobs SET diagnostic = 'Remote references are saved. Restore access to the Markdown or resolve its metadata and retry recording.',
-            claim = NULL, lease_until = NULL, status = 'reconcile'
-          WHERE id = ? AND claim = ?
-        `)
-          .run(row.id, row.claim)
-      }
-      return { processed: true, ...jobView({ row: find({ id: row.id }).row }) }
-    }
-    const payload = JSON.parse(row.payload) as PublishingPayload
-    const receipts = JSON.parse(row.receipts) as PublicationReceipt[]
-    let sending = false
-    try {
-      const adapter = adapters.get(row.destination)
-      if (
-        !adapter?.publish ||
-        !row.account_id ||
-        adapter.version !== payload.adapterVersion
-      )
-        throw new PublishingFailure(
-          'rejected',
-          'The approved adapter version or account is no longer available.',
-        )
-      const { account, token } = await accounts.credentials({
-        id: row.account_id,
-        adapter,
-        project,
-      })
-      const { preview } = await publishingPreview({
-        project,
-        adapter,
-        executing: true,
-        selection: {
-          contentId: payload.contentId,
-          destination: payload.destination,
-          accountId: row.account_id,
-          options: payload.options,
-          media: payload.media.map((asset) => asset.name),
-          // Payloads approved before destinations formatted text stored the
-          // Markdown segments as their text.
-          segments:
-            payload.segments ?? (payload.text.length > 1 ? payload.text : undefined),
-          scheduledAt: payload.scheduledAt,
-          timeZone: payload.timeZone,
-        },
-      })
-      if (preview.errors.length || preview.fingerprint !== row.fingerprint)
-        throw new PublishingFailure(
-          'rejected',
-          'Content, selected media, evidence or account changed. Review the entry and prepare a new approval.',
-        )
-      const media = payload.media.map((info) => {
-        const { bytes, fingerprint } = publishingMediaBytes({
-          project,
-          entryPath: preview.entryPath,
-          name: info.name,
-        })
-        if (fingerprint !== info.fingerprint)
-          throw new PublishingFailure(
-            'rejected',
-            'A selected attachment changed after approval.',
-          )
-        return { info, bytes }
-      })
-      const prepared = (JSON.parse(row.prepared) as PreparedPublishingMedia[]).filter(
-        (item) => item.expiresAt > now() + 30_000,
-      )
-      const prepareMedia = adapter.prepareMedia
-      if (prepareMedia && !receipts.length)
-        await media.reduce(async (prior, item) => {
-          await prior
-          if (prepared.some((asset) => asset.name === item.info.name)) return
-          const renewed = database
-            .prepare(`
-          UPDATE publishing_jobs SET lease_until = ? WHERE id = ? AND claim = ? AND status = 'preparing' AND lease_until > ?
-        `)
-            .run(now() + leaseMs, row.id, row.claim, now())
-          if (!renewed.changes)
-            throw new PublishingFailure(
-              'rejected',
-              'Media preparation was cancelled or interrupted.',
-            )
-          const result = await prepareMedia({
-            media: item,
-            account,
-            token,
-            signal: AbortSignal.timeout(180_000),
-          })
-          prepared.push(result.prepared)
-          const saved = database
-            .prepare(`
-          UPDATE publishing_jobs SET prepared = ? WHERE id = ? AND claim = ? AND status = 'preparing'
-        `)
-            .run(JSON.stringify(prepared), row.id, row.claim)
-          if (!saved.changes)
-            throw new PublishingFailure(
-              'rejected',
-              'Media preparation was cancelled or interrupted.',
-            )
-        }, Promise.resolve())
-      await payload.text.slice(receipts.length).reduce(async (prior) => {
-        await prior
-        const { entry } = await loadContent({ project, id: payload.contentId })
-        if (
-          publishingEditorialRevision({ entry }).revision !== payload.revision ||
-          (entry.token !== preview.entryToken &&
-            payload.media.some(
-              (item) =>
-                publishingMediaBytes({ project, entryPath: entry.path, name: item.name })
-                  .fingerprint !== item.fingerprint,
-            ))
-        )
-          throw new PublishingFailure(
-            'rejected',
-            'The approved content or selected media changed during preparation.',
-          )
-        if (now() >= row.expires_at)
-          throw new PublishingFailure(
-            'rejected',
-            'The authorized execution window elapsed.',
-          )
-        if (
-          !database
-            .prepare(`
-          UPDATE publishing_jobs SET status = 'publishing', lease_until = ?
-          WHERE id = ? AND claim = ? AND status = 'preparing' AND lease_until > ?
-            AND EXISTS (SELECT 1 FROM publishing_accounts WHERE id = ? AND connected = 1)
-        `)
-            .run(now() + leaseMs, row.id, row.claim, now(), account.id).changes
-        )
-          throw new PublishingFailure(
-            'rejected',
-            'The worker no longer holds the job or the account disconnected.',
-          )
-        sending = true
-        const { receipt } = await adapter.publish!({
-          payload,
-          account,
-          token,
-          part: receipts.length,
-          previous: [...receipts],
-          media,
-          prepared,
-        })
-        receipts.push(receipt)
-        const complete = receipts.length >= payload.text.length
-        if (
-          !database
-            .prepare(`
-          UPDATE publishing_jobs SET receipts = ?, status = ?, lease_until = ? WHERE id = ? AND claim = ?
-        `)
-            .run(
-              JSON.stringify(receipts),
-              complete ? 'recording' : 'preparing',
-              now() + leaseMs,
-              row.id,
-              row.claim,
-            ).changes
-        )
-          throw new PublishingFailure(
-            'uncertain',
-            'The remote response arrived after the worker lost its claim.',
-          )
-        sending = false
-      }, Promise.resolve())
-      database
-        .prepare(`
-        UPDATE publishing_attempts SET finished_at = ?, outcome = 'remote-confirmed' WHERE job_id = ? AND number = ?
-      `)
-        .run(now(), row.id, row.attempts)
-      try {
-        await record({ row: find({ id: row.id }).row })
-      } catch {
-        database
-          .prepare(`
-          UPDATE publishing_jobs SET status = 'reconcile', diagnostic = 'Remote references are saved. Resolve Markdown access and retry recording.',
-            claim = NULL, lease_until = NULL WHERE id = ? AND claim = ? AND status = 'recording'
-        `)
-          .run(row.id, row.claim)
-      }
-    } catch (error) {
-      const failure = error instanceof PublishingFailure ? error : undefined
-      const unknown = sending && (!failure || failure.kind === 'uncertain')
-      const retryAt = Math.max(now() + 30_000 * row.attempts, failure?.retryAt ?? 0)
-      const retry =
-        !unknown &&
-        failure?.kind === 'retryable' &&
-        row.attempts < maxAttempts &&
-        retryAt < row.expires_at
-      const status = unknown
-        ? 'reconcile'
-        : retry
-          ? 'ready'
-          : receipts.length
-            ? 'partial'
-            : 'failed'
-      const diagnostic =
-        failure?.message ??
-        (unknown
-          ? 'The remote outcome is uncertain. Check the destination and reconcile.'
-          : 'Preparation failed. Check the saved content, evidence, account and selected media.')
-      runTransaction({
-        database,
-        run: () => {
-          database
-            .prepare(`
-          UPDATE publishing_jobs SET status = ?, claim = NULL, lease_until = NULL, due_at = ?, diagnostic = ?
-          WHERE id = ? AND claim = ?
-        `)
-            .run(status, retry ? retryAt : now(), diagnostic, row.id, row.claim)
-          database
-            .prepare(
-              'UPDATE publishing_attempts SET finished_at = ?, outcome = ? WHERE job_id = ? AND number = ? AND finished_at IS NULL',
-            )
-            .run(now(), status, row.id, row.attempts)
-        },
-      })
-    }
-    return { processed: true, ...jobView({ row: find({ id: row.id }).row }) }
-  }
-
   function cancel(props: { id: string }) {
     find(props)
     const updated = database
@@ -539,89 +238,16 @@ export function publishingQueue(props: {
     return jobView({ row: find(props).row })
   }
 
-  function reconcile(props: { id: string; receipt: PublicationReceipt }) {
-    const { row } = find(props)
-    const receipts = JSON.parse(row.receipts) as PublicationReceipt[]
-    const payload = JSON.parse(row.payload) as PublishingPayload
-    if (
-      row.status !== 'reconcile' ||
-      !row.account_id ||
-      receipts.length >= payload.text.length
-    )
-      contentError({
-        message: 'This job is not awaiting confirmation of a remote result.',
-      })
-    if (
-      receipts.some(
-        (item) =>
-          (item.id && item.id === props.receipt.id) ||
-          (item.url && item.url === props.receipt.url),
-      )
-    )
-      contentError({
-        message: 'That publication reference was already recorded for another segment.',
-      })
-    receipts.push(props.receipt)
-    const complete = receipts.length === payload.text.length
-    const updated = database
-      .prepare(`
-      UPDATE publishing_jobs SET status = ?, receipts = ?, due_at = ?, diagnostic = ?
-      WHERE id = ? AND status = 'reconcile' AND receipts = ?
-    `)
-      .run(
-        complete ? 'recording' : 'partial',
-        JSON.stringify(receipts),
-        now(),
-        complete
-          ? null
-          : 'Remote segment recorded. Review before continuing the remaining thread.',
-        row.id,
-        row.receipts,
-      )
-    if (!updated.changes)
-      contentError({
-        message: 'This job changed during reconciliation. Reload its details.',
-      })
-    return jobView({ row: find(props).row })
-  }
-
-  async function verify(props: { id: string }) {
-    const { row } = find(props)
-    const adapter = adapters.get(row.destination)
-    const receipts = JSON.parse(row.receipts) as PublicationReceipt[]
-    if (
-      !adapter?.verify ||
-      !row.account_id ||
-      !['published', 'draft'].includes(row.status) ||
-      !receipts.length
-    )
-      contentError({
-        message: 'Independent verification is unavailable for this publication.',
-      })
-    const { account, token } = await accounts.credentials({
-      id: row.account_id,
-      project,
-      adapter,
-    })
-    const payload = JSON.parse(row.payload) as PublishingPayload
-    const checks = await Promise.all(
-      receipts.map((receipt) => adapter.verify!({ account, token, receipt, payload })),
-    )
-    const verified = checks.every((item) => item.verified)
-    if (verified && receipts.some((item) => item.verification !== 'verified'))
-      database
-        .prepare(`
-        UPDATE publishing_jobs SET status = 'recording', receipts = ?, due_at = ?
-        WHERE id = ? AND status = ? AND receipts = ?
-      `)
-        .run(
-          JSON.stringify(receipts.map((item) => ({ ...item, verification: 'verified' }))),
-          now(),
-          row.id,
-          row.status,
-          row.receipts,
-        )
-    return { verified, ...jobView({ row: find(props).row }) }
+  const queue: PublishingQueueContext = {
+    project,
+    adapters,
+    database,
+    accounts,
+    now,
+    scope,
+    find,
+    claim,
+    record,
   }
 
   const { remove, update } = createPublicationEdits({
@@ -636,12 +262,14 @@ export function publishingQueue(props: {
 
   return {
     list,
-    submit,
-    process,
+    submit: (input: Parameters<typeof submitPublishingJob>[1]) =>
+      submitPublishingJob(queue, input),
+    process: () => processPublishingJob(queue),
     cancel,
     recover,
-    reconcile,
-    verify,
+    reconcile: (input: { id: string; receipt: PublicationReceipt }) =>
+      reconcilePublishingJob(queue, input),
+    verify: (input: { id: string }) => verifyPublishingJob(queue, input),
     update,
     remove,
     details: (props: { id: string }) => jobView({ row: find(props).row, details: true }),

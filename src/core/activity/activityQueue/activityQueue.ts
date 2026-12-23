@@ -1,11 +1,10 @@
 import { getDatabase } from '../../database/databaseConnection/databaseConnection'
+import { stageActivity, checkpointActivitySpool } from '../activitySpool/activitySpool'
 import {
   drainActivitySpool,
-  stageActivity,
-  checkpointActivitySpool,
   commitActivityCapture,
-  type ActivityBatch,
-} from '../activitySpool/activitySpool'
+} from '../activitySpool/drainActivitySpool/drainActivitySpool'
+import { type ActivityBatch } from '../activitySpool/spoolStore/spoolStore'
 import type { ConversationScope } from '../conversationContext/conversationContext'
 import {
   inspectActivityLocation,

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 
-import { defaultUserData } from '../desktop/hostSnapshot/hostSnapshot'
+import { defaultUserData } from '../desktop/hostSnapshot/hostState/hostState'
 import { DatabaseError } from '../src/core/database/databaseError/databaseError'
 import {
   databaseSettings,

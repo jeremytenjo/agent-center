@@ -7,15 +7,17 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import {
-  buildDesktop,
   hostStatus,
-  markSnapshotInUse,
-  readHostState,
   resolveHostSnapshot,
   rollbackHostSnapshot,
   updateHostSnapshot,
-  updateInProgress,
 } from '../desktop/hostSnapshot/hostSnapshot'
+import {
+  markSnapshotInUse,
+  updateInProgress,
+} from '../desktop/hostSnapshot/snapshotUsage/snapshotUsage'
+import { buildDesktop } from '../desktop/hostSnapshot/hostBuild/hostBuild'
+import { readHostState } from '../desktop/hostSnapshot/hostState/hostState'
 
 async function hostFixture() {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'ac-host-')))

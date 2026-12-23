@@ -3,10 +3,8 @@ import {
   flushActivityQueue,
   permanentlyDeleteActivityContext,
 } from '../../core/activity/activityQueue/activityQueue'
-import {
-  readActivityIntakeDiagnostics,
-  replayAssociatedActivitySpool,
-} from '../../core/activity/activitySpool/activitySpool'
+import { readActivityIntakeDiagnostics } from '../../core/activity/activitySpool/activityIntakeDiagnostics/activityIntakeDiagnostics'
+import { replayAssociatedActivitySpool } from '../../core/activity/activitySpool/drainActivitySpool/drainActivitySpool'
 import {
   listActivityEvents,
   pruneRedundantActivity,
