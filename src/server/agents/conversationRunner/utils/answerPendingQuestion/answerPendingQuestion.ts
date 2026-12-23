@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-import { appendAgentConversationMessages } from '../../../../../core/agents/agentConversations/agentConversations'
+import { appendAgentConversationMessages } from '../../../../../core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import { recordQuestionAnswers } from '../../../../../core/agents/questionAnswers/questionAnswers'
 import type { ConversationHandoffMarker } from '../../../../../schemas/handoff.schema'
 import type { PendingQuestion } from '../../conversationRunnerTypes'

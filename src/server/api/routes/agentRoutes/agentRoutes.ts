@@ -20,10 +20,8 @@ import {
   type NotificationScope,
 } from '../../../../core/agents/notifications/notifications'
 import { syncMergeReviews } from '../../../../core/agents/mergeReview/mergeReview'
-import {
-  groupAgentConversationSummaries,
-  listAgentConversations,
-} from '../../../../core/agents/agentConversations/agentConversations'
+import { listAgentConversations } from '../../../../core/agents/agentConversations/agentConversations'
+import { groupAgentConversationSummaries } from '../../../../core/agents/agentConversations/agentConversationGroups/agentConversationGroups'
 import { listAgentTypes } from '../../../../core/agents/agentTypes/agentTypes'
 import { type AgentType } from '../../../../schemas/agentType.schema'
 import { readWorkspaceQueue } from '../../../agents/runtimeRecovery/utils/workspaceCoordination/workspaceCoordination'

@@ -5,10 +5,10 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import {
-  appendAgentConversationMessages,
   createAgentConversation,
   updateAgentConversationInbox,
 } from '../src/core/agents/agentConversations/agentConversations'
+import { appendAgentConversationMessages } from '../src/core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import {
   listNotifications,
   syncConversationActivityNotifications,

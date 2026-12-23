@@ -26,11 +26,11 @@ import {
 } from '../src/core/activity/projectActivity/projectActivity'
 import { reconcileActivity } from '../src/core/activity/reconcileActivity/reconcileActivity'
 import {
-  appendAgentConversationMessages,
   createAgentConversation,
   deleteAgentConversation,
   getAgentConversation,
 } from '../src/core/agents/agentConversations/agentConversations'
+import { appendAgentConversationMessages } from '../src/core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import {
   appendFeatureAgentMessages,
   deleteFeatureAgent,

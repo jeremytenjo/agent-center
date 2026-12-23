@@ -1,16 +1,20 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 
+import { completeTask } from '../../core/tasks/taskLifecycle/taskLifecycle'
+import { verifyTask } from '../../core/tasks/verifyTask/verifyTask'
 import {
-  blockTask,
-  claimTask,
-  completeTask,
-  releaseTask,
   reworkTask,
   startReview,
+} from '../../core/tasks/taskLifecycle/taskReview/taskReview'
+import {
+  blockTask,
   unblockTask,
-  verifyTask,
-} from '../../core/tasks/taskLifecycle/taskLifecycle'
+} from '../../core/tasks/taskLifecycle/taskBlocking/taskBlocking'
+import {
+  claimTask,
+  releaseTask,
+} from '../../core/tasks/taskLifecycle/taskClaims/taskClaims'
 import { loadFeatureBundle } from '../../core/features/loadFeatureBundle/loadFeatureBundle'
 import {
   recordEvaluation,

@@ -33,10 +33,8 @@ import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import {
-  appendAgentConversationMessages,
-  updateAgentConversationRuntime,
-} from '../../../../core/agents/agentConversations/agentConversations'
+import { updateAgentConversationRuntime } from '../../../../core/agents/agentConversations/agentConversations'
+import { appendAgentConversationMessages } from '../../../../core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import { createClaudeProcessPool } from '../../claudeProcessPool/createClaudeProcessPool'
 import { resolveFeaturesRoot } from '../../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { conversationInstructions } from '../../conversationInstructions/conversationInstructions'

@@ -1,10 +1,8 @@
 import assert from 'node:assert/strict'
 import test, { before } from 'node:test'
 
-import {
-  appendAgentConversationMessages,
-  getAgentConversation,
-} from '../src/core/agents/agentConversations/agentConversations'
+import { getAgentConversation } from '../src/core/agents/agentConversations/agentConversations'
+import { appendAgentConversationMessages } from '../src/core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import { getHandoff } from '../src/modules/handoffs/core/handoffs/handoffs'
 import { getHandoffOverview } from '../src/modules/handoffs/core/handoffOverview/handoffOverview'
 import { createHandoffCoordinator } from '../src/modules/handoffs/server/handoffCoordinator/handoffCoordinator'

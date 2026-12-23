@@ -4,10 +4,8 @@ import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import {
-  appendAgentConversationMessages,
-  createAgentConversation,
-} from '../../src/core/agents/agentConversations/agentConversations'
+import { createAgentConversation } from '../../src/core/agents/agentConversations/agentConversations'
+import { appendAgentConversationMessages } from '../../src/core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import { authorizeInitiative } from '../../src/modules/handoffs/core/initiativeAuthorization/initiativeAuthorization'
 import { requestInitiativeAuthorization } from '../../src/modules/handoffs/core/initiatives/initiatives'
 import {

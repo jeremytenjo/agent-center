@@ -9,12 +9,10 @@ import { resolveGitIdentity } from '../src/core/repositories/resolveGitIdentity/
 import { deriveTaskRisk } from '../src/core/tasks/deriveTaskRisk/deriveTaskRisk'
 import { featureDefinitionSchema } from '../src/schemas/feature.schema'
 import { recordEvaluation } from '../src/core/evaluation/recordEvaluation/recordEvaluation'
-import {
-  claimTask,
-  completeTask,
-  startReview,
-  verifyTask,
-} from '../src/core/tasks/taskLifecycle/taskLifecycle'
+import { completeTask } from '../src/core/tasks/taskLifecycle/taskLifecycle'
+import { verifyTask } from '../src/core/tasks/verifyTask/verifyTask'
+import { startReview } from '../src/core/tasks/taskLifecycle/taskReview/taskReview'
+import { claimTask } from '../src/core/tasks/taskLifecycle/taskClaims/taskClaims'
 
 import { baseFeatureInput, createTempRepository } from './helpers/fixtures'
 

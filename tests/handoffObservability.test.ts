@@ -4,10 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 
-import {
-  appendAgentConversationMessages,
-  createAgentConversation,
-} from '../src/core/agents/agentConversations/agentConversations'
+import { createAgentConversation } from '../src/core/agents/agentConversations/agentConversations'
+import { appendAgentConversationMessages } from '../src/core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import { runGitOrThrow } from '../src/core/git/runGit/runGit'
 import { authorizeInitiative } from '../src/modules/handoffs/core/initiativeAuthorization/initiativeAuthorization'
 import {

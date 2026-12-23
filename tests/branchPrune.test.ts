@@ -15,12 +15,10 @@ import { recordEvaluation } from '../src/core/evaluation/recordEvaluation/record
 import { loadFeatureBundle } from '../src/core/features/loadFeatureBundle/loadFeatureBundle'
 import { mutateFeatureState } from '../src/core/repositories/stateRepository/stateRepository'
 import { pruneMergedWorktrees } from '../src/core/repositories/pruneMergedWorktrees/pruneMergedWorktrees'
-import {
-  claimTask,
-  completeTask,
-  startReview,
-  verifyTask,
-} from '../src/core/tasks/taskLifecycle/taskLifecycle'
+import { completeTask } from '../src/core/tasks/taskLifecycle/taskLifecycle'
+import { verifyTask } from '../src/core/tasks/verifyTask/verifyTask'
+import { startReview } from '../src/core/tasks/taskLifecycle/taskReview/taskReview'
+import { claimTask } from '../src/core/tasks/taskLifecycle/taskClaims/taskClaims'
 import { runCli } from '../src/cli/runCli/runCli'
 import { createTempRepository } from './helpers/fixtures'
 

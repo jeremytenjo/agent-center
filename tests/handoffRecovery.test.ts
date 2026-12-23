@@ -2,10 +2,10 @@ import assert from 'node:assert/strict'
 import test, { before } from 'node:test'
 
 import {
-  appendAgentConversationMessages,
   createAgentConversation,
   getAgentConversation,
 } from '../src/core/agents/agentConversations/agentConversations'
+import { appendAgentConversationMessages } from '../src/core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import { finishHandoffRun } from '../src/modules/handoffs/core/handoffRuns/handoffRuns'
 import { getHandoff } from '../src/modules/handoffs/core/handoffs/handoffs'
 import { plannedConversationId } from '../src/modules/handoffs/core/handoffAssignment/handoffAssignment'

@@ -8,7 +8,10 @@ import { revokeCurrentRubricApprovals } from '../src/core/approvals/approvePlan/
 import { readFeatureState } from '../src/core/repositories/stateRepository/stateRepository'
 import { computePlanVersion } from '../src/core/version/computePlanVersion/computePlanVersion'
 import { validateFeature } from '../src/core/validation/validateFeature/validateFeature'
-import { claimTask, releaseTask } from '../src/core/tasks/taskLifecycle/taskLifecycle'
+import {
+  claimTask,
+  releaseTask,
+} from '../src/core/tasks/taskLifecycle/taskClaims/taskClaims'
 import type { FeatureDefinition } from '../src/schemas/feature.schema'
 
 import { baseFeatureInput, createTempRepository } from './helpers/fixtures'

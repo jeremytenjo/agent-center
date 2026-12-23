@@ -3,18 +3,22 @@ import { AgentCenterError, ERROR_CODES } from '../../core/errors/AgentCenterErro
 import { discoverFeatures } from '../../core/features/discoverFeatures/discoverFeatures'
 import { loadFeatureBundle } from '../../core/features/loadFeatureBundle/loadFeatureBundle'
 import { resolveWorktreeRoot } from './common'
+import { completeTask } from '../../core/tasks/taskLifecycle/taskLifecycle'
+import { verifyTask } from '../../core/tasks/verifyTask/verifyTask'
 import {
-  blockTask,
-  claimTask,
-  completeTask,
-  recoverStaleClaims,
-  releaseTask,
   reopenTask,
   reworkTask,
   startReview,
+} from '../../core/tasks/taskLifecycle/taskReview/taskReview'
+import {
+  blockTask,
   unblockTask,
-  verifyTask,
-} from '../../core/tasks/taskLifecycle/taskLifecycle'
+} from '../../core/tasks/taskLifecycle/taskBlocking/taskBlocking'
+import {
+  claimTask,
+  recoverStaleClaims,
+  releaseTask,
+} from '../../core/tasks/taskLifecycle/taskClaims/taskClaims'
 import { validateFeature } from '../../core/validation/validateFeature/validateFeature'
 import { getBooleanFlag, getStringFlag, type ParsedArgs } from '../parseArgs/parseArgs'
 import { bulletList, formatTable, section } from '../output/output'

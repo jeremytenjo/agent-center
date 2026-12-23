@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { createServer } from 'vite'
 
-import { appendAgentConversationMessages } from '../src/core/agents/agentConversations/agentConversations'
+import { appendAgentConversationMessages } from '../src/core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import { importProviderModel } from '../src/core/agents/agentModelSettings/agentModelSettings'
 import { agentCenterApiPlugin } from '../src/server/agentCenterApi'
 import {

@@ -24,14 +24,16 @@ import {
 import { ensureAgentWorktree } from '../../../../core/agents/agentWorktrees/agentWorktrees'
 import { readFeatureAgents } from '../../../../core/agents/featureAgents/featureAgents'
 import {
-  appendAgentConversationMessages,
   createAgentConversation,
   getAgentConversation,
   listAgentConversations,
   updateAgentConversation,
   updateAgentConversationInbox,
-  updateAgentConversationMessageCtas,
 } from '../../../../core/agents/agentConversations/agentConversations'
+import {
+  appendAgentConversationMessages,
+  updateAgentConversationMessageCtas,
+} from '../../../../core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import {
   getAgentType,
   isStartableAgentType,

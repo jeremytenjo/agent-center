@@ -4,9 +4,9 @@ import {
   createAgentConversation,
   listAgentConversations,
   setAgentConversationSubject,
-  summarizeAgentConversation,
   type AgentConversationSummary,
 } from '../../../../../core/agents/agentConversations/agentConversations'
+import { summarizeAgentConversation } from '../../../../../core/agents/agentConversations/agentConversationGroups/agentConversationGroups'
 import type { ActivityProject } from '../../../../../core/activity/projectActivity/projectActivity'
 import {
   CONTENT_AGENT_TYPE_ID,

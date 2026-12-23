@@ -6,16 +6,18 @@ import {
   recordProductionRun,
 } from '../src/core/evaluation/recordEvaluation/recordEvaluation'
 import { readFeatureState } from '../src/core/repositories/stateRepository/stateRepository'
+import { completeTask } from '../src/core/tasks/taskLifecycle/taskLifecycle'
+import { verifyTask } from '../src/core/tasks/verifyTask/verifyTask'
 import {
-  claimTask,
-  completeTask,
-  recoverStaleClaims,
-  releaseTask,
   reopenTask,
   reworkTask,
   startReview,
-  verifyTask,
-} from '../src/core/tasks/taskLifecycle/taskLifecycle'
+} from '../src/core/tasks/taskLifecycle/taskReview/taskReview'
+import {
+  claimTask,
+  recoverStaleClaims,
+  releaseTask,
+} from '../src/core/tasks/taskLifecycle/taskClaims/taskClaims'
 import { deriveTaskReadiness } from '../src/core/tasks/deriveTaskReadiness/deriveTaskReadiness'
 import { AgentCenterError } from '../src/core/errors/AgentCenterError'
 

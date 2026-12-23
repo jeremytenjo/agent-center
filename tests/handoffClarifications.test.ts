@@ -841,7 +841,7 @@ test('recovery: a question already in the Manager thread is not sent again after
       if (args.handoff.kind === 'clarification_request' && !crashed) {
         crashed = true
         const { appendAgentConversationMessages } =
-          await import('../src/core/agents/agentConversations/agentConversations')
+          await import('../src/core/agents/agentConversations/agentConversationMessages/agentConversationMessages')
         await appendAgentConversationMessages({
           root: s.root,
           id: args.conversationId,

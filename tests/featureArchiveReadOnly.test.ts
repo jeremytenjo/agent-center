@@ -7,11 +7,9 @@ import test from 'node:test'
 import { archiveFeature } from '../src/core/features/archiveFeature/archiveFeature'
 import { unarchiveFeature } from '../src/core/features/unarchiveFeature/unarchiveFeature'
 import { mutateFeatureState } from '../src/core/repositories/stateRepository/stateRepository'
-import {
-  claimTask,
-  reopenTask,
-  verifyTask,
-} from '../src/core/tasks/taskLifecycle/taskLifecycle'
+import { verifyTask } from '../src/core/tasks/verifyTask/verifyTask'
+import { reopenTask } from '../src/core/tasks/taskLifecycle/taskReview/taskReview'
+import { claimTask } from '../src/core/tasks/taskLifecycle/taskClaims/taskClaims'
 import { createTempRepository } from './helpers/fixtures'
 
 function git(props: { root: string; args: string[] }): string {

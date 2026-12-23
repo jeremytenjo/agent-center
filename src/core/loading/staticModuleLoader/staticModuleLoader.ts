@@ -3,12 +3,9 @@ import { dirname, resolve } from 'node:path'
 
 import * as ts from 'typescript'
 
-import {
-  collectImportBindings,
-  DEFINE_FUNCTIONS,
-  type ImportBinding,
-} from './collectImportBindings'
+import { collectImportBindings, type ImportBinding } from './collectImportBindings'
 import { resolveModuleFile, scriptKindForPath } from './resolveModuleFile'
+import { evaluateExpression } from './evaluateExpression/evaluateExpression'
 
 export type LoaderDiagnostic = {
   code: string
@@ -350,294 +347,18 @@ export class StaticModuleLoader {
     file: string
     sourceFile: ts.SourceFile
   }): Promise<unknown> {
-    const node = props.node
-
-    if (ts.isParenthesizedExpression(node)) {
-      return this.evaluate({ ...props, node: node.expression })
-    }
-    if (ts.isAsExpression(node)) {
-      return this.evaluate({ ...props, node: node.expression })
-    }
-    if (ts.isSatisfiesExpression(node)) {
-      return this.evaluate({ ...props, node: node.expression })
-    }
-    if (ts.isNonNullExpression(node)) {
-      return this.evaluate({ ...props, node: node.expression })
-    }
-    if (ts.isTypeAssertionExpression(node)) {
-      return this.evaluate({ ...props, node: node.expression })
-    }
-
-    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
-      return node.text
-    }
-    if (ts.isNumericLiteral(node)) {
-      return Number(node.text)
-    }
-    if (node.kind === ts.SyntaxKind.TrueKeyword) return true
-    if (node.kind === ts.SyntaxKind.FalseKeyword) return false
-    if (node.kind === ts.SyntaxKind.NullKeyword) return null
-
-    if (ts.isTemplateExpression(node)) {
-      let value = node.head.text
-      for (const span of node.templateSpans) {
-        const expression = await this.evaluate({
-          ...props,
-          node: span.expression,
-        })
-        if (typeof expression !== 'string' && typeof expression !== 'number') {
-          this.addDiagnostic({
-            code: 'AC100',
-            message: 'Template literal expressions must resolve to strings or numbers.',
-            file: props.file,
-            line: this.lineOf({
-              sourceFile: props.sourceFile,
-              node: span.expression,
-            }),
-          })
-          return undefined
-        }
-        value += String(expression) + span.literal.text
-      }
-      return value
-    }
-
-    if (ts.isArrayLiteralExpression(node)) {
-      const values: unknown[] = []
-      for (const element of node.elements) {
-        if (ts.isSpreadElement(element)) {
-          const spread = await this.evaluate({
-            ...props,
-            node: element.expression,
-          })
-          if (!Array.isArray(spread)) {
-            this.addDiagnostic({
-              code: 'AC100',
-              message: `Only arrays can be spread inside a ${this.label} array.`,
-              file: props.file,
-              line: this.lineOf({
-                sourceFile: props.sourceFile,
-                node: element,
-              }),
-            })
-            continue
-          }
-          values.push(...spread)
-          continue
-        }
-        values.push(await this.evaluate({ ...props, node: element }))
-      }
-      return values
-    }
-
-    if (ts.isObjectLiteralExpression(node)) {
-      const value: Record<string, unknown> = {}
-      for (const property of node.properties) {
-        if (ts.isPropertyAssignment(property)) {
-          const name = this.propertyName({
-            name: property.name,
-            sourceFile: props.sourceFile,
-          })
-          if (!name) {
-            this.addDiagnostic({
-              code: 'AC100',
-              message: `Computed property names are not supported in ${this.label}s.`,
-              file: props.file,
-              line: this.lineOf({
-                sourceFile: props.sourceFile,
-                node: property.name,
-              }),
-            })
-            continue
-          }
-          value[name] = await this.evaluate({
-            ...props,
-            node: property.initializer,
-          })
-          continue
-        }
-        if (ts.isShorthandPropertyAssignment(property)) {
-          value[property.name.text] = await this.evaluate({
-            ...props,
-            node: property.name,
-          })
-          continue
-        }
-        if (ts.isSpreadAssignment(property)) {
-          const spread = await this.evaluate({
-            ...props,
-            node: property.expression,
-          })
-          if (!spread || typeof spread !== 'object' || Array.isArray(spread)) {
-            this.addDiagnostic({
-              code: 'AC100',
-              message: `Only objects can be spread inside a ${this.label} object.`,
-              file: props.file,
-              line: this.lineOf({
-                sourceFile: props.sourceFile,
-                node: property,
-              }),
-            })
-            continue
-          }
-          Object.assign(value, spread)
-          continue
-        }
+    return evaluateExpression(props.node, {
+      label: this.label,
+      evaluate: (node) => this.evaluate({ ...props, node }),
+      evaluateIdentifier: (name) => this.evaluateIdentifier({ ...props, name }),
+      report: (diagnostic) =>
         this.addDiagnostic({
-          code: 'AC100',
-          message: `Methods, getters, and setters are not supported in ${this.label}s.`,
+          code: diagnostic.code,
+          message: diagnostic.message,
           file: props.file,
-          line: this.lineOf({ sourceFile: props.sourceFile, node: property }),
-        })
-      }
-      return value
-    }
-
-    if (ts.isIdentifier(node)) {
-      return this.evaluateIdentifier({ ...props, name: node.text })
-    }
-
-    if (ts.isPropertyAccessExpression(node)) {
-      const object = await this.evaluate({ ...props, node: node.expression })
-      if (!object || typeof object !== 'object' || Array.isArray(object)) {
-        this.addDiagnostic({
-          code: 'AC100',
-          message: `Property access in ${this.label}s must target a plain object.`,
-          file: props.file,
-          line: this.lineOf({ sourceFile: props.sourceFile, node }),
-        })
-        return undefined
-      }
-      const name = node.name.text
-      if (!Object.prototype.hasOwnProperty.call(object, name)) {
-        this.addDiagnostic({
-          code: 'AC103',
-          message: `Property "${name}" does not exist on the referenced ${this.label} value.`,
-          file: props.file,
-          line: this.lineOf({ sourceFile: props.sourceFile, node: node.name }),
-        })
-        return undefined
-      }
-      return (object as Record<string, unknown>)[name]
-    }
-
-    if (ts.isElementAccessExpression(node)) {
-      const object = await this.evaluate({ ...props, node: node.expression })
-      if (!object || typeof object !== 'object') {
-        this.addDiagnostic({
-          code: 'AC100',
-          message: `Indexed access in ${this.label}s must target an array or object.`,
-          file: props.file,
-          line: this.lineOf({ sourceFile: props.sourceFile, node }),
-        })
-        return undefined
-      }
-      const key = await this.evaluate({
-        ...props,
-        node: node.argumentExpression,
-      })
-      if (typeof key !== 'string' && typeof key !== 'number') {
-        this.addDiagnostic({
-          code: 'AC100',
-          message: `Only string and number indexes are supported in ${this.label}s.`,
-          file: props.file,
-          line: this.lineOf({
-            sourceFile: props.sourceFile,
-            node: node.argumentExpression,
-          }),
-        })
-        return undefined
-      }
-      const value = (object as Record<string, unknown>)[String(key)]
-      if (value === undefined) {
-        this.addDiagnostic({
-          code: 'AC103',
-          message: `Index ${JSON.stringify(key)} does not exist on the referenced ${this.label} value.`,
-          file: props.file,
-          line: this.lineOf({
-            sourceFile: props.sourceFile,
-            node: node.argumentExpression,
-          }),
-        })
-      }
-      return value
-    }
-
-    if (ts.isPrefixUnaryExpression(node)) {
-      const operand = await this.evaluate({ ...props, node: node.operand })
-      if (node.operator === ts.SyntaxKind.MinusToken && typeof operand === 'number')
-        return -operand
-      if (node.operator === ts.SyntaxKind.PlusToken && typeof operand === 'number')
-        return operand
-      if (node.operator === ts.SyntaxKind.ExclamationToken) return !operand
-      this.addDiagnostic({
-        code: 'AC100',
-        message: `Unsupported unary expression in ${this.label}.`,
-        file: props.file,
-        line: this.lineOf({ sourceFile: props.sourceFile, node }),
-      })
-      return undefined
-    }
-
-    if (ts.isBinaryExpression(node)) {
-      const left = await this.evaluate({ ...props, node: node.left })
-      const right = await this.evaluate({ ...props, node: node.right })
-      if (node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-        if (typeof left === 'number' && typeof right === 'number') return left + right
-        if (typeof left === 'string' || typeof right === 'string')
-          return String(left) + String(right)
-      }
-      if (
-        this.label === 'project config' &&
-        (node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
-          node.operatorToken.kind === ts.SyntaxKind.ExclamationEqualsEqualsToken)
-      ) {
-        const equals = node.operatorToken.kind === ts.SyntaxKind.EqualsEqualsEqualsToken
-        if (equals) return left === right
-        return left !== right
-      }
-      this.addDiagnostic({
-        code: 'AC100',
-        message: `Only numeric or string concatenation is supported in ${this.label}s.`,
-        file: props.file,
-        line: this.lineOf({ sourceFile: props.sourceFile, node }),
-      })
-      return undefined
-    }
-
-    if (ts.isCallExpression(node)) {
-      if (
-        !ts.isIdentifier(node.expression) ||
-        !DEFINE_FUNCTIONS.has(node.expression.text)
-      ) {
-        this.addDiagnostic({
-          code: 'AC100',
-          message:
-            'Only defineFeature, defineTask, defineRubric, defineEvaluation, defineProductionEvaluation, defineDecision, and defineAgentCenterConfig calls are supported.',
-          file: props.file,
-          line: this.lineOf({ sourceFile: props.sourceFile, node }),
-        })
-        return undefined
-      }
-      if (node.arguments.length !== 1) {
-        this.addDiagnostic({
-          code: 'AC100',
-          message: `${node.expression.text} expects exactly one object argument.`,
-          file: props.file,
-          line: this.lineOf({ sourceFile: props.sourceFile, node }),
-        })
-        return undefined
-      }
-      return this.evaluate({ ...props, node: node.arguments[0] })
-    }
-
-    this.addDiagnostic({
-      code: 'AC100',
-      message: `Unsupported expression in ${this.label}: ${ts.SyntaxKind[node.kind]}. Only declarative data is allowed.`,
-      file: props.file,
-      line: this.lineOf({ sourceFile: props.sourceFile, node }),
+          line: this.lineOf({ sourceFile: props.sourceFile, node: diagnostic.node }),
+        }),
     })
-    return undefined
   }
 
   private async evaluateIdentifier(props: {
@@ -733,20 +454,6 @@ export class StaticModuleLoader {
     const file = ts.createSourceFile(path, '', ts.ScriptTarget.Latest, true)
     this.sourceFiles.set(path, file)
     return file
-  }
-
-  private propertyName(props: {
-    name: ts.PropertyName
-    sourceFile: ts.SourceFile
-  }): string | null {
-    if (
-      ts.isIdentifier(props.name) ||
-      ts.isStringLiteral(props.name) ||
-      ts.isNumericLiteral(props.name)
-    ) {
-      return props.name.text
-    }
-    return null
   }
 
   private hasModifier(props: { node: ts.Node; kind: ts.SyntaxKind }): boolean {

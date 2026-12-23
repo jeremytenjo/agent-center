@@ -107,14 +107,12 @@ test('requires committed current-plan evidence on main and refuses ambiguous or 
 })
 
 test('verification records committed revision and shared views update after merge', async () => {
-  const {
-    claimTask,
-    completeTask,
-    recoverStaleClaims,
-    reopenTask,
-    startReview,
-    verifyTask,
-  } = await import('../src/core/tasks/taskLifecycle/taskLifecycle')
+  const { claimTask, recoverStaleClaims } =
+    await import('../src/core/tasks/taskLifecycle/taskClaims/taskClaims')
+  const { completeTask } = await import('../src/core/tasks/taskLifecycle/taskLifecycle')
+  const { reopenTask, startReview } =
+    await import('../src/core/tasks/taskLifecycle/taskReview/taskReview')
+  const { verifyTask } = await import('../src/core/tasks/verifyTask/verifyTask')
   const { recordEvaluation } =
     await import('../src/core/evaluation/recordEvaluation/recordEvaluation')
   const { mutateFeatureState } =

@@ -5,16 +5,16 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 import {
-  appendAgentConversationMessages,
   createAgentConversation,
   getAgentConversation,
-  groupAgentConversationsByType,
   listAgentConversations,
   deleteAgentConversation,
   updateAgentConversation,
   updateAgentConversationInbox,
   updateAgentConversationRuntime,
 } from '../src/core/agents/agentConversations/agentConversations'
+import { appendAgentConversationMessages } from '../src/core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
+import { groupAgentConversationsByType } from '../src/core/agents/agentConversations/agentConversationGroups/agentConversationGroups'
 import { recordQuestionAnswers } from '../src/core/agents/questionAnswers/questionAnswers'
 import {
   createAgentType,

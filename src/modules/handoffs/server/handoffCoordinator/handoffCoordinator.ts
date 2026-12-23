@@ -1,8 +1,8 @@
 import {
-  appendAgentConversationMessages,
   createAgentConversation,
   getAgentConversation,
 } from '../../../../core/agents/agentConversations/agentConversations'
+import { appendAgentConversationMessages } from '../../../../core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import { isAgentCenterError } from '../../../../core/errors/AgentCenterError'
 import { readProjectConfig } from '../../../../core/repositories/projectConfig/projectConfig'
 import type { AgentConversation } from '../../../../schemas/agentType.schema'

@@ -1,62 +1,43 @@
-import type { DevelopmentSession } from '../../../schemas/activity.schema'
 import {
   permanentlyDeleteActivityContext,
   queueActivity,
 } from '../../activity/activityQueue/activityQueue'
 import {
-  associateActivitySession,
   projectConversationActivity,
   validateProjectedActivity,
 } from '../../activity/activityProjection/activityProjection'
 import { randomUUID } from 'node:crypto'
-import {
-  chmod,
-  lstat,
-  mkdir,
-  readFile,
-  readdir,
-  rename,
-  rm,
-  writeFile,
-} from 'node:fs/promises'
+import { lstat, readFile, readdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import {
   agentConversationInputSchema,
   agentConversationSchema,
-  migrateAgentTypeId,
   agentConversationUpdateInputSchema,
   CONTENT_AGENT_TYPE_ID,
   CUSTOM_AGENT_CREATOR_TYPE_ID,
   PERSONAL_ASSISTANT_TYPE_ID,
   DATABASE_UPDATE_AGENT_TYPE_ID,
-  MANAGER_AGENT_TYPE_ID,
   SETUP_ASSISTANT_AGENT_TYPE_ID,
-  conversationChangeDiffLimit,
   type AgentConversation,
   type AgentConversationInput,
-  type AgentConversationMessage,
-  type AgentConversationMessageRole,
   type AgentConversationUpdateInput,
-  type AgentType,
 } from '../../../schemas/agentType.schema'
 import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { resolveAgentTypeModelDefault } from '../agentModelSettings/agentModelSettings'
-import {
-  readAgentTypes,
-  RELOCATED_CUSTOM_MANAGER_TYPE_ID,
-} from '../agentTypes/agentTypes'
+import { readAgentTypes } from '../agentTypes/agentTypes'
 import { readProjectConfig } from '../../repositories/projectConfig/projectConfig'
 
-import type { z } from 'zod'
-
-const messageLimit = 200
-
-const conversationsDirectory = (props: { root: string }): string =>
-  join(props.root, '.agent-center', 'conversations')
-
-const conversationFile = (props: { root: string; id: string }): string =>
-  join(conversationsDirectory(props), `${props.id}.json`)
+import {
+  conversationsDirectory,
+  parseConversation,
+  readConversation,
+  parseOrThrow,
+  assertConversationId,
+  writeConversationFile,
+  conversationFile,
+} from './agentConversationStore/agentConversationStore'
+import { summarizeAgentConversation } from './agentConversationGroups/agentConversationGroups'
 
 export type AgentConversationReadError = {
   type: 'conversation-read-error'
@@ -101,120 +82,12 @@ export type AgentConversationInboxAction =
   | 'archive'
   | 'unarchive'
 
-export type AgentConversationGroup = {
-  typeId: string
-  typeName: string
-  archived: boolean
-  conversations: AgentConversationSummary[]
-}
-
 export type AgentConversationRuntimePatch = {
   threadId?: string | null
   dshSessionId?: string | null
   workingSince?: string | null
   lastError?: string | null
   lastActivityAt?: string
-}
-
-const parseOrThrow = <T>(props: {
-  schema: z.ZodType<T>
-  value: unknown
-  fallbackMessage: string
-}): T => {
-  const result = props.schema.safeParse(props.value)
-  if (!result.success) {
-    const message =
-      result.error.issues.map((issue) => issue.message).join('; ') ||
-      props.fallbackMessage
-    throw new AgentCenterError({ code: ERROR_CODES.invalidArguments, message })
-  }
-  return result.data
-}
-
-const assertConversationId = (props: { id: string }): void => {
-  const result = agentConversationSchema.shape.id.safeParse(props.id)
-  if (!result.success) {
-    throw new AgentCenterError({
-      code: ERROR_CODES.invalidArguments,
-      message: 'The conversation id is invalid.',
-    })
-  }
-}
-
-const writeConversationFile = async (props: {
-  root: string
-  conversation: AgentConversation
-}): Promise<void> => {
-  const parsed = agentConversationSchema.parse(props.conversation)
-  const directory = conversationsDirectory(props)
-  await mkdir(directory, { recursive: true, mode: 0o700 })
-  await chmod(directory, 0o700).catch(() => undefined)
-  const target = conversationFile({ root: props.root, id: parsed.id })
-  const temporary = `${target}.${process.pid}.${randomUUID()}.tmp`
-  await writeFile(temporary, `${JSON.stringify(parsed, null, 2)}\n`, { mode: 0o600 })
-  await chmod(temporary, 0o600).catch(() => undefined)
-  await rename(temporary, target)
-}
-
-async function readConversation(props: {
-  root: string
-  id: string
-}): Promise<AgentConversation> {
-  assertConversationId({ id: props.id })
-  const file = conversationFile(props)
-  let raw: string
-  try {
-    raw = await readFile(file, 'utf8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      throw new AgentCenterError({
-        code: ERROR_CODES.selectionNotFound,
-        message: 'This conversation no longer exists.',
-      })
-    }
-    throw error
-  }
-  return parseConversation({ raw, file, expectedId: props.id })
-}
-
-function parseConversation(props: {
-  raw: string
-  file: string
-  expectedId?: string
-}): AgentConversation {
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(props.raw)
-  } catch {
-    throw new AgentCenterError({
-      code: ERROR_CODES.internal,
-      message: `The conversation at ${props.file} is not valid JSON. Fix or remove that file; other conversations were not changed.`,
-      details: { file: props.file },
-    })
-  }
-  const result = agentConversationSchema.safeParse(parsed)
-  if (!result.success) {
-    throw new AgentCenterError({
-      code: ERROR_CODES.internal,
-      message: `The conversation at ${props.file} is invalid: ${result.error.issues
-        .slice(0, 8)
-        .map((issue) => `${issue.path.map(String).join('.')}: ${issue.message}`)
-        .join('; ')}`,
-      details: { file: props.file },
-    })
-  }
-  if (props.expectedId && result.data.id !== props.expectedId) {
-    throw new AgentCenterError({
-      code: ERROR_CODES.internal,
-      message: `The conversation at ${props.file} belongs to "${result.data.id}", not "${props.expectedId}".`,
-      details: {
-        file: props.file,
-        expectedId: props.expectedId,
-        actualId: result.data.id,
-      },
-    })
-  }
-  return result.data
 }
 
 export async function listAgentConversations(props: {
@@ -446,120 +319,6 @@ export async function updateAgentConversation(props: {
   return conversation
 }
 
-export async function appendAgentConversationMessages(props: {
-  root: string
-  id: string
-  activitySession?: DevelopmentSession
-  messages: {
-    role: AgentConversationMessageRole
-    text: string
-    attachments?: { id: string; name: string }[]
-    ctas?: AgentConversationMessage['ctas']
-    answers?: AgentConversationMessage['answers']
-    changes?: { path: string; kind?: string; diff?: string }[]
-    handoff?: AgentConversationMessage['handoff']
-  }[]
-}): Promise<AgentConversation> {
-  if (props.messages.length === 0) {
-    return readConversation({ root: props.root, id: props.id })
-  }
-  const existing = await readConversation({ root: props.root, id: props.id })
-  const now = new Date().toISOString()
-  const added: AgentConversationMessage[] = props.messages.map((message) => ({
-    id: randomUUID(),
-    role: message.role,
-    text: message.text.slice(0, 40_000),
-    ...(message.attachments?.length ? { attachments: message.attachments } : {}),
-    ...(message.ctas?.length ? { ctas: message.ctas } : {}),
-    ...(message.answers?.length ? { answers: message.answers } : {}),
-    ...(message.handoff ? { handoff: message.handoff } : {}),
-    ...(message.changes?.length
-      ? {
-          changes: message.changes.slice(0, 50).map((change) => ({
-            path: change.path,
-            ...(change.kind ? { kind: change.kind } : {}),
-            ...(change.diff
-              ? { diff: change.diff.slice(0, conversationChangeDiffLimit) }
-              : {}),
-          })),
-        }
-      : {}),
-    createdAt: now,
-  }))
-  const last = added[added.length - 1]
-  const combined = [...existing.messages, ...added]
-  const evicted = existing.messages.slice(0, Math.max(0, combined.length - messageLimit))
-  const conversation = agentConversationSchema.parse({
-    ...existing,
-    messages: combined.slice(-messageLimit),
-    updatedAt: now,
-    lastActivityAt: now,
-    // An answer to the agent's questions lands mid-turn: the turn keeps its start.
-    // A new message also un-settles the conversation so it returns to the active list.
-    ...(last.role === 'user' && !last.answers
-      ? {
-          workingSince: now,
-          lastError: undefined,
-          unread: undefined,
-          archivedAt: undefined,
-        }
-      : {}),
-    ...(last.role === 'agent'
-      ? { workingSince: undefined, lastError: undefined, unread: true }
-      : {}),
-    ...(last.role === 'error'
-      ? { workingSince: undefined, lastError: last.text.slice(0, 4_000), unread: true }
-      : {}),
-  })
-  if (evicted.length)
-    await queueActivity({
-      root: props.root,
-      projectBatch: () => {
-        const projection = projectConversationActivity({
-          conversation: { ...existing, messages: evicted },
-          previous: { ...existing, messages: [] },
-          sourceTruncated: true,
-        })
-        return { ...validateProjectedActivity(projection), origin: 'historical' }
-      },
-    }).captured
-  await writeConversationFile({ root: props.root, conversation })
-  await queueActivity({
-    root: props.root,
-    projectBatch: () => {
-      const projection = validateProjectedActivity(
-        projectConversationActivity({
-          conversation: { ...conversation, messages: combined },
-          previous: existing,
-          sourceTruncated: combined.length > messageLimit,
-        }),
-      )
-      return associateActivitySession({ ...projection, session: props.activitySession })
-    },
-  }).captured
-  return conversation
-}
-
-export async function updateAgentConversationMessageCtas(props: {
-  root: string
-  id: string
-  messageId: string
-  ctas: NonNullable<AgentConversationMessage['ctas']>
-}): Promise<AgentConversation> {
-  const existing = await readConversation({ root: props.root, id: props.id })
-  if (!existing.messages.some((message) => message.id === props.messageId))
-    return existing
-  const conversation = agentConversationSchema.parse({
-    ...existing,
-    messages: existing.messages.map((message) =>
-      message.id === props.messageId ? { ...message, ctas: props.ctas } : message,
-    ),
-    updatedAt: new Date().toISOString(),
-  })
-  await writeConversationFile({ root: props.root, conversation })
-  return conversation
-}
-
 export async function updateAgentConversationRuntime(props: {
   root: string
   id: string
@@ -659,141 +418,4 @@ export async function updateAgentConversationInbox(props: {
   const conversation = agentConversationSchema.parse({ ...existing, ...patch })
   await writeConversationFile({ root: props.root, conversation })
   return summarizeAgentConversation({ conversation })
-}
-
-/**
- * Used by the type store to refuse deleting a type while any conversation
- * references it. Parsing is forgiving: a file with a readable string typeId
- * still protects its type even when the rest of the file is invalid.
- */
-export async function referencedAgentTypeIds(props: {
-  root: string
-}): Promise<Set<string>> {
-  return new Set((await agentTypeConversationCounts(props)).keys())
-}
-
-/** How many of a root's conversations started from each agent type. */
-export async function agentTypeConversationCounts(props: {
-  root: string
-}): Promise<Map<string, number>> {
-  const directory = conversationsDirectory(props)
-  const counts = new Map<string, number>()
-  let entries: string[]
-  try {
-    entries = await readdir(directory)
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return counts
-    throw error
-  }
-  for (const entry of entries.filter((name) => name.endsWith('.json'))) {
-    try {
-      const raw = await readFile(join(directory, entry), 'utf8')
-      const parsed: unknown = JSON.parse(raw)
-      const typeId = (parsed as { typeId?: unknown } | null)?.typeId
-      if (typeof typeId === 'string' && typeId) {
-        const id = migrateAgentTypeId(typeId)
-        counts.set(id, (counts.get(id) ?? 0) + 1)
-      }
-    } catch {
-      // An unreadable file cannot name a type; leave it in place.
-    }
-  }
-  return counts
-}
-
-export function summarizeAgentConversation(props: {
-  conversation: AgentConversation
-}): AgentConversationSummary {
-  const { conversation } = props
-  return {
-    id: conversation.id,
-    typeId: conversation.typeId,
-    typeName: conversation.typeName,
-    ...(conversation.typeBuiltIn ? { typeBuiltIn: true } : {}),
-    ...(conversation.title ? { title: conversation.title } : {}),
-    modelId: conversation.modelId,
-    effort: conversation.effort,
-    ...(conversation.workspaceId ? { workspaceId: conversation.workspaceId } : {}),
-    ...(conversation.workspaceBranch
-      ? { workspaceBranch: conversation.workspaceBranch }
-      : {}),
-    ...(conversation.subject ? { subject: conversation.subject } : {}),
-    messageCount: conversation.messages.length,
-    ...(conversation.workingSince ? { workingSince: conversation.workingSince } : {}),
-    ...(conversation.lastError ? { lastError: conversation.lastError } : {}),
-    ...(conversation.lastActivityAt
-      ? { lastActivityAt: conversation.lastActivityAt }
-      : {}),
-    ...(conversation.unread ? { unread: conversation.unread } : {}),
-    ...(conversation.pinnedAt ? { pinnedAt: conversation.pinnedAt } : {}),
-    ...(conversation.archivedAt ? { archivedAt: conversation.archivedAt } : {}),
-    createdAt: conversation.createdAt,
-    updatedAt: conversation.updatedAt,
-  }
-}
-
-/**
- * Groups conversations by the type they were started from. Archived types keep
- * their conversations visible, and a conversation whose type was removed still
- * appears under its snapshot name so no conversation is orphaned in the UI.
- */
-export function groupAgentConversationsByType(props: {
-  types: AgentType[]
-  conversations: AgentConversation[]
-}): AgentConversationGroup[] {
-  return groupAgentConversationSummaries({
-    types: props.types,
-    summaries: props.conversations.map((conversation) =>
-      summarizeAgentConversation({ conversation }),
-    ),
-  })
-}
-
-/**
- * A conversation started from a custom type that used the `manager` id before
- * the built-in Manager existed has no `typeBuiltIn` snapshot. It belongs with
- * the relocated custom type (or, if that is gone, its own legacy group), never
- * under the built-in Manager. This is presentation only: the conversation's
- * snapshot and capabilities are unchanged.
- */
-const LEGACY_MANAGER_GROUP_ID = 'legacy-manager'
-
-const groupKeyFor = (props: {
-  summary: AgentConversationSummary
-  groups: Map<string, AgentConversationGroup>
-}): string => {
-  const { summary } = props
-  if (summary.typeId !== MANAGER_AGENT_TYPE_ID || summary.typeBuiltIn)
-    return summary.typeId
-  return props.groups.has(RELOCATED_CUSTOM_MANAGER_TYPE_ID)
-    ? RELOCATED_CUSTOM_MANAGER_TYPE_ID
-    : LEGACY_MANAGER_GROUP_ID
-}
-
-export function groupAgentConversationSummaries(props: {
-  types: AgentType[]
-  summaries: AgentConversationSummary[]
-}): AgentConversationGroup[] {
-  const groups = new Map<string, AgentConversationGroup>()
-  for (const type of props.types) {
-    if (type.requiresFeature) continue
-    groups.set(type.id, {
-      typeId: type.id,
-      typeName: type.name,
-      archived: Boolean(type.archivedAt),
-      conversations: [],
-    })
-  }
-  for (const summary of props.summaries) {
-    const key = groupKeyFor({ summary, groups })
-    const group = groups.get(key) ?? {
-      typeId: key,
-      typeName: summary.typeName,
-      archived: true,
-      conversations: [],
-    }
-    group.conversations.push(summary)
-    groups.set(key, group)
-  }
-  return [...groups.values()].filter((group) => group.conversations.length > 0)
 }

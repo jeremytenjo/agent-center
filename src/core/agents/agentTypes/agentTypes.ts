@@ -37,7 +37,7 @@ import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import {
   agentTypeConversationCounts,
   referencedAgentTypeIds,
-} from '../agentConversations/agentConversations'
+} from '../agentConversations/agentConversationGroups/agentConversationGroups'
 import { buildManagerAgentPrompt } from '../managerAgentPrompt/managerAgentPrompt'
 import { globalProviderRoot } from '../providerSource/providerSource'
 import { readProjects } from '../../repositories/readProjects/readProjects'

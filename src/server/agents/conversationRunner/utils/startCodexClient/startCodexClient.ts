@@ -2,10 +2,8 @@ import { observeCodexTurn } from '../../../codexTurns/codexTurns'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 
-import {
-  appendAgentConversationMessages,
-  updateAgentConversationRuntime,
-} from '../../../../../core/agents/agentConversations/agentConversations'
+import { updateAgentConversationRuntime } from '../../../../../core/agents/agentConversations/agentConversations'
+import { appendAgentConversationMessages } from '../../../../../core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import type { AgentModelConnection } from '../../../../../core/agents/agentModelSettings/agentModelSettings'
 import { codexSignInRequiredMessage } from '../../../../../modules/projectSetup/core/providerSetupSteps/providerSetupSteps'
 import type { AgentMcpServerSpec } from '../../../agentCapabilities/resolveAgentCapabilities/resolveAgentCapabilities'

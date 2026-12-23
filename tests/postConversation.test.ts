@@ -7,10 +7,10 @@ import test, { type TestContext } from 'node:test'
 
 import { resolveActivityProject } from '../src/core/activity/projectActivity/projectActivity'
 import {
-  appendAgentConversationMessages,
   createAgentConversation,
   getAgentConversation,
 } from '../src/core/agents/agentConversations/agentConversations'
+import { appendAgentConversationMessages } from '../src/core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import { mutateContent } from '../src/modules/content/core/content/contentIndex/contentIndex'
 import { contentRequest } from '../src/modules/content/core/content/contentRequest/contentRequest'
 import { postConversationId } from '../src/modules/content/core/content/postConversation/postConversation'

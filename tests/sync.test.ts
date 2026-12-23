@@ -5,7 +5,7 @@ import test from 'node:test'
 
 import { loadFeatureDetail } from '../src/core/features/loadFeatureDetail/loadFeatureDetail'
 import { listFeatures } from '../src/core/features/listFeatures/listFeatures'
-import { claimTask } from '../src/core/tasks/taskLifecycle/taskLifecycle'
+import { claimTask } from '../src/core/tasks/taskLifecycle/taskClaims/taskClaims'
 
 import { createTempRepository } from './helpers/fixtures'
 

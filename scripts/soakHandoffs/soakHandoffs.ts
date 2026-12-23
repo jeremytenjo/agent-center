@@ -18,7 +18,7 @@
  */
 import assert from 'node:assert/strict'
 
-import { appendAgentConversationMessages } from '../../src/core/agents/agentConversations/agentConversations'
+import { appendAgentConversationMessages } from '../../src/core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import { getDatabase } from '../../src/core/database/databaseConnection/databaseConnection'
 import { decideClarification } from '../../src/modules/handoffs/core/handoffClarifications/handoffClarifications'
 import { getHandoffOverview } from '../../src/modules/handoffs/core/handoffOverview/handoffOverview'

@@ -14,9 +14,9 @@ import {
   readDevelopmentSession,
 } from '../src/core/activity/activityStorage/activityStorage'
 import { resolveActivityProject } from '../src/core/activity/projectActivity/projectActivity'
-import { appendAgentConversationMessages } from '../src/core/agents/agentConversations/agentConversations'
+import { appendAgentConversationMessages } from '../src/core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import { closeDatabase } from '../src/core/database/databaseConnection/databaseConnection'
-import { claimTask } from '../src/core/tasks/taskLifecycle/taskLifecycle'
+import { claimTask } from '../src/core/tasks/taskLifecycle/taskClaims/taskClaims'
 import { agentConversationSchema } from '../src/schemas/agentType.schema'
 import type { ActivityEventInput } from '../src/schemas/activity.schema'
 import { createTempRepository } from './helpers/fixtures'

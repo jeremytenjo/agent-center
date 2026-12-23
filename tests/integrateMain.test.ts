@@ -13,12 +13,10 @@ import { recordEvaluation } from '../src/core/evaluation/recordEvaluation/record
 import { integrateMainIntoWorktree } from '../src/core/features/integrateMainIntoWorktree/integrateMainIntoWorktree'
 import { inspectMergeGate } from '../src/core/features/mergeGate/mergeGate'
 import { loadFeatureBundle } from '../src/core/features/loadFeatureBundle/loadFeatureBundle'
-import {
-  claimTask,
-  completeTask,
-  startReview,
-  verifyTask,
-} from '../src/core/tasks/taskLifecycle/taskLifecycle'
+import { completeTask } from '../src/core/tasks/taskLifecycle/taskLifecycle'
+import { verifyTask } from '../src/core/tasks/verifyTask/verifyTask'
+import { startReview } from '../src/core/tasks/taskLifecycle/taskReview/taskReview'
+import { claimTask } from '../src/core/tasks/taskLifecycle/taskClaims/taskClaims'
 import { createTempRepository } from './helpers/fixtures'
 
 function git(props: { root: string; args: string[] }): string {

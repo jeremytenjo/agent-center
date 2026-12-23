@@ -1,7 +1,5 @@
-import {
-  appendAgentConversationMessages,
-  getAgentConversation,
-} from '../../../../../core/agents/agentConversations/agentConversations'
+import { getAgentConversation } from '../../../../../core/agents/agentConversations/agentConversations'
+import { appendAgentConversationMessages } from '../../../../../core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import { isAgentCenterError } from '../../../../../core/errors/AgentCenterError'
 import { listManagerEvents } from '../../../core/handoffWork/handoffWork'
 import {

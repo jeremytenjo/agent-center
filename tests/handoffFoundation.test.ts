@@ -5,11 +5,11 @@ import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
 
+import { createAgentConversation } from '../src/core/agents/agentConversations/agentConversations'
 import {
-  createAgentConversation,
   groupAgentConversationSummaries,
   summarizeAgentConversation,
-} from '../src/core/agents/agentConversations/agentConversations'
+} from '../src/core/agents/agentConversations/agentConversationGroups/agentConversationGroups'
 import { readAgentTypes } from '../src/core/agents/agentTypes/agentTypes'
 import { backupDatabase } from '../src/core/database/backupDatabase/backupDatabase'
 import {

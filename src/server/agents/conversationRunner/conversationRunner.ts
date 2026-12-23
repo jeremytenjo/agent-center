@@ -17,7 +17,6 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
-  appendAgentConversationMessages,
   deleteAgentConversation,
   getAgentConversation,
   updateAgentConversation,
@@ -25,6 +24,7 @@ import {
   updateAgentConversationRuntime,
   type AgentConversationInboxAction,
 } from '../../../core/agents/agentConversations/agentConversations'
+import { appendAgentConversationMessages } from '../../../core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import { createClaudeProcessPool } from '../claudeProcessPool/createClaudeProcessPool'
 import { conversationInstructions } from '../conversationInstructions/conversationInstructions'
 import { deriveConversationTitle } from '../../../modules/conversations/core/conversationTitle/conversationTitle'
