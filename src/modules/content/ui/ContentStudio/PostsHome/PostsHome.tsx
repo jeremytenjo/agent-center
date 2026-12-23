@@ -36,7 +36,6 @@ import { EmptyState } from '../../../../../components/ui/Ui'
 import { handleSearchNavigation } from '../../../../../utils/navigation/searchNavigation/searchNavigation'
 import { contentApi, type ContentReference, type StudioList } from '../studioApi'
 import { StudioError, StudioSelect, StudioText } from '../StudioControls'
-import { StudioDraftRecovery } from '../StudioDraftRecovery/StudioDraftRecovery'
 import type { GenerationTarget } from '../ContentGeneration'
 import type { OpenStudioEntry } from '../OpportunityDetail/OpportunityDetail'
 import { PostsBoard } from './PostsBoard'
@@ -47,10 +46,10 @@ import {
 } from './utils/calendarEvents/calendarEvents'
 import { publishingApi, type PublishingCatalog } from '../Publishing/publishingApi'
 import { PostsTable } from './PostsTable'
-import { PlannedSchedule } from './PlannedSchedule'
 import type { PostChats } from './PostChatMarker'
 import { postStatus, postStatuses } from './utils/postStatus/postStatus'
 import { movePost } from './utils/movePost/movePost'
+import { PostsHomeNotices } from './PostsHomeNotices'
 
 type PostsLayout = 'table' | 'board' | 'calendar'
 const layouts: readonly PostsLayout[] = ['table', 'board', 'calendar']
@@ -219,15 +218,11 @@ export function PostsHome(props: {
             </Button>
           </div>
         </div>
-        <StudioDraftRecovery
+        <PostsHomeNotices
           active={props.active}
           projectId={props.projectId}
           onGenerate={props.onGenerate}
-          onOpen={props.onOpenGenerated}
-        />
-        <PlannedSchedule
-          active={props.active}
-          projectId={props.projectId}
+          onOpenGenerated={props.onOpenGenerated}
           onScheduled={() => void Promise.all([list.mutate(), publishing.mutate()])}
         />
         <Collapsible className='flex flex-col gap-3'>

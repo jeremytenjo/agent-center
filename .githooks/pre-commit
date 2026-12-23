@@ -29,7 +29,8 @@ fi
 
 if ! node --import tsx --import ./tests/setupTestEnv.ts --test \
   tests/architecture.test.ts tests/functionSize.test.ts >/tmp/ac-pre-commit-$$.log 2>&1; then
-  grep -vE '^# Subtest|^ok ' /tmp/ac-pre-commit-$$.log | tail -40 >&2
+  # Show only the failures, not the passing tests or the size diagnostics.
+  sed -n '/failing tests:/,$p' /tmp/ac-pre-commit-$$.log | grep -vE '^\s+at ' | head -40 >&2
   rm -f /tmp/ac-pre-commit-$$.log
   echo "pre-commit: the architecture or size limits failed (above). Split the file or function instead of raising a limit." >&2
   exit 1

@@ -1,27 +1,13 @@
 import { useEffect, useState } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
 import useSWRSubscription from 'swr/subscription'
-import { Button } from '../../../../components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '../../../../components/ui/dialog'
 import { useDockPanelVisibility } from '../../../workspace/ui/DockableWorkspace/DockableWorkspace'
 import {
   PROJECT_FILE_CHANGES_KEY,
   subscribeProjectFileChanges,
 } from '../../../workspace/lib/workspaceProjectFile/workspaceProjectFile'
-import {
-  contentApi,
-  mutateEntry,
-  type ContentReference,
-  type StudioList,
-} from './studioApi'
-import { StudioError, StudioText } from './StudioControls'
+import { contentApi, type ContentReference, type StudioList } from './studioApi'
+import { StudioError } from './StudioControls'
 import { ContentEditor } from './ContentEditor'
 import { retainedContentReferences } from './utils/retainedContentDrafts/retainedContentDrafts'
 import { ContentOpportunities } from './ContentOpportunities'
@@ -34,6 +20,8 @@ import {
   subscribeOpenStudioPost,
   takePendingStudioPost,
 } from './utils/openStudioPost/openStudioPost'
+import { SectionErrorBoundary } from '../../../../components/ui/SectionErrorBoundary/SectionErrorBoundary'
+import { CreatePostDialog } from './CreatePostDialog/CreatePostDialog'
 
 type StudioPage = 'posts' | 'opportunities' | 'settings'
 
@@ -64,10 +52,8 @@ export function ContentStudio(props: {
     featureId?: string
     contextId?: string
   }>()
-  const [title, setTitle] = useState('')
-  const [type, setType] = useState('')
-  const [createError, setCreateError] = useState<unknown>()
-  const [busy, setBusy] = useState(false)
+  // Remounts the create dialog so each opening starts with an empty form.
+  const [createKey, setCreateKey] = useState(0)
   const catalog = useSWR<StudioList>(
     visible ? ['studio-projects'] : null,
     () => contentApi({ body: { operation: 'projects', all: false } }),
@@ -116,46 +102,8 @@ export function ContentStudio(props: {
     }).unsubscribe
   }, [])
   const openCreate = () => {
-    setTitle('')
-    setType('article')
-    setCreateError(undefined)
+    setCreateKey((value) => value + 1)
     setCreating({})
-  }
-  const create = async () => {
-    if (busy || !currentProjectId || !title.trim() || !creating) return
-    setBusy(true)
-    setCreateError(undefined)
-    try {
-      const result = await mutateEntry({
-        projectId: currentProjectId,
-        mutation: {
-          action: 'create',
-          category: 'posts',
-          featureId: creating.featureId,
-          fields: {
-            title,
-            type,
-            ...(creating.contextId ? { contexts: [creating.contextId] } : {}),
-          },
-        },
-      })
-      if (result.entry) {
-        const reference = {
-          projectId: currentProjectId,
-          id: result.entry.metadata.id,
-        }
-        openPost(reference)
-        // Every new post gets its Content Agent conversation in the agents rail.
-        await startPostConversation(reference).catch(() => undefined)
-        void mutate((key) => Array.isArray(key) && key[0] === 'post-conversation')
-      }
-      setCreating(undefined)
-      void mutate((key) => Array.isArray(key) && key[0] === 'studio-list')
-    } catch (error) {
-      setCreateError(error)
-    } finally {
-      setBusy(false)
-    }
   }
   const openGenerated = (result: { projectId: string; id: string }) => {
     openPost(result)
@@ -177,24 +125,28 @@ export function ContentStudio(props: {
   return (
     <div className='@container flex h-full min-h-0 flex-col text-sm'>
       {page === 'settings' ? (
-        <StudioSettings
-          active={visible}
-          projectId={currentProjectId}
-          projects={projects}
-          onBack={() => setPage('posts')}
-          onGenerate={setGeneration}
-        />
-      ) : page === 'opportunities' ? (
-        <div className='min-h-0 flex-1 overflow-auto'>
-          <ContentOpportunities
-            key={props.workspaceId}
+        <SectionErrorBoundary label='Content Studio settings'>
+          <StudioSettings
             active={visible}
             projectId={currentProjectId}
-            onGenerate={setGeneration}
-            onOpen={openGenerated}
-            onOpenFile={onOpenFile}
+            projects={projects}
             onBack={() => setPage('posts')}
+            onGenerate={setGeneration}
           />
+        </SectionErrorBoundary>
+      ) : page === 'opportunities' ? (
+        <div className='min-h-0 flex-1 overflow-auto'>
+          <SectionErrorBoundary label='Opportunities'>
+            <ContentOpportunities
+              key={props.workspaceId}
+              active={visible}
+              projectId={currentProjectId}
+              onGenerate={setGeneration}
+              onOpen={openGenerated}
+              onOpenFile={onOpenFile}
+              onBack={() => setPage('posts')}
+            />
+          </SectionErrorBoundary>
         </div>
       ) : (
         <>
@@ -207,99 +159,81 @@ export function ContentStudio(props: {
             {editor ? (
               <div className='flex h-full min-h-0'>
                 <div className='min-w-0 flex-1'>
-                  <ContentEditor
-                    key={editor.projectId + editor.id}
-                    reference={editor}
-                    active={postsVisible}
-                    projectName={projectName(editor.projectId)}
-                    onBack={() => setEditor(undefined)}
-                    onOpenFile={
-                      editor.projectId === currentProjectId ? onOpenFile : undefined
-                    }
-                    onOpenSettings={() => setPage('settings')}
-                    actions={
-                      editor.projectId === currentProjectId ? (
-                        <PostAgentButton reference={editor} active={postsVisible} />
-                      ) : undefined
-                    }
-                    onChanged={() => {
-                      void mutate(
-                        (key) =>
-                          Array.isArray(key) &&
-                          ['studio-list', 'studio-evidence'].includes(key[0]),
-                      )
-                    }}
-                  />
+                  <SectionErrorBoundary
+                    label='Post editor'
+                    resetKey={editor.projectId + editor.id}
+                  >
+                    <ContentEditor
+                      key={editor.projectId + editor.id}
+                      reference={editor}
+                      active={postsVisible}
+                      projectName={projectName(editor.projectId)}
+                      onBack={() => setEditor(undefined)}
+                      onOpenFile={
+                        editor.projectId === currentProjectId ? onOpenFile : undefined
+                      }
+                      onOpenSettings={() => setPage('settings')}
+                      actions={
+                        editor.projectId === currentProjectId ? (
+                          <PostAgentButton reference={editor} active={postsVisible} />
+                        ) : undefined
+                      }
+                      onChanged={() => {
+                        void mutate(
+                          (key) =>
+                            Array.isArray(key) &&
+                            ['studio-list', 'studio-evidence'].includes(key[0]),
+                        )
+                      }}
+                    />
+                  </SectionErrorBoundary>
                 </div>
               </div>
             ) : (
-              <PostsHome
-                active={postsVisible}
-                projectId={currentProjectId}
-                onOpen={openPost}
-                onCreate={openCreate}
-                onOpenSettings={() => setPage('settings')}
-                onOpenOpportunities={() => setPage('opportunities')}
-                onGenerate={setGeneration}
-                onOpenGenerated={openGenerated}
-                onOpenFile={onOpenFile}
-              />
+              <SectionErrorBoundary label='Posts'>
+                <PostsHome
+                  active={postsVisible}
+                  projectId={currentProjectId}
+                  onOpen={openPost}
+                  onCreate={openCreate}
+                  onOpenSettings={() => setPage('settings')}
+                  onOpenOpportunities={() => setPage('opportunities')}
+                  onGenerate={setGeneration}
+                  onOpenGenerated={openGenerated}
+                  onOpenFile={onOpenFile}
+                />
+              </SectionErrorBoundary>
             )}
           </div>
         </>
       )}
       {generation && (
-        <ContentGeneration
-          target={generation}
-          onClose={() => {
-            setGeneration(undefined)
-            void mutate((key) => Array.isArray(key) && key[0] === 'generation-pending')
-          }}
-          onSaved={openGenerated}
-        />
-      )}
-      <Dialog
-        open={Boolean(creating)}
-        onOpenChange={(open) => {
-          if (!busy && !open) setCreating(undefined)
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Create post</DialogTitle>
-            <DialogDescription>
-              {creating?.featureId
-                ? 'Owner · ' + creating.featureId
-                : 'Project-owned post'}
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            className='flex flex-col gap-3'
-            onSubmit={(event) => {
-              event.preventDefault()
-              void create()
+        <SectionErrorBoundary label='Content generation'>
+          <ContentGeneration
+            target={generation}
+            onClose={() => {
+              setGeneration(undefined)
+              void mutate((key) => Array.isArray(key) && key[0] === 'generation-pending')
             }}
-          >
-            <StudioText label='Title' value={title} onChange={setTitle} disabled={busy} />
-            <StudioText
-              label='Content type'
-              value={type}
-              onChange={setType}
-              disabled={busy}
-              placeholder='article'
-            />
-            <StudioError error={createError} />
-            <DialogFooter>
-              <Button
-                type='submit'
-                disabled={!title.trim() || !type.trim() || !currentProjectId || busy}
-              >
-                Create post
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+            onSaved={openGenerated}
+          />
+        </SectionErrorBoundary>
+      )}
+      <CreatePostDialog
+        key={createKey}
+        creating={creating}
+        projectId={currentProjectId}
+        onClose={() => setCreating(undefined)}
+        onCreated={async (reference) => {
+          openPost(reference)
+          // Every new post gets its Content Agent conversation in the agents rail.
+          await startPostConversation(reference).catch(() => undefined)
+          void mutate((key) => Array.isArray(key) && key[0] === 'post-conversation')
+        }}
+        onListChanged={() =>
+          void mutate((key) => Array.isArray(key) && key[0] === 'studio-list')
+        }
+      />
     </div>
   )
 }

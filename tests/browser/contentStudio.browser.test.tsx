@@ -9,7 +9,10 @@ import { ContentStudio } from '../../src/modules/content/ui/ContentStudio/Conten
 import { PostsBoard } from '../../src/modules/content/ui/ContentStudio/PostsHome/PostsBoard'
 import { StudioMarkdown } from '../../src/modules/content/ui/ContentStudio/StudioControls'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 afterEach(expectEveryRequestMocked)
 
 /** Requests Content Studio makes on every page, answered with their empty results. */
@@ -909,4 +912,30 @@ test('creating a post starts its Content Agent conversation in the agents rail',
       : [],
   )
   expect(order).toEqual(['mutate', 'post.conversation'])
+})
+
+test('a section that fails to render shows its error and leaves the posts page usable', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  stubApi(async ({ url, body }) => {
+    // A malformed plan: the planned schedule cannot read its items.
+    if (url.includes('/api/content/publishing') && body.operation === 'plan')
+      return Response.json({})
+    if (body.operation === 'projects') return Response.json(studioCatalog)
+    if (body.operation === 'list')
+      return Response.json({
+        ...studioCatalog,
+        entries: [postRow({ id: 'kept', title: 'Still listed', status: 'draft' })],
+      })
+    return studioBackground({ url, body })
+  })
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+      <ContentStudio workspaceId='main' />
+    </SWRConfig>,
+  )
+  await expect
+    .element(screen.getByRole('alert').getByText('Planned schedule could not be shown'))
+    .toBeVisible()
+  await expect.element(screen.getByRole('button', { name: 'Create post' })).toBeVisible()
+  await expect.element(screen.getByText('Still listed')).toBeVisible()
 })
