@@ -216,9 +216,11 @@ test('the content module core never imports its server, UI or CLI layers, or the
   assert.deepEqual(offenders, [])
 })
 
-const MAX_LINES = 800
+/** The hard limit. Prefer focused files of 400 lines or fewer; 400 is where to look for a split. */
+const MAX_LINES = 600
+const REVIEW_LINES = 400
 
-test(`source files stay under ${MAX_LINES} lines, and oversized ones only shrink`, () => {
+test(`source files stay under ${MAX_LINES} lines, and oversized ones only shrink`, (t) => {
   const allowance = oversizedFiles
   const problems: string[] = []
   const sizes = new Map(
@@ -227,6 +229,18 @@ test(`source files stay under ${MAX_LINES} lines, and oversized ones only shrink
       read(file).split('\n').length,
     ]),
   )
+  // Not a failure: a reminder of the files to split before they reach the limit.
+  const approaching = [...sizes].filter(
+    ([file, lines]) => lines > REVIEW_LINES && lines <= MAX_LINES && !allowance[file],
+  )
+  if (approaching.length)
+    t.diagnostic(
+      `${approaching.length} files are over ${REVIEW_LINES} lines; split them before they reach ${MAX_LINES}: ` +
+        approaching
+          .sort((a, b) => b[1] - a[1])
+          .map(([file, lines]) => `${file} (${lines})`)
+          .join(', '),
+    )
   sizes.forEach((lines, file) => {
     const limit = allowance[file] ?? MAX_LINES
     if (lines > limit)
