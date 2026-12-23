@@ -52,7 +52,16 @@ function resolveAuthor(args: {
 
 const draftFields = decisionDraftInputSchema.shape
 
-export function registerDecisionTools(props: { server: McpServer; root: string }): void {
+type DecisionToolContext = { server: McpServer; root: string }
+
+export function registerDecisionTools(props: DecisionToolContext): void {
+  registerDecisionInspection(props)
+  registerDecisionProposals(props)
+  registerDecisionWithdrawal(props)
+  registerOpenQuestions(props)
+}
+
+function registerDecisionInspection(props: DecisionToolContext): void {
   props.server.registerTool(
     'decision_dossier',
     {
@@ -106,7 +115,9 @@ export function registerDecisionTools(props: { server: McpServer; root: string }
         },
       }),
   )
+}
 
+function registerDecisionProposals(props: DecisionToolContext): void {
   props.server.registerTool(
     'decision_propose',
     {
@@ -205,7 +216,9 @@ export function registerDecisionTools(props: { server: McpServer; root: string }
         },
       }),
   )
+}
 
+function registerDecisionWithdrawal(props: DecisionToolContext): void {
   props.server.registerTool(
     'decision_withdraw',
     {
@@ -247,7 +260,9 @@ export function registerDecisionTools(props: { server: McpServer; root: string }
         },
       }),
   )
+}
 
+function registerOpenQuestions(props: DecisionToolContext): void {
   props.server.registerTool(
     'question_open',
     {

@@ -67,3 +67,5 @@ export function bounded<T>(props: { items: T[]; limit: number }): {
     truncated: props.items.length > props.limit,
   }
 }
+
+export const MAX_ITEMS = 100
