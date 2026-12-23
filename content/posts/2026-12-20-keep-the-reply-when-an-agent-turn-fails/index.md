@@ -1,7 +1,7 @@
 ---
 title: Keeping replies when agents fail
 type: 'development-update'
-status: 'scheduled'
+status: 'published'
 id: 'bc81fa3d-fc2a-4af5-8704-547836522ba6'
 schemaVersion: 1
 createdAt: '2026-12-20T21:20:48.548Z'
@@ -18,10 +18,19 @@ media:
       writes part of a reply before its turn fails, and the partial reply is
       still there after leaving the conversation and coming back.'
 publications:
+  - destination: portfolio
+    status: published
+    publishedAt: 2026-12-23T22:05:00.000Z
+    url: https://www.jeremytenjo.com/build-log/keeping-replies-when-agents-fail
+    verification: verified
   - destination: x
     accountId: 7061baeb-e02b-4231-aa2e-1d1ad181a987
-    status: scheduled
+    status: published
     scheduledAt: 2026-12-23T14:00:00.000Z
+    publishedAt: 2026-12-23T22:20:00.000Z
+    url: https://x.com/jeremy_tenjo/status/2135863073369891096
+    externalId: '2135863073369891096'
+    verification: verified
 ---
 
 You watch an agent write something useful, then the provider errors out and the whole reply disappears. That used to happen in Agent Center. Now the text survives.

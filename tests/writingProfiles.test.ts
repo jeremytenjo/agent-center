@@ -777,4 +777,15 @@ test('global writing style applies across projects with optional per-project ove
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /Do not ask the person to confirm it/)
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /Do not edit Agent Center's schedule files/)
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /`destination` is `portfolio`/)
+  assert.match(
+    CONTENT_AGENT_TYPE_PROMPT,
+    /Posting to X and the portfolio \(step by step\)/,
+  )
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /content\/changelogs\/<slug>\/index\.mdx/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /`<first 12 hex of sha256>-<name>\.mp4`/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /`publishing_accounts`/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /`content\/x\/<post-folder-name>\.txt`/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /keep the text body under 255 characters/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /Never post X text without the post's video/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /Never edit Agent Center's schedule files/)
 })

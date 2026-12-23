@@ -1,0 +1,3 @@
+When an agent tests your app in the built-in browser, it helps to know which tab is the agent's and which one is yours.
+
+Tabs an agent is driving get the same circling border as a running conversation. It fades six seconds after the agent's last action.

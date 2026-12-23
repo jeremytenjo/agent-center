@@ -1,7 +1,7 @@
 ---
 title: 'One app on my Mac and phone'
 type: 'development-update'
-status: 'scheduled'
+status: 'published'
 id: '43548952-bdaf-438e-bca3-87a59077164a'
 schemaVersion: 1
 createdAt: '2026-12-20T21:20:48.548Z'
@@ -18,10 +18,19 @@ media:
       email thread handed to the assistant, and swiping a conversation to settle
       it.
 publications:
+  - destination: portfolio
+    status: published
+    publishedAt: 2026-12-23T22:05:00.000Z
+    url: https://www.jeremytenjo.com/build-log/one-app-on-my-mac-and-phone
+    verification: verified
   - destination: x
     accountId: 7061baeb-e02b-4231-aa2e-1d1ad181a987
-    status: scheduled
+    status: published
     scheduledAt: 2026-12-23T22:00:00.000Z
+    publishedAt: 2026-12-23T22:22:00.000Z
+    url: https://x.com/jeremy_tenjo/status/2135863396109304146
+    externalId: '2135863396109304146'
+    verification: verified
 ---
 
 When agents are running and I step away from my desk, I want to check in from my phone without it feeling like a second, worse app. So the phone now runs the same Agent Center app as my Mac.
