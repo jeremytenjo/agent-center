@@ -128,9 +128,7 @@ export function createTabDebugger(props: { webContents: TabDebuggerWebContents }
     )
   cdp.attach('1.3')
 
-  const consoleEntries: ConsoleEntry[] = []
-  const network = new Map<string, NetworkEntry>()
-  let dialog: DialogInfo | undefined
+  const { consoleEntries, network, onMessage, dialogState } = createDebugLog()
   let attached = true
   let userActivity = 0
   let lastUserActivity: string | undefined
@@ -142,11 +140,6 @@ export function createTabDebugger(props: { webContents: TabDebuggerWebContents }
   const noteUser = (description: string): void => {
     userActivity += 1
     lastUserActivity = description
-  }
-  const pushConsole = (entry: ConsoleEntry): void => {
-    consoleEntries.push(entry)
-    if (consoleEntries.length > MAX_CONSOLE_ENTRIES)
-      consoleEntries.splice(0, consoleEntries.length - MAX_CONSOLE_ENTRIES)
   }
   const send = async (args: {
     method: string
@@ -161,8 +154,8 @@ export function createTabDebugger(props: { webContents: TabDebuggerWebContents }
         () =>
           reject(
             new Error(
-              dialog
-                ? `The page is blocked by a ${dialog.type} dialog ("${dialog.message}"). Use browser_handle_dialog first.`
+              dialogState.current
+                ? `The page is blocked by a ${dialogState.current.type} dialog ("${dialogState.current.message}"). Use browser_handle_dialog first.`
                 : `${args.method} timed out after ${timeoutMs} ms.`,
             ),
           ),
@@ -186,6 +179,103 @@ export function createTabDebugger(props: { webContents: TabDebuggerWebContents }
     }).catch(() => undefined)
   }
 
+  const onDetach = (): void => {
+    attached = false
+  }
+  const onStartNavigation = (...args: unknown[]): void => {
+    const navigation = readNavigation({ args })
+    if (!navigation.isMainFrame || navigation.isSameDocument) return
+    if (agentActive()) agentNavigationPending = true
+  }
+  const onNavigate = (...args: unknown[]): void => {
+    const url = typeof args[1] === 'string' ? args[1] : ''
+    network.clear()
+    enableFocusEmulation()
+    if (agentNavigationPending || agentActive()) {
+      agentNavigationPending = false
+      return
+    }
+    noteUser(`the page navigated to ${url || 'another address'}`)
+  }
+  const onInput = (...args: unknown[]): void => {
+    const input = (args[1] ?? {}) as { type?: string }
+    if (!input.type || !USER_INPUT_TYPES.has(input.type) || agentActive()) return
+    noteUser(
+      input.type === 'mouseDown'
+        ? 'the user clicked in the page'
+        : 'the user typed in the page',
+    )
+  }
+
+  cdp.on('message', onMessage)
+  cdp.on('detach', onDetach)
+  props.webContents.on(
+    'did-start-navigation',
+    onStartNavigation as (...args: never[]) => void,
+  )
+  props.webContents.on('did-navigate', onNavigate as (...args: never[]) => void)
+  props.webContents.on('input-event', onInput as (...args: never[]) => void)
+  // A hidden tab keeps running timers, animations, and paints for the agent.
+  props.webContents.setBackgroundThrottling?.(false)
+  ;[
+    'Page.enable',
+    'Runtime.enable',
+    'Log.enable',
+    'Network.enable',
+    'DOM.enable',
+  ].forEach((method) => void send({ method }).catch(() => undefined))
+  enableFocusEmulation()
+
+  const tab: TabDebugger = {
+    send,
+    consoleMessages: () => [...consoleEntries],
+    clearConsole: () => {
+      consoleEntries.length = 0
+    },
+    networkRequests: () => [...network.values()],
+    dialog: () => dialogState.current,
+    userActivity: () => userActivity,
+    lastUserActivity: () => lastUserActivity,
+    beginAgentAction: () => {
+      agentDepth += 1
+    },
+    endAgentAction: () => {
+      agentDepth = Math.max(0, agentDepth - 1)
+      agentUntil = Date.now() + AGENT_TAIL_MS
+    },
+    isAttached: () => attached && !props.webContents.isDestroyed(),
+    dispose: () => {
+      cdp.off('message', onMessage)
+      cdp.off('detach', onDetach)
+      if (props.webContents.isDestroyed()) return
+      props.webContents.off(
+        'did-start-navigation',
+        onStartNavigation as (...args: never[]) => void,
+      )
+      props.webContents.off('did-navigate', onNavigate as (...args: never[]) => void)
+      props.webContents.off('input-event', onInput as (...args: never[]) => void)
+      if (attached) {
+        attached = false
+        try {
+          cdp.detach()
+        } catch {
+          /* Already detached. */
+        }
+      }
+    },
+  }
+  return { tab }
+}
+
+function createDebugLog() {
+  const consoleEntries: ConsoleEntry[] = []
+  const network = new Map<string, NetworkEntry>()
+  const dialogState: { current?: DialogInfo } = {}
+  const pushConsole = (entry: ConsoleEntry): void => {
+    consoleEntries.push(entry)
+    if (consoleEntries.length > MAX_CONSOLE_ENTRIES)
+      consoleEntries.splice(0, consoleEntries.length - MAX_CONSOLE_ENTRIES)
+  }
   const onMessage = (...args: never[]): void => {
     const method = args[1] as unknown as string
     const params = (args[2] ?? {}) as unknown as Record<string, unknown>
@@ -268,7 +358,7 @@ export function createTabDebugger(props: { webContents: TabDebuggerWebContents }
       return
     }
     if (method === 'Page.javascriptDialogOpening') {
-      dialog = {
+      dialogState.current = {
         type: String(params.type ?? 'alert'),
         message: String(params.message ?? ''),
         ...(typeof params.defaultPrompt === 'string' && params.defaultPrompt
@@ -277,92 +367,7 @@ export function createTabDebugger(props: { webContents: TabDebuggerWebContents }
       }
       return
     }
-    if (method === 'Page.javascriptDialogClosed') dialog = undefined
+    if (method === 'Page.javascriptDialogClosed') dialogState.current = undefined
   }
-  const onDetach = (): void => {
-    attached = false
-  }
-  const onStartNavigation = (...args: unknown[]): void => {
-    const navigation = readNavigation({ args })
-    if (!navigation.isMainFrame || navigation.isSameDocument) return
-    if (agentActive()) agentNavigationPending = true
-  }
-  const onNavigate = (...args: unknown[]): void => {
-    const url = typeof args[1] === 'string' ? args[1] : ''
-    network.clear()
-    enableFocusEmulation()
-    if (agentNavigationPending || agentActive()) {
-      agentNavigationPending = false
-      return
-    }
-    noteUser(`the page navigated to ${url || 'another address'}`)
-  }
-  const onInput = (...args: unknown[]): void => {
-    const input = (args[1] ?? {}) as { type?: string }
-    if (!input.type || !USER_INPUT_TYPES.has(input.type) || agentActive()) return
-    noteUser(
-      input.type === 'mouseDown'
-        ? 'the user clicked in the page'
-        : 'the user typed in the page',
-    )
-  }
-
-  cdp.on('message', onMessage)
-  cdp.on('detach', onDetach)
-  props.webContents.on(
-    'did-start-navigation',
-    onStartNavigation as (...args: never[]) => void,
-  )
-  props.webContents.on('did-navigate', onNavigate as (...args: never[]) => void)
-  props.webContents.on('input-event', onInput as (...args: never[]) => void)
-  // A hidden tab keeps running timers, animations, and paints for the agent.
-  props.webContents.setBackgroundThrottling?.(false)
-  ;[
-    'Page.enable',
-    'Runtime.enable',
-    'Log.enable',
-    'Network.enable',
-    'DOM.enable',
-  ].forEach((method) => void send({ method }).catch(() => undefined))
-  enableFocusEmulation()
-
-  const tab: TabDebugger = {
-    send,
-    consoleMessages: () => [...consoleEntries],
-    clearConsole: () => {
-      consoleEntries.length = 0
-    },
-    networkRequests: () => [...network.values()],
-    dialog: () => dialog,
-    userActivity: () => userActivity,
-    lastUserActivity: () => lastUserActivity,
-    beginAgentAction: () => {
-      agentDepth += 1
-    },
-    endAgentAction: () => {
-      agentDepth = Math.max(0, agentDepth - 1)
-      agentUntil = Date.now() + AGENT_TAIL_MS
-    },
-    isAttached: () => attached && !props.webContents.isDestroyed(),
-    dispose: () => {
-      cdp.off('message', onMessage)
-      cdp.off('detach', onDetach)
-      if (props.webContents.isDestroyed()) return
-      props.webContents.off(
-        'did-start-navigation',
-        onStartNavigation as (...args: never[]) => void,
-      )
-      props.webContents.off('did-navigate', onNavigate as (...args: never[]) => void)
-      props.webContents.off('input-event', onInput as (...args: never[]) => void)
-      if (attached) {
-        attached = false
-        try {
-          cdp.detach()
-        } catch {
-          /* Already detached. */
-        }
-      }
-    },
-  }
-  return { tab }
+  return { consoleEntries, network, onMessage, dialogState }
 }

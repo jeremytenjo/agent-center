@@ -91,37 +91,7 @@ export async function runInputAction(props: {
           if (!ref) throw new Error('Every field needs a ref from browser_snapshot.')
           const element = await resolveBackendNodeId({ tab: props.tab, ref })
           const kind = readString({ value: field.type }) ?? 'textbox'
-          if (kind === 'checkbox' || kind === 'radio') {
-            const wanted = field.value === true || field.value === 'true'
-            const checked = await callOnNode({
-              tab: props.tab,
-              backendNodeId: element.backendNodeId,
-              label: element.label,
-              functionDeclaration: READ_CHECKED,
-            })
-            if (checked !== wanted)
-              await clickElement({
-                tab: props.tab,
-                element,
-                button: 'left',
-                clickCount: 1,
-              })
-          } else if (kind === 'combobox' || kind === 'select') {
-            await callOnNode({
-              tab: props.tab,
-              backendNodeId: element.backendNodeId,
-              label: element.label,
-              functionDeclaration: SELECT_OPTIONS,
-              args: [[String(field.value ?? '')]],
-            })
-          } else {
-            await typeInto({
-              tab: props.tab,
-              element,
-              text: String(field.value ?? ''),
-              clear: true,
-            })
-          }
+          await fillFormField({ kind, field, tab: props.tab, element })
           return [...done, { ref, kind }]
         }),
       Promise.resolve([]),
@@ -199,4 +169,48 @@ export async function runInputAction(props: {
     return { startX, startY, endX, endY }
   }
   return null
+}
+
+async function fillFormField({
+  kind,
+  field,
+  tab,
+  element,
+}: {
+  kind: string
+  field: Record<string, unknown>
+  tab: TabDebugger
+  element: { backendNodeId: number; label: string }
+}) {
+  if (kind === 'checkbox' || kind === 'radio') {
+    const wanted = field.value === true || field.value === 'true'
+    const checked = await callOnNode({
+      tab: tab,
+      backendNodeId: element.backendNodeId,
+      label: element.label,
+      functionDeclaration: READ_CHECKED,
+    })
+    if (checked !== wanted)
+      await clickElement({
+        tab: tab,
+        element,
+        button: 'left',
+        clickCount: 1,
+      })
+  } else if (kind === 'combobox' || kind === 'select') {
+    await callOnNode({
+      tab: tab,
+      backendNodeId: element.backendNodeId,
+      label: element.label,
+      functionDeclaration: SELECT_OPTIONS,
+      args: [[String(field.value ?? '')]],
+    })
+  } else {
+    await typeInto({
+      tab: tab,
+      element,
+      text: String(field.value ?? ''),
+      clear: true,
+    })
+  }
 }

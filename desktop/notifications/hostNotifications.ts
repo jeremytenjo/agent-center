@@ -60,21 +60,7 @@ export function createHostNotifications(props: {
   }
 
   const hub = createNotificationHub({
-    worker: () => {
-      const child = utilityProcess.fork(
-        path.join(props.buildDirectory, 'notificationWorker.cjs'),
-        [],
-        {
-          serviceName: 'Agent Center notifications',
-          env: { ...process.env, AC_FEATURE_ID: '' },
-        },
-      )
-      return {
-        postMessage: (message) => child.postMessage(message),
-        onMessage: (listener) => child.on('message', listener),
-        onExit: (listener) => child.once('exit', listener),
-      }
-    },
+    worker: () => startNotificationWorker({ buildDirectory: props.buildDirectory }),
     projects: props.projects,
     currentProject: () => windows.recentProject()?.project,
     personalRoot: props.emailRoot,
@@ -177,5 +163,23 @@ export function createHostNotifications(props: {
       void hub.poll().catch(() => undefined)
       setInterval(() => void hub.poll().catch(() => undefined), POLL_INTERVAL_MS)
     },
+  }
+}
+
+function startNotificationWorker(props: {
+  buildDirectory: string
+}): ReturnType<HubOptions['worker']> {
+  const child = utilityProcess.fork(
+    path.join(props.buildDirectory, 'notificationWorker.cjs'),
+    [],
+    {
+      serviceName: 'Agent Center notifications',
+      env: { ...process.env, AC_FEATURE_ID: '' },
+    },
+  )
+  return {
+    postMessage: (message) => child.postMessage(message),
+    onMessage: (listener) => child.on('message', listener),
+    onExit: (listener) => child.once('exit', listener),
   }
 }

@@ -70,7 +70,6 @@ export function createProjectWheel<T extends { window: BrowserWindow }>(props: {
 }) {
   const page = projectWheelPage(props.buildDirectory)
   const preload = path.join(props.buildDirectory, 'projectWheelPreload.cjs')
-  let loadedVersion = ''
   let holdModifiers: HoldModifier[] = []
   let status: ProjectWheelStatus | undefined
   let pendingRequest: ProjectRequest | null = null
@@ -94,24 +93,14 @@ export function createProjectWheel<T extends { window: BrowserWindow }>(props: {
     onChange: () => overlay.update(state.snapshot().snapshot),
   })
 
-  const overlay = createProjectWheelOverlay({
-    createWindow: () => {
-      loadedVersion = pageVersion([page, preload])
-      return createOverlayWindow({ page, preload })
-    },
-    // Agent Center Preview rebuilds the page while it runs; pick up a new build.
-    stale: () => pageVersion([page, preload]) !== loadedVersion,
-    cursorDisplay: () => {
-      const cursor = screen.getCursorScreenPoint()
-      // The work area keeps the wheel clear of the menu bar and the Dock.
-      return { cursor, bounds: screen.getDisplayNearestPoint(cursor).workArea }
-    },
+  const overlay = wheelOverlay({
+    page,
+    preload,
     onClose: () => {
       activity?.close()
       activity = undefined
     },
   })
-
   // The Projects page takes the request when it loads or hears about it.
   const requestProject = async (request: ProjectRequest): Promise<void> => {
     pendingRequest = request
@@ -172,69 +161,22 @@ export function createProjectWheel<T extends { window: BrowserWindow }>(props: {
     return status
   }
 
-  const route = ipcRouteFor<unknown>()
-
   return {
-    /** The wheel's settings in App Settings, and the Projects page's pending request. */
-    routes: [
-      route({
-        channel: 'projectWheel:settings',
-        mode: 'invoke',
-        sender: 'window',
-        handle: () => status,
-      }),
-      route({
-        channel: 'projectWheel:save-settings',
-        mode: 'invoke',
-        sender: 'window',
-        args: [z.unknown()],
-        handle: ({ args: [input] }) => {
-          try {
-            return apply(
-              writeProjectWheelSettings({ root: props.settingsRoot(), settings: input })
-                .settings,
-            )
-          } catch (error) {
-            if (error instanceof ZodError) throw new Error('Choose a valid shortcut.')
-            throw error
-          }
-        },
-      }),
-      route({
-        channel: 'project:take-new-request',
-        mode: 'invoke',
-        sender: 'window',
-        handle: () => {
-          const pending = pendingRequest
-          pendingRequest = null
-          return pending
-        },
-      }),
-    ],
+    routes: wheelSettingsRoutes({
+      status: () => status,
+      apply,
+      settingsRoot: props.settingsRoot,
+      takeRequest: () => {
+        const pending = pendingRequest
+        pendingRequest = null
+        return pending
+      },
+    }),
     /** What the overlay page itself calls; only the overlay may call it. */
-    overlay: {
-      senders: {
-        projectWheel: (event) => (overlay.owns(event.sender) ? overlay : undefined),
-      } satisfies IpcSenders<unknown>,
-      routes: [
-        route({
-          channel: 'projectWheel:activate',
-          mode: 'invoke',
-          sender: 'projectWheel',
-          args: [z.string()],
-          handle: async ({ args: [itemId] }) => {
-            overlay.close()
-            await activator.activate(itemId).catch(props.reportError)
-          },
-        }),
-        route({
-          channel: 'projectWheel:dismiss',
-          mode: 'send',
-          sender: 'projectWheel',
-          handle: () => overlay.close(),
-        }),
-      ],
-    },
+    overlay: wheelOverlayRoutes({
+      overlay,
+      activate: (id) => activator.activate(id).catch(props.reportError),
+    }),
     start(): void {
       apply(readProjectWheelSettings({ root: props.settingsRoot() }).settings)
       // Read logos once early so the first opening already has them.
@@ -251,5 +193,109 @@ export function createProjectWheel<T extends { window: BrowserWindow }>(props: {
       shortcut.dispose()
       overlay.dispose()
     },
+  }
+}
+
+function wheelOverlay({
+  page,
+  preload,
+  onClose,
+}: {
+  page: string
+  preload: string
+  onClose: () => void
+}) {
+  let loadedVersion = ''
+  return createProjectWheelOverlay({
+    createWindow: () => {
+      loadedVersion = pageVersion([page, preload])
+      return createOverlayWindow({ page, preload })
+    },
+    // Agent Center Preview rebuilds the page while it runs; pick up a new build.
+    stale: () => pageVersion([page, preload]) !== loadedVersion,
+    cursorDisplay: () => {
+      const cursor = screen.getCursorScreenPoint()
+      // The work area keeps the wheel clear of the menu bar and the Dock.
+      return { cursor, bounds: screen.getDisplayNearestPoint(cursor).workArea }
+    },
+    onClose,
+  })
+}
+
+function wheelSettingsRoutes({
+  status,
+  apply,
+  settingsRoot,
+  takeRequest,
+}: {
+  status: () => ProjectWheelStatus | undefined
+  apply: (settings: ProjectWheelStatus['settings']) => ProjectWheelStatus
+  settingsRoot: () => string
+  takeRequest: () => ProjectRequest | null
+}) {
+  const route = ipcRouteFor<unknown>()
+  /** The wheel's settings in App Settings, and the Projects page's pending request. */
+  return [
+    route({
+      channel: 'projectWheel:settings',
+      mode: 'invoke',
+      sender: 'window',
+      handle: status,
+    }),
+    route({
+      channel: 'projectWheel:save-settings',
+      mode: 'invoke',
+      sender: 'window',
+      args: [z.unknown()],
+      handle: ({ args: [input] }) => {
+        try {
+          return apply(
+            writeProjectWheelSettings({ root: settingsRoot(), settings: input }).settings,
+          )
+        } catch (error) {
+          if (error instanceof ZodError) throw new Error('Choose a valid shortcut.')
+          throw error
+        }
+      },
+    }),
+    route({
+      channel: 'project:take-new-request',
+      mode: 'invoke',
+      sender: 'window',
+      handle: takeRequest,
+    }),
+  ]
+}
+
+function wheelOverlayRoutes({
+  overlay,
+  activate,
+}: {
+  overlay: ReturnType<typeof createProjectWheelOverlay>
+  activate: (id: string) => Promise<unknown>
+}) {
+  const route = ipcRouteFor<unknown>()
+  return {
+    senders: {
+      projectWheel: (event) => (overlay.owns(event.sender) ? overlay : undefined),
+    } satisfies IpcSenders<unknown>,
+    routes: [
+      route({
+        channel: 'projectWheel:activate',
+        mode: 'invoke',
+        sender: 'projectWheel',
+        args: [z.string()],
+        handle: async ({ args: [itemId] }) => {
+          overlay.close()
+          await activate(itemId)
+        },
+      }),
+      route({
+        channel: 'projectWheel:dismiss',
+        mode: 'send',
+        sender: 'projectWheel',
+        handle: () => overlay.close(),
+      }),
+    ],
   }
 }

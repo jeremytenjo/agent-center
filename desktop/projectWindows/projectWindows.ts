@@ -39,97 +39,8 @@ export function createProjectWindows(props: {
   createWindow: (props: { directory: string; projectsScreen: boolean }) => AppWindow
   refreshDockMenu: () => void
 }) {
-  const { windows, home, userData } = props
-
-  /** Sends the steps of adding or creating a project to the Projects page. */
-  function createProjectInit(
-    target: AppWindow,
-    init: {
-      flow: ProjectInitProgress['flow']
-      projectName: string
-      steps: Omit<ProjectInitStep, 'status'>[]
-    },
-  ): ProjectInit {
-    return createProjectInitTracker({
-      ...init,
-      send: (progress) => {
-        if (!target.window.isDestroyed())
-          target.window.webContents.send('project:init-progress', progress)
-      },
-    })
-  }
-
-  /** Start the window's Agent Center server for `directory` and load its page. */
-  async function loadProject(
-    target: AppWindow,
-    directory: string,
-    isHome = false,
-    preserveTransition = false,
-    init?: ProjectInit,
-  ): Promise<void> {
-    init?.start('git')
-    if (!isHome && !existsSync(path.join(directory, '.git')))
-      throw new Error('Choose a Git project directory.')
-    init?.start('server')
-    const transition = preserveTransition
-      ? showProjectTransition(target, { projectName: path.basename(directory) }).catch(
-          () => undefined,
-        )
-      : undefined
-    closeViews(target)
-    await stopServer(target)
-    target.project = directory
-    target.projectsScreen = isHome
-    restoreWindowPin({ target, userDataDirectory: app.getPath('userData') })
-    const browserControlToken = isHome ? undefined : randomBytes(24).toString('hex')
-    target.browserControlToken = browserControlToken
-    const browserControlUrl = props.browserControlUrl()
-    const started = await startProjectServer({
-      home,
-      userData,
-      directory,
-      isHome,
-      globalSettingsRoot: props.globalSettingsRoot(),
-      env:
-        browserControlUrl && browserControlToken
-          ? {
-              AGENT_CENTER_BROWSER_CONTROL_URL: browserControlUrl,
-              AGENT_CENTER_BROWSER_CONTROL_TOKEN: browserControlToken,
-            }
-          : {},
-      cancelled: () => target.window.isDestroyed(),
-    })
-    const { server, url } = started
-    target.publishingHostToken = started.hostToken
-    target.server = server
-    target.serverUrl = url
-    const ready = await started.ready
-
-    await transition
-    if (!ready || target.window.isDestroyed()) {
-      clearProjectTransition(target)
-      throw new Error('Agent Center server did not start.')
-    }
-
-    init?.start('open')
-    await target.launchScreen?.catch(() => undefined)
-    if (!preserveTransition || !target.projectTransition)
-      await coverUntilPainted(target, { home })
-    try {
-      await target.window.loadURL(url + (isHome ? '/#/projects' : '/#/'))
-      if (target.launchCover) {
-        await waitForAppPaint(target)
-        await playLaunchExit(target)
-      }
-    } finally {
-      clearLaunchCover(target)
-    }
-    target.window.setTitle(isHome ? 'Agent Center' : path.basename(directory))
-    if (!isHome) {
-      registerProject({ ...props.projectFiles(), directory })
-      props.refreshDockMenu()
-    }
-  }
+  const { windows, userData, home } = props
+  const loadProject = createProjectLoader(props)
 
   /**
    * Open a project in its own window: focus the window that already shows it,
@@ -227,4 +138,99 @@ export function createProjectWindows(props: {
     openRegisteredProject,
     listAgentCenterProject,
   }
+}
+
+/** Sends the steps of adding or creating a project to the Projects page. */
+function createProjectInit(
+  target: AppWindow,
+  init: {
+    flow: ProjectInitProgress['flow']
+    projectName: string
+    steps: Omit<ProjectInitStep, 'status'>[]
+  },
+): ProjectInit {
+  return createProjectInitTracker({
+    ...init,
+    send: (progress) => {
+      if (!target.window.isDestroyed())
+        target.window.webContents.send('project:init-progress', progress)
+    },
+  })
+}
+
+function createProjectLoader(props: Parameters<typeof createProjectWindows>[0]) {
+  const { home, userData } = props
+  /** Start the window's Agent Center server for `directory` and load its page. */
+  async function loadProject(
+    target: AppWindow,
+    directory: string,
+    isHome = false,
+    preserveTransition = false,
+    init?: ProjectInit,
+  ): Promise<void> {
+    init?.start('git')
+    if (!isHome && !existsSync(path.join(directory, '.git')))
+      throw new Error('Choose a Git project directory.')
+    init?.start('server')
+    const transition = preserveTransition
+      ? showProjectTransition(target, { projectName: path.basename(directory) }).catch(
+          () => undefined,
+        )
+      : undefined
+    closeViews(target)
+    await stopServer(target)
+    target.project = directory
+    target.projectsScreen = isHome
+    restoreWindowPin({ target, userDataDirectory: app.getPath('userData') })
+    const browserControlToken = isHome ? undefined : randomBytes(24).toString('hex')
+    target.browserControlToken = browserControlToken
+    const browserControlUrl = props.browserControlUrl()
+    const started = await startProjectServer({
+      home,
+      userData,
+      directory,
+      isHome,
+      globalSettingsRoot: props.globalSettingsRoot(),
+      env:
+        browserControlUrl && browserControlToken
+          ? {
+              AGENT_CENTER_BROWSER_CONTROL_URL: browserControlUrl,
+              AGENT_CENTER_BROWSER_CONTROL_TOKEN: browserControlToken,
+            }
+          : {},
+      cancelled: () => target.window.isDestroyed(),
+    })
+    const { server, url } = started
+    target.publishingHostToken = started.hostToken
+    target.server = server
+    target.serverUrl = url
+    const ready = await started.ready
+
+    await transition
+    if (!ready || target.window.isDestroyed()) {
+      clearProjectTransition(target)
+      throw new Error('Agent Center server did not start.')
+    }
+
+    init?.start('open')
+    await target.launchScreen?.catch(() => undefined)
+    if (!preserveTransition || !target.projectTransition)
+      await coverUntilPainted(target, { home })
+    try {
+      await target.window.loadURL(url + (isHome ? '/#/projects' : '/#/'))
+      if (target.launchCover) {
+        await waitForAppPaint(target)
+        await playLaunchExit(target)
+      }
+    } finally {
+      clearLaunchCover(target)
+    }
+    target.window.setTitle(isHome ? 'Agent Center' : path.basename(directory))
+    if (!isHome) {
+      registerProject({ ...props.projectFiles(), directory })
+      props.refreshDockMenu()
+    }
+  }
+
+  return loadProject
 }

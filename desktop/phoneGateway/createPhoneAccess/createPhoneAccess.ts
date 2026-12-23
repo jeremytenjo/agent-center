@@ -102,71 +102,14 @@ export function createPhoneAccess(props: {
     (pushKeys ??= readPhonePushKeys({ file: files().pushKeys }).keys)
 
   const port = phoneGatewayPort({ env: process.env }).port ?? PHONE_GATEWAY_PORT
-  const gateway = createPhoneGateway({
-    port,
-    staticDirectory: path.join(props.buildDirectory, 'phone'),
+  const { gateway, pushes } = connectPhoneServices({
+    props,
     devices,
     pairing,
-    projects: props.projects,
-    personalRoot: props.settingsRoot,
-    serverFor: async (directory) => {
-      const windowUrl = props.windowServerUrl(directory)
-      if (windowUrl) return { url: windowUrl }
-      const { url } = await props.headless.urlFor(directory)
-      return { url, holdStream: () => props.headless.holdStream(directory) }
-    },
-    pushPublicKey: () => keys().publicKey,
-    projectLogo: async (directory) => (await readProjectLogo({ directory })).favicon,
-    ...(props.notifications ? { notifications: props.notifications } : {}),
-    ...(props.hostUpdate ? { hostUpdate: props.hostUpdate } : {}),
-    reportError: props.reportError,
+    port,
+    keys,
+    getAddress: () => address,
   })
-
-  const sources = createPhonePushSources()
-  const pushes = createPhonePushWatcher({
-    projects: props.projects,
-    personalRoot: props.settingsRoot,
-    ...sources,
-    targets: () => devices.pushTargets().targets,
-    // Push services need an https contact; the tailnet address is Agent Center's own.
-    send: async (target, payload) => {
-      if (!address) return { gone: false }
-      const inbox = await props.notifications
-        ?.list({ includeArchived: false, refresh: false })
-        .catch(() => undefined)
-      return sendPhonePush({
-        subscription: target.subscription,
-        payload: { ...payload, ...(inbox ? { unreadCount: inbox.unreadCount } : {}) },
-        keys: keys(),
-        subject: address,
-      })
-    },
-    forget: (id) => void devices.setPush({ id, subscription: null }),
-    shouldNotify: personAway,
-    shouldNotifyTarget: (id) => !gateway.isDeviceActive({ id }).active,
-    onAttentionEvent: ({ projectPath, projectName, personal, event }) => {
-      if (event.kind !== 'approval' && event.kind !== 'question') return
-      props.notifications?.announceLive?.({
-        id: `attention:${event.kind}:${event.conversationId}`,
-        kind: 'attention',
-        featureId: event.feature?.featureId ?? '',
-        ...(event.feature?.agentId ? { agentId: event.feature.agentId } : {}),
-        conversationId: event.conversationId,
-        ...(personal ? { isPersonal: true } : {}),
-        title:
-          event.kind === 'approval'
-            ? `${event.title} needs approval`
-            : `${event.title} has a question`,
-        body: event.detail,
-        dedupeKey: `attention:${event.kind}:${event.conversationId}`,
-        createdAt: new Date().toISOString(),
-        projectName,
-        projectPath: personal ? PERSONAL_NOTIFICATION_SOURCE : projectPath,
-      })
-    },
-    reportError: props.reportError,
-  })
-
   const turnOn = async (): Promise<void> => {
     error = undefined
     if (!listening) {
@@ -206,7 +149,7 @@ export function createPhoneAccess(props: {
   }
 
   const route = ipcRouteFor<unknown>()
-  const NOT_ON = 'Turn on phone access and connect Tailscale first.'
+
   /** The pairing and settings card in the desktop app. */
   const routes = [
     route({
@@ -229,41 +172,7 @@ export function createPhoneAccess(props: {
         return status()
       },
     }),
-    route({
-      channel: 'phoneAccess:pair',
-      mode: 'invoke',
-      sender: 'window',
-      handle: async (): Promise<PhonePairing> => {
-        const tailscale = await readTailscale()
-        if (!settings.enabled || !listening || !tailscale.url) throw new Error(NOT_ON)
-        const issued = pairing.issue()
-        return {
-          url: `${tailscale.url}/#/pair/${issued.code}`,
-          expiresAt: issued.expiresAt,
-        }
-      },
-    }),
-    route({
-      channel: 'phoneAccess:open-url',
-      mode: 'invoke',
-      sender: 'window',
-      invalid: 'Invalid URL.',
-      args: [z.string()],
-      handle: async ({ args: [input] }) => {
-        const tailscale = await readTailscale()
-        if (!settings.enabled || !listening || !tailscale.url) throw new Error(NOT_ON)
-        let target: URL
-        try {
-          target = new URL(input)
-        } catch {
-          throw new Error('Invalid URL.')
-        }
-        const expected = new URL(tailscale.url)
-        if (target.origin !== expected.origin)
-          throw new Error('Only the phone access address can be opened here.')
-        await shell.openExternal(target.toString())
-      },
-    }),
+    ...phonePairingRoutes({ pairing, available: () => settings.enabled && listening }),
     route({
       channel: 'phoneAccess:revoke',
       mode: 'invoke',
@@ -294,4 +203,136 @@ export function createPhoneAccess(props: {
       listening = false
     },
   }
+}
+
+function connectPhoneServices({
+  props,
+  devices,
+  pairing,
+  port,
+  keys,
+  getAddress,
+}: {
+  props: Parameters<typeof createPhoneAccess>[0]
+  devices: ReturnType<typeof createPhoneDevices>
+  pairing: ReturnType<typeof createPhonePairing>
+  port: number
+  keys: () => PhonePushKeys
+  getAddress: () => string | undefined
+}) {
+  const gateway = createPhoneGateway({
+    port,
+    staticDirectory: path.join(props.buildDirectory, 'phone'),
+    devices,
+    pairing,
+    projects: props.projects,
+    personalRoot: props.settingsRoot,
+    serverFor: async (directory) => {
+      const windowUrl = props.windowServerUrl(directory)
+      if (windowUrl) return { url: windowUrl }
+      const { url } = await props.headless.urlFor(directory)
+      return { url, holdStream: () => props.headless.holdStream(directory) }
+    },
+    pushPublicKey: () => keys().publicKey,
+    projectLogo: async (directory) => (await readProjectLogo({ directory })).favicon,
+    ...(props.notifications ? { notifications: props.notifications } : {}),
+    ...(props.hostUpdate ? { hostUpdate: props.hostUpdate } : {}),
+    reportError: props.reportError,
+  })
+
+  const sources = createPhonePushSources()
+  const pushes = createPhonePushWatcher({
+    projects: props.projects,
+    personalRoot: props.settingsRoot,
+    ...sources,
+    targets: () => devices.pushTargets().targets,
+    // Push services need an https contact; the tailnet address is Agent Center's own.
+    send: async (target, payload) => {
+      const address = getAddress()
+      if (!address) return { gone: false }
+      const inbox = await props.notifications
+        ?.list({ includeArchived: false, refresh: false })
+        .catch(() => undefined)
+      return sendPhonePush({
+        subscription: target.subscription,
+        payload: { ...payload, ...(inbox ? { unreadCount: inbox.unreadCount } : {}) },
+        keys: keys(),
+        subject: address,
+      })
+    },
+    forget: (id) => void devices.setPush({ id, subscription: null }),
+    shouldNotify: personAway,
+    shouldNotifyTarget: (id) => !gateway.isDeviceActive({ id }).active,
+    onAttentionEvent: ({ projectPath, projectName, personal, event }) => {
+      if (event.kind !== 'approval' && event.kind !== 'question') return
+      props.notifications?.announceLive?.({
+        id: `attention:${event.kind}:${event.conversationId}`,
+        kind: 'attention',
+        featureId: event.feature?.featureId ?? '',
+        ...(event.feature?.agentId ? { agentId: event.feature.agentId } : {}),
+        conversationId: event.conversationId,
+        ...(personal ? { isPersonal: true } : {}),
+        title:
+          event.kind === 'approval'
+            ? `${event.title} needs approval`
+            : `${event.title} has a question`,
+        body: event.detail,
+        dedupeKey: `attention:${event.kind}:${event.conversationId}`,
+        createdAt: new Date().toISOString(),
+        projectName,
+        projectPath: personal ? PERSONAL_NOTIFICATION_SOURCE : projectPath,
+      })
+    },
+    reportError: props.reportError,
+  })
+
+  return { gateway, pushes }
+}
+
+function phonePairingRoutes({
+  pairing,
+  available,
+}: {
+  pairing: ReturnType<typeof createPhonePairing>
+  available: () => boolean
+}) {
+  const route = ipcRouteFor<unknown>()
+  const NOT_ON = 'Turn on phone access and connect Tailscale first.'
+  return [
+    route({
+      channel: 'phoneAccess:pair',
+      mode: 'invoke',
+      sender: 'window',
+      handle: async (): Promise<PhonePairing> => {
+        const tailscale = await readTailscale()
+        if (!available() || !tailscale.url) throw new Error(NOT_ON)
+        const issued = pairing.issue()
+        return {
+          url: `${tailscale.url}/#/pair/${issued.code}`,
+          expiresAt: issued.expiresAt,
+        }
+      },
+    }),
+    route({
+      channel: 'phoneAccess:open-url',
+      mode: 'invoke',
+      sender: 'window',
+      invalid: 'Invalid URL.',
+      args: [z.string()],
+      handle: async ({ args: [input] }) => {
+        const tailscale = await readTailscale()
+        if (!available() || !tailscale.url) throw new Error(NOT_ON)
+        let target: URL
+        try {
+          target = new URL(input)
+        } catch {
+          throw new Error('Invalid URL.')
+        }
+        const expected = new URL(tailscale.url)
+        if (target.origin !== expected.origin)
+          throw new Error('Only the phone access address can be opened here.')
+        await shell.openExternal(target.toString())
+      },
+    }),
+  ]
 }

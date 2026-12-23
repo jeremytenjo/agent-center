@@ -185,42 +185,6 @@ export function createNotificationHub(props: {
     return polling
   }
 
-  /** Which projects, Personal Assistant, and email entries an archive or read request touches. */
-  const targetsFor = (options: { items?: { projectPath: string; id: string }[] }) => {
-    const known = new Set(props.projects().map((project) => project.path))
-    const personalRoot = props.personalRoot?.()
-    const emailRoot = props.emailRoot?.()
-    const personalIds = options.items
-      ?.filter((item) => item.projectPath === PERSONAL_NOTIFICATION_SOURCE)
-      .map((item) => item.id)
-    const emailIds = options.items
-      ?.filter((item) => item.projectPath === EMAIL_NOTIFICATION_SOURCE)
-      .map((item) => item.id)
-    const targets = options.items
-      ? [...new Set(options.items.map((item) => item.projectPath))]
-          .filter((path) => known.has(path))
-          .map((path) => ({
-            path,
-            ids: options
-              .items!.filter((item) => item.projectPath === path)
-              .map((item) => item.id),
-          }))
-      : [...known].map((path) => ({ path }))
-    const personal =
-      personalRoot && (!options.items || (personalIds && personalIds.length > 0))
-        ? { root: personalRoot, ...(personalIds ? { ids: personalIds } : {}) }
-        : undefined
-    const email =
-      emailRoot && (!options.items || (emailIds && emailIds.length > 0))
-        ? { root: emailRoot, ...(emailIds ? { ids: emailIds } : {}) }
-        : undefined
-    return {
-      targets,
-      ...(personal ? { personal } : {}),
-      ...(email ? { email } : {}),
-    }
-  }
-
   const changed = async (): Promise<void> => {
     props.onChange()
     if (props.onUnreadCount) {
@@ -245,14 +209,59 @@ export function createNotificationHub(props: {
       await request({
         type: 'archive',
         archived: options.archived,
-        ...targetsFor({ items: options.items }),
+        ...notificationTargets({ sources: props, items: options.items }),
       })
       await changed()
     },
     /** Marks entries read; they stay in the inbox but leave the unread count. */
     async markRead(options: { items?: { projectPath: string; id: string }[] }) {
-      await request({ type: 'read', ...targetsFor({ items: options.items }) })
+      await request({
+        type: 'read',
+        ...notificationTargets({ sources: props, items: options.items }),
+      })
       await changed()
     },
+  }
+}
+
+/** Which projects, Personal Assistant, and email entries an archive or read request touches. */
+function notificationTargets(options: {
+  sources: Pick<
+    Parameters<typeof createNotificationHub>[0],
+    'projects' | 'personalRoot' | 'emailRoot'
+  >
+  items?: { projectPath: string; id: string }[]
+}) {
+  const known = new Set(options.sources.projects().map((project) => project.path))
+  const personalRoot = options.sources.personalRoot?.()
+  const emailRoot = options.sources.emailRoot?.()
+  const personalIds = options.items
+    ?.filter((item) => item.projectPath === PERSONAL_NOTIFICATION_SOURCE)
+    .map((item) => item.id)
+  const emailIds = options.items
+    ?.filter((item) => item.projectPath === EMAIL_NOTIFICATION_SOURCE)
+    .map((item) => item.id)
+  const targets = options.items
+    ? [...new Set(options.items.map((item) => item.projectPath))]
+        .filter((path) => known.has(path))
+        .map((path) => ({
+          path,
+          ids: options
+            .items!.filter((item) => item.projectPath === path)
+            .map((item) => item.id),
+        }))
+    : [...known].map((path) => ({ path }))
+  const personal =
+    personalRoot && (!options.items || (personalIds && personalIds.length > 0))
+      ? { root: personalRoot, ...(personalIds ? { ids: personalIds } : {}) }
+      : undefined
+  const email =
+    emailRoot && (!options.items || (emailIds && emailIds.length > 0))
+      ? { root: emailRoot, ...(emailIds ? { ids: emailIds } : {}) }
+      : undefined
+  return {
+    targets,
+    ...(personal ? { personal } : {}),
+    ...(email ? { email } : {}),
   }
 }

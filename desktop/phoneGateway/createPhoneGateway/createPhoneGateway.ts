@@ -49,72 +49,7 @@ export function createPhoneGateway(props: PhoneGatewayProps) {
       .projects()
       .find((project) => phoneProjectId({ directory: project.path }).id === id)
 
-  const proxy = async (input: {
-    request: IncomingMessage
-    response: ServerResponse
-    project: Project
-    apiPath: string
-    search: string
-    globalProviderScope?: boolean
-  }): Promise<void> => {
-    const { request, response } = input
-    const server = await props.serverFor(input.project.path)
-    const target = new URL(input.apiPath + input.search, server.url)
-    const headers = Object.fromEntries(
-      Object.entries(request.headers).filter(
-        ([name]) =>
-          !droppedRequestHeaders.has(name) &&
-          !name.startsWith('x-forwarded-') &&
-          !name.startsWith('x-agent-center-') &&
-          !name.startsWith('tailscale-'),
-      ),
-    )
-    const release = input.apiPath === '/api/events' ? server.holdStream?.() : undefined
-    const upstream = httpRequest(
-      target,
-      {
-        method: request.method,
-        headers: {
-          ...headers,
-          host: target.host,
-          ...(input.globalProviderScope ? { 'x-ac-provider-scope': 'global' } : {}),
-        },
-      },
-      (answer) => {
-        const { 'set-cookie': _cookie, ...answerHeaders } = answer.headers
-        const encoding = compressibleAnswer({
-          statusCode: answer.statusCode,
-          headers: answer.headers,
-        })
-          ? acceptedEncoding(request.headers['accept-encoding'])
-          : null
-        if (!encoding) {
-          response.writeHead(answer.statusCode ?? 502, answerHeaders)
-          answer.pipe(response)
-          return
-        }
-        const { 'content-length': _length, ...rest } = answerHeaders
-        response.writeHead(answer.statusCode ?? 502, {
-          ...rest,
-          'content-encoding': encoding,
-          vary: 'Accept-Encoding',
-        })
-        const encoder = createEncoder(encoding)
-        encoder.on('error', () => response.destroy())
-        answer.pipe(encoder).pipe(response)
-      },
-    )
-    upstream.on('error', () => {
-      if (!response.headersSent)
-        sendError(response, 502, 'The project server did not answer.')
-      else response.destroy()
-    })
-    response.on('close', () => {
-      release?.()
-      upstream.destroy()
-    })
-    request.pipe(upstream)
-  }
+  const proxy = createProxy(props)
 
   const handle = async (request: IncomingMessage, response: ServerResponse) => {
     Object.entries(securityHeaders).forEach(([name, value]) =>
@@ -221,19 +156,7 @@ export function createPhoneGateway(props: PhoneGatewayProps) {
     })
   }
 
-  const server = createServer((request, response) => {
-    handle(request, response).catch((error: unknown) => {
-      props.reportError(error)
-      if (!response.headersSent)
-        sendError(
-          response,
-          503,
-          error instanceof Error ? error.message : 'The phone gateway failed.',
-        )
-      else response.destroy()
-    })
-  })
-
+  const server = createGatewayServer({ handle, reportError: props.reportError })
   attachUpgradeProxy(server, props, projectById)
 
   return {
@@ -271,3 +194,93 @@ export function createPhoneGateway(props: PhoneGatewayProps) {
 }
 
 export type PhoneGateway = ReturnType<typeof createPhoneGateway>
+
+function createProxy(props: PhoneGatewayProps) {
+  return async (input: {
+    request: IncomingMessage
+    response: ServerResponse
+    project: Project
+    apiPath: string
+    search: string
+    globalProviderScope?: boolean
+  }): Promise<void> => {
+    const { request, response } = input
+    const server = await props.serverFor(input.project.path)
+    const target = new URL(input.apiPath + input.search, server.url)
+    const headers = Object.fromEntries(
+      Object.entries(request.headers).filter(
+        ([name]) =>
+          !droppedRequestHeaders.has(name) &&
+          !name.startsWith('x-forwarded-') &&
+          !name.startsWith('x-agent-center-') &&
+          !name.startsWith('tailscale-'),
+      ),
+    )
+    const release = input.apiPath === '/api/events' ? server.holdStream?.() : undefined
+    const upstream = httpRequest(
+      target,
+      {
+        method: request.method,
+        headers: {
+          ...headers,
+          host: target.host,
+          ...(input.globalProviderScope ? { 'x-ac-provider-scope': 'global' } : {}),
+        },
+      },
+      (answer) => {
+        const { 'set-cookie': _cookie, ...answerHeaders } = answer.headers
+        const encoding = compressibleAnswer({
+          statusCode: answer.statusCode,
+          headers: answer.headers,
+        })
+          ? acceptedEncoding(request.headers['accept-encoding'])
+          : null
+        if (!encoding) {
+          response.writeHead(answer.statusCode ?? 502, answerHeaders)
+          answer.pipe(response)
+          return
+        }
+        const { 'content-length': _length, ...rest } = answerHeaders
+        response.writeHead(answer.statusCode ?? 502, {
+          ...rest,
+          'content-encoding': encoding,
+          vary: 'Accept-Encoding',
+        })
+        const encoder = createEncoder(encoding)
+        encoder.on('error', () => response.destroy())
+        answer.pipe(encoder).pipe(response)
+      },
+    )
+    upstream.on('error', () => {
+      if (!response.headersSent)
+        sendError(response, 502, 'The project server did not answer.')
+      else response.destroy()
+    })
+    response.on('close', () => {
+      release?.()
+      upstream.destroy()
+    })
+    request.pipe(upstream)
+  }
+}
+
+function createGatewayServer({
+  handle,
+  reportError,
+}: {
+  handle: (request: IncomingMessage, response: ServerResponse) => Promise<true | void>
+  reportError: PhoneGatewayProps['reportError']
+}) {
+  return createServer((request, response) => {
+    handle(request, response).catch((error: unknown) => {
+      reportError(error)
+      if (!response.headersSent)
+        sendError(
+          response,
+          503,
+          error instanceof Error ? error.message : 'The phone gateway failed.',
+        )
+      else response.destroy()
+    })
+  })
+}

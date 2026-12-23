@@ -61,6 +61,98 @@ export function createPhonePushWatcher(props: {
 }) {
   const states = new Map<string, PushProjectState>()
   let timer: NodeJS.Timeout | undefined
+  const tick = createProjectPoller({ props, states })
+
+  /** Pushes desktop inbox entries: feature agent turns, merge reviews, and emails. */
+  const announce = async (
+    items: {
+      kind?: string
+      projectPath: string
+      projectName: string
+      title: string
+      body?: string
+      featureId: string
+      agentId?: string
+      conversationId?: string
+      isPersonal?: boolean
+      emailAccountId?: string
+      emailThreadId?: string
+    }[],
+  ): Promise<void> => {
+    const targets = props.targets()
+    const notifyTargets = props.shouldNotifyTarget
+      ? targets.filter((target) => props.shouldNotifyTarget?.(target.id) !== false)
+      : targets
+    // Regular conversation completions are already pushed at 4s latency by `tick()`.
+    const pushable = items.filter((item) => item.kind !== 'conversation-activity')
+    if (notifyTargets.length === 0 || pushable.length === 0 || !props.shouldNotify())
+      return
+    await Promise.all(
+      pushable.map(async (item) => {
+        const route =
+          item.kind === 'email' || item.projectPath === EMAIL_NOTIFICATION_SOURCE
+            ? item.emailAccountId && item.emailThreadId
+              ? pushRoute({
+                  email: {
+                    accountId: item.emailAccountId,
+                    threadId: item.emailThreadId,
+                  },
+                })
+              : { url: phonePageUrl({ kind: 'email' }), tag: `email:${item.title}` }
+            : item.isPersonal || item.projectPath === PERSONAL_NOTIFICATION_SOURCE
+              ? pushRoute({
+                  personal: true,
+                  ...(item.conversationId ? { conversationId: item.conversationId } : {}),
+                })
+              : item.conversationId && !item.featureId
+                ? pushRoute({
+                    projectId: phoneProjectId({ directory: item.projectPath }).id,
+                    conversationId: item.conversationId,
+                  })
+                : pushRoute({
+                    projectId: phoneProjectId({ directory: item.projectPath }).id,
+                    feature: {
+                      featureId: item.featureId,
+                      ...(item.agentId ? { agentId: item.agentId } : {}),
+                    },
+                  })
+        const payload: PhonePushPayload = {
+          title: clip(`${item.title} · ${item.projectName}`, 120),
+          body: clip(item.body ?? '', 300),
+          ...route,
+        }
+        await Promise.all(
+          notifyTargets.map(async (target) => {
+            const result = await props.send(target, payload)
+            if (result.gone) props.forget(target.id)
+          }),
+        )
+      }),
+    )
+  }
+
+  return {
+    announce,
+    tick,
+    start(): void {
+      timer ??= setInterval(() => void tick(), PUSH_POLL_MS)
+      timer.unref?.()
+    },
+    stop(): void {
+      if (timer) clearInterval(timer)
+      timer = undefined
+      states.clear()
+    },
+  }
+}
+
+function createProjectPoller({
+  props,
+  states,
+}: {
+  props: Parameters<typeof createPhonePushWatcher>[0]
+  states: Map<string, PushProjectState>
+}) {
   let running: Promise<void> | undefined
 
   const checkProject = async (
@@ -162,86 +254,5 @@ export function createPhonePushWatcher(props: {
     })
     return running
   }
-
-  /** Pushes desktop inbox entries: feature agent turns, merge reviews, and emails. */
-  const announce = async (
-    items: {
-      kind?: string
-      projectPath: string
-      projectName: string
-      title: string
-      body?: string
-      featureId: string
-      agentId?: string
-      conversationId?: string
-      isPersonal?: boolean
-      emailAccountId?: string
-      emailThreadId?: string
-    }[],
-  ): Promise<void> => {
-    const targets = props.targets()
-    const notifyTargets = props.shouldNotifyTarget
-      ? targets.filter((target) => props.shouldNotifyTarget?.(target.id) !== false)
-      : targets
-    // Regular conversation completions are already pushed at 4s latency by `tick()`.
-    const pushable = items.filter((item) => item.kind !== 'conversation-activity')
-    if (notifyTargets.length === 0 || pushable.length === 0 || !props.shouldNotify())
-      return
-    await Promise.all(
-      pushable.map(async (item) => {
-        const route =
-          item.kind === 'email' || item.projectPath === EMAIL_NOTIFICATION_SOURCE
-            ? item.emailAccountId && item.emailThreadId
-              ? pushRoute({
-                  email: {
-                    accountId: item.emailAccountId,
-                    threadId: item.emailThreadId,
-                  },
-                })
-              : { url: phonePageUrl({ kind: 'email' }), tag: `email:${item.title}` }
-            : item.isPersonal || item.projectPath === PERSONAL_NOTIFICATION_SOURCE
-              ? pushRoute({
-                  personal: true,
-                  ...(item.conversationId ? { conversationId: item.conversationId } : {}),
-                })
-              : item.conversationId && !item.featureId
-                ? pushRoute({
-                    projectId: phoneProjectId({ directory: item.projectPath }).id,
-                    conversationId: item.conversationId,
-                  })
-                : pushRoute({
-                    projectId: phoneProjectId({ directory: item.projectPath }).id,
-                    feature: {
-                      featureId: item.featureId,
-                      ...(item.agentId ? { agentId: item.agentId } : {}),
-                    },
-                  })
-        const payload: PhonePushPayload = {
-          title: clip(`${item.title} · ${item.projectName}`, 120),
-          body: clip(item.body ?? '', 300),
-          ...route,
-        }
-        await Promise.all(
-          notifyTargets.map(async (target) => {
-            const result = await props.send(target, payload)
-            if (result.gone) props.forget(target.id)
-          }),
-        )
-      }),
-    )
-  }
-
-  return {
-    announce,
-    tick,
-    start(): void {
-      timer ??= setInterval(() => void tick(), PUSH_POLL_MS)
-      timer.unref?.()
-    },
-    stop(): void {
-      if (timer) clearInterval(timer)
-      timer = undefined
-      states.clear()
-    },
-  }
+  return tick
 }

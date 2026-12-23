@@ -23,7 +23,90 @@ export function launchScreenHtml(props: {
 <meta charset="utf-8">
 <meta name="color-scheme" content="dark">
 <title>Agent Center</title>
-<style>
+${launchStyles}
+</head>
+<body>
+${launchArtwork}
+  <main class="stage">
+    <div class="mark"><img src="${props.logoDataUrl}" alt=""></div>
+    <h1>Agent Center</h1>
+    <div class="track" role="progressbar" aria-label="Initializing"><div class="fill"></div></div>
+    <p class="status">Initializing...</p>
+  </main>
+  <script>${props.motionSource.replace(/<\/script/gi, '<\\/script')}</script>
+  <script>
+    (function () {
+      const { animate } = window.Motion
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const drift = [
+        ['.veil', 29, 'translate(1vw, -0.6vh)'],
+        ['.sheet-tl', 26, 'translate(1.1vw, -0.7vh)'],
+        ['.sheet-br', 28, 'translate(-0.9vw, 0.8vh)'],
+        ['.mist-tl', 22, 'translate(1.6vw, -1vh)'],
+        ['.mist-br', 24, 'translate(-1.5vw, 1.1vh)'],
+        ['.pool-tl', 30, 'translate(1.3vw, 0.5vh)'],
+        ['.pool-br', 27, 'translate(-1vw, 0.9vh)'],
+      ]
+      const atmosphere = reduce ? [] : drift.map(([selector, duration, target]) =>
+        animate(selector, { transform: ['translate(0vw, 0vh)', target] }, {
+          duration, ease: [0.37, 0, 0.63, 1], repeat: Infinity, repeatType: 'reverse',
+        })
+      )
+      const fill = document.querySelector('.fill')
+      const progress = reduce ? null : animate(fill, { width: ['8%', '92%'] }, {
+        duration: 14, ease: [0.08, 0.72, 0.18, 1],
+      })
+      if (progress) {
+        ${progressSeekScript}
+      }
+
+      let exiting
+      window.launchExit = function () {
+        if (exiting) return exiting
+        atmosphere.forEach(animation => animation.pause())
+        const animations = []
+        if (progress) {
+          const trackWidth = fill.parentElement.getBoundingClientRect().width
+          const ratio = trackWidth ? fill.getBoundingClientRect().width / trackWidth : 0
+          const held = Math.min(100, Math.max(0, ratio * 100)) + '%'
+          progress.stop()
+          fill.style.width = held
+          animations.push(animate(fill, { width: [held, '100%'] }, {
+            duration: 0.28, ease: [0.22, 0.8, 0.28, 1],
+          }))
+        }
+        document.body.classList.add('is-exiting')
+        const duration = reduce ? 0.28 : 0.56
+        animations.push(animate('.backdrop, .atmosphere', { opacity: [1, 0] }, {
+          duration, ease: [0.4, 0, 0.2, 1],
+        }))
+        if (reduce) {
+          animations.push(animate('h1, .track, .status, .mark', { opacity: [1, 0] }, {
+            duration, ease: 'easeOut',
+          }))
+        } else {
+          animations.push(animate('h1, .track, .status', { opacity: [1, 1, 0, 0] }, {
+            duration, times: [0, 0.22, 0.62, 1], ease: [0.4, 0, 0.2, 1],
+          }))
+          animations.push(animate('.mark', {
+            scale: [1, 0.94, 1.45, 2.7, 4.2], opacity: [1, 1, 0.9, 0.28, 0],
+          }, { duration, times: [0, 0.16, 0.44, 0.72, 1], ease: 'linear' }))
+        }
+        // A hidden or suspended cover must never prevent the app from opening.
+        exiting = Promise.race([
+          Promise.all(animations),
+          new Promise(resolve => setTimeout(resolve, duration * 1000 + 100)),
+        ]).then(() => undefined)
+        return exiting
+      }
+    })()
+  </script>
+</body>
+</html>`,
+  }
+}
+
+const launchStyles = `<style>
   * { box-sizing: border-box; }
   html, body { height: 100%; }
   html { overflow: hidden; }
@@ -131,10 +214,9 @@ export function launchScreenHtml(props: {
     .fill { width: 46%; }
     body.is-exiting .mark { -webkit-mask-image: none; mask-image: none; }
   }
-  </style>
-</head>
-<body>
-  <div class="backdrop" aria-hidden="true"></div>
+  </style>`
+
+const launchArtwork = `  <div class="backdrop" aria-hidden="true"></div>
   <div class="atmosphere" aria-hidden="true">
     <div class="veil"></div>
     <svg class="glass" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
@@ -228,82 +310,4 @@ export function launchScreenHtml(props: {
     <svg class="grain">
       <rect width="100%" height="100%" filter="url(#grain)"/>
     </svg>
-  </div>
-  <main class="stage">
-    <div class="mark"><img src="${props.logoDataUrl}" alt=""></div>
-    <h1>Agent Center</h1>
-    <div class="track" role="progressbar" aria-label="Initializing"><div class="fill"></div></div>
-    <p class="status">Initializing...</p>
-  </main>
-  <script>${props.motionSource.replace(/<\/script/gi, '<\\/script')}</script>
-  <script>
-    (function () {
-      const { animate } = window.Motion
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      const drift = [
-        ['.veil', 29, 'translate(1vw, -0.6vh)'],
-        ['.sheet-tl', 26, 'translate(1.1vw, -0.7vh)'],
-        ['.sheet-br', 28, 'translate(-0.9vw, 0.8vh)'],
-        ['.mist-tl', 22, 'translate(1.6vw, -1vh)'],
-        ['.mist-br', 24, 'translate(-1.5vw, 1.1vh)'],
-        ['.pool-tl', 30, 'translate(1.3vw, 0.5vh)'],
-        ['.pool-br', 27, 'translate(-1vw, 0.9vh)'],
-      ]
-      const atmosphere = reduce ? [] : drift.map(([selector, duration, target]) =>
-        animate(selector, { transform: ['translate(0vw, 0vh)', target] }, {
-          duration, ease: [0.37, 0, 0.63, 1], repeat: Infinity, repeatType: 'reverse',
-        })
-      )
-      const fill = document.querySelector('.fill')
-      const progress = reduce ? null : animate(fill, { width: ['8%', '92%'] }, {
-        duration: 14, ease: [0.08, 0.72, 0.18, 1],
-      })
-      if (progress) {
-        ${progressSeekScript}
-      }
-
-      let exiting
-      window.launchExit = function () {
-        if (exiting) return exiting
-        atmosphere.forEach(animation => animation.pause())
-        const animations = []
-        if (progress) {
-          const trackWidth = fill.parentElement.getBoundingClientRect().width
-          const ratio = trackWidth ? fill.getBoundingClientRect().width / trackWidth : 0
-          const held = Math.min(100, Math.max(0, ratio * 100)) + '%'
-          progress.stop()
-          fill.style.width = held
-          animations.push(animate(fill, { width: [held, '100%'] }, {
-            duration: 0.28, ease: [0.22, 0.8, 0.28, 1],
-          }))
-        }
-        document.body.classList.add('is-exiting')
-        const duration = reduce ? 0.28 : 0.56
-        animations.push(animate('.backdrop, .atmosphere', { opacity: [1, 0] }, {
-          duration, ease: [0.4, 0, 0.2, 1],
-        }))
-        if (reduce) {
-          animations.push(animate('h1, .track, .status, .mark', { opacity: [1, 0] }, {
-            duration, ease: 'easeOut',
-          }))
-        } else {
-          animations.push(animate('h1, .track, .status', { opacity: [1, 1, 0, 0] }, {
-            duration, times: [0, 0.22, 0.62, 1], ease: [0.4, 0, 0.2, 1],
-          }))
-          animations.push(animate('.mark', {
-            scale: [1, 0.94, 1.45, 2.7, 4.2], opacity: [1, 1, 0.9, 0.28, 0],
-          }, { duration, times: [0, 0.16, 0.44, 0.72, 1], ease: 'linear' }))
-        }
-        // A hidden or suspended cover must never prevent the app from opening.
-        exiting = Promise.race([
-          Promise.all(animations),
-          new Promise(resolve => setTimeout(resolve, duration * 1000 + 100)),
-        ]).then(() => undefined)
-        return exiting
-      }
-    })()
-  </script>
-</body>
-</html>`,
-  }
-}
+  </div>`
