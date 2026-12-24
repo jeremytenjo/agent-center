@@ -1,26 +1,17 @@
 import { randomUUID } from 'node:crypto'
-
-import { normalizeActivityMessage } from '../../../core/activity/conversationContext/conversationContext'
 import { queueActivity } from '../../../core/activity/activityQueue/activityQueue'
 import { activityKey } from '../../../core/activity/projectActivity/projectActivity'
 import {
-  activityEventSchema,
-  type ActivityEventInput,
   type ActivityIdentity,
   type DevelopmentSession,
-  type PreservedActivityMessage,
 } from '../../../schemas/activity.schema'
 import type { AgentModelConfig } from '../../../schemas/agentModel.schema'
 import type { ProviderEvent } from '../../../schemas/providerEvent.schema'
 import { beginComputerUseTurn } from '../computerUseTurns/computerUseTurns'
+import { createActivityBuffer } from './utils/activityBuffer/activityBuffer'
+import { providerItemActivity } from './utils/providerItemActivity/providerItemActivity'
 
 type TerminalStatus = 'completed' | 'interrupted' | 'failed'
-type RuntimeEvent = Pick<ActivityEventInput, 'type' | 'metadata' | 'reference'> & {
-  key: string
-  sourceId?: string
-  text?: string
-  messageId?: string
-}
 
 export function createRuntimeActivity(props: {
   root: string
@@ -37,13 +28,9 @@ export function createRuntimeActivity(props: {
   let resumed = false
   let hasProviderResponse = false
   let responseText = ''
-  let ordinal = 0
-  let timer: ReturnType<typeof setTimeout> | undefined
   // Every runner creates one of these per turn and finishes it when the turn
   // settles, so it also marks turns for restoring computer use windows.
   const computerUseTurn = beginComputerUseTurn()
-  const pending = new Map<string, ActivityEventInput>()
-  const messages = new Map<string, PreservedActivityMessage>()
   const session = (): DevelopmentSession => ({
     ...props.identity,
     id,
@@ -54,73 +41,12 @@ export function createRuntimeActivity(props: {
     harness: props.model.runtime,
     nativeSessionId,
   })
-  const flush = (): void => {
-    clearTimeout(timer)
-    timer = undefined
-    if (!pending.size) return
-    const events = [...pending.values()].map((event) => ({ ...event, nativeSessionId }))
-    const preserved = [...messages.values()]
-    pending.clear()
-    messages.clear()
-    queueActivity({
-      root: props.root,
-      projectBatch: () => ({
-        events,
-        messages: preserved,
-        sessions: [session()],
-        coverage:
-          preserved.length && props.identity.conversationId
-            ? [
-                {
-                  featureId: props.identity.featureId,
-                  conversationId: props.identity.conversationId,
-                  sourceStatus: 'unknown',
-                  reason: 'runtime-only',
-                },
-              ]
-            : undefined,
-      }),
-    })
-  }
-  const record = (event: RuntimeEvent): void => {
-    const current = session()
-    const { id: sessionId, startedAt: _, ...identity } = current
-    const normalized = activityEventSchema.safeParse({
-      ...identity,
-      version: 1,
-      source: 'agent-center-runtime',
-      sourceId: event.sourceId ?? activityKey({ parts: [id, event.key] }),
-      sessionId,
-      type: event.type,
-      occurredAt: new Date().toISOString(),
-      metadata: event.metadata,
-      reference: event.reference,
-    })
-    if (normalized.success && !pending.has(normalized.data.sourceId)) {
-      pending.set(normalized.data.sourceId, normalized.data)
-      if (
-        event.text &&
-        props.identity.conversationId &&
-        (event.type === 'user_message' || event.type === 'agent_response')
-      ) {
-        const { message } = normalizeActivityMessage({
-          featureId: props.identity.featureId,
-          conversationId: props.identity.conversationId,
-          source: normalized.data.source,
-          sourceId: normalized.data.sourceId,
-          messageId: event.messageId ?? normalized.data.sourceId,
-          occurredAt: normalized.data.occurredAt,
-          sessionId,
-          ordinal: ordinal++,
-          role: event.type === 'user_message' ? 'user' : 'agent',
-          text: event.text,
-        })
-        if (message) messages.set(message.sourceId, message)
-      }
-      if (pending.size >= 128) flush()
-      else timer ??= setTimeout(flush, 250).unref()
-    }
-  }
+  const { record, flush, hasPending } = createActivityBuffer({
+    root: props.root,
+    id,
+    identity: props.identity,
+    session,
+  })
   return {
     session,
     start: () =>
@@ -139,7 +65,7 @@ export function createRuntimeActivity(props: {
         resumed = true
         record({ key: 'resumed', type: 'conversation_resumed' })
       }
-      if (pending.size) flush()
+      if (hasPending()) flush()
       else
         queueActivity({
           root: props.root,
@@ -170,34 +96,11 @@ export function createRuntimeActivity(props: {
           flush()
         }
         if (item.kind === 'activity') {
-          const status = [
-            'running',
-            'inProgress',
-            'completed',
-            'failed',
-            'declined',
-            'interrupted',
-          ].find((value) => value === item.status)
-          if (
-            item.type === 'fileChange' &&
-            !args.aggregateFileChanges &&
-            status === 'completed' &&
-            item.changes?.length
-          ) {
-            record({
-              key: `file:${item.id}`,
-              type: 'file_changes',
-              reference: { kind: 'provider_item', id: item.id },
-              metadata: { count: item.changes.length },
-            })
-          } else if (item.type !== 'fileChange') {
-            record({
-              key: `tool:${item.id}:${status ?? ''}`,
-              type: 'tool_activity',
-              reference: { kind: 'provider_item', id: item.id },
-              metadata: { kind: item.type, status },
-            })
-          }
+          const event = providerItemActivity({
+            item,
+            aggregateFileChanges: args.aggregateFileChanges,
+          })
+          if (event) record(event)
         }
       })
       const item = args.providerItem

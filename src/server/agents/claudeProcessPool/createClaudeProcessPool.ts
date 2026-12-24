@@ -33,6 +33,35 @@ type Entry = {
   idleTimer?: ReturnType<typeof setTimeout>
 }
 
+/**
+ * Claude can run turns nobody sent: after a resume it reports background
+ * tasks from the previous process (`task_notification`) and finishes that
+ * turn with an empty `result` before it starts the queued message. The CLI
+ * tags our message's lifecycle and result with the uuid we sent, so lines
+ * from a turn queued ahead of ours, and results for other messages, are
+ * dropped. A CLI without these fields passes every line through.
+ */
+function belongsToTurn(args: {
+  line: Record<string, any>
+  turn: Entry['turnMessage']
+}): boolean {
+  const turn = args.turn
+  if (!turn) return true
+  if (args.line.type === 'command_lifecycle') {
+    if (args.line.command_uuid === turn.id) {
+      if (args.line.state === 'queued') turn.queued = true
+      if (args.line.state === 'started') turn.started = true
+    }
+    return true
+  }
+  // Session and status lines describe the process, not one turn.
+  if (args.line.type === 'system') return true
+  if (turn.queued && !turn.started) return false
+  if (args.line.type === 'result' && Array.isArray(args.line.user_message_uuids))
+    return args.line.user_message_uuids.includes(turn.id)
+  return true
+}
+
 /** Agents a person comes back to within this long reuse their warm process. */
 const DEFAULT_IDLE_MS = 15 * 60_000
 
@@ -70,35 +99,6 @@ export function createClaudeProcessPool(props: { idleMs?: number } = {}): {
 } {
   const idleMs = props.idleMs ?? DEFAULT_IDLE_MS
   const entries = new Map<string, Entry>()
-
-  /**
-   * Claude can run turns nobody sent: after a resume it reports background
-   * tasks from the previous process (`task_notification`) and finishes that
-   * turn with an empty `result` before it starts the queued message. The CLI
-   * tags our message's lifecycle and result with the uuid we sent, so lines
-   * from a turn queued ahead of ours, and results for other messages, are
-   * dropped. A CLI without these fields passes every line through.
-   */
-  const belongsToTurn = (args: {
-    line: Record<string, any>
-    turn: Entry['turnMessage']
-  }): boolean => {
-    const turn = args.turn
-    if (!turn) return true
-    if (args.line.type === 'command_lifecycle') {
-      if (args.line.command_uuid === turn.id) {
-        if (args.line.state === 'queued') turn.queued = true
-        if (args.line.state === 'started') turn.started = true
-      }
-      return true
-    }
-    // Session and status lines describe the process, not one turn.
-    if (args.line.type === 'system') return true
-    if (turn.queued && !turn.started) return false
-    if (args.line.type === 'result' && Array.isArray(args.line.user_message_uuids))
-      return args.line.user_message_uuids.includes(turn.id)
-    return true
-  }
 
   const retire = (args: { key: string; entry: Entry }): void => {
     if (entries.get(args.key) === args.entry) entries.delete(args.key)

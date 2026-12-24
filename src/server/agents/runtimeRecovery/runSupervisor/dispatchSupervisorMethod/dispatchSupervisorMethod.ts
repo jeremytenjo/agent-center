@@ -6,16 +6,9 @@ import {
 } from '../../utils/handleConversationMethod/handleConversationMethod'
 import { alive, groupAlive } from '../../utils/processAlive/processAlive'
 import { conversationAttention } from '../../utils/conversationAttention/conversationAttention'
-import {
-  AgentCenterError,
-  ERROR_CODES,
-} from '../../../../../core/errors/AgentCenterError'
-import {
-  type Journal,
-  saveJournal,
-  transition,
-} from '../../runtimeJournal/runtimeJournal'
-import { randomUUID } from 'node:crypto'
+import { saveJournal, transition } from '../../runtimeJournal/runtimeJournal'
+import { startFeatureTurn } from './utils/startFeatureTurn/startFeatureTurn'
+import { inspectSupervisedFeature } from './utils/inspectSupervisedFeature/inspectSupervisedFeature'
 
 /** Runs one supervisor method other than ping, stamp, bridge and restart. */
 export async function dispatchSupervisorMethod(
@@ -31,13 +24,10 @@ export async function dispatchSupervisorMethod(
     conversations,
     genericActive,
     active,
-    starting,
     withAgentLock,
     key,
-    readAgent,
     resolveAgentId,
     reconcile,
-    responses,
     stopConversation,
     workspace,
     handoffs,
@@ -74,64 +64,7 @@ export async function dispatchSupervisorMethod(
       activeFeatureAgents: [...active.values()].map((entry) => entry.journal),
     })
   } else if (message.method === 'sendFeature' || message.method === 'launch') {
-    const agentId = await resolveAgentId(args)
-    const featureId = String(args.featureId ?? '')
-    const id = key(featureId, agentId)
-    if (starting.has(id))
-      throw new AgentCenterError({
-        code: ERROR_CODES.conflict,
-        message: 'This agent is still starting a response.',
-      })
-    starting.add(id)
-    try {
-      value = await withAgentLock(id, async () => {
-        const previous = await reconcile({ ...args, agentId })
-        if (previous.uncertain)
-          throw new Error(
-            'An earlier supervisor may still own this session. Wait for it to exit before retrying; the earlier request may have partially completed.',
-          )
-        if (active.has(id) || runner.featureAgentBusy({ featureId, agentId }))
-          throw new AgentCenterError({
-            code: ERROR_CODES.conflict,
-            message: 'This agent is still responding. Try again when it finishes.',
-          })
-        const at = new Date().toISOString()
-        let journal: Journal = {
-          version: 1,
-          runId: randomUUID(),
-          featureId,
-          agentId,
-          ownerPid: process.pid,
-          status: 'starting',
-          startedAt: at,
-          updatedAt: at,
-          events: [{ type: 'starting', at }],
-        }
-        await saveJournal({ root: props.root, journal })
-        try {
-          const before = await runner.inspectFeature({ featureId, agentId })
-          const baselineResponses = responses(before).length
-          const result =
-            message.method === 'launch'
-              ? await runner.launch(args as Parameters<Runner['launch']>[0])
-              : await runner.sendFeature(args as Parameters<Runner['sendFeature']>[0])
-          if (message.method === 'launch')
-            journal.runId = (result as { run: { id: string } }).run.id
-          journal = transition(journal, 'running')
-          active.set(id, { journal, baselineResponses })
-          await saveJournal({ root: props.root, journal })
-          return result
-        } catch (error) {
-          await saveJournal({
-            root: props.root,
-            journal: transition(journal, 'interrupted'),
-          })
-          throw error
-        }
-      })
-    } finally {
-      starting.delete(id)
-    }
+    value = await startFeatureTurn({ state, method: message.method, args })
   } else if (message.method === 'featureAgentBusy') {
     const agentId = await resolveAgentId(args)
     value = await withAgentLock(key(String(args.featureId ?? ''), agentId), async () => {
@@ -191,67 +124,7 @@ export async function dispatchSupervisorMethod(
       return result
     })
   } else if (message.method === 'inspectFeature') {
-    const agentId = await resolveAgentId(args)
-    value = await withAgentLock(key(String(args.featureId ?? ''), agentId), async () => {
-      const recovered = await reconcile({ ...args, agentId })
-      if (recovered.uncertain) {
-        const agent = await readAgent(args)
-        const items = (agent.messages ?? []).map((item) => ({
-          id: item.id,
-          type:
-            item.role === 'user'
-              ? 'userMessage'
-              : item.role === 'agent'
-                ? 'agentMessage'
-                : 'errorMessage',
-          text: item.text,
-          ...(item.answers?.length ? { answers: item.answers } : {}),
-        }))
-        return {
-          run: {
-            id: `agent:${agent.id}`,
-            taskId: '',
-            planVersion: '',
-            status: 'interrupted',
-            startedAt: agent.createdAt,
-            threadId: agent.threadId,
-            agentId: agent.id,
-          },
-          history: { turns: items.length ? [{ items }] : [] },
-          progress: '',
-          busy: false,
-          approval: null,
-          question: null,
-          historyError: null,
-          runtimeError:
-            'An earlier agent process may still be running. Wait for it to exit before retrying; its last request may have partially completed.',
-          model: agent.modelId,
-          agent: { id: agent.id, name: agent.name },
-        }
-      } else {
-        const result = await runner.inspectFeature(
-          args as Parameters<Runner['inspectFeature']>[0],
-        )
-        const entry = active.get(key(String(args.featureId ?? ''), agentId))
-        if (entry && !result.busy)
-          return {
-            ...result,
-            busy: true,
-            progress: 'Finishing response…',
-            runtimeError: entry.error ?? result.runtimeError,
-          }
-        if (recovered.journal?.status === 'interrupted' && !result.busy)
-          return {
-            ...result,
-            run: { ...result.run, status: 'interrupted' },
-            runtimeError:
-              'The previous agent run was interrupted. Check its work before sending another message.',
-          }
-        if (recovered.journal?.status === 'failed' && !result.busy)
-          return { ...result, run: { ...result.run, status: 'failed' } }
-        return result
-      }
-    })
+    value = await inspectSupervisedFeature({ state, args })
   } else {
     if (['setModel', 'deleteAgent', 'readAgentHistory'].includes(message.method)) {
       const agentId = await resolveAgentId(args)

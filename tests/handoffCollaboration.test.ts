@@ -42,7 +42,7 @@ import { summarizeRunEvidence } from '../src/modules/handoffs/server/handoffObse
 import {
   canonicalWorkspaceKey,
   findWorkspaceBlocker,
-} from '../src/server/agents/runtimeRecovery/utils/workspaceCoordination/workspaceCoordination'
+} from '../src/server/agents/runtimeRecovery/utils/workspaceCoordination/utils/workspaceBlocker/workspaceBlocker'
 import { MANAGER_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
 
 /**
@@ -179,7 +179,7 @@ test('Workflow F: an implementation waiting on its Manager does not block that M
     input: { typeId: 'task', title: 'Manual chat' },
   })
   const { workspaceKey } =
-    await import('../src/server/agents/runtimeRecovery/utils/workspaceCoordination/workspaceCoordination').then(
+    await import('../src/server/agents/runtimeRecovery/utils/workspaceCoordination/utils/workspaceBlocker/workspaceBlocker').then(
       (module) => module.canonicalWorkspaceKey({ root, conversation: manager }),
     )
   const check = (props: { exclude: string; active?: string[]; uncertain?: string[] }) =>

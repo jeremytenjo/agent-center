@@ -9,13 +9,11 @@ import { createClaudeProcessPool } from '../../claudeProcessPool/createClaudePro
 import {
   getAgentConversation,
   updateAgentConversation,
-  updateAgentConversationRuntime,
 } from '../../../../core/agents/agentConversations/agentConversations'
 import {
   readAgentModelSettings,
   connectedModelChoice,
   agentModelRuntimeError,
-  type AgentModelConnection,
 } from '../../../../core/agents/agentModelSettings/agentModelSettings'
 import type { AgentModelConfig } from '../../../../schemas/agentModel.schema'
 import {
@@ -24,13 +22,9 @@ import {
 } from '../utils/conversationCapabilities/conversationCapabilities'
 import { conversationInstructions } from '../../conversationInstructions/conversationInstructions'
 import { createPerTurnConversation } from '../createPerTurnConversation/createPerTurnConversation'
-import type { RuntimeActivity } from '../../runtimeActivity/runtimeActivity'
-import { ensureAgentWorktree } from '../../../../core/agents/agentWorktrees/agentWorktrees'
-import { startCodexClient } from '../utils/startCodexClient/startCodexClient'
-import { readGitChanges, readGitRevision } from '../../gitChanges/gitChanges'
-import { startCodexTurn } from '../../codexTurns/codexTurns'
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { sendCodexTurn } from '../utils/sendCodexTurn/sendCodexTurn'
 
 /** After a turn, its file changes and its plan (collapsed in the UI) stay on screen. */
 export const keepsAfterTurn = (activity: ProviderActivity): boolean =>
@@ -39,6 +33,67 @@ export const keepsAfterTurn = (activity: ProviderActivity): boolean =>
 
 export const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
+
+/** A conversation and the enabled model it runs on, recording a fallback model. */
+async function resolveConversationModel(props: {
+  root: string
+  conversationId: string
+  enqueueSettle: <T>(operation: () => Promise<T>) => Promise<T>
+}): Promise<ResolvedConversation> {
+  const { conversationId, enqueueSettle } = props
+  const conversation = await getAgentConversation({
+    root: props.root,
+    id: conversationId,
+  })
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  // A model from a provider the accounts never connected runs on their default.
+  const choice = connectedModelChoice({
+    settings,
+    modelId: conversation.modelId,
+    effort: conversation.effort,
+  })
+  const model = settings.models.find(
+    (candidate) => candidate.id === choice.modelId && candidate.enabled,
+  )
+  if (!model) {
+    throw new Error(
+      `The model "${choice.modelId}" is not enabled in Agent Center model settings. Choose an enabled model before sending.`,
+    )
+  }
+  const efforts = model.efforts?.length ? model.efforts : ['low', 'medium', 'high']
+  if (!efforts.includes(choice.effort)) {
+    throw new Error(`This model supports ${efforts.join(', ')} effort.`)
+  }
+  // Record the fallback so the conversation shows the model it runs on.
+  if (choice.modelId !== conversation.modelId || choice.effort !== conversation.effort) {
+    const updated = await enqueueSettle(() =>
+      updateAgentConversation({ root: props.root, id: conversationId, input: choice }),
+    )
+    return { conversation: updated, model }
+  }
+  return { conversation, model }
+}
+
+/** The first complete question file a turn wrote to its question folder. */
+export async function readQuestion(props2: {
+  directory?: string
+}): Promise<PendingQuestion | null> {
+  if (!props2.directory) return null
+  const names = await readdir(props2.directory).catch(() => [])
+  for (const name of names
+    .filter((item) => /^question-[a-f0-9-]+\.json$/.test(item))
+    .sort()) {
+    try {
+      const question = JSON.parse(
+        await readFile(join(props2.directory, name), 'utf8'),
+      ) as PendingQuestion
+      if (question?.id && Array.isArray(question.questions)) return question
+    } catch {
+      /* A question may still be written. */
+    }
+  }
+  return null
+}
 
 export type ConversationRunnerProps = {
   root: string
@@ -66,44 +121,8 @@ export function createConversationRunnerState(props: ConversationRunnerProps) {
     return run
   }
 
-  const resolveConversation = async (
-    conversationId: string,
-  ): Promise<ResolvedConversation> => {
-    const conversation = await getAgentConversation({
-      root: props.root,
-      id: conversationId,
-    })
-    const { settings } = await readAgentModelSettings({ root: props.root })
-    // A model from a provider the accounts never connected runs on their default.
-    const choice = connectedModelChoice({
-      settings,
-      modelId: conversation.modelId,
-      effort: conversation.effort,
-    })
-    const model = settings.models.find(
-      (candidate) => candidate.id === choice.modelId && candidate.enabled,
-    )
-    if (!model) {
-      throw new Error(
-        `The model "${choice.modelId}" is not enabled in Agent Center model settings. Choose an enabled model before sending.`,
-      )
-    }
-    const efforts = model.efforts?.length ? model.efforts : ['low', 'medium', 'high']
-    if (!efforts.includes(choice.effort)) {
-      throw new Error(`This model supports ${efforts.join(', ')} effort.`)
-    }
-    // Record the fallback so the conversation shows the model it runs on.
-    if (
-      choice.modelId !== conversation.modelId ||
-      choice.effort !== conversation.effort
-    ) {
-      const updated = await enqueueSettle(() =>
-        updateAgentConversation({ root: props.root, id: conversationId, input: choice }),
-      )
-      return { conversation: updated, model }
-    }
-    return { conversation, model }
-  }
+  const resolveConversation = (conversationId: string) =>
+    resolveConversationModel({ root: props.root, conversationId, enqueueSettle })
 
   const readinessFor = (model: AgentModelConfig): string | null =>
     agentModelRuntimeError({
@@ -135,132 +154,7 @@ export function createConversationRunnerState(props: ConversationRunnerProps) {
     promptFor,
   })
 
-  const sendCodex = async (args: {
-    activity: RuntimeActivity
-    conversation: ResolvedConversation['conversation']
-    model: AgentModelConfig
-    message: string
-    connection: AgentModelConnection
-  }): Promise<{ delivered: boolean }> => {
-    const runtimeRoot =
-      args.conversation.agentWorktree !== false
-        ? (
-            await ensureAgentWorktree({
-              root: props.root,
-              featureId: 'conversations',
-              agentId: args.conversation.id,
-            })
-          ).path
-        : props.root
-    const capabilities = await capabilitiesFor(args.conversation)
-    const capabilityKey = JSON.stringify(capabilities.servers)
-    const previous = codexClients.get(args.conversation.id)
-    // The app server keeps its MCP servers for its lifetime; restart it when they change.
-    if (previous && !previous.busy && previous.capabilityKey !== capabilityKey) {
-      codexClients.delete(args.conversation.id)
-      previous.child.kill()
-    }
-    const existing = codexClients.get(args.conversation.id)
-    const client =
-      existing ??
-      (await startCodexClient({
-        root: props.root,
-        conversationId: args.conversation.id,
-        typeName: args.conversation.typeName,
-        connection: args.connection,
-        runtimeRoot,
-        additionalServers: capabilities.servers,
-        codexClients,
-        enqueueSettle,
-      }))
-    client.capabilityKey = capabilityKey
-    try {
-      if (args.conversation.threadId) {
-        await client.call('thread/resume', {
-          threadId: args.conversation.threadId,
-          cwd: runtimeRoot,
-          approvalPolicy: 'never',
-        })
-        client.threadId = args.conversation.threadId
-      } else {
-        const result = await client.call('thread/start', {
-          cwd: runtimeRoot,
-          model: args.model.model,
-          approvalPolicy: 'never',
-          developerInstructions: await promptFor(args.conversation, capabilities),
-        })
-        const threadId = result?.thread?.id
-        if (typeof threadId !== 'string' || !threadId)
-          throw new Error('Codex did not return a thread ID.')
-        await enqueueSettle(() =>
-          updateAgentConversationRuntime({
-            root: props.root,
-            id: args.conversation.id,
-            patch: { threadId },
-          }),
-        )
-        client.threadId = threadId
-      }
-      client.activity = args.activity
-      args.activity.setNativeSession({
-        id: client.threadId!,
-        resumed: Boolean(args.conversation.threadId),
-      })
-      client.runtimeRoot = runtimeRoot
-      client.baseline = await readGitChanges({ root: runtimeRoot })
-      client.startRevision = await readGitRevision({ root: runtimeRoot })
-      client.busy = true
-      client.progress = ''
-      client.activities = []
-      client.stopped = false
-      await startCodexTurn({
-        client,
-        params: {
-          threadId: client.threadId,
-          model: args.model.model,
-          effort: args.conversation.effort,
-          input: [
-            {
-              type: 'text',
-              // A resumed thread keeps the instructions it started with, so current
-              // handoff guidance rides along with each message instead.
-              text:
-                args.conversation.threadId && capabilities.guidance
-                  ? `${capabilities.guidance}\n\n${args.message}`
-                  : args.message,
-              text_elements: [],
-            },
-          ],
-        },
-      })
-      return { delivered: true }
-    } catch (error) {
-      client.busy = false
-      throw error
-    }
-  }
-
-  const readQuestion = async (props2: {
-    directory?: string
-  }): Promise<PendingQuestion | null> => {
-    if (!props2.directory) return null
-    const names = await readdir(props2.directory).catch(() => [])
-    for (const name of names
-      .filter((item) => /^question-[a-f0-9-]+\.json$/.test(item))
-      .sort()) {
-      try {
-        const question = JSON.parse(
-          await readFile(join(props2.directory, name), 'utf8'),
-        ) as PendingQuestion
-        if (question?.id && Array.isArray(question.questions)) return question
-      } catch {
-        /* A question may still be written. */
-      }
-    }
-    return null
-  }
-
-  return {
+  const state = {
     props,
     dshJobs,
     claudePool,
@@ -271,9 +165,11 @@ export function createConversationRunnerState(props: ConversationRunnerProps) {
     promptFor,
     capabilitiesFor,
     sendDsh,
-    sendCodex,
     readQuestion,
   }
+  const sendCodex = (args: Omit<Parameters<typeof sendCodexTurn>[0], 'state'>) =>
+    sendCodexTurn({ state, ...args })
+  return { ...state, sendCodex }
 }
 
 export type ConversationRunnerState = ReturnType<typeof createConversationRunnerState>

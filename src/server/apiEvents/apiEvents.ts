@@ -9,6 +9,8 @@ import type { ApiBroadcastEvent } from '../api/routeContext/routeContext'
 export function createApiEvents() {
   const clients = new Set<ServerResponse>()
   let debounce: NodeJS.Timeout | null = null
+  // Every path that changed since the last broadcast. Changes are merged into
+  // one event, and its paths let a page refetch only for its own feature.
   const pendingPaths = new Set<string>()
   let pendingSince = 0
 

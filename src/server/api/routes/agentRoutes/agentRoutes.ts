@@ -24,7 +24,7 @@ import { listAgentConversations } from '../../../../core/agents/agentConversatio
 import { groupAgentConversationSummaries } from '../../../../core/agents/agentConversations/agentConversationGroups/agentConversationGroups'
 import { listAgentTypes } from '../../../../core/agents/agentTypes/agentTypes'
 import { type AgentType } from '../../../../schemas/agentType.schema'
-import { readWorkspaceQueue } from '../../../agents/runtimeRecovery/utils/workspaceCoordination/workspaceCoordination'
+import { readWorkspaceQueue } from '../../../agents/runtimeRecovery/utils/workspaceCoordination/utils/workspaceQueue/workspaceQueue'
 import { readBody, sendJson } from '../../http/http'
 import type { Route } from '../../routeContext/routeContext'
 

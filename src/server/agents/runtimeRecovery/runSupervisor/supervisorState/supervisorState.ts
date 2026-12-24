@@ -11,15 +11,18 @@ import {
   transition,
   saveJournal,
 } from '../../runtimeJournal/runtimeJournal'
-import { loadFeatureBundle } from '../../../../../core/features/loadFeatureBundle/loadFeatureBundle'
-import { readFeatureAgents } from '../../../../../core/agents/featureAgents/featureAgentStore/featureAgentStore'
-import { featureAgentById } from '../../../../../core/agents/featureAgents/featureAgents'
-import { alive, groupAlive } from '../../utils/processAlive/processAlive'
-import { randomUUID } from 'node:crypto'
 import { createWorkspaceCoordinator } from '../../utils/workspaceCoordination/workspaceCoordination'
 import { startHandoffRuntime } from '../../utils/startHandoffRuntime/startHandoffRuntime'
 import { directoryFor } from '../../utils/supervisorSocket/supervisorSocket'
 import { createHandoffRuntimePort } from '../../utils/handoffRuntimePort/handoffRuntimePort'
+import { createAgentLocks } from './utils/agentLocks/agentLocks'
+import {
+  agentResponses,
+  conversationOwnershipUncertain,
+  reconcileAgentJournal,
+  readSupervisedAgent,
+  startJournaledTurn,
+} from './utils/supervisorJournals/supervisorJournals'
 
 export type SupervisorProps = { root: string; command?: string; dshCommand?: string }
 
@@ -36,63 +39,15 @@ export function createSupervisorState(props: SupervisorProps) {
     { journal: Journal; baselineResponses: number; settledAt?: number; error?: string }
   >()
   const starting = new Set<string>()
-  const locks = new Map<string, Promise<void>>()
-  const withAgentLock = async <T>(id: string, action: () => Promise<T>): Promise<T> => {
-    const prior = locks.get(id) ?? Promise.resolve()
-    let release!: () => void
-    const next = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    locks.set(id, next)
-    await prior
-    try {
-      return await action()
-    } finally {
-      release()
-      if (locks.get(id) === next) locks.delete(id)
-    }
-  }
+  const { locks, withAgentLock } = createAgentLocks()
   const key = (featureId: string, agentId: string): string => `${featureId}/${agentId}`
-  const readAgent = async (args: Record<string, unknown>) => {
-    const featureId = String(args.featureId ?? '')
-    const bundle = await loadFeatureBundle({ root: props.root, featureId })
-    const agents = readFeatureAgents({ state: bundle.state })
-    const run =
-      typeof args.runId === 'string'
-        ? (bundle.state.agentRuns ?? []).find((item) => item.id === args.runId)
-        : undefined
-    return featureAgentById({
-      agents: agents.agents,
-      agentId: typeof args.agentId === 'string' ? args.agentId : run?.agentId,
-      activeAgentId: agents.activeAgentId,
-    })
-  }
+  const readAgent = (args: Record<string, unknown>) =>
+    readSupervisedAgent({ root: props.root, args })
   const resolveAgentId = async (args: Record<string, unknown>): Promise<string> =>
     (await readAgent(args)).id
-  const reconcile = async (
-    args: Record<string, unknown>,
-  ): Promise<{ journal: Journal | null; uncertain: boolean }> => {
-    const featureId = String(args.featureId ?? '')
-    const agentId = await resolveAgentId(args)
-    const journal = await readJournal({ root: props.root, featureId, agentId })
-    if (
-      !journal ||
-      !['starting', 'running'].includes(journal.status) ||
-      journal.ownerPid === process.pid
-    )
-      return { journal, uncertain: false }
-    if (alive(journal.ownerPid) || groupAlive(journal.ownerPid))
-      return { journal, uncertain: true }
-    const interrupted = transition(journal, 'interrupted')
-    await saveJournal({ root: props.root, journal: interrupted })
-    return { journal: interrupted, uncertain: false }
-  }
-  const responses = (conversation: {
-    history?: { turns?: { items?: { type?: string }[] }[] } | null
-  }): { type?: string }[] =>
-    (conversation.history?.turns ?? [])
-      .flatMap((turn) => turn.items ?? [])
-      .filter((item) => item.type === 'agentMessage' || item.type === 'errorMessage')
+  const reconcile = (args: Record<string, unknown>) =>
+    reconcileAgentJournal({ root: props.root, args })
+  const responses = agentResponses
   const monitor = async (entry: {
     journal: Journal
     baselineResponses: number
@@ -140,53 +95,11 @@ export function createSupervisorState(props: SupervisorProps) {
     }
   }
   /** Starts a conversation turn with the run journal; the caller holds the conversation's lock. */
-  const startConversationTurn = async (
-    turn: Parameters<ConversationRunner['send']>[0],
-  ): Promise<{ delivered: boolean }> => {
-    const { conversationId } = turn
-    const before = await conversations.inspect({ conversationId })
-    const at = new Date().toISOString()
-    let next: Journal = {
-      version: 1,
-      runId: randomUUID(),
-      featureId: '@conversation',
-      agentId: conversationId,
-      ownerPid: process.pid,
-      status: 'starting',
-      startedAt: at,
-      updatedAt: at,
-      events: [{ type: 'starting', at }],
-    }
-    await saveJournal({ root: props.root, journal: next })
-    try {
-      const result = await conversations.send(turn)
-      next = transition(next, 'running')
-      genericActive.set(conversationId, {
-        journal: next,
-        baseline: before.conversation.messages.length,
-      })
-      await saveJournal({ root: props.root, journal: next })
-      return result
-    } catch (error) {
-      // A refused send never started a run, so nothing was interrupted.
-      await saveJournal({ root: props.root, journal: transition(next, 'failed') })
-      throw error
-    }
-  }
+  const startConversationTurn = (turn: Parameters<ConversationRunner['send']>[0]) =>
+    startJournaledTurn({ root: props.root, conversations, genericActive, turn })
   /** Another, still-living process may own this conversation's turn. */
-  const ownershipUncertain = async (conversationId: string): Promise<boolean> => {
-    const journal = await readJournal({
-      root: props.root,
-      featureId: '@conversation',
-      agentId: conversationId,
-    })
-    return Boolean(
-      journal &&
-      ['starting', 'running'].includes(journal.status) &&
-      journal.ownerPid !== process.pid &&
-      (alive(journal.ownerPid) || groupAlive(journal.ownerPid)),
-    )
-  }
+  const ownershipUncertain = (conversationId: string) =>
+    conversationOwnershipUncertain({ root: props.root, conversationId })
   const stopConversation = async (conversationId: string) => {
     const result = await conversations.stop({ conversationId })
     if (!result.stopped) return result

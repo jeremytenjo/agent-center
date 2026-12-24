@@ -6,11 +6,11 @@ import { test } from 'node:test'
 
 import { createAgentConversation } from '../src/core/agents/agentConversations/agentConversations'
 import { runGitOrThrow } from '../src/core/git/runGit/runGit'
+import { createWorkspaceCoordinator } from '../src/server/agents/runtimeRecovery/utils/workspaceCoordination/workspaceCoordination'
 import {
-  createWorkspaceCoordinator,
   enqueueWorkspaceTurn,
   readWorkspaceQueue,
-} from '../src/server/agents/runtimeRecovery/utils/workspaceCoordination/workspaceCoordination'
+} from '../src/server/agents/runtimeRecovery/utils/workspaceCoordination/utils/workspaceQueue/workspaceQueue'
 
 async function tempGitRepo(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'ac-workspace-queue-'))

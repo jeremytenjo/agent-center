@@ -40,11 +40,9 @@ import {
 import { buildRunArtifacts } from '../src/modules/handoffs/server/handoffObservability/buildRunArtifacts'
 import { buildRunFileDiff } from '../src/modules/handoffs/server/handoffObservability/buildRunFileDiff/buildRunFileDiff'
 import { buildRunExecution } from '../src/modules/handoffs/server/handoffObservability/buildRunExecution'
-import {
-  canonicalWorkspaceKey,
-  createWorkspaceCoordinator,
-  readWorkspaceQueue,
-} from '../src/server/agents/runtimeRecovery/utils/workspaceCoordination/workspaceCoordination'
+import { canonicalWorkspaceKey } from '../src/server/agents/runtimeRecovery/utils/workspaceCoordination/utils/workspaceBlocker/workspaceBlocker'
+import { createWorkspaceCoordinator } from '../src/server/agents/runtimeRecovery/utils/workspaceCoordination/workspaceCoordination'
+import { readWorkspaceQueue } from '../src/server/agents/runtimeRecovery/utils/workspaceCoordination/utils/workspaceQueue/workspaceQueue'
 import { resolveExecutionSelection } from '../src/modules/handoffs/ui/HandoffsPanel/utils/resolveExecutionSelection/resolveExecutionSelection'
 import { MANAGER_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
 
