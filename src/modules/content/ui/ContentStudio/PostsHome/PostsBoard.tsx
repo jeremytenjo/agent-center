@@ -30,7 +30,7 @@ import {
 
 type BoardPost = PostRow & { id: string; status: EditorialStatus }
 
-type PostsBoardProps = {
+export type PostsBoardProps = {
   rows: PostRow[]
   chats: PostChats
   onOpen: (row: PostRow & { id: string }) => void
