@@ -66,6 +66,55 @@ export const loadOpenedAttachment =
     return file
   }
 
+/** Who the thread is with, its message count and subject, with a back button. */
+function ThreadHeading(props: {
+  accountId: string
+  partner: { name: string; email: string }
+  hasPhoto: boolean
+  count: number
+  subject?: string
+  onBack?: () => void
+}) {
+  return (
+    <div className='flex min-w-0 items-center gap-2.5'>
+      {props.onBack ? (
+        <Button
+          size='icon-sm'
+          variant='ghost'
+          onClick={props.onBack}
+          aria-label='Back to inbox'
+          title='Back to inbox (Esc)'
+          className='shrink-0 @[720px]:hidden'
+        >
+          <ArrowLeftIcon className='size-4' />
+        </Button>
+      ) : null}
+      <EmailContactAvatar
+        accountId={props.accountId}
+        name={props.partner.name}
+        email={props.partner.email}
+        hasPhoto={props.hasPhoto}
+        size='md'
+      />
+      <div className='min-w-0'>
+        <div className='flex items-center gap-2'>
+          <h2 className='truncate text-sm font-semibold text-foreground'>
+            {props.partner.name}
+          </h2>
+          {props.count > 1 ? (
+            <Badge variant='secondary' className='h-4 px-1.5 text-[10px] font-normal'>
+              {props.count}
+            </Badge>
+          ) : null}
+        </div>
+        <p className='truncate text-xs text-muted-foreground'>
+          {props.subject || '(No subject)'}
+        </p>
+      </div>
+    </div>
+  )
+}
+
 /**
  * The reading pane: the shared thread with a header toolbar and reply field.
  * On a phone the toolbar and the reply field float, translucent, over the
@@ -121,47 +170,16 @@ export function EmailThreadView(props: {
             !phone && 'border-b border-border',
           )}
         >
-          <div className='flex min-w-0 items-center gap-2.5'>
-            {props.onBack ? (
-              <Button
-                size='icon-sm'
-                variant='ghost'
-                onClick={props.onBack}
-                aria-label='Back to inbox'
-                title='Back to inbox (Esc)'
-                className='shrink-0 @[720px]:hidden'
-              >
-                <ArrowLeftIcon className='size-4' />
-              </Button>
-            ) : null}
-            <EmailContactAvatar
-              accountId={props.accountId}
-              name={partner.name}
-              email={partner.email}
-              hasPhoto={Boolean(
-                partner.email && props.contactPhotoEmails?.has(partner.email),
-              )}
-              size='md'
-            />
-            <div className='min-w-0'>
-              <div className='flex items-center gap-2'>
-                <h2 className='truncate text-sm font-semibold text-foreground'>
-                  {partner.name}
-                </h2>
-                {count > 1 ? (
-                  <Badge
-                    variant='secondary'
-                    className='h-4 px-1.5 text-[10px] font-normal'
-                  >
-                    {count}
-                  </Badge>
-                ) : null}
-              </div>
-              <p className='truncate text-xs text-muted-foreground'>
-                {thread.summary?.subject || '(No subject)'}
-              </p>
-            </div>
-          </div>
+          <ThreadHeading
+            accountId={props.accountId}
+            partner={partner}
+            hasPhoto={Boolean(
+              partner.email && props.contactPhotoEmails?.has(partner.email),
+            )}
+            count={count}
+            subject={thread.summary?.subject}
+            onBack={props.onBack}
+          />
 
           <div className='flex shrink-0 items-center gap-0.5 sm:gap-1'>
             <EmailThreadAttachmentsDialog

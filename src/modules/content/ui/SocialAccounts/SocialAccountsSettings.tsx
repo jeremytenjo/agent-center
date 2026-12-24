@@ -21,6 +21,26 @@ import { SOCIAL_PLATFORMS } from './socialPlatforms/socialPlatforms'
 import { SocialAccountRow } from './SocialAccountRow/SocialAccountRow'
 import { SocialAccountForm } from './SocialAccountForm/SocialAccountForm'
 
+function SocialPlatformSkeleton() {
+  return (
+    <Card size='sm'>
+      <CardHeader>
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <div className='flex items-center gap-2'>
+            <Skeleton className='h-4 w-24' />
+            <Skeleton className='h-5 w-24 rounded-full' />
+          </div>
+          <Skeleton className='h-7 w-24 rounded-md' />
+        </div>
+        <Skeleton className='h-3.5 w-3/4 max-w-md' />
+      </CardHeader>
+      <CardContent>
+        <Skeleton className='h-4 w-40' />
+      </CardContent>
+    </Card>
+  )
+}
+
 /**
  * Social accounts every project's Content Studio can publish through. Supports
  * adding accounts by username for computer-use posting, alongside any
@@ -96,23 +116,7 @@ export function SocialAccountsSettings() {
     <div className='flex flex-col gap-4'>
       <StudioError error={actionError ?? catalog.error} />
       {!catalog.data && !catalog.error
-        ? SOCIAL_PLATFORMS.map((platform) => (
-            <Card key={platform.id} size='sm'>
-              <CardHeader>
-                <div className='flex flex-wrap items-center justify-between gap-2'>
-                  <div className='flex items-center gap-2'>
-                    <Skeleton className='h-4 w-24' />
-                    <Skeleton className='h-5 w-24 rounded-full' />
-                  </div>
-                  <Skeleton className='h-7 w-24 rounded-md' />
-                </div>
-                <Skeleton className='h-3.5 w-3/4 max-w-md' />
-              </CardHeader>
-              <CardContent>
-                <Skeleton className='h-4 w-40' />
-              </CardContent>
-            </Card>
-          ))
+        ? SOCIAL_PLATFORMS.map((platform) => <SocialPlatformSkeleton key={platform.id} />)
         : SOCIAL_PLATFORMS.map((platform) => {
             const connected = accounts.filter(
               (item) => item.destination === platform.destination,

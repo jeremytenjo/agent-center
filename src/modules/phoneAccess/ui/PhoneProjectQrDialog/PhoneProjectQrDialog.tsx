@@ -47,17 +47,10 @@ export async function phoneProjectUrl(props: {
 }
 
 /**
- * Shows a QR code that opens the current project directly in the phone PWA.
- * When phone access is off or Tailscale is unavailable, guides the person to
- * Phone Access settings.
+ * Reads phone access status each time the dialog opens and, when phone access
+ * is ready, builds the project's phone link and its QR code.
  */
-export function PhoneProjectQrDialog(props: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  projectName?: string
-  projectPath?: string
-  onOpenSettings: () => void
-}) {
+function usePhoneProjectLink(props: { open: boolean; projectPath?: string }) {
   const bridge = desktopBridge()
   const [status, setStatus] = useState<PhoneAccessStatus | null>(null)
   const [projectUrl, setProjectUrl] = useState<string | null>(null)
@@ -111,17 +104,38 @@ export function PhoneProjectQrDialog(props: {
     [projectUrl],
   )
 
-  const openSettings = () => {
-    props.onOpenChange(false)
-    props.onOpenSettings()
-  }
-
   const copyLink = () => {
     if (!projectUrl) return
     void navigator.clipboard.writeText(projectUrl).then(() => {
       setCopied(true)
       window.setTimeout(() => setCopied(false), 2000)
     })
+  }
+
+  return { status, projectUrl, loading, error, copied, qr, copyLink }
+}
+
+/**
+ * Shows a QR code that opens the current project directly in the phone PWA.
+ * When phone access is off or Tailscale is unavailable, guides the person to
+ * Phone Access settings.
+ */
+export function PhoneProjectQrDialog(props: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  projectName?: string
+  projectPath?: string
+  onOpenSettings: () => void
+}) {
+  const { status, projectUrl, loading, error, copied, qr, copyLink } =
+    usePhoneProjectLink({
+      open: props.open,
+      projectPath: props.projectPath,
+    })
+
+  const openSettings = () => {
+    props.onOpenChange(false)
+    props.onOpenSettings()
   }
 
   const enabled = Boolean(status?.settings.enabled)

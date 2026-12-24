@@ -90,21 +90,41 @@ export function emailThreadActions(thread: EmailThread): EmailThreadAction[] {
   return actions
 }
 
-/**
- * The reply field pinned under a thread. Desktop sends on Enter (Shift+Enter
- * for a new line); touch keyboards keep Enter for new lines and send with the
- * button or Cmd/Ctrl+Enter.
- */
-export function EmailReplyComposer(props: {
+/** The files attached to a reply, each removable. */
+function ReplyAttachments(props: { files: File[]; onRemove: (index: number) => void }) {
+  return (
+    <ul aria-label='Attached files' className='flex flex-wrap items-center gap-1.5 px-1'>
+      {props.files.map((file, index) => (
+        <li
+          key={`${file.name}-${file.size}-${index}`}
+          className='inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-muted/60 py-1 pr-1.5 pl-2.5 text-xs text-foreground'
+        >
+          <PaperclipIcon
+            aria-hidden='true'
+            className='size-3 shrink-0 text-muted-foreground'
+          />
+          <span className='max-w-44 truncate'>{file.name}</span>
+          <button
+            type='button'
+            aria-label={`Remove ${file.name}`}
+            onClick={() => props.onRemove(index)}
+            className='flex size-5 shrink-0 touch-manipulation items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground'
+          >
+            <XIcon className='size-3' />
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** A thread's saved reply draft and its attachments, validated and sent together. */
+function useReplyDraft(props: {
   accountId: string
   threadId: string
-  recipientName?: string
   disabled?: boolean
-  focusTrigger?: number
   onReply: (body: string, files?: File[]) => Promise<void>
-  className?: string
 }) {
-  const { touch } = useEmailShell()
   const draftKey = projectStorageKey({
     key: `email-reply:${props.accountId}:${props.threadId}`,
   })
@@ -117,15 +137,6 @@ export function EmailReplyComposer(props: {
   } = useDraftAttachments({ draftKey })
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const formRef = useRef<HTMLFormElement | null>(null)
-  const id = useId()
-
-  useEffect(() => {
-    if (props.focusTrigger) requestAnimationFrame(() => textareaRef.current?.focus())
-  }, [props.focusTrigger])
-
   const addFiles = (picked: File[]): void => {
     if (picked.length === 0 || !attachmentsReady) return
     const next = [...attachments, ...picked]
@@ -165,6 +176,56 @@ export function EmailReplyComposer(props: {
     }
   }
 
+  return {
+    body,
+    setBody,
+    attachments,
+    attachmentError,
+    sending,
+    error,
+    addFiles,
+    removeAttachment,
+    canSend,
+    send,
+  }
+}
+
+/**
+ * The reply field pinned under a thread. Desktop sends on Enter (Shift+Enter
+ * for a new line); touch keyboards keep Enter for new lines and send with the
+ * button or Cmd/Ctrl+Enter.
+ */
+export function EmailReplyComposer(props: {
+  accountId: string
+  threadId: string
+  recipientName?: string
+  disabled?: boolean
+  focusTrigger?: number
+  onReply: (body: string, files?: File[]) => Promise<void>
+  className?: string
+}) {
+  const { touch } = useEmailShell()
+  const {
+    body,
+    setBody,
+    attachments,
+    attachmentError,
+    sending,
+    error,
+    addFiles,
+    removeAttachment,
+    canSend,
+    send,
+  } = useReplyDraft(props)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const formRef = useRef<HTMLFormElement | null>(null)
+  const id = useId()
+
+  useEffect(() => {
+    if (props.focusTrigger) requestAnimationFrame(() => textareaRef.current?.focus())
+  }, [props.focusTrigger])
+
   return (
     <form
       ref={formRef}
@@ -190,31 +251,7 @@ export function EmailReplyComposer(props: {
         </p>
       ) : null}
       {attachments.length > 0 ? (
-        <ul
-          aria-label='Attached files'
-          className='flex flex-wrap items-center gap-1.5 px-1'
-        >
-          {attachments.map((file, index) => (
-            <li
-              key={`${file.name}-${file.size}-${index}`}
-              className='inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-muted/60 py-1 pr-1.5 pl-2.5 text-xs text-foreground'
-            >
-              <PaperclipIcon
-                aria-hidden='true'
-                className='size-3 shrink-0 text-muted-foreground'
-              />
-              <span className='max-w-44 truncate'>{file.name}</span>
-              <button
-                type='button'
-                aria-label={`Remove ${file.name}`}
-                onClick={() => removeAttachment(index)}
-                className='flex size-5 shrink-0 touch-manipulation items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground'
-              >
-                <XIcon className='size-3' />
-              </button>
-            </li>
-          ))}
-        </ul>
+        <ReplyAttachments files={attachments} onRemove={removeAttachment} />
       ) : null}
       <div className='flex items-end gap-1.5 rounded-[22px] border border-border bg-card py-1.5 pr-1.5 pl-1.5 transition-shadow focus-within:border-ring/40 focus-within:ring-2 focus-within:ring-ring/20'>
         <button

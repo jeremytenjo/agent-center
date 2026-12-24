@@ -102,14 +102,13 @@ const withLabels = (labelIds: string[], change: EmailLabelChange): string[] => {
 export const threadTitle = (thread: EmailThreadSummary): string =>
   thread.subject || formatSenderName({ from: thread.from }).name
 
-/**
- * One folder of one account, paged, with every action the email shells offer:
- * archive and trash with undo, read and star, applied optimistically and
- * rolled back when Gmail refuses.
- */
-export function useEmailInbox(props: { accountId: string | null; folder: EmailFolder }) {
-  const { scope } = useEmailShell()
-  const { mutate: mutateKey, cache } = useSWRConfig()
+/** The folder's threads, page by page, deduplicated across pages. */
+function useInboxPages(props: {
+  accountId: string | null
+  folder: EmailFolder
+  scope: ReturnType<typeof useEmailShell>['scope']
+}) {
+  const { scope } = props
   const list = useSWRInfinite<EmailThreadsResponse>(
     (index, previous: EmailThreadsResponse | null) => {
       if (!props.accountId) return null
@@ -149,6 +148,22 @@ export function useEmailInbox(props: { accountId: string | null; folder: EmailFo
   const loadMore = useCallback(() => {
     void setSize((size) => size + 1)
   }, [setSize])
+  return { list, threads, hasMore, loadingMore, loadMore }
+}
+
+/**
+ * One folder of one account, paged, with every action the email shells offer:
+ * archive and trash with undo, read and star, applied optimistically and
+ * rolled back when Gmail refuses.
+ */
+export function useEmailInbox(props: { accountId: string | null; folder: EmailFolder }) {
+  const { scope } = useEmailShell()
+  const { mutate: mutateKey, cache } = useSWRConfig()
+  const { list, threads, hasMore, loadingMore, loadMore } = useInboxPages({
+    accountId: props.accountId,
+    folder: props.folder,
+    scope,
+  })
 
   const [carried] = useState(() => takeRecentlySettled(scope))
   const [settled, setSettled] = useState<SettledEmailThread | null>(

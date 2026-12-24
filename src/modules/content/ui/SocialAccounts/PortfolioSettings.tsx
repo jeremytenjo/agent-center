@@ -24,6 +24,78 @@ import { desktopBridge } from '../../../../utils/host/host/host'
 /** Matches PORTFOLIO_DESTINATION in core/publishing/portfolioSite. */
 const PORTFOLIO_DESTINATION = 'portfolio'
 
+type PortfolioAccount = PublishingCatalog['accounts'][number]
+
+/** The linked website, its folder and the collections it publishes to. */
+function PortfolioDetails(props: { portfolio: PortfolioAccount }) {
+  const { portfolio } = props
+  return (
+    <dl className='grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2'>
+      <dt className='text-muted-foreground'>Website</dt>
+      <dd className='min-w-0'>
+        {portfolio.profileUrl ? (
+          <a
+            href={portfolio.profileUrl}
+            target='_blank'
+            rel='noreferrer'
+            className='inline-flex items-center gap-1 underline hover:text-foreground'
+          >
+            {portfolio.displayName}
+            <ExternalLinkIcon aria-hidden='true' className='size-3' />
+          </a>
+        ) : (
+          portfolio.displayName
+        )}
+      </dd>
+      <dt className='text-muted-foreground'>Folder</dt>
+      <dd className='min-w-0 truncate font-mono text-xs leading-5' title={portfolio.path}>
+        {portfolio.path}
+      </dd>
+      {!!portfolio.collections?.length && (
+        <>
+          <dt className='text-muted-foreground'>Collections</dt>
+          <dd className='flex min-w-0 flex-col gap-1'>
+            {portfolio.collections.map((collection) => (
+              <span key={collection.id} className='flex flex-wrap items-center gap-2'>
+                <span className='font-mono text-xs'>{collection.route}</span>
+                <span className='text-muted-foreground'>
+                  {collection.types.join(', ')}
+                </span>
+              </span>
+            ))}
+          </dd>
+        </>
+      )}
+    </dl>
+  )
+}
+
+function PortfolioSkeleton() {
+  return (
+    <Card size='sm'>
+      <CardHeader>
+        <div className='flex items-center gap-2'>
+          <Skeleton className='h-4 w-32' />
+          <Skeleton className='h-5 w-28 rounded-full' />
+        </div>
+        <Skeleton className='h-3.5 w-full max-w-lg' />
+      </CardHeader>
+      <CardContent className='grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2.5'>
+        <Skeleton className='h-4 w-16' />
+        <Skeleton className='h-4 w-44' />
+        <Skeleton className='h-4 w-14' />
+        <Skeleton className='h-4 w-64 max-w-full' />
+        <Skeleton className='h-4 w-20' />
+        <Skeleton className='h-4 w-36' />
+      </CardContent>
+      <CardFooter className='flex gap-2'>
+        <Skeleton className='h-8 w-28 rounded-md' />
+        <Skeleton className='h-8 w-20 rounded-md' />
+      </CardFooter>
+    </Card>
+  )
+}
+
 /**
  * The portfolio website Content Studio publishes to alongside the social
  * accounts: a local website repository with a `publishing.json` manifest that
@@ -75,27 +147,7 @@ export function PortfolioSettings() {
   if (!catalog.data && !catalog.error)
     return (
       <div className='flex flex-col gap-4' aria-label='Loading portfolio settings'>
-        <Card size='sm'>
-          <CardHeader>
-            <div className='flex items-center gap-2'>
-              <Skeleton className='h-4 w-32' />
-              <Skeleton className='h-5 w-28 rounded-full' />
-            </div>
-            <Skeleton className='h-3.5 w-full max-w-lg' />
-          </CardHeader>
-          <CardContent className='grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2.5'>
-            <Skeleton className='h-4 w-16' />
-            <Skeleton className='h-4 w-44' />
-            <Skeleton className='h-4 w-14' />
-            <Skeleton className='h-4 w-64 max-w-full' />
-            <Skeleton className='h-4 w-20' />
-            <Skeleton className='h-4 w-36' />
-          </CardContent>
-          <CardFooter className='flex gap-2'>
-            <Skeleton className='h-8 w-28 rounded-md' />
-            <Skeleton className='h-8 w-20 rounded-md' />
-          </CardFooter>
-        </Card>
+        <PortfolioSkeleton />
       </div>
     )
 
@@ -115,49 +167,7 @@ export function PortfolioSettings() {
             </CardDescription>
           </CardHeader>
           <CardContent className='flex flex-col gap-3 text-sm'>
-            <dl className='grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2'>
-              <dt className='text-muted-foreground'>Website</dt>
-              <dd className='min-w-0'>
-                {portfolio.profileUrl ? (
-                  <a
-                    href={portfolio.profileUrl}
-                    target='_blank'
-                    rel='noreferrer'
-                    className='inline-flex items-center gap-1 underline hover:text-foreground'
-                  >
-                    {portfolio.displayName}
-                    <ExternalLinkIcon aria-hidden='true' className='size-3' />
-                  </a>
-                ) : (
-                  portfolio.displayName
-                )}
-              </dd>
-              <dt className='text-muted-foreground'>Folder</dt>
-              <dd
-                className='min-w-0 truncate font-mono text-xs leading-5'
-                title={portfolio.path}
-              >
-                {portfolio.path}
-              </dd>
-              {!!portfolio.collections?.length && (
-                <>
-                  <dt className='text-muted-foreground'>Collections</dt>
-                  <dd className='flex min-w-0 flex-col gap-1'>
-                    {portfolio.collections.map((collection) => (
-                      <span
-                        key={collection.id}
-                        className='flex flex-wrap items-center gap-2'
-                      >
-                        <span className='font-mono text-xs'>{collection.route}</span>
-                        <span className='text-muted-foreground'>
-                          {collection.types.join(', ')}
-                        </span>
-                      </span>
-                    ))}
-                  </dd>
-                </>
-              )}
-            </dl>
+            <PortfolioDetails portfolio={portfolio} />
           </CardContent>
           <CardFooter className='flex flex-wrap gap-2'>
             <Button

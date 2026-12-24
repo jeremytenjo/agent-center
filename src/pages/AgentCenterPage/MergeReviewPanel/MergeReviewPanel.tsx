@@ -36,6 +36,44 @@ export const mergeReviewTone = (props: {
   return 'neutral'
 }
 
+/** The merge target, plan, task revisions, approval and merged revision. */
+function MergeReviewFacts(props: { review: MergeReviewView }) {
+  const { review } = props
+  return (
+    <dl className='grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-xs'>
+      <dt className='text-muted-foreground'>Target</dt>
+      <dd className='truncate'>local {review.targetBranch}</dd>
+      <dt className='text-muted-foreground'>Plan</dt>
+      <dd className='truncate font-mono text-[11px]'>{review.planVersion}</dd>
+      <dt className='text-muted-foreground'>Revisions</dt>
+      <dd className='flex flex-col gap-0.5'>
+        {review.revisions.map((revision) => (
+          <span key={revision.taskId} className='truncate font-mono text-[11px]'>
+            {revision.taskId} {revision.revision.slice(0, 12)}
+          </span>
+        ))}
+      </dd>
+      {review.approval ? (
+        <>
+          <dt className='text-muted-foreground'>Approved by</dt>
+          <dd className='truncate'>
+            {review.approval.approvedBy} ·{' '}
+            {new Date(review.approval.approvedAt).toLocaleString()}
+          </dd>
+        </>
+      ) : null}
+      {review.mergedRevision ? (
+        <>
+          <dt className='text-muted-foreground'>Merged</dt>
+          <dd className='truncate font-mono text-[11px]'>
+            {review.mergedRevision.slice(0, 12)}
+          </dd>
+        </>
+      ) : null}
+    </dl>
+  )
+}
+
 export function MergeReviewPanel(props: {
   featureId: string
   agentId: string
@@ -125,37 +163,7 @@ export function MergeReviewPanel(props: {
         </p>
       </CardHeader>
       <CardContent className='flex flex-col gap-2 p-3 pt-0'>
-        <dl className='grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-xs'>
-          <dt className='text-muted-foreground'>Target</dt>
-          <dd className='truncate'>local {review.targetBranch}</dd>
-          <dt className='text-muted-foreground'>Plan</dt>
-          <dd className='truncate font-mono text-[11px]'>{review.planVersion}</dd>
-          <dt className='text-muted-foreground'>Revisions</dt>
-          <dd className='flex flex-col gap-0.5'>
-            {review.revisions.map((revision) => (
-              <span key={revision.taskId} className='truncate font-mono text-[11px]'>
-                {revision.taskId} {revision.revision.slice(0, 12)}
-              </span>
-            ))}
-          </dd>
-          {review.approval ? (
-            <>
-              <dt className='text-muted-foreground'>Approved by</dt>
-              <dd className='truncate'>
-                {review.approval.approvedBy} ·{' '}
-                {new Date(review.approval.approvedAt).toLocaleString()}
-              </dd>
-            </>
-          ) : null}
-          {review.mergedRevision ? (
-            <>
-              <dt className='text-muted-foreground'>Merged</dt>
-              <dd className='truncate font-mono text-[11px]'>
-                {review.mergedRevision.slice(0, 12)}
-              </dd>
-            </>
-          ) : null}
-        </dl>
+        <MergeReviewFacts review={review} />
         {review.status === 'blocked' && review.blockedReason ? (
           <p role='alert' className='text-xs text-destructive text-pretty'>
             {review.blockedReason}
