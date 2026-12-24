@@ -1,6 +1,4 @@
 {
-  "src/modules/content/ui/ContentStudio/ContentEditor.tsx::ContentEditor": 449,
-  "src/modules/content/ui/ContentStudio/ContentOpportunities.tsx::ContentOpportunities": 463,
   "src/modules/content/ui/ContentStudio/Publishing/PublishingInspector.tsx::PublishingInspector": 512,
   "src/modules/conversations/ui/AgentConversationPane/AgentConversationPane.tsx::AgentConversationPane": 472,
   "src/modules/conversations/ui/PersonalAssistantSidebar/PersonalAssistantSidebar.tsx::PersonalAssistantSidebar": 508,
