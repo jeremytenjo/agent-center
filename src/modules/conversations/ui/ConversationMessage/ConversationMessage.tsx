@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 
 import {
   CheckIcon,
@@ -57,7 +57,6 @@ export function ConversationMessage(props: {
   onDeleteMessage?: (id: string) => void
   onCta?: (cta: AgentConversationCta) => void
 }) {
-  const [copied, setCopied] = useState(false)
   const text = conversationItemText(props.item)
   const isUser = props.item.type === 'userMessage'
   const attachmentNames = props.attachments
@@ -89,15 +88,7 @@ export function ConversationMessage(props: {
         : isError
           ? 'Error'
           : 'Agent'
-  const className = props.compact
-    ? isUser
-      ? 'ml-auto max-w-[85%] rounded-2xl bg-muted px-3 py-2 text-xs'
-      : isError
-        ? 'rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive'
-        : 'text-xs leading-relaxed'
-    : isError
-      ? 'rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive'
-      : 'rounded-md border p-3 text-xs'
+  const className = messageClassName({ compact: props.compact, isUser, isError })
   const time = props.item.createdAt
     ? new Date(props.item.createdAt).toLocaleTimeString([], {
         hour: 'numeric',
@@ -134,48 +125,14 @@ export function ConversationMessage(props: {
             messageBody
           )}
           {attachmentNames.length ? (
-            <div className='mt-2 flex flex-wrap items-start gap-2'>
-              {props.attachments
-                ? props.attachments.map((file) => (
-                    <SharedChatAttachment
-                      key={file.id}
-                      src={file.src}
-                      name={file.name}
-                      thumbnail={attachmentNames.length > 1}
-                    />
-                  ))
-                : attachmentNames.map((name) => (
-                    <ChatAttachment
-                      key={name}
-                      featureId={props.featureId}
-                      name={name}
-                      thumbnail={attachmentNames.length > 1}
-                    />
-                  ))}
-            </div>
+            <MessageAttachments
+              attachments={props.attachments}
+              attachmentNames={attachmentNames}
+              featureId={props.featureId}
+            />
           ) : null}
           {!isUser && props.item.ctas?.length ? (
-            <div className='mt-2 flex flex-col gap-1.5'>
-              {props.item.ctas.map((cta) => (
-                <Button
-                  key={cta.id}
-                  type='button'
-                  variant={cta.tone === 'primary' ? 'default' : 'outline'}
-                  className='h-auto w-full max-w-xs justify-start px-3 py-2 text-left'
-                  disabled={!props.onCta}
-                  onClick={() => props.onCta?.(cta)}
-                >
-                  <span className='flex min-w-0 flex-col items-start'>
-                    <span className='text-sm font-medium'>{cta.label}</span>
-                    {cta.description ? (
-                      <span className='text-[11px] font-normal text-muted-foreground'>
-                        {cta.description}
-                      </span>
-                    ) : null}
-                  </span>
-                </Button>
-              ))}
-            </div>
+            <MessageCtas ctas={props.item.ctas} onCta={props.onCta} />
           ) : null}
           {image ? (
             <ChatImage
@@ -191,128 +148,218 @@ export function ConversationMessage(props: {
           ) : null}
         </div>
         {displayText || attachmentNames.length ? (
-          <div
-            className={cn(
-              'mt-1 flex items-center gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100',
-              isUser ? 'justify-end' : 'justify-start',
-            )}
-          >
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type='button'
-                  aria-label='Copy message'
-                  className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground'
-                  onClick={() => {
-                    void navigator.clipboard?.writeText(displayText)
-                    setCopied(true)
-                    window.setTimeout(() => setCopied(false), 1200)
-                  }}
-                >
-                  {copied ? (
-                    <CheckIcon className='size-3' />
-                  ) : (
-                    <CopyIcon className='size-3' />
-                  )}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side='bottom'>
-                {copied ? 'Copied' : 'Copy message'}
-              </TooltipContent>
-            </Tooltip>
-            {displayText && typeof window !== 'undefined' ? (
-              <NativeShareButton
-                appearance='message-action'
-                label='Share message'
-                data={{ text: displayText, url: window.location.href }}
-              />
-            ) : null}
-            {props.onDeleteMessage ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type='button'
-                    aria-label='Delete message'
-                    className='rounded-md p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive'
-                    onClick={() => props.onDeleteMessage?.(props.item.id)}
-                  >
-                    <Trash2Icon className='size-3' />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side='bottom'>Delete message</TooltipContent>
-              </Tooltip>
-            ) : null}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type='button'
-                  aria-label='Copy message link'
-                  className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground'
-                  onClick={() => {
-                    const url = new URL(window.location.href)
-                    url.searchParams.set('message', props.item.id)
-                    void navigator.clipboard?.writeText(url.toString())
-                  }}
-                >
-                  <LinkIcon className='size-3' />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side='bottom'>Copy link</TooltipContent>
-            </Tooltip>
-            {isUser && props.onRetryMessage ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type='button'
-                    aria-label='Retry message'
-                    className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground'
-                    onClick={() => props.onRetryMessage?.(displayText, attachmentNames)}
-                  >
-                    <RefreshCwIcon className='size-3' />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side='bottom'>Retry message</TooltipContent>
-              </Tooltip>
-            ) : null}
-            {isUser && props.onEditMessage ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type='button'
-                    aria-label='Edit message'
-                    className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground'
-                    onClick={() => props.onEditMessage?.(displayText, attachmentNames)}
-                  >
-                    <PencilIcon className='size-3' />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side='bottom'>Edit Message</TooltipContent>
-              </Tooltip>
-            ) : null}
-            {props.item.type === 'agentMessage' && props.onRegenerate ? (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type='button'
-                    aria-label='Regenerate response'
-                    className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground'
-                    onClick={props.onRegenerate}
-                  >
-                    <RefreshCwIcon className='size-3' />
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent side='bottom'>Regenerate</TooltipContent>
-              </Tooltip>
-            ) : null}
-            {time ? (
-              <span className='flex shrink-0 items-center gap-1 pl-2 text-[10px] text-muted-foreground'>
-                <ClockIcon aria-hidden='true' className='size-3' />
-                {time}
-              </span>
-            ) : null}
-          </div>
+          <MessageActions
+            item={props.item}
+            isUser={isUser}
+            displayText={displayText}
+            attachmentNames={attachmentNames}
+            time={time}
+            onEditMessage={props.onEditMessage}
+            onRetryMessage={props.onRetryMessage}
+            onRegenerate={props.onRegenerate}
+            onDeleteMessage={props.onDeleteMessage}
+          />
         ) : null}
       </div>
     </TooltipProvider>
+  )
+}
+
+function messageClassName(props: {
+  compact: boolean
+  isUser: boolean
+  isError: boolean
+}) {
+  const { isUser, isError } = props
+  return props.compact
+    ? isUser
+      ? 'ml-auto max-w-[85%] rounded-2xl bg-muted px-3 py-2 text-xs'
+      : isError
+        ? 'rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive'
+        : 'text-xs leading-relaxed'
+    : isError
+      ? 'rounded-md border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive'
+      : 'rounded-md border p-3 text-xs'
+}
+
+function MessageAttachments(props: {
+  attachments?: { id: string; name: string; src: string }[]
+  attachmentNames: string[]
+  featureId: string
+}) {
+  const { attachmentNames } = props
+  return (
+    <div className='mt-2 flex flex-wrap items-start gap-2'>
+      {props.attachments
+        ? props.attachments.map((file) => (
+            <SharedChatAttachment
+              key={file.id}
+              src={file.src}
+              name={file.name}
+              thumbnail={attachmentNames.length > 1}
+            />
+          ))
+        : attachmentNames.map((name) => (
+            <ChatAttachment
+              key={name}
+              featureId={props.featureId}
+              name={name}
+              thumbnail={attachmentNames.length > 1}
+            />
+          ))}
+    </div>
+  )
+}
+
+function MessageCtas(props: {
+  ctas: AgentConversationCta[]
+  onCta?: (cta: AgentConversationCta) => void
+}) {
+  return (
+    <div className='mt-2 flex flex-col gap-1.5'>
+      {props.ctas.map((cta) => (
+        <Button
+          key={cta.id}
+          type='button'
+          variant={cta.tone === 'primary' ? 'default' : 'outline'}
+          className='h-auto w-full max-w-xs justify-start px-3 py-2 text-left'
+          disabled={!props.onCta}
+          onClick={() => props.onCta?.(cta)}
+        >
+          <span className='flex min-w-0 flex-col items-start'>
+            <span className='text-sm font-medium'>{cta.label}</span>
+            {cta.description ? (
+              <span className='text-[11px] font-normal text-muted-foreground'>
+                {cta.description}
+              </span>
+            ) : null}
+          </span>
+        </Button>
+      ))}
+    </div>
+  )
+}
+
+const actionClass =
+  'rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground'
+
+function MessageActionButton(props: {
+  label: string
+  tooltip: string
+  className?: string
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type='button'
+          aria-label={props.label}
+          className={props.className ?? actionClass}
+          onClick={props.onClick}
+        >
+          {props.children}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side='bottom'>{props.tooltip}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/** Copy, share, delete, link, retry, edit and regenerate, with the message time. */
+function MessageActions(props: {
+  item: ConversationItem
+  isUser: boolean
+  displayText: string
+  attachmentNames: string[]
+  time: string
+  onEditMessage?: (text: string, attachmentNames?: string[]) => void
+  onRetryMessage?: (text: string, attachmentNames: string[]) => void
+  onRegenerate?: () => void
+  onDeleteMessage?: (id: string) => void
+}) {
+  const [copied, setCopied] = useState(false)
+  const { isUser, displayText, attachmentNames, time } = props
+  return (
+    <div
+      className={cn(
+        'mt-1 flex items-center gap-0.5 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100',
+        isUser ? 'justify-end' : 'justify-start',
+      )}
+    >
+      <MessageActionButton
+        label='Copy message'
+        tooltip={copied ? 'Copied' : 'Copy message'}
+        onClick={() => {
+          void navigator.clipboard?.writeText(displayText)
+          setCopied(true)
+          window.setTimeout(() => setCopied(false), 1200)
+        }}
+      >
+        {copied ? <CheckIcon className='size-3' /> : <CopyIcon className='size-3' />}
+      </MessageActionButton>
+      {displayText && typeof window !== 'undefined' ? (
+        <NativeShareButton
+          appearance='message-action'
+          label='Share message'
+          data={{ text: displayText, url: window.location.href }}
+        />
+      ) : null}
+      {props.onDeleteMessage ? (
+        <MessageActionButton
+          label='Delete message'
+          tooltip='Delete message'
+          className='rounded-md p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive'
+          onClick={() => props.onDeleteMessage?.(props.item.id)}
+        >
+          <Trash2Icon className='size-3' />
+        </MessageActionButton>
+      ) : null}
+      <MessageActionButton
+        label='Copy message link'
+        tooltip='Copy link'
+        onClick={() => {
+          const url = new URL(window.location.href)
+          url.searchParams.set('message', props.item.id)
+          void navigator.clipboard?.writeText(url.toString())
+        }}
+      >
+        <LinkIcon className='size-3' />
+      </MessageActionButton>
+      {isUser && props.onRetryMessage ? (
+        <MessageActionButton
+          label='Retry message'
+          tooltip='Retry message'
+          onClick={() => props.onRetryMessage?.(displayText, attachmentNames)}
+        >
+          <RefreshCwIcon className='size-3' />
+        </MessageActionButton>
+      ) : null}
+      {isUser && props.onEditMessage ? (
+        <MessageActionButton
+          label='Edit message'
+          tooltip='Edit Message'
+          onClick={() => props.onEditMessage?.(displayText, attachmentNames)}
+        >
+          <PencilIcon className='size-3' />
+        </MessageActionButton>
+      ) : null}
+      {props.item.type === 'agentMessage' && props.onRegenerate ? (
+        <MessageActionButton
+          label='Regenerate response'
+          tooltip='Regenerate'
+          onClick={props.onRegenerate}
+        >
+          <RefreshCwIcon className='size-3' />
+        </MessageActionButton>
+      ) : null}
+      {time ? (
+        <span className='flex shrink-0 items-center gap-1 pl-2 text-[10px] text-muted-foreground'>
+          <ClockIcon aria-hidden='true' className='size-3' />
+          {time}
+        </span>
+      ) : null}
+    </div>
   )
 }

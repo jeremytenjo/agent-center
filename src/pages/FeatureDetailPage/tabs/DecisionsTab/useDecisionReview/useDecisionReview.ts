@@ -16,6 +16,38 @@ export type DecisionDraftFormValues = {
 
 export type DecisionReview = ReturnType<typeof useDecisionReview>
 
+const emptyDraftForm: DecisionDraftFormValues = {
+  title: '',
+  context: '',
+  decision: '',
+  rationale: '',
+  tradeoffs: '',
+  affectedRequirementIds: '',
+  affectedTaskIds: '',
+  supersedes: '',
+}
+
+const listOf = (text: string, separator: string): string[] =>
+  text
+    .split(separator)
+    .map((item) => item.trim())
+    .filter(Boolean)
+
+function draftRequestBody(props: { form: DecisionDraftFormValues; authoredBy: string }) {
+  const { form } = props
+  return {
+    title: form.title,
+    context: form.context,
+    decision: form.decision,
+    rationale: form.rationale,
+    tradeoffs: listOf(form.tradeoffs, '\n'),
+    affectedRequirementIds: listOf(form.affectedRequirementIds, ','),
+    affectedTaskIds: listOf(form.affectedTaskIds, ','),
+    ...(form.supersedes.trim() ? { supersedes: form.supersedes.trim() } : {}),
+    authoredBy: props.authoredBy,
+  }
+}
+
 export function useDecisionReview(props: DecisionsTabProps) {
   const { detail, onNext, onRefresh } = props
   const { reviewer: defaultReviewer } = useReviewerIdentity()
@@ -24,133 +56,16 @@ export function useDecisionReview(props: DecisionsTabProps) {
   const [note, setNote] = useState('')
   const [busyDecision, setBusyDecision] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [answers, setAnswers] = useState<Record<string, string>>({})
-  const [busyQuestion, setBusyQuestion] = useState<string | null>(null)
-  const [questionError, setQuestionError] = useState<string | null>(null)
-  const [removeQuestionId, setRemoveQuestionId] = useState<string | null>(null)
-  const [draftOpen, setDraftOpen] = useState(false)
-  const [draftBusy, setDraftBusy] = useState<string | null>(null)
-  const [draftError, setDraftError] = useState<string | null>(null)
-  const [agentNotice, setAgentNotice] = useState<string | null>(null)
-  const [draftForm, setDraftForm] = useState<DecisionDraftFormValues>({
-    title: '',
-    context: '',
-    decision: '',
-    rationale: '',
-    tradeoffs: '',
-    affectedRequirementIds: '',
-    affectedTaskIds: '',
-    supersedes: '',
-  })
-
   const featureId = props.detail.feature.id
-
-  const askAgent = async (message: string): Promise<void> => {
-    setDraftError(null)
-    setAgentNotice(null)
-    try {
-      await apiPost({
-        path: `/api/features/${encodeURIComponent(featureId)}/agent/messages`,
-        body: { message },
-      })
-      setAgentNotice(
-        'Sent to the feature agent. Its proposal appears here as a draft for review.',
-      )
-    } catch (cause) {
-      setDraftError(cause instanceof Error ? cause.message : String(cause))
-    }
-  }
-
-  const proposeDraft = async (): Promise<void> => {
-    setDraftBusy('create')
-    setDraftError(null)
-    try {
-      await apiPost({
-        path: `/api/features/${encodeURIComponent(featureId)}/decision-drafts`,
-        body: {
-          title: draftForm.title,
-          context: draftForm.context,
-          decision: draftForm.decision,
-          rationale: draftForm.rationale,
-          tradeoffs: draftForm.tradeoffs
-            .split('\n')
-            .map((item) => item.trim())
-            .filter(Boolean),
-          affectedRequirementIds: draftForm.affectedRequirementIds
-            .split(',')
-            .map((item) => item.trim())
-            .filter(Boolean),
-          affectedTaskIds: draftForm.affectedTaskIds
-            .split(',')
-            .map((item) => item.trim())
-            .filter(Boolean),
-          ...(draftForm.supersedes.trim()
-            ? { supersedes: draftForm.supersedes.trim() }
-            : {}),
-          authoredBy: effectiveReviewer,
-        },
-      })
-      setDraftOpen(false)
-      setDraftForm({
-        title: '',
-        context: '',
-        decision: '',
-        rationale: '',
-        tradeoffs: '',
-        affectedRequirementIds: '',
-        affectedTaskIds: '',
-        supersedes: '',
-      })
-      onRefresh()
-    } catch (cause) {
-      setDraftError(cause instanceof Error ? cause.message : String(cause))
-    } finally {
-      setDraftBusy(null)
-    }
-  }
-
-  const decideDraft = async (
-    draftId: string,
-    action: 'accept' | 'reject',
-    approveDecision?: boolean,
-  ): Promise<void> => {
-    if (!effectiveReviewer.trim()) {
-      setDraftError('A human reviewer is required to accept or reject a draft.')
-      return
-    }
-    setDraftBusy(`${action}:${draftId}`)
-    setDraftError(null)
-    try {
-      await apiPost({
-        path: `/api/features/${encodeURIComponent(featureId)}/decision-drafts/${draftId}/${action}`,
-        body:
-          action === 'accept'
-            ? {
-                confirmHuman: true,
-                acceptedBy: effectiveReviewer,
-                ...(approveDecision ? { approve: true } : {}),
-                ...(note ? { note } : {}),
-              }
-            : {
-                confirmHuman: true,
-                reviewedBy: effectiveReviewer,
-                ...(note ? { note } : {}),
-              },
-      })
-      onRefresh()
-    } catch (cause) {
-      setDraftError(cause instanceof Error ? cause.message : String(cause))
-    } finally {
-      setDraftBusy(null)
-    }
-  }
+  const questionReview = useQuestionReview({ featureId, effectiveReviewer, onRefresh })
+  const drafts = useDecisionDrafts({ featureId, effectiveReviewer, note, onRefresh })
 
   const approve = async (decisionId: string): Promise<void> => {
     setBusyDecision(decisionId)
     setError(null)
     try {
       await apiPost({
-        path: `/api/features/${encodeURIComponent(props.detail.feature.id)}/decisions/${decisionId}/approve`,
+        path: `/api/features/${encodeURIComponent(featureId)}/decisions/${decisionId}/approve`,
         body: {
           confirmHuman: true,
           approvedBy: effectiveReviewer,
@@ -229,13 +144,42 @@ export function useDecisionReview(props: DecisionsTabProps) {
     window.addEventListener('ac:approve-all-decisions', handler)
     return () => window.removeEventListener('ac:approve-all-decisions', handler)
   }, [approveAll])
+  return {
+    ...questionReview,
+    ...drafts,
+    unresolvedQuestions,
+    questions,
+    featureId,
+    effectiveReviewer,
+    openDrafts,
+    detail,
+    setReviewer,
+    note,
+    setNote,
+    error,
+    busyDecision,
+    approve,
+  }
+}
+
+/** Answering and removing the plan's open questions. */
+function useQuestionReview(props: {
+  featureId: string
+  effectiveReviewer: string
+  onRefresh: () => void
+}) {
+  const { featureId, effectiveReviewer, onRefresh } = props
+  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [busyQuestion, setBusyQuestion] = useState<string | null>(null)
+  const [questionError, setQuestionError] = useState<string | null>(null)
+  const [removeQuestionId, setRemoveQuestionId] = useState<string | null>(null)
 
   const answerQuestion = async (questionId: string): Promise<void> => {
     setBusyQuestion(questionId)
     setQuestionError(null)
     try {
       await apiPost({
-        path: `/api/features/${encodeURIComponent(props.detail.feature.id)}/questions/${questionId}/answer`,
+        path: `/api/features/${encodeURIComponent(featureId)}/questions/${questionId}/answer`,
         body: {
           confirmHuman: true,
           answer: answers[questionId] ?? '',
@@ -256,7 +200,7 @@ export function useDecisionReview(props: DecisionsTabProps) {
     setQuestionError(null)
     try {
       await apiPost({
-        path: `/api/features/${encodeURIComponent(props.detail.feature.id)}/questions/${removeQuestionId}/remove`,
+        path: `/api/features/${encodeURIComponent(featureId)}/questions/${removeQuestionId}/remove`,
         body: { confirmHuman: true },
       })
       setRemoveQuestionId(null)
@@ -268,35 +212,110 @@ export function useDecisionReview(props: DecisionsTabProps) {
     }
   }
   return {
-    unresolvedQuestions,
-    questionError,
-    questions,
-    askAgent,
-    featureId,
-    setRemoveQuestionId,
-    setAnswers,
     answers,
+    setAnswers,
     busyQuestion,
-    effectiveReviewer,
+    questionError,
+    removeQuestionId,
+    setRemoveQuestionId,
     answerQuestion,
-    openDrafts,
+    removeQuestion,
+  }
+}
+
+/** Decision drafts: asking the agent for one, proposing one, and accepting or rejecting it. */
+function useDecisionDrafts(props: {
+  featureId: string
+  effectiveReviewer: string
+  note: string
+  onRefresh: () => void
+}) {
+  const { featureId, effectiveReviewer, note, onRefresh } = props
+  const [draftOpen, setDraftOpen] = useState(false)
+  const [draftBusy, setDraftBusy] = useState<string | null>(null)
+  const [draftError, setDraftError] = useState<string | null>(null)
+  const [agentNotice, setAgentNotice] = useState<string | null>(null)
+  const [draftForm, setDraftForm] = useState<DecisionDraftFormValues>(emptyDraftForm)
+
+  const askAgent = async (message: string): Promise<void> => {
+    setDraftError(null)
+    setAgentNotice(null)
+    try {
+      await apiPost({
+        path: `/api/features/${encodeURIComponent(featureId)}/agent/messages`,
+        body: { message },
+      })
+      setAgentNotice(
+        'Sent to the feature agent. Its proposal appears here as a draft for review.',
+      )
+    } catch (cause) {
+      setDraftError(cause instanceof Error ? cause.message : String(cause))
+    }
+  }
+
+  const proposeDraft = async (): Promise<void> => {
+    setDraftBusy('create')
+    setDraftError(null)
+    try {
+      await apiPost({
+        path: `/api/features/${encodeURIComponent(featureId)}/decision-drafts`,
+        body: draftRequestBody({ form: draftForm, authoredBy: effectiveReviewer }),
+      })
+      setDraftOpen(false)
+      setDraftForm(emptyDraftForm)
+      onRefresh()
+    } catch (cause) {
+      setDraftError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setDraftBusy(null)
+    }
+  }
+
+  const decideDraft = async (
+    draftId: string,
+    action: 'accept' | 'reject',
+    approveDecision?: boolean,
+  ): Promise<void> => {
+    if (!effectiveReviewer.trim()) {
+      setDraftError('A human reviewer is required to accept or reject a draft.')
+      return
+    }
+    setDraftBusy(`${action}:${draftId}`)
+    setDraftError(null)
+    try {
+      await apiPost({
+        path: `/api/features/${encodeURIComponent(featureId)}/decision-drafts/${draftId}/${action}`,
+        body:
+          action === 'accept'
+            ? {
+                confirmHuman: true,
+                acceptedBy: effectiveReviewer,
+                ...(approveDecision ? { approve: true } : {}),
+                ...(note ? { note } : {}),
+              }
+            : {
+                confirmHuman: true,
+                reviewedBy: effectiveReviewer,
+                ...(note ? { note } : {}),
+              },
+      })
+      onRefresh()
+    } catch (cause) {
+      setDraftError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setDraftBusy(null)
+    }
+  }
+  return {
+    draftOpen,
+    setDraftOpen,
+    draftBusy,
     draftError,
     agentNotice,
-    detail,
-    setDraftOpen,
-    draftOpen,
     draftForm,
     setDraftForm,
-    draftBusy,
+    askAgent,
     proposeDraft,
     decideDraft,
-    setReviewer,
-    note,
-    setNote,
-    error,
-    busyDecision,
-    approve,
-    removeQuestionId,
-    removeQuestion,
   }
 }

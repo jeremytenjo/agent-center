@@ -3,7 +3,7 @@ import { Badge } from '../../../../../components/ui/badge'
 import { Checkbox } from '../../../../../components/ui/checkbox'
 import { FieldGroup } from '../../../../../components/ui/field'
 import { StudioError, StudioSection, StudioSelect, StudioText } from '../StudioControls'
-import { presetGuidance } from '../useContentGeneration/useContentGeneration'
+import { presetGuidance } from '../utils/generationRequest/generationRequest'
 import type { ContentGenerationState } from '../useContentGeneration/useContentGeneration'
 
 const option = { value: 'none', label: 'Select…' }
