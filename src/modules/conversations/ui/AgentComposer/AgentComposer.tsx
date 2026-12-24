@@ -1,32 +1,17 @@
-import {
-  useRef,
-  useState,
-  type ClipboardEvent,
-  type MutableRefObject,
-  type ReactNode,
-} from 'react'
+import { useRef, type ClipboardEvent, type MutableRefObject, type ReactNode } from 'react'
 import { ContextMenu as ContextMenuPrimitive } from 'radix-ui'
 import {
   ArrowUpIcon,
-  CheckIcon,
-  ChevronDownIcon,
-  ChevronUpIcon,
   GitBranchIcon,
   Loader2Icon,
-  MessageCircleMoreIcon,
-  PencilIcon,
   PlusIcon,
   SettingsIcon,
   SparklesIcon,
   SquareIcon,
-  Trash2Icon,
-  XIcon,
 } from 'lucide-react'
-
 import { Button } from '../../../../components/ui/button'
 import { Field, FieldLabel } from '../../../../components/ui/field'
 import { AttachmentPreview } from '../AttachmentPreview/AttachmentPreview'
-import { QueuedAttachments } from '../QueuedAttachments/QueuedAttachments'
 import { AgentModelSelect } from '../../../providers/ui/AgentModelSelect/AgentModelSelect'
 import { ComposerInput, type ComposerCommand } from '../ComposerInput/ComposerInput'
 import type { AgentModelSettingsView } from '../../../../schemas/agentModel.schema'
@@ -35,6 +20,7 @@ import { withAgentCenterParams } from '../../../../utils/navigation/agentFeature
 import { useHostCapability } from '../../../../utils/host/host/hostCapabilities'
 import { changedFilesLabel } from '../../../sourceControl/lib/sourceControl/sourceControl'
 import { useFileDrop } from './useFileDrop'
+import { QueuedMessages } from './QueuedMessages/QueuedMessages'
 import type { ComposerQueuedMessage } from '../../lib/useConversationQueue/useConversationQueue'
 import { normalizeChatImages } from '../../lib/normalizeChatImages/normalizeChatImages'
 
@@ -101,163 +87,6 @@ type AgentComposerProps = {
   placeholder?: string
   ariaLabel?: string
   maxLength?: number
-}
-
-function QueuedMessages(props: {
-  messages: ComposerQueuedMessage[]
-  open: boolean
-  disabled: boolean
-  onToggle: () => void
-  onUpdate: (id: string, text: string) => void
-  onDelete: (id: string) => void
-  onSend: (message: ComposerQueuedMessage) => void
-  onSendAll: () => void
-}) {
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [draft, setDraft] = useState('')
-  if (props.messages.length === 0) return null
-  const beginEdit = (message: ComposerQueuedMessage): void => {
-    setEditingId(message.id)
-    setDraft(message.text || message.files.map((file) => file.name).join(', '))
-  }
-  const saveEdit = (): void => {
-    if (!editingId) return
-    props.onUpdate(editingId, draft.trim())
-    setEditingId(null)
-    setDraft('')
-  }
-  const cancelEdit = (): void => {
-    setEditingId(null)
-    setDraft('')
-  }
-  return (
-    <div className='overflow-hidden rounded-xl border border-border bg-card'>
-      <div className='flex items-center gap-1 px-2 py-1'>
-        <button
-          type='button'
-          onClick={props.onToggle}
-          aria-expanded={props.open}
-          className='flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left text-sm text-foreground transition-colors hover:bg-muted/50'
-        >
-          <MessageCircleMoreIcon
-            aria-hidden='true'
-            className='size-4 shrink-0 text-muted-foreground'
-          />
-          <span className='truncate font-medium'>
-            {props.messages.length} queued{' '}
-            {props.messages.length === 1 ? 'message' : 'messages'}
-          </span>
-          {props.open ? (
-            <ChevronUpIcon
-              aria-hidden='true'
-              className='ml-auto size-4 shrink-0 text-muted-foreground'
-            />
-          ) : (
-            <ChevronDownIcon
-              aria-hidden='true'
-              className='ml-auto size-4 shrink-0 text-muted-foreground'
-            />
-          )}
-        </button>
-        <button
-          type='button'
-          onClick={props.onSendAll}
-          className='shrink-0 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
-        >
-          Send all
-        </button>
-      </div>
-      {props.open ? (
-        <div>
-          <ul className='max-h-56 overflow-y-auto border-t border-border/60'>
-            {props.messages.map((message) => (
-              <li
-                key={message.id}
-                className='flex items-center gap-1.5 border-b border-border/40 px-2 py-1.5 last:border-b-0'
-              >
-                <QueuedAttachments files={message.files} />
-                {editingId === message.id ? (
-                  <>
-                    <input
-                      value={draft}
-                      onChange={(event) => setDraft(event.target.value)}
-                      autoFocus
-                      aria-label='Edit queued message'
-                      className='min-w-0 flex-1 rounded-md border border-input bg-background px-2 py-1 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40'
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') {
-                          event.preventDefault()
-                          saveEdit()
-                        } else if (event.key === 'Escape') {
-                          event.preventDefault()
-                          cancelEdit()
-                        }
-                      }}
-                    />
-                    <button
-                      type='button'
-                      aria-label='Save queued message'
-                      title='Save queued message'
-                      className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground'
-                      onClick={saveEdit}
-                    >
-                      <CheckIcon className='size-3.5' />
-                    </button>
-                    <button
-                      type='button'
-                      aria-label='Cancel edit'
-                      title='Cancel edit'
-                      className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground'
-                      onClick={cancelEdit}
-                    >
-                      <XIcon className='size-3.5' />
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <p className='min-w-0 flex-1 truncate px-1 text-sm'>
-                      {message.text || message.files.map((file) => file.name).join(', ')}
-                    </p>
-                    <button
-                      type='button'
-                      aria-label='Edit queued message'
-                      title='Edit queued message'
-                      className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground'
-                      onClick={() => beginEdit(message)}
-                    >
-                      <PencilIcon className='size-3.5' />
-                    </button>
-                    <button
-                      type='button'
-                      aria-label='Delete queued message'
-                      title='Delete queued message'
-                      className='rounded-md p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive'
-                      onClick={() => props.onDelete(message.id)}
-                    >
-                      <Trash2Icon className='size-3.5' />
-                    </button>
-                    <button
-                      type='button'
-                      aria-label='Send queued message now'
-                      title='Send queued message now'
-                      disabled={props.disabled}
-                      className='rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50'
-                      onClick={() => props.onSend(message)}
-                    >
-                      <ArrowUpIcon className='size-3.5' />
-                    </button>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-          <p className='px-3 py-2 text-xs text-muted-foreground'>
-            Cmd/Ctrl+Enter steers all queued messages
-          </p>
-        </div>
-      ) : null}
-    </div>
-  )
 }
 
 export function AgentComposer(props: AgentComposerProps) {

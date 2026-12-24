@@ -10,6 +10,33 @@ import { RadioGroup, RadioGroupItem } from '../../../../components/ui/radio-grou
 import { Textarea } from '../../../../components/ui/textarea'
 import { desktopBridge } from '../../../../utils/host/host/host'
 
+/** Why the Manager escalated, with its recommendation and the trade-offs. */
+function EscalationDetails(props: {
+  escalation: NonNullable<HandoffClarification['escalation']>
+}) {
+  const { escalation } = props
+  return (
+    <div className='flex flex-col gap-1 text-muted-foreground'>
+      <p className='text-pretty'>
+        <span className='font-medium text-foreground'>Why you: </span>
+        {escalation.reason}
+      </p>
+      {escalation.recommendation ? (
+        <p className='text-pretty'>
+          <span className='font-medium text-foreground'>Manager recommends: </span>
+          {escalation.recommendation}
+        </p>
+      ) : null}
+      {escalation.tradeoffs ? (
+        <p className='text-pretty'>
+          <span className='font-medium text-foreground'>Trade-offs: </span>
+          {escalation.tradeoffs}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 /**
  * A question the Manager escalated to the person, shown in the Manager
  * conversation above the composer. The decision goes through the desktop
@@ -74,26 +101,7 @@ export function ClarificationDecisionCard(props: {
       <p id={questionId} className='text-pretty whitespace-pre-wrap'>
         {clarification.question}
       </p>
-      {escalation ? (
-        <div className='flex flex-col gap-1 text-muted-foreground'>
-          <p className='text-pretty'>
-            <span className='font-medium text-foreground'>Why you: </span>
-            {escalation.reason}
-          </p>
-          {escalation.recommendation ? (
-            <p className='text-pretty'>
-              <span className='font-medium text-foreground'>Manager recommends: </span>
-              {escalation.recommendation}
-            </p>
-          ) : null}
-          {escalation.tradeoffs ? (
-            <p className='text-pretty'>
-              <span className='font-medium text-foreground'>Trade-offs: </span>
-              {escalation.tradeoffs}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+      {escalation ? <EscalationDetails escalation={escalation} /> : null}
       {escalation?.scopeExpansion ? (
         <Alert>
           <AlertDescription className='text-pretty'>

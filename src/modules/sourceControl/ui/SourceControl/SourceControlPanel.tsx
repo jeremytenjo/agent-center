@@ -29,6 +29,52 @@ function diffName(path: string): string {
   return path.split('/').pop() ?? path
 }
 
+/** The branch, remote link and close button above the source control panels. */
+function SourceControlHeader(props: {
+  status: ReturnType<typeof useWorkingTree>['status']
+  inline: boolean
+  onClose: () => void
+}) {
+  const { status } = props
+  return (
+    <DialogHeader className='border-b border-border px-4 py-3'>
+      <div className='flex items-center gap-2'>
+        {status?.isRepo ? (
+          <BranchLabel
+            branch={status.branch}
+            upstream={status.upstream}
+            ahead={status.ahead}
+            behind={status.behind}
+          />
+        ) : null}
+        <div className='ml-auto flex shrink-0 items-center gap-1'>
+          {status?.remoteLink ? <RemoteRepositoryLink link={status.remoteLink} /> : null}
+          {!props.inline ? (
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon-sm'
+              aria-label='Close source control'
+              title='Close'
+              onClick={() => props.onClose()}
+            >
+              <ChevronLeftIcon />
+            </Button>
+          ) : null}
+        </div>
+        {!props.inline ? (
+          <DialogTitle className='sr-only'>Source control</DialogTitle>
+        ) : null}
+      </div>
+      {!props.inline ? (
+        <DialogDescription className='sr-only'>
+          Review, commit, and push the repository changes.
+        </DialogDescription>
+      ) : null}
+    </DialogHeader>
+  )
+}
+
 export function SourceControlPanel(props: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -89,43 +135,11 @@ export function SourceControlPanel(props: {
 
   const content = (
     <>
-      <DialogHeader className='border-b border-border px-4 py-3'>
-        <div className='flex items-center gap-2'>
-          {status?.isRepo ? (
-            <BranchLabel
-              branch={status.branch}
-              upstream={status.upstream}
-              ahead={status.ahead}
-              behind={status.behind}
-            />
-          ) : null}
-          <div className='ml-auto flex shrink-0 items-center gap-1'>
-            {status?.remoteLink ? (
-              <RemoteRepositoryLink link={status.remoteLink} />
-            ) : null}
-            {!props.inline ? (
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon-sm'
-                aria-label='Close source control'
-                title='Close'
-                onClick={() => props.onOpenChange(false)}
-              >
-                <ChevronLeftIcon />
-              </Button>
-            ) : null}
-          </div>
-          {!props.inline ? (
-            <DialogTitle className='sr-only'>Source control</DialogTitle>
-          ) : null}
-        </div>
-        {!props.inline ? (
-          <DialogDescription className='sr-only'>
-            Review, commit, and push the repository changes.
-          </DialogDescription>
-        ) : null}
-      </DialogHeader>
+      <SourceControlHeader
+        status={status}
+        inline={Boolean(props.inline)}
+        onClose={() => props.onOpenChange(false)}
+      />
       <div className='min-h-0 flex-1'>
         <SourceControlWorkspace
           panels={workspacePanels}

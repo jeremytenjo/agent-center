@@ -106,6 +106,68 @@ function MediaImage(props: {
   )
 }
 
+/** Why a binary file has no preview, and how it changed since the last commit. */
+function BinaryUnavailable(props: {
+  hasMedia: boolean
+  workingAvailable: boolean
+  headAvailable: boolean
+}) {
+  return (
+    <div className='flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border p-6 text-center'>
+      <FileQuestionIcon aria-hidden='true' className='size-5 text-muted-foreground' />
+      <p className='text-sm font-medium'>
+        {props.hasMedia ? 'Preview unavailable' : 'No preview for this binary file'}
+      </p>
+      <p className='max-w-sm text-xs text-pretty text-muted-foreground'>
+        {props.hasMedia
+          ? 'Source control could not load a readable version of this file.'
+          : 'Source control previews images, video, audio, and PDF files. This format is not supported.'}
+      </p>
+      <p className='text-[11px] text-muted-foreground'>
+        {stateLabel({
+          workingAvailable: props.workingAvailable,
+          headAvailable: props.headAvailable,
+        })}
+      </p>
+    </div>
+  )
+}
+
+function PreviewModeToggle(props: {
+  mode: PreviewMode
+  onMode: (mode: PreviewMode) => void
+}) {
+  const { mode } = props
+  return (
+    <div className='flex justify-end gap-1' role='group' aria-label='Preview version'>
+      <Button
+        size='sm'
+        variant={mode === 'compare' ? 'secondary' : 'ghost'}
+        aria-pressed={mode === 'compare'}
+        onClick={() => props.onMode('compare')}
+      >
+        Compare
+      </Button>
+      <Button
+        size='sm'
+        variant={mode === 'head' ? 'secondary' : 'ghost'}
+        aria-pressed={mode === 'head'}
+        onClick={() => props.onMode('head')}
+      >
+        Before
+      </Button>
+      <Button
+        size='sm'
+        variant={mode === 'working' ? 'secondary' : 'ghost'}
+        aria-pressed={mode === 'working'}
+        onClick={() => props.onMode('working')}
+      >
+        After
+      </Button>
+    </div>
+  )
+}
+
 export function BinaryView(props: {
   path: string
   media: ProjectMedia | null
@@ -147,53 +209,16 @@ export function BinaryView(props: {
   }
   if (!props.media || (!props.workingAvailable && !props.headAvailable))
     return (
-      <div className='flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border p-6 text-center'>
-        <FileQuestionIcon aria-hidden='true' className='size-5 text-muted-foreground' />
-        <p className='text-sm font-medium'>
-          {props.media ? 'Preview unavailable' : 'No preview for this binary file'}
-        </p>
-        <p className='max-w-sm text-xs text-pretty text-muted-foreground'>
-          {props.media
-            ? 'Source control could not load a readable version of this file.'
-            : 'Source control previews images, video, audio, and PDF files. This format is not supported.'}
-        </p>
-        <p className='text-[11px] text-muted-foreground'>
-          {stateLabel({
-            workingAvailable: props.workingAvailable,
-            headAvailable: props.headAvailable,
-          })}
-        </p>
-      </div>
+      <BinaryUnavailable
+        hasMedia={Boolean(props.media)}
+        workingAvailable={props.workingAvailable}
+        headAvailable={props.headAvailable}
+      />
     )
   return (
     <div className='flex min-h-0 flex-1 flex-col gap-2'>
       {props.media.kind === 'image' && both ? (
-        <div className='flex justify-end gap-1' role='group' aria-label='Preview version'>
-          <Button
-            size='sm'
-            variant={mode === 'compare' ? 'secondary' : 'ghost'}
-            aria-pressed={mode === 'compare'}
-            onClick={() => setMode('compare')}
-          >
-            Compare
-          </Button>
-          <Button
-            size='sm'
-            variant={mode === 'head' ? 'secondary' : 'ghost'}
-            aria-pressed={mode === 'head'}
-            onClick={() => setMode('head')}
-          >
-            Before
-          </Button>
-          <Button
-            size='sm'
-            variant={mode === 'working' ? 'secondary' : 'ghost'}
-            aria-pressed={mode === 'working'}
-            onClick={() => setMode('working')}
-          >
-            After
-          </Button>
-        </div>
+        <PreviewModeToggle mode={mode} onMode={setMode} />
       ) : null}
       {props.media.kind === 'image' ? (
         <div

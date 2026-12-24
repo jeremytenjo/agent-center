@@ -14,6 +14,7 @@ import {
   type StudioEvidence,
 } from './studioApi'
 import { StudioError, StudioSection, StudioSelect } from './StudioControls'
+import { useWritingReferenceOptions } from './useWritingReferenceOptions/useWritingReferenceOptions'
 
 export function KnowledgeRecords(props: { records: StudioEvidence['records'] }) {
   return (
@@ -192,6 +193,21 @@ type References = {
     >
   ]: string | null | undefined
 }
+/** Select options with a "none" choice, keeping a current value the list no longer has. */
+function referenceOptions(
+  items: { value: string; label: string }[],
+  current?: string | null,
+  first = 'None',
+) {
+  return [
+    { value: 'none', label: first },
+    ...items,
+    ...(current && !items.some((item) => item.value === current)
+      ? [{ value: current, label: current + ' · unavailable in list' }]
+      : []),
+  ]
+}
+
 export function WritingReferences(props: {
   projectId: string
   active: boolean
@@ -199,71 +215,13 @@ export function WritingReferences(props: {
   metadata: References
   onChange: (key: keyof References, value: string | null) => void
 }) {
-  const profiles = useSWR<{
-    profiles: { id: string; name: string; scope: string; archived: boolean }[]
-  }>(props.active ? ['studio-writing', props.projectId, 'profile.list'] : null, () =>
-    writingApi({
+  const { profiles, strategies, profileVersions, strategyVersions } =
+    useWritingReferenceOptions({
       projectId: props.projectId,
-      body: { operation: 'profile.list', archived: true, limit: 50 },
-    }),
-  )
-  const strategies = useSWR<{
-    strategies: { id: string; config: { name: string }; archived: boolean }[]
-  }>(props.active ? ['studio-writing', props.projectId, 'strategy.list'] : null, () =>
-    writingApi({
-      projectId: props.projectId,
-      body: { operation: 'strategy.list', archived: true, limit: 50 },
-    }),
-  )
-  const profileVersions = useSWR<{ versions: { version: number }[] }>(
-    props.active && props.metadata.writingProfile
-      ? [
-          'studio-writing',
-          props.projectId,
-          'profile.versions',
-          props.metadata.writingProfile,
-        ]
-      : null,
-    () =>
-      writingApi({
-        projectId: props.projectId,
-        body: {
-          operation: 'profile.versions',
-          id: props.metadata.writingProfile,
-          limit: 50,
-        },
-      }),
-  )
-  const strategyVersions = useSWR<{ versions: { version: number }[] }>(
-    props.active && props.metadata.contentStrategy
-      ? [
-          'studio-writing',
-          props.projectId,
-          'strategy.versions',
-          props.metadata.contentStrategy,
-        ]
-      : null,
-    () =>
-      writingApi({
-        projectId: props.projectId,
-        body: {
-          operation: 'strategy.versions',
-          id: props.metadata.contentStrategy,
-          limit: 50,
-        },
-      }),
-  )
-  const options = (
-    items: { value: string; label: string }[],
-    current?: string | null,
-    first = 'None',
-  ) => [
-    { value: 'none', label: first },
-    ...items,
-    ...(current && !items.some((item) => item.value === current)
-      ? [{ value: current, label: current + ' · unavailable in list' }]
-      : []),
-  ]
+      active: props.active,
+      writingProfile: props.metadata.writingProfile,
+      contentStrategy: props.metadata.contentStrategy,
+    })
   return (
     <>
       <StudioError
@@ -278,7 +236,7 @@ export function WritingReferences(props: {
         label='Writing profile'
         value={props.metadata.writingProfile ?? 'none'}
         disabled={props.disabled}
-        options={options(
+        options={referenceOptions(
           profiles.data?.profiles.map((item) => ({
             value: item.id,
             label:
@@ -298,7 +256,7 @@ export function WritingReferences(props: {
           label='Profile version'
           value={props.metadata.writingProfileVersion ?? 'none'}
           disabled={props.disabled}
-          options={options(
+          options={referenceOptions(
             profileVersions.data?.versions.map((item) => ({
               value: String(item.version),
               label: String(item.version),
@@ -315,7 +273,7 @@ export function WritingReferences(props: {
         label='Content strategy'
         value={props.metadata.contentStrategy ?? 'none'}
         disabled={props.disabled}
-        options={options(
+        options={referenceOptions(
           strategies.data?.strategies.map((item) => ({
             value: item.id,
             label: item.config.name + (item.archived ? ' · Archived' : ''),
@@ -332,7 +290,7 @@ export function WritingReferences(props: {
           label='Strategy version'
           value={props.metadata.contentStrategyVersion ?? 'none'}
           disabled={props.disabled}
-          options={options(
+          options={referenceOptions(
             strategyVersions.data?.versions.map((item) => ({
               value: String(item.version),
               label: String(item.version),
