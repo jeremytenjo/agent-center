@@ -22,24 +22,9 @@ import { writingApi } from '../ContentStudio/studioApi'
 const PLACEHOLDER =
   'Describe your writing voice, tone, structure, and things to avoid.\n\nExample: Write in plain, direct first-person prose. Lead with what changed and why it matters. Avoid hype, filler, and em-dash overuse.'
 
-/**
- * Single editable writing-style prompt.
- * - `scope="global"`: edits the shared writing style used across all projects.
- * - `scope="project"`: inherits the global style by default, with a toggle to
- *   override it for this project only.
- */
-export function WritingStyleSettings(props: {
-  scope: 'global' | 'project'
-  projectId?: string
-  active?: boolean
-}) {
+/** The unsaved writing style edits and saving them, for one scope. */
+function useWritingStyleSave(props: { scope: 'global' | 'project'; projectId?: string }) {
   const { mutate } = useSWRConfig()
-  const active = props.active ?? true
-  const { data, error, isLoading } = useSWR<{ style: WritingStyleState }>(
-    active ? ['studio-writing-style', props.scope, props.projectId ?? 'global'] : null,
-    () => writingApi({ projectId: props.projectId, body: { operation: 'style.get' } }),
-  )
-  const style = data?.style
   const [draft, setDraft] = useState<string | null>(null)
   const [override, setOverride] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
@@ -53,17 +38,6 @@ export function WritingStyleSettings(props: {
     setSavedNotice(false)
   }, [props.projectId, props.scope])
 
-  const isProject = props.scope === 'project'
-  const currentOverride = override ?? style?.project.override ?? false
-  const storedPrompt = isProject
-    ? (style?.project.prompt ?? '')
-    : (style?.global.prompt ?? '')
-  const value = draft ?? storedPrompt
-  const dirty =
-    draft !== null && draft !== storedPrompt
-      ? true
-      : isProject && override !== null && override !== (style?.project.override ?? false)
-
   const persist = async (next: { prompt: string; override?: boolean }) => {
     if (busy) return
     setBusy(true)
@@ -76,7 +50,7 @@ export function WritingStyleSettings(props: {
           operation: 'style.save',
           scope: props.scope,
           prompt: next.prompt,
-          ...(isProject ? { override: next.override } : {}),
+          ...(props.scope === 'project' ? { override: next.override } : {}),
         },
       })
       setDraft(null)
@@ -89,6 +63,104 @@ export function WritingStyleSettings(props: {
       setBusy(false)
     }
   }
+
+  return {
+    draft,
+    setDraft,
+    override,
+    setOverride,
+    busy,
+    saveError,
+    savedNotice,
+    setSavedNotice,
+    persist,
+  }
+}
+
+function WritingStyleSkeleton(props: { project: boolean }) {
+  return (
+    <div className='flex flex-col gap-4' aria-label='Loading writing style'>
+      <Card size='sm'>
+        <CardHeader>
+          <div className='flex flex-wrap items-center justify-between gap-3'>
+            <div className='flex flex-col gap-1.5'>
+              <Skeleton className='h-4 w-28' />
+              <Skeleton className='h-3.5 w-80 max-w-full' />
+            </div>
+            {props.project ? (
+              <div className='flex items-center gap-2'>
+                <Skeleton className='h-5 w-9 rounded-full' />
+                <Skeleton className='h-3.5 w-28' />
+              </div>
+            ) : null}
+          </div>
+        </CardHeader>
+        <CardContent>
+          <Skeleton className='h-48 w-full rounded-md' />
+        </CardContent>
+        <CardFooter>
+          <Skeleton className='h-8 w-24 rounded-md' />
+        </CardFooter>
+      </Card>
+    </div>
+  )
+}
+
+/** The global style a project inherits, or how to set one. */
+function InheritedWritingStyle(props: { prompt: string }) {
+  return props.prompt.trim() ? (
+    <div className='flex flex-col gap-2'>
+      <p className='text-xs font-medium text-muted-foreground'>Global writing style</p>
+      <div className='rounded-lg border bg-muted/40 px-3 py-2.5 text-sm whitespace-pre-wrap text-foreground/90'>
+        {props.prompt}
+      </div>
+    </div>
+  ) : (
+    <p className='text-sm text-muted-foreground'>
+      No global writing style set yet. Set one in Agent Center settings, or turn on the
+      override above for this project.
+    </p>
+  )
+}
+
+/**
+ * Single editable writing-style prompt.
+ * - `scope="global"`: edits the shared writing style used across all projects.
+ * - `scope="project"`: inherits the global style by default, with a toggle to
+ *   override it for this project only.
+ */
+export function WritingStyleSettings(props: {
+  scope: 'global' | 'project'
+  projectId?: string
+  active?: boolean
+}) {
+  const active = props.active ?? true
+  const { data, error, isLoading } = useSWR<{ style: WritingStyleState }>(
+    active ? ['studio-writing-style', props.scope, props.projectId ?? 'global'] : null,
+    () => writingApi({ projectId: props.projectId, body: { operation: 'style.get' } }),
+  )
+  const style = data?.style
+  const isProject = props.scope === 'project'
+  const {
+    draft,
+    setDraft,
+    override,
+    setOverride,
+    busy,
+    saveError,
+    savedNotice,
+    setSavedNotice,
+    persist,
+  } = useWritingStyleSave({ scope: props.scope, projectId: props.projectId })
+  const currentOverride = override ?? style?.project.override ?? false
+  const storedPrompt = isProject
+    ? (style?.project.prompt ?? '')
+    : (style?.global.prompt ?? '')
+  const value = draft ?? storedPrompt
+  const dirty =
+    draft !== null && draft !== storedPrompt
+      ? true
+      : isProject && override !== null && override !== (style?.project.override ?? false)
 
   const toggleOverride = (checked: boolean) => {
     setSavedNotice(false)
@@ -103,33 +175,7 @@ export function WritingStyleSettings(props: {
     void persist({ prompt: storedPrompt, override: false })
   }
 
-  if (isLoading && !style)
-    return (
-      <div className='flex flex-col gap-4' aria-label='Loading writing style'>
-        <Card size='sm'>
-          <CardHeader>
-            <div className='flex flex-wrap items-center justify-between gap-3'>
-              <div className='flex flex-col gap-1.5'>
-                <Skeleton className='h-4 w-28' />
-                <Skeleton className='h-3.5 w-80 max-w-full' />
-              </div>
-              {isProject ? (
-                <div className='flex items-center gap-2'>
-                  <Skeleton className='h-5 w-9 rounded-full' />
-                  <Skeleton className='h-3.5 w-28' />
-                </div>
-              ) : null}
-            </div>
-          </CardHeader>
-          <CardContent>
-            <Skeleton className='h-48 w-full rounded-md' />
-          </CardContent>
-          <CardFooter>
-            <Skeleton className='h-8 w-24 rounded-md' />
-          </CardFooter>
-        </Card>
-      </div>
-    )
+  if (isLoading && !style) return <WritingStyleSkeleton project={isProject} />
 
   return (
     <div className='flex flex-col gap-4'>
@@ -162,21 +208,7 @@ export function WritingStyleSettings(props: {
         </CardHeader>
         <CardContent className='flex flex-col gap-3'>
           {isProject && !currentOverride ? (
-            style?.global.prompt.trim() ? (
-              <div className='flex flex-col gap-2'>
-                <p className='text-xs font-medium text-muted-foreground'>
-                  Global writing style
-                </p>
-                <div className='rounded-lg border bg-muted/40 px-3 py-2.5 text-sm whitespace-pre-wrap text-foreground/90'>
-                  {style.global.prompt}
-                </div>
-              </div>
-            ) : (
-              <p className='text-sm text-muted-foreground'>
-                No global writing style set yet. Set one in Agent Center settings, or turn
-                on the override above for this project.
-              </p>
-            )
+            <InheritedWritingStyle prompt={style?.global.prompt ?? ''} />
           ) : (
             <Textarea
               aria-label={isProject ? 'Project writing style' : 'Global writing style'}

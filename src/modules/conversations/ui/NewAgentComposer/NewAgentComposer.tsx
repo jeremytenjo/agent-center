@@ -76,6 +76,94 @@ const messageOf = (error: unknown): string =>
 const isStartable = (type: AgentType): boolean =>
   !type.requiresFeature && !type.archivedAt
 
+/** The composer's agent type dropdown, with Feature when the surface offers it. */
+function AgentTypeMenu(props: {
+  types: AgentType[]
+  selected: AgentType | null
+  loaded: boolean
+  disabled: boolean
+  onSelect: (type: AgentType) => void
+  onCreateFeature?: () => void
+}) {
+  const SelectedIcon = iconOf(props.selected)
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type='button'
+          size='sm'
+          variant='ghost'
+          className='min-w-0 max-w-[calc(100%-2.5rem)] gap-1 rounded-full'
+          aria-label={
+            props.selected
+              ? `Agent type: ${capitalizeName(props.selected.name)}`
+              : 'Choose an agent type'
+          }
+          disabled={props.disabled || !props.loaded || props.types.length === 0}
+        >
+          <SelectedIcon data-icon='inline-start' />
+          <span className='truncate'>
+            {props.selected
+              ? capitalizeName(props.selected.name)
+              : props.loaded
+                ? 'No agent types'
+                : 'Loading…'}
+          </span>
+          <ChevronDownIcon data-icon='inline-end' />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='start' side='top' className='max-w-80 min-w-56'>
+        {props.types.map((type) => {
+          const TypeIcon = iconOf(type)
+          return (
+            <DropdownMenuItem
+              key={type.id}
+              onSelect={() => props.onSelect(type)}
+              className='flex items-start gap-2'
+            >
+              <TypeIcon aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
+              <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                <span className='truncate'>{capitalizeName(type.name)}</span>
+                {type.description ? (
+                  <span className='text-xs text-pretty text-muted-foreground'>
+                    {type.description}
+                  </span>
+                ) : null}
+              </div>
+              <CheckIcon
+                aria-hidden='true'
+                className={cn(
+                  'mt-0.5 size-4 shrink-0',
+                  type.id !== props.selected?.id && 'invisible',
+                )}
+              />
+            </DropdownMenuItem>
+          )
+        })}
+        {props.onCreateFeature ? (
+          <DropdownMenuItem
+            onSelect={() => props.onCreateFeature?.()}
+            className='flex items-start gap-2'
+          >
+            <LayersIcon aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
+            <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+              <span className='truncate'>Feature</span>
+              <span className='text-xs text-pretty text-muted-foreground'>
+                Plan, implement, and verify work with a feature agent.
+              </span>
+            </div>
+            <CheckIcon aria-hidden='true' className='invisible mt-0.5 size-4 shrink-0' />
+          </DropdownMenuItem>
+        ) : null}
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <a href='#/agent-center/agent-types'>Manage types</a>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 /**
  * A composer for starting a new agent conversation. The conversation is only
  * created when the first message is sent, using the agent type chosen in the
@@ -169,85 +257,18 @@ export function NewAgentComposer(props: NewAgentComposerProps) {
     }
   }
 
-  const SelectedIcon = iconOf(selectedType)
   const typeMenu = (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type='button'
-          size='sm'
-          variant='ghost'
-          className='min-w-0 max-w-[calc(100%-2.5rem)] gap-1 rounded-full'
-          aria-label={
-            selectedType
-              ? `Agent type: ${capitalizeName(selectedType.name)}`
-              : 'Choose an agent type'
-          }
-          disabled={sending || !typesResource.data || types.length === 0}
-        >
-          <SelectedIcon data-icon='inline-start' />
-          <span className='truncate'>
-            {selectedType
-              ? capitalizeName(selectedType.name)
-              : typesResource.data
-                ? 'No agent types'
-                : 'Loading…'}
-          </span>
-          <ChevronDownIcon data-icon='inline-end' />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='start' side='top' className='max-w-80 min-w-56'>
-        {types.map((type) => {
-          const TypeIcon = iconOf(type)
-          return (
-            <DropdownMenuItem
-              key={type.id}
-              onSelect={() => {
-                if (type.id !== selectedType?.id) setOverride(null)
-                setChosenTypeId(type.id)
-              }}
-              className='flex items-start gap-2'
-            >
-              <TypeIcon aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
-              <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                <span className='truncate'>{capitalizeName(type.name)}</span>
-                {type.description ? (
-                  <span className='text-xs text-pretty text-muted-foreground'>
-                    {type.description}
-                  </span>
-                ) : null}
-              </div>
-              <CheckIcon
-                aria-hidden='true'
-                className={cn(
-                  'mt-0.5 size-4 shrink-0',
-                  type.id !== selectedType?.id && 'invisible',
-                )}
-              />
-            </DropdownMenuItem>
-          )
-        })}
-        {props.onCreateFeature ? (
-          <DropdownMenuItem
-            onSelect={() => props.onCreateFeature?.()}
-            className='flex items-start gap-2'
-          >
-            <LayersIcon aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
-            <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-              <span className='truncate'>Feature</span>
-              <span className='text-xs text-pretty text-muted-foreground'>
-                Plan, implement, and verify work with a feature agent.
-              </span>
-            </div>
-            <CheckIcon aria-hidden='true' className='invisible mt-0.5 size-4 shrink-0' />
-          </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <a href='#/agent-center/agent-types'>Manage types</a>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <AgentTypeMenu
+      types={types}
+      selected={selectedType}
+      loaded={Boolean(typesResource.data)}
+      disabled={sending}
+      onSelect={(type) => {
+        if (type.id !== selectedType?.id) setOverride(null)
+        setChosenTypeId(type.id)
+      }}
+      onCreateFeature={props.onCreateFeature}
+    />
   )
 
   return (

@@ -6,7 +6,7 @@ import {
   buildEmailSrcDoc,
   isRichEmailHtml,
 } from './utils/buildEmailSrcDoc/buildEmailSrcDoc'
-import { openEmailLinkInBrowser } from './utils/openEmailLink/openEmailLink'
+import { watchEmailDocument } from './utils/watchEmailDocument/watchEmailDocument'
 import { parseRawMime } from './utils/parseRawMime/parseRawMime'
 import { sanitizeEmailHtml } from './utils/sanitizeEmailHtml/sanitizeEmailHtml'
 
@@ -57,22 +57,11 @@ function PlainTextWithLinks(props: { text: string; className?: string }) {
   )
 }
 
-/**
- * Reusable email message renderer for both Agent Center and the phone PWA.
- * Supports HTML payloads, raw RFC 822 MIME (via postal-mime), DOMPurify
- * sanitization, and height-synced rendering inside a script-free sandboxed iframe.
- */
-export function EmailMessageBody(props: EmailMessageBodyProps) {
+/** The HTML and text parsed from raw MIME, when the message has no HTML of its own. */
+function useParsedMime(props: { rawMime?: string; html?: string }) {
   const [parsedMime, setParsedMime] = useState<{ html?: string; text?: string } | null>(
     null,
   )
-  const [iframeHeight, setIframeHeight] = useState<number>(64)
-  const [hostTextColor, setHostTextColor] = useState<string | undefined>(undefined)
-  const containerRef = useRef<HTMLDivElement | null>(null)
-  const iframeRef = useRef<HTMLIFrameElement | null>(null)
-  const attachedDocRef = useRef<Document | null>(null)
-  const cleanupRef = useRef<(() => void) | null>(null)
-
   useEffect(() => {
     if (!props.rawMime || props.html) {
       setParsedMime(null)
@@ -90,6 +79,23 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
       cancelled = true
     }
   }, [props.rawMime, props.html])
+  return { parsedMime }
+}
+
+/**
+ * Reusable email message renderer for both Agent Center and the phone PWA.
+ * Supports HTML payloads, raw RFC 822 MIME (via postal-mime), DOMPurify
+ * sanitization, and height-synced rendering inside a script-free sandboxed iframe.
+ */
+export function EmailMessageBody(props: EmailMessageBodyProps) {
+  const [iframeHeight, setIframeHeight] = useState<number>(64)
+  const [hostTextColor, setHostTextColor] = useState<string | undefined>(undefined)
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const iframeRef = useRef<HTMLIFrameElement | null>(null)
+  const attachedDocRef = useRef<Document | null>(null)
+  const cleanupRef = useRef<(() => void) | null>(null)
+
+  const { parsedMime } = useParsedMime({ rawMime: props.rawMime, html: props.html })
 
   const effectiveHtml = props.html || parsedMime?.html || ''
   const effectiveText = props.text || parsedMime?.text || props.fallback || ''
@@ -176,61 +182,10 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
     }
 
     measureIfActive()
-
-    const cleanups: (() => void)[] = []
-
-    if (typeof ResizeObserver !== 'undefined') {
-      const resizeObserver = new ResizeObserver(measureIfActive)
-      resizeObserver.observe(body)
-      cleanups.push(() => resizeObserver.disconnect())
-    }
-
-    // Subresource load/error events do not bubble, so capture them on the document
-    // to re-measure as images finish loading (including ones parsed after attach).
-    doc.addEventListener('load', measureIfActive, true)
-    doc.addEventListener('error', measureIfActive, true)
-    cleanups.push(() => {
-      doc.removeEventListener('load', measureIfActive, true)
-      doc.removeEventListener('error', measureIfActive, true)
-    })
-
-    if (doc.readyState === 'loading') {
-      doc.addEventListener('DOMContentLoaded', measureIfActive)
-      cleanups.push(() => doc.removeEventListener('DOMContentLoaded', measureIfActive))
-    }
-
-    if (doc.fonts?.ready) {
-      void doc.fonts.ready.then(measureIfActive)
-    }
-
-    const onClick = (event: MouseEvent): void => {
-      if (event.defaultPrevented || event.button !== 0) return
-      const target = event.target as {
-        closest?: (selector: string) => Element | null
-        parentElement?: Element | null
-      } | null
-      const anchor =
-        target?.closest?.('a[href]') ?? target?.parentElement?.closest?.('a[href]')
-      if (!anchor) return
-      const href = anchor.getAttribute('href')?.trim()
-      if (!href) return
-      if (
-        openGlobalBrowser({ url: href }).handled ||
-        openEmailLinkInBrowser({ url: href }).handled
-      ) {
-        event.preventDefault()
-        event.stopPropagation()
-      }
-    }
-    doc.addEventListener('click', onClick)
-    cleanups.push(() => doc.removeEventListener('click', onClick))
-
-    const rafId = window.requestAnimationFrame(measureIfActive)
-    cleanups.push(() => window.cancelAnimationFrame(rafId))
-
+    const { stop } = watchEmailDocument({ doc, body, onChange: measureIfActive })
     cleanupRef.current = () => {
       disposed = true
-      cleanups.forEach((fn) => fn())
+      stop()
     }
     return true
   }

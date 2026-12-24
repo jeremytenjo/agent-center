@@ -1,70 +1,24 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { MessageCircleMoreIcon, Undo2Icon } from 'lucide-react'
 
 import { PhoneHeaderActions } from '../../../../../app/shells/PhoneLayout/PhoneHeaderSlot'
 import { Button } from '../../../../../components/ui/button'
 import { usePhoneLayout } from '../../../../../utils/host/host/usePhoneLayout'
-import { splitPinnedConversations } from '../../../../conversations/lib/sidebarConversations/sidebarConversations'
-import type {
-  EmailAccount,
-  EmailFolder,
-  EmailThreadSummary,
-} from '../../../../../schemas/email.schema'
+import type { EmailAccount } from '../../../../../schemas/email.schema'
 import { EmailThreadList } from '../../EmailThreadList/EmailThreadList'
-import { EmailThreadView } from '../../EmailThreadView/EmailThreadView'
 import { useEmailListWidth } from './useEmailListWidth/useEmailListWidth'
 import {
   PhoneEmailSearch,
   PhoneInboxActions,
 } from './PhoneInboxActions/PhoneInboxActions'
-import {
-  SETTLE_VERB,
-  useEmailInbox,
-  type EmailInbox,
-} from '../../useEmailInbox/useEmailInbox'
+import { SETTLE_VERB, type EmailInbox } from '../../useEmailInbox/useEmailInbox'
 import { useEmailSearch } from '../../useEmailSearch/useEmailSearch'
-import { useEmailThread } from '../../useEmailThread/useEmailThread'
+import { ReadingPane } from './ReadingPane/ReadingPane'
+import { useInboxSelection } from './useInboxSelection/useInboxSelection'
 import {
   DESKTOP_EMAIL_SEARCH_STORAGE,
   readStoredEmailSearch,
 } from '../../utils/emailSearchState/emailSearchState'
-
-const isEditableTarget = (target: EventTarget | null): boolean => {
-  if (!(target instanceof HTMLElement)) return false
-  const tag = target.tagName
-  return (
-    tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
-  )
-}
-
-/**
- * Whether a dialog or popover is open over the client. Its keys belong to it:
- * Escape closes it, and must not also close the selected email.
- */
-const overlayOpen = (): boolean =>
-  document.querySelector(
-    '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]',
-  ) !== null
-
-/** Runs a desktop shortcut unless the person is typing or a dialog owns the keys. */
-function useShortcuts(handler: (event: KeyboardEvent) => void): void {
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
-      if (isEditableTarget(event.target) || overlayOpen()) return
-      handler(event)
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [handler])
-}
 
 /** The settled-thread notice with Undo, and short confirmations like "Reply sent". */
 export function DesktopEmailNotice(props: { inbox: EmailInbox; status: string | null }) {
@@ -107,58 +61,54 @@ export function DesktopEmailNotice(props: { inbox: EmailInbox; status: string | 
   )
 }
 
-/** The reading pane for one thread, with the thread's own shortcuts. */
-function ReadingPane(props: {
-  account: EmailAccount
-  threadId: string
-  summary: EmailThreadSummary | null
+/**
+ * The settled notice or confirmation: a toast at the top center on desktop, or
+ * above the phone's navigation bar while the list shows.
+ */
+function InboxNotice(props: {
   inbox: EmailInbox
-  contactPhotoEmails: ReadonlySet<string>
-  onRemoved: () => void
-  onBack: () => void
-  onStatus: (message: string) => void
+  status: string | null
+  phone: boolean
+  threadOpen: boolean
 }) {
-  const [replyFocus, setReplyFocus] = useState(0)
-  const thread = useEmailThread({
-    accountId: props.account.id,
-    threadId: props.threadId,
-    summary: props.summary,
-    inbox: props.inbox,
-    onRemoved: props.onRemoved,
-  })
-  const reply = async (body: string, files?: File[]): Promise<void> => {
-    await thread.reply(body, files)
-    props.onStatus('Reply sent')
-  }
-  useShortcuts(
-    useCallback(
-      (event: KeyboardEvent) => {
-        const actions: Record<string, () => unknown> = {
-          e: thread.archive,
-          '#': thread.trash,
-          u: thread.toggleUnread,
-          s: thread.toggleStar,
-          r: () => setReplyFocus((count) => count + 1),
-        }
-        const action = actions[event.key]
-        if (action) {
-          event.preventDefault()
-          void action()
-        } else if (event.key === 'Escape') props.onBack()
-      },
-      [thread, props],
-    ),
-  )
+  const visible = Boolean(props.inbox.settled || props.status || props.inbox.actionError)
   return (
-    <EmailThreadView
-      accountId={props.account.id}
-      accountEmail={props.account.email || props.account.label}
-      contactPhotoEmails={props.contactPhotoEmails}
-      thread={{ ...thread, reply }}
-      threadId={props.threadId}
-      replyFocusTrigger={replyFocus}
-      onBack={props.onBack}
-    />
+    <>
+      {!props.phone && visible ? (
+        // A toast at the top center of the window, clear of the account bar.
+        <div className='pointer-events-none fixed inset-x-3 top-3 z-50 flex justify-center'>
+          <div className='pointer-events-auto max-w-md min-w-0 rounded-lg border border-border bg-popover p-1 shadow-lg'>
+            <DesktopEmailNotice inbox={props.inbox} status={props.status} />
+          </div>
+        </div>
+      ) : null}
+      {props.phone && !props.threadOpen && visible ? (
+        // Floats above the navigation bar, since the list scrolls under the header.
+        <div className='fixed inset-x-3 bottom-[calc(var(--phone-bottom-inset,0px)+0.5rem)] z-20 flex justify-center'>
+          <div className='rounded-lg border border-border bg-popover p-1 shadow-lg'>
+            <DesktopEmailNotice inbox={props.inbox} status={props.status} />
+          </div>
+        </div>
+      ) : null}
+    </>
+  )
+}
+
+/** The reading pane before a thread is chosen, with the desktop shortcuts. */
+function NoThreadSelected() {
+  return (
+    <div className='flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-muted-foreground'>
+      <MessageCircleMoreIcon className='size-8 opacity-40' />
+      <p className='text-sm font-medium text-foreground'>Select a conversation</p>
+      <p className='text-xs'>
+        Shortcuts: <kbd className='rounded border px-1'>j</kbd>/
+        <kbd className='rounded border px-1'>k</kbd> navigate ·{' '}
+        <kbd className='rounded border px-1'>e</kbd> archive ·{' '}
+        <kbd className='rounded border px-1'>#</kbd> delete ·{' '}
+        <kbd className='rounded border px-1'>r</kbd> reply ·{' '}
+        <kbd className='rounded border px-1'>c</kbd> compose
+      </p>
+    </div>
   )
 }
 
@@ -178,13 +128,24 @@ export function DesktopInbox(props: {
   onStatus: (message: string) => void
 }) {
   const accountId = props.account.id
-  const [folder, setFolder] = useState<EmailFolder>('inbox')
-  const [selectedId, setSelectedId] = useState<string | null>(
-    props.initialThreadId ?? null,
-  )
-  // A thread opened from search or the agent may not be in the folder listed.
-  const [opened, setOpened] = useState<EmailThreadSummary | null>(null)
-  const inbox = useEmailInbox({ accountId, folder })
+  const phone = usePhoneLayout()
+  const {
+    folder,
+    changeFolder,
+    inbox,
+    selectedId,
+    summary,
+    selectThread,
+    open,
+    nextAfter,
+    removeAndAdvance,
+  } = useInboxSelection({
+    accountId,
+    initialThreadId: props.initialThreadId,
+    onThreadChange: props.onThreadChange,
+    onCompose: props.onCompose,
+    phone,
+  })
   const search = useEmailSearch({
     accountId,
     loadedThreads: inbox.threads,
@@ -194,78 +155,6 @@ export function DesktopInbox(props: {
     const stored = readStoredEmailSearch({ storage: DESKTOP_EMAIL_SEARCH_STORAGE })
     return stored.open && Boolean(stored.query || stored.filters.length || stored.agent)
   })
-
-  useEffect(() => {
-    if (props.initialThreadId || props.onThreadChange)
-      setSelectedId(props.initialThreadId ?? null)
-  }, [props.initialThreadId])
-
-  const threads = useMemo(() => {
-    const { pinned, rest } = splitPinnedConversations(
-      inbox.threads,
-      (thread) => thread.starred,
-    )
-    return [...pinned, ...rest]
-  }, [inbox.threads])
-  const summary = useMemo(
-    () =>
-      threads.find((thread) => thread.id === selectedId) ??
-      (opened?.id === selectedId ? opened : null),
-    [threads, selectedId, opened],
-  )
-
-  const selectThread = (threadId: string | null): void => {
-    setSelectedId(threadId)
-    props.onThreadChange?.(threadId)
-  }
-  const open = useCallback(
-    (thread: EmailThreadSummary) => {
-      setOpened(thread)
-      selectThread(thread.id)
-    },
-    [props.onThreadChange],
-  )
-
-  const changeFolder = (next: EmailFolder): void => {
-    setFolder(next)
-    selectThread(null)
-  }
-
-  const phone = usePhoneLayout()
-  /** On a phone the thread fills the screen, so settling it returns to the list. */
-  const nextAfter = (id: string): string | null => {
-    if (phone) return null
-    const index = threads.findIndex((item) => item.id === id)
-    if (index < 0) return null
-    return (threads[index + 1] ?? threads[index - 1])?.id ?? null
-  }
-
-  const removeAndAdvance = (thread: EmailThreadSummary, action: 'archive' | 'trash') => {
-    if (selectedId === thread.id) selectThread(nextAfter(thread.id))
-    void (action === 'archive' ? inbox.archive(thread) : inbox.trash(thread))
-  }
-
-  useShortcuts(
-    useCallback(
-      (event: KeyboardEvent) => {
-        if (event.key === 'c') {
-          event.preventDefault()
-          props.onCompose()
-          return
-        }
-        const down = event.key === 'j' || event.key === 'ArrowDown'
-        const up = event.key === 'k' || event.key === 'ArrowUp'
-        if ((!down && !up) || !threads.length) return
-        event.preventDefault()
-        const index = threads.findIndex((item) => item.id === selectedId)
-        const next = down
-          ? threads[Math.min(index + 1, threads.length - 1)]
-          : threads[Math.max(index - 1, 0)]
-        if (next) open(next)
-      },
-      [threads, selectedId, open, props],
-    ),
-  )
 
   const { width: listWidth, handle: listResizeHandle } = useEmailListWidth()
 
@@ -294,22 +183,12 @@ export function DesktopInbox(props: {
           {props.accountBar}
         </div>
       )}
-      {!phone && (inbox.settled || props.status || inbox.actionError) ? (
-        // A toast at the top center of the window, clear of the account bar.
-        <div className='pointer-events-none fixed inset-x-3 top-3 z-50 flex justify-center'>
-          <div className='pointer-events-auto max-w-md min-w-0 rounded-lg border border-border bg-popover p-1 shadow-lg'>
-            <DesktopEmailNotice inbox={inbox} status={props.status} />
-          </div>
-        </div>
-      ) : null}
-      {phone && !selectedId && (inbox.settled || props.status || inbox.actionError) ? (
-        // Floats above the navigation bar, since the list scrolls under the header.
-        <div className='fixed inset-x-3 bottom-[calc(var(--phone-bottom-inset,0px)+0.5rem)] z-20 flex justify-center'>
-          <div className='rounded-lg border border-border bg-popover p-1 shadow-lg'>
-            <DesktopEmailNotice inbox={inbox} status={props.status} />
-          </div>
-        </div>
-      ) : null}
+      <InboxNotice
+        inbox={inbox}
+        status={props.status}
+        phone={phone}
+        threadOpen={Boolean(selectedId)}
+      />
       {phone ? (
         <PhoneEmailSearch
           open={searchOpen && !selectedId}
@@ -371,18 +250,7 @@ export function DesktopInbox(props: {
               onStatus={props.onStatus}
             />
           ) : (
-            <div className='flex h-full flex-col items-center justify-center gap-2 p-6 text-center text-muted-foreground'>
-              <MessageCircleMoreIcon className='size-8 opacity-40' />
-              <p className='text-sm font-medium text-foreground'>Select a conversation</p>
-              <p className='text-xs'>
-                Shortcuts: <kbd className='rounded border px-1'>j</kbd>/
-                <kbd className='rounded border px-1'>k</kbd> navigate ·{' '}
-                <kbd className='rounded border px-1'>e</kbd> archive ·{' '}
-                <kbd className='rounded border px-1'>#</kbd> delete ·{' '}
-                <kbd className='rounded border px-1'>r</kbd> reply ·{' '}
-                <kbd className='rounded border px-1'>c</kbd> compose
-              </p>
-            </div>
+            <NoThreadSelected />
           )}
         </div>
       </div>
