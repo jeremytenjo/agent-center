@@ -1,6 +1,5 @@
 import { useEffect } from 'react'
 import type { ComposerCommand } from '../../../modules/conversations/ui/ComposerInput/ComposerInput'
-import { type ComposerQueuedMessage } from '../../../modules/conversations/lib/useConversationQueue/useConversationQueue'
 import {
   clearAgentDraft,
   writeAgentDraft,
@@ -12,7 +11,9 @@ import { useAgentManagement } from './useAgentManagement/useAgentManagement'
 import {
   useModelChange,
   usePendingRequestActions,
+  useQueueActions,
   useSendMessage,
+  useThreadScroll,
 } from './useFeatureAgentActionsParts/useFeatureAgentActionsParts'
 
 /** Composer commands that fill in a prompt for the person to send. */
@@ -36,13 +37,8 @@ export function useFeatureAgentActions({
     selected,
     draftAgentId,
     setMentionedFiles,
-    setQueuedMessages,
     composerRef,
-    queuedMessages,
     setDelivery,
-    messagesRef,
-    stickToBottom,
-    setAtBottom,
     sourceControlBusy,
     sourceControlStatus,
     setSourceControlBusy,
@@ -56,7 +52,7 @@ export function useFeatureAgentActions({
     queueError,
   } = featureAgentSession
   const pending = usePendingRequestActions({ session: featureAgentSession })
-  const { send, initialMessageSent } = useSendMessage({
+  const sendActions = useSendMessage({
     page: props,
     session: featureAgentSession,
   })
@@ -77,44 +73,6 @@ export function useFeatureAgentActions({
 
   const removeMentionedFile = (path: string): void => {
     setMentionedFiles((current) => current.filter((item) => item !== path))
-  }
-
-  const updateQueuedMessage = (id: string, text: string): void => {
-    setQueuedMessages((current) =>
-      current.map((item) => (item.id === id ? { ...item, text } : item)),
-    )
-  }
-
-  const removeQueuedMessage = (id: string): void =>
-    setQueuedMessages((current) => current.filter((item) => item.id !== id))
-
-  const sendQueuedNow = (message: ComposerQueuedMessage): void => {
-    setQueuedMessages((current) => current.filter((item) => item.id !== message.id))
-    void send({ text: message.text, files: message.files, force: true })
-  }
-
-  const steerQueuedMessages = async (): Promise<void> => {
-    if (queuedMessages.length === 0) return
-    const batch = queuedMessages
-    setQueuedMessages([])
-    for (const message of batch)
-      await send({ text: message.text, files: message.files, force: true })
-  }
-
-  const handleMessagesScroll = (): void => {
-    const element = messagesRef.current
-    if (!element) return
-    const bottom = element.scrollHeight - element.scrollTop - element.clientHeight < 80
-    stickToBottom.current = bottom
-    setAtBottom(bottom)
-  }
-
-  const scrollToLatest = (): void => {
-    stickToBottom.current = true
-    setAtBottom(true)
-    const element = messagesRef.current
-    if (element) element.scrollTop = element.scrollHeight
-    window.setTimeout(() => composerRef.current?.focus(), 0)
   }
 
   const generatePushCommit = async (): Promise<void> => {
@@ -194,20 +152,15 @@ export function useFeatureAgentActions({
   }, [attachmentDraftError, queueError])
   return {
     ...pending,
+    ...sendActions,
+    ...useQueueActions({ session: featureAgentSession, send: sendActions.send }),
+    ...useThreadScroll({ session: featureAgentSession }),
     ...models,
     ...agents,
-    send,
     updateMessage,
     runComposerCommand,
     addMentionedFile,
     removeMentionedFile,
     generatePushCommit,
-    updateQueuedMessage,
-    removeQueuedMessage,
-    sendQueuedNow,
-    steerQueuedMessages,
-    handleMessagesScroll,
-    initialMessageSent,
-    scrollToLatest,
   }
 }

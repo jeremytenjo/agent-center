@@ -1,3 +1,4 @@
+import type { ComposerQueuedMessage } from '../../../../modules/conversations/lib/useConversationQueue/useConversationQueue'
 import { encodeAttachments } from '../../../../modules/conversations/core/chatAttachments/chatAttachments'
 import { useEffect, useRef } from 'react'
 import { clearAgentDraft } from '../../../../modules/conversations/lib/agentDrafts/agentDrafts'
@@ -8,6 +9,11 @@ import type { AgentCenterPageProps } from '../../AgentCenterPage'
 import type { useFeatureAgentSession } from '../../useFeatureAgentSession/useFeatureAgentSession'
 
 type Session = ReturnType<typeof useFeatureAgentSession>
+type Send = (override?: {
+  text: string
+  files?: File[]
+  force?: boolean
+}) => Promise<void>
 
 /** Answers to the agent's open question and approval request, and stopping its turn. */
 export function usePendingRequestActions({ session }: { session: Session }) {
@@ -241,7 +247,57 @@ export function useSendMessage({
     setQueuedMessages((current) => current.filter((item) => item.id !== next.id))
     void send({ text: next.text, files: next.files })
   }, [conversation?.busy, sending, queuedMessages.length])
+
   return { send, initialMessageSent }
+}
+
+/** Editing, removing and sending the messages waiting in the queue. */
+export function useQueueActions(props: { session: Session; send: Send }) {
+  const { setQueuedMessages, queuedMessages } = props.session
+  const { send } = props
+  const updateQueuedMessage = (id: string, text: string): void => {
+    setQueuedMessages((current) =>
+      current.map((item) => (item.id === id ? { ...item, text } : item)),
+    )
+  }
+
+  const removeQueuedMessage = (id: string): void =>
+    setQueuedMessages((current) => current.filter((item) => item.id !== id))
+
+  const sendQueuedNow = (message: ComposerQueuedMessage): void => {
+    setQueuedMessages((current) => current.filter((item) => item.id !== message.id))
+    void send({ text: message.text, files: message.files, force: true })
+  }
+
+  const steerQueuedMessages = async (): Promise<void> => {
+    if (queuedMessages.length === 0) return
+    const batch = queuedMessages
+    setQueuedMessages([])
+    for (const message of batch)
+      await send({ text: message.text, files: message.files, force: true })
+  }
+  return { updateQueuedMessage, removeQueuedMessage, sendQueuedNow, steerQueuedMessages }
+}
+
+/** Keeps the thread pinned to the newest message while the person is at the bottom. */
+export function useThreadScroll({ session }: { session: Session }) {
+  const { messagesRef, stickToBottom, setAtBottom, composerRef } = session
+  const handleMessagesScroll = (): void => {
+    const element = messagesRef.current
+    if (!element) return
+    const bottom = element.scrollHeight - element.scrollTop - element.clientHeight < 80
+    stickToBottom.current = bottom
+    setAtBottom(bottom)
+  }
+
+  const scrollToLatest = (): void => {
+    stickToBottom.current = true
+    setAtBottom(true)
+    const element = messagesRef.current
+    if (element) element.scrollTop = element.scrollHeight
+    window.setTimeout(() => composerRef.current?.focus(), 0)
+  }
+  return { handleMessagesScroll, scrollToLatest }
 }
 
 /** The conversation's model, and handing the conversation off to another one. */
