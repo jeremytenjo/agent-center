@@ -77,54 +77,18 @@ export type UseWorkingTreeProps = {
 }
 
 /**
- * The working tree behind the source control panel: its status, the open diff
- * tabs, and the generate, commit, push, and discard actions. Status and open
- * diffs refresh when project files or the repository change.
+ * The open diff tabs and the tab shown. A tab whose diff cannot be refreshed
+ * keeps its previous diff.
  */
-export function useWorkingTree(props: UseWorkingTreeProps) {
-  const [status, setStatus] = useState<SourceControlStatus | null>(null)
-  const [message, setMessage] = useState('')
-  const [feedback, setFeedback] = useState<SourceControlFeedback | null>(null)
-  const [busy, setBusy] = useState<SourceControlBusy>(null)
-  const basePath = props.basePath ?? '/api/source-control'
-  const workspaceId = useActiveWorkspaceId()
-  const sourcePath = useCallback(
-    (path: string): string => {
-      const fullPath = `${basePath}${path}`
-      return props.basePath ? fullPath : scopedProjectPath(fullPath, workspaceId)
-    },
-    [basePath, props.basePath, workspaceId],
-  )
+function useDiffTabs(props: {
+  fetchDiff: (path: string) => Promise<OpenDiff>
+  onFeedback: (feedback: SourceControlFeedback | null) => void
+}) {
+  const { fetchDiff } = props
   const [diffTabs, setDiffTabs] = useState<OpenDiff[]>([])
   const diffTabsRef = useRef(diffTabs)
   diffTabsRef.current = diffTabs
   const [activeTab, setActiveTab] = useState('changes')
-  const { data: changedFiles } = useSWRSubscription(
-    props.open ? PROJECT_FILE_CHANGES_KEY : null,
-    subscribeProjectFileChanges,
-  )
-  const { data: sourceControlRevision } = useSWRSubscription(
-    props.open ? SOURCE_CONTROL_CHANGES_KEY : null,
-    subscribeSourceControlChanges,
-  )
-
-  const fetchDiff = useCallback(
-    (path: string) =>
-      apiGet<OpenDiff>({ path: sourcePath(`/diff?path=${encodeURIComponent(path)}`) }),
-    [sourcePath],
-  )
-
-  const loadStatus = useCallback(async (): Promise<void> => {
-    setBusy((current) => current ?? 'status')
-    try {
-      setStatus(await apiGet<SourceControlStatus>({ path: sourcePath('/status') }))
-      setFeedback(null)
-    } catch (failure) {
-      setFeedback({ kind: 'error', text: failureText(failure) })
-    } finally {
-      setBusy((current) => (current === 'status' ? null : current))
-    }
-  }, [sourcePath])
 
   const refreshAllOpenDiffs = useCallback(async (): Promise<void> => {
     const tabs = diffTabsRef.current
@@ -159,42 +123,12 @@ export function useWorkingTree(props: UseWorkingTreeProps) {
     [fetchDiff],
   )
 
-  useEffect(() => {
-    if (!props.open) return
-    diffTabsRef.current = []
-    setDiffTabs([])
-    setActiveTab('changes')
-    void loadStatus()
-  }, [loadStatus, props.open])
-
-  useEffect(() => {
-    if (!props.open || !changedFiles) return
-    void loadStatus()
-    changedFiles.paths.forEach((path) => void refreshDiffForPath(path))
-  }, [changedFiles, loadStatus, props.open, refreshDiffForPath])
-
-  useEffect(() => {
-    if (!props.open || sourceControlRevision === undefined) return
-    void loadStatus()
-    void refreshAllOpenDiffs()
-  }, [loadStatus, props.open, refreshAllOpenDiffs, sourceControlRevision])
-
-  useEffect(() => {
-    if (!props.open || !props.inline) return
-    const refresh = (): void => {
-      void loadStatus()
-      void refreshAllOpenDiffs()
-    }
-    window.addEventListener('focus', refresh)
-    return () => window.removeEventListener('focus', refresh)
-  }, [loadStatus, props.open, props.inline, refreshAllOpenDiffs])
-
   const openDiff = async (file: { path: string }): Promise<void> => {
     if (diffTabsRef.current.some((tab) => tab.path === file.path)) {
       setActiveTab(file.path)
       return
     }
-    setFeedback(null)
+    props.onFeedback(null)
     try {
       const next = await fetchDiff(file.path)
       setDiffTabs((tabs) =>
@@ -203,17 +137,9 @@ export function useWorkingTree(props: UseWorkingTreeProps) {
       setActiveTab(next.path)
     } catch (failure) {
       setActiveTab('changes')
-      setFeedback({ kind: 'error', text: failureText(failure) })
+      props.onFeedback({ kind: 'error', text: failureText(failure) })
     }
   }
-
-  useEffect(() => {
-    if (props.open && props.initialPath) void openDiff({ path: props.initialPath })
-  }, [props.open, props.initialPath])
-
-  useEffect(() => {
-    if (props.open && props.diffRequest) void openDiff({ path: props.diffRequest.path })
-  }, [props.open, props.diffRequest?.id])
 
   const closeDiff = (path: string): void => {
     setDiffTabs((tabs) => tabs.filter((tab) => tab.path !== path))
@@ -224,6 +150,39 @@ export function useWorkingTree(props: UseWorkingTreeProps) {
     setActiveTab('changes')
   }
 
+  return {
+    diffTabs,
+    diffTabsRef,
+    setDiffTabs,
+    activeTab,
+    setActiveTab,
+    refreshAllOpenDiffs,
+    refreshDiffForPath,
+    openDiff,
+    closeDiff,
+    resetDiffTabs,
+  }
+}
+
+/** Generate, commit, push and discard, each with its busy state and feedback. */
+function useRepositoryActions(props: {
+  sourcePath: (path: string) => string
+  message: string
+  setMessage: (message: string) => void
+  setStatus: (status: SourceControlStatus) => void
+  setFeedback: (feedback: SourceControlFeedback | null) => void
+  setBusy: (busy: SourceControlBusy) => void
+  resetDiffTabs: () => void
+}) {
+  const {
+    sourcePath,
+    message,
+    setMessage,
+    setStatus,
+    setFeedback,
+    setBusy,
+    resetDiffTabs,
+  } = props
   /** Runs one repository action with its busy state and success or failure feedback. */
   const runAction = async (action: {
     busy: Exclude<SourceControlBusy, null>
@@ -301,6 +260,115 @@ export function useWorkingTree(props: UseWorkingTreeProps) {
         dispatchSourceControlChanged()
       },
     })
+
+  return { generate, commit, push, discard }
+}
+
+/**
+ * The working tree behind the source control panel: its status, the open diff
+ * tabs, and the generate, commit, push, and discard actions. Status and open
+ * diffs refresh when project files or the repository change.
+ */
+export function useWorkingTree(props: UseWorkingTreeProps) {
+  const [status, setStatus] = useState<SourceControlStatus | null>(null)
+  const [message, setMessage] = useState('')
+  const [feedback, setFeedback] = useState<SourceControlFeedback | null>(null)
+  const [busy, setBusy] = useState<SourceControlBusy>(null)
+  const basePath = props.basePath ?? '/api/source-control'
+  const workspaceId = useActiveWorkspaceId()
+  const sourcePath = useCallback(
+    (path: string): string => {
+      const fullPath = `${basePath}${path}`
+      return props.basePath ? fullPath : scopedProjectPath(fullPath, workspaceId)
+    },
+    [basePath, props.basePath, workspaceId],
+  )
+  const { data: changedFiles } = useSWRSubscription(
+    props.open ? PROJECT_FILE_CHANGES_KEY : null,
+    subscribeProjectFileChanges,
+  )
+  const { data: sourceControlRevision } = useSWRSubscription(
+    props.open ? SOURCE_CONTROL_CHANGES_KEY : null,
+    subscribeSourceControlChanges,
+  )
+
+  const fetchDiff = useCallback(
+    (path: string) =>
+      apiGet<OpenDiff>({ path: sourcePath(`/diff?path=${encodeURIComponent(path)}`) }),
+    [sourcePath],
+  )
+  const {
+    diffTabs,
+    diffTabsRef,
+    setDiffTabs,
+    activeTab,
+    setActiveTab,
+    refreshAllOpenDiffs,
+    refreshDiffForPath,
+    openDiff,
+    closeDiff,
+    resetDiffTabs,
+  } = useDiffTabs({ fetchDiff, onFeedback: setFeedback })
+
+  const loadStatus = useCallback(async (): Promise<void> => {
+    setBusy((current) => current ?? 'status')
+    try {
+      setStatus(await apiGet<SourceControlStatus>({ path: sourcePath('/status') }))
+      setFeedback(null)
+    } catch (failure) {
+      setFeedback({ kind: 'error', text: failureText(failure) })
+    } finally {
+      setBusy((current) => (current === 'status' ? null : current))
+    }
+  }, [sourcePath])
+
+  useEffect(() => {
+    if (!props.open) return
+    diffTabsRef.current = []
+    setDiffTabs([])
+    setActiveTab('changes')
+    void loadStatus()
+  }, [loadStatus, props.open])
+
+  useEffect(() => {
+    if (!props.open || !changedFiles) return
+    void loadStatus()
+    changedFiles.paths.forEach((path) => void refreshDiffForPath(path))
+  }, [changedFiles, loadStatus, props.open, refreshDiffForPath])
+
+  useEffect(() => {
+    if (!props.open || sourceControlRevision === undefined) return
+    void loadStatus()
+    void refreshAllOpenDiffs()
+  }, [loadStatus, props.open, refreshAllOpenDiffs, sourceControlRevision])
+
+  useEffect(() => {
+    if (!props.open || !props.inline) return
+    const refresh = (): void => {
+      void loadStatus()
+      void refreshAllOpenDiffs()
+    }
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [loadStatus, props.open, props.inline, refreshAllOpenDiffs])
+
+  useEffect(() => {
+    if (props.open && props.initialPath) void openDiff({ path: props.initialPath })
+  }, [props.open, props.initialPath])
+
+  useEffect(() => {
+    if (props.open && props.diffRequest) void openDiff({ path: props.diffRequest.path })
+  }, [props.open, props.diffRequest?.id])
+
+  const { generate, commit, push, discard } = useRepositoryActions({
+    sourcePath,
+    message,
+    setMessage,
+    setStatus,
+    setFeedback,
+    setBusy,
+    resetDiffTabs,
+  })
 
   const activePanelId =
     activeTab === 'changes' || diffTabs.some((tab) => tab.path === activeTab)

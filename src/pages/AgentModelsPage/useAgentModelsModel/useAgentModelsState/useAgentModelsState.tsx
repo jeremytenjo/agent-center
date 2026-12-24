@@ -17,22 +17,8 @@ import {
   emptyForm,
 } from '../../agentModelsForm'
 
-export function useAgentModelsState(props: AgentModelsPageProps) {
-  const { owner, scope } = useProviderScope()
-  const { data: providerSource, mutate: mutateProviderSource } = useProviderSource()
-  const [settings, setSettings] = useState<AgentModelSettingsView | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [editing, setEditing] = useState<AgentModelSummary | null>(null)
-  const [editScope, setEditScope] = useState<'model' | 'provider'>('model')
-  const [form, setForm] = useState<ModelForm>(emptyForm)
-  const [formError, setFormError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [deleteTarget, setDeleteTarget] = useState<AgentModelSummary | null>(null)
-  const [removeProviderTarget, setRemoveProviderTarget] = useState<string | null>(null)
-  const [removingProvider, setRemovingProvider] = useState(false)
-  const [removeProviderError, setRemoveProviderError] = useState('')
-  const [actionError, setActionError] = useState<string | null>(null)
+/** The busy flags of the settings page's individual saves. */
+function useSavingFlags() {
   const [savingProviderDefault, setSavingProviderDefault] = useState<string | null>(null)
   const [savingModelOrder, setSavingModelOrder] = useState(false)
   const [savingProviderEffort, setSavingProviderEffort] = useState<string | null>(null)
@@ -43,18 +29,172 @@ export function useAgentModelsState(props: AgentModelsPageProps) {
   const [savingCommitModel, setSavingCommitModel] = useState(false)
   const [savingCommitEffort, setSavingCommitEffort] = useState(false)
   const [applyingDefault, setApplyingDefault] = useState(false)
-  const [discoveredModels, setDiscoveredModels] = useState<DiscoveredModel[]>([])
-  const [discovering, setDiscovering] = useState(false)
-  const [discoverError, setDiscoverError] = useState<string | null>(null)
+  return {
+    savingProviderDefault,
+    setSavingProviderDefault,
+    savingModelOrder,
+    setSavingModelOrder,
+    savingProviderEffort,
+    setSavingProviderEffort,
+    savingGlobalDefault,
+    setSavingGlobalDefault,
+    savingGlobalEffort,
+    setSavingGlobalEffort,
+    savingPlanningModel,
+    setSavingPlanningModel,
+    savingPlanningEffort,
+    setSavingPlanningEffort,
+    savingCommitModel,
+    setSavingCommitModel,
+    savingCommitEffort,
+    setSavingCommitEffort,
+    applyingDefault,
+    setApplyingDefault,
+  }
+}
+
+/** The models each connected provider offers, loaded on demand. */
+function useAvailableModels() {
   const [availableModels, setAvailableModels] = useState<
     Record<string, DiscoveredModel[]>
   >({})
   const [availableErrors, setAvailableErrors] = useState<Record<string, string>>({})
   const [availableLoading, setAvailableLoading] = useState(false)
+  const loadAvailable = useCallback(async (): Promise<void> => {
+    setAvailableLoading(true)
+    try {
+      const result = await apiGet<AvailableModelsResponse>({
+        path: '/api/agent-models/available',
+      })
+      setAvailableModels(result.providers)
+      setAvailableErrors(result.errors ?? {})
+    } catch (failure) {
+      setAvailableModels({})
+      setAvailableErrors({
+        all: failure instanceof Error ? failure.message : String(failure),
+      })
+    } finally {
+      setAvailableLoading(false)
+    }
+  }, [])
+  return {
+    availableModels,
+    setAvailableModels,
+    availableErrors,
+    setAvailableErrors,
+    availableLoading,
+    setAvailableLoading,
+    loadAvailable,
+  }
+}
+
+/**
+ * The saved models whose effort levels no longer match what their provider
+ * offers, with the default effort kept when it is still offered.
+ */
+function effortUpdates(props: {
+  settings: AgentModelSettingsView
+  availableModels: Record<string, DiscoveredModel[]>
+}) {
+  const updates = props.settings.models.flatMap((model) => {
+    const available = props.availableModels[model.providerName]?.find(
+      (candidate) => candidate.id === model.model || candidate.id === model.id,
+    )
+    if (!available?.efforts?.length) return []
+    const sameEfforts =
+      JSON.stringify(model.efforts ?? ['low', 'medium', 'high']) ===
+      JSON.stringify(available.efforts)
+    const keptDefault =
+      model.defaultEffort && available.efforts.includes(model.defaultEffort)
+        ? model.defaultEffort
+        : available.defaultEffort
+    const sameDefault = (model.defaultEffort ?? available.defaultEffort) === keptDefault
+    if (sameEfforts && sameDefault) return []
+    return [
+      {
+        id: model.id,
+        efforts: available.efforts,
+        ...(keptDefault ? { defaultEffort: keptDefault } : {}),
+      },
+    ]
+  })
+  return { updates }
+}
+
+/** The add or edit model dialog: what is edited, the form and model discovery. */
+function useModelDialogState() {
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [editing, setEditing] = useState<AgentModelSummary | null>(null)
+  const [editScope, setEditScope] = useState<'model' | 'provider'>('model')
+  const [form, setForm] = useState<ModelForm>(emptyForm)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [discoveredModels, setDiscoveredModels] = useState<DiscoveredModel[]>([])
+  const [discovering, setDiscovering] = useState(false)
+  const [discoverError, setDiscoverError] = useState<string | null>(null)
+  return {
+    dialogOpen,
+    setDialogOpen,
+    editing,
+    setEditing,
+    editScope,
+    setEditScope,
+    form,
+    setForm,
+    formError,
+    setFormError,
+    saving,
+    setSaving,
+    discoveredModels,
+    setDiscoveredModels,
+    discovering,
+    setDiscovering,
+    discoverError,
+    setDiscoverError,
+  }
+}
+
+/** Which model or provider an action targets, and that action's progress. */
+function useProviderActionState() {
+  const [deleteTarget, setDeleteTarget] = useState<AgentModelSummary | null>(null)
+  const [removeProviderTarget, setRemoveProviderTarget] = useState<string | null>(null)
+  const [removingProvider, setRemovingProvider] = useState(false)
+  const [removeProviderError, setRemoveProviderError] = useState('')
   const [importingModelKey, setImportingModelKey] = useState<string | null>(null)
   const [providerKeyDrafts, setProviderKeyDrafts] = useState<Record<string, string>>({})
   const [savingProviderKey, setSavingProviderKey] = useState<string | null>(null)
   const [connectProvider, setConnectProvider] = useState<SetupProviderChoice | null>(null)
+  return {
+    deleteTarget,
+    setDeleteTarget,
+    removeProviderTarget,
+    setRemoveProviderTarget,
+    removingProvider,
+    setRemovingProvider,
+    removeProviderError,
+    setRemoveProviderError,
+    importingModelKey,
+    setImportingModelKey,
+    providerKeyDrafts,
+    setProviderKeyDrafts,
+    savingProviderKey,
+    setSavingProviderKey,
+    connectProvider,
+    setConnectProvider,
+  }
+}
+
+export function useAgentModelsState(props: AgentModelsPageProps) {
+  const { owner, scope } = useProviderScope()
+  const { data: providerSource, mutate: mutateProviderSource } = useProviderSource()
+  const [settings, setSettings] = useState<AgentModelSettingsView | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
+  const flags = useSavingFlags()
+  const dialog = useModelDialogState()
+  const targets = useProviderActionState()
+  const available = useAvailableModels()
+  const { availableModels, loadAvailable } = available
   const view = props.view ?? 'ai-providers'
   const { data: agentTypes } = useSWR<{ types: AgentType[] }>(
     '/api/agent-types',
@@ -95,23 +235,6 @@ export function useAgentModelsState(props: AgentModelsPageProps) {
   const scopedTypes = (agentTypes?.types ?? []).filter(
     (type) => scope === 'project' || type.builtIn,
   )
-  const loadAvailable = useCallback(async (): Promise<void> => {
-    setAvailableLoading(true)
-    try {
-      const result = await apiGet<AvailableModelsResponse>({
-        path: '/api/agent-models/available',
-      })
-      setAvailableModels(result.providers)
-      setAvailableErrors(result.errors ?? {})
-    } catch (failure) {
-      setAvailableModels({})
-      setAvailableErrors({
-        all: failure instanceof Error ? failure.message : String(failure),
-      })
-    } finally {
-      setAvailableLoading(false)
-    }
-  }, [])
   const load = useCallback(async (): Promise<void> => {
     try {
       setSettings(await apiGet<AgentModelSettingsView>({ path: '/api/agent-models' }))
@@ -147,28 +270,7 @@ export function useAgentModelsState(props: AgentModelsPageProps) {
   }, [load])
   useEffect(() => {
     if (!settings || Object.keys(availableModels).length === 0) return
-    const updates = settings.models.flatMap((model) => {
-      const available = availableModels[model.providerName]?.find(
-        (candidate) => candidate.id === model.model || candidate.id === model.id,
-      )
-      if (!available?.efforts?.length) return []
-      const sameEfforts =
-        JSON.stringify(model.efforts ?? ['low', 'medium', 'high']) ===
-        JSON.stringify(available.efforts)
-      const keptDefault =
-        model.defaultEffort && available.efforts.includes(model.defaultEffort)
-          ? model.defaultEffort
-          : available.defaultEffort
-      const sameDefault = (model.defaultEffort ?? available.defaultEffort) === keptDefault
-      if (sameEfforts && sameDefault) return []
-      return [
-        {
-          id: model.id,
-          efforts: available.efforts,
-          ...(keptDefault ? { defaultEffort: keptDefault } : {}),
-        },
-      ]
-    })
+    const { updates } = effortUpdates({ settings, availableModels })
     if (updates.length === 0) return
     void apiPost<AgentModelSettingsView>({
       path: '/api/agent-models/sync-efforts',
@@ -184,6 +286,10 @@ export function useAgentModelsState(props: AgentModelsPageProps) {
   }, [availableModels, settings])
   return {
     props,
+    ...flags,
+    ...dialog,
+    ...targets,
+    ...available,
     owner,
     scope,
     providerSource,
@@ -192,68 +298,8 @@ export function useAgentModelsState(props: AgentModelsPageProps) {
     setSettings,
     error,
     setError,
-    dialogOpen,
-    setDialogOpen,
-    editing,
-    setEditing,
-    editScope,
-    setEditScope,
-    form,
-    setForm,
-    formError,
-    setFormError,
-    saving,
-    setSaving,
-    deleteTarget,
-    setDeleteTarget,
-    removeProviderTarget,
-    setRemoveProviderTarget,
-    removingProvider,
-    setRemovingProvider,
-    removeProviderError,
-    setRemoveProviderError,
     actionError,
     setActionError,
-    savingProviderDefault,
-    setSavingProviderDefault,
-    savingModelOrder,
-    setSavingModelOrder,
-    savingProviderEffort,
-    setSavingProviderEffort,
-    savingGlobalDefault,
-    setSavingGlobalDefault,
-    savingGlobalEffort,
-    setSavingGlobalEffort,
-    savingPlanningModel,
-    setSavingPlanningModel,
-    savingPlanningEffort,
-    setSavingPlanningEffort,
-    savingCommitModel,
-    setSavingCommitModel,
-    savingCommitEffort,
-    setSavingCommitEffort,
-    applyingDefault,
-    setApplyingDefault,
-    discoveredModels,
-    setDiscoveredModels,
-    discovering,
-    setDiscovering,
-    discoverError,
-    setDiscoverError,
-    availableModels,
-    setAvailableModels,
-    availableErrors,
-    setAvailableErrors,
-    availableLoading,
-    setAvailableLoading,
-    importingModelKey,
-    setImportingModelKey,
-    providerKeyDrafts,
-    setProviderKeyDrafts,
-    savingProviderKey,
-    setSavingProviderKey,
-    connectProvider,
-    setConnectProvider,
     view,
     agentTypes,
     inheritsDefaults,
@@ -264,7 +310,6 @@ export function useAgentModelsState(props: AgentModelsPageProps) {
     setResettingDefaults,
     resetDefaults,
     scopedTypes,
-    loadAvailable,
     load,
   }
 }

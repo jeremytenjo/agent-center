@@ -28,6 +28,171 @@ import {
   TableRow,
 } from '../../../../components/ui/table'
 
+type ResolvedRubric = FeatureDetailView['rubrics'][number]
+
+async function approveRubric(props: {
+  featureId: string
+  rubricId: string
+  approvedBy: string
+  note: string
+}): Promise<void> {
+  await apiPost({
+    path: `/api/features/${encodeURIComponent(props.featureId)}/rubrics/${props.rubricId}/approve`,
+    body: {
+      confirmHuman: true,
+      approvedBy: props.approvedBy,
+      note: props.note || undefined,
+    },
+  })
+}
+
+function RubricCriteriaTable(props: { criteria: ResolvedRubric['criteria'] }) {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Criterion</TableHead>
+          <TableHead>Expectation</TableHead>
+          <TableHead>Weight</TableHead>
+          <TableHead>Critical</TableHead>
+          <TableHead>Evidence required</TableHead>
+          <TableHead>Evaluations</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {props.criteria.map((criterion) => (
+          <TableRow key={criterion.id}>
+            <TableCell className='font-mono text-xs'>
+              {criterion.id}
+              <div className='mt-1 text-xs text-muted-foreground'>
+                {criterion.requirementIds.join(', ')}
+              </div>
+            </TableCell>
+            <TableCell className='whitespace-normal'>
+              <div className='text-sm font-medium'>{criterion.description}</div>
+              <div className='text-xs text-muted-foreground'>{criterion.expectation}</div>
+            </TableCell>
+            <TableCell>{criterion.weight}</TableCell>
+            <TableCell>
+              {criterion.critical ? (
+                <Badge tone='bad'>critical</Badge>
+              ) : (
+                <Badge tone='neutral'>standard</Badge>
+              )}
+            </TableCell>
+            <TableCell className='whitespace-normal text-xs'>
+              {criterion.evidenceRequired.join(', ') || '—'}
+            </TableCell>
+            <TableCell className='font-mono text-xs'>
+              {criterion.evaluationIds.join(', ') || '—'}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  )
+}
+
+function RubricApprovalHistory(props: { history: ResolvedRubric['approvalHistory'] }) {
+  return (
+    <Collapsible className='mt-4'>
+      <CollapsibleTrigger asChild>
+        <Button variant='ghost' size='sm' className='w-fit'>
+          Version history ({props.history.length})
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className='mt-2'>
+        {props.history.length === 0 ? (
+          <p className='text-xs text-muted-foreground'>No approvals recorded.</p>
+        ) : (
+          <ul className='flex flex-col gap-2'>
+            {props.history.map((approval, index) => (
+              <li
+                key={`${approval.rubricVersion}-${approval.approvedAt}-${index}`}
+                className='rounded-lg border border-border bg-muted/20 px-3 py-2'
+              >
+                <div className='text-sm font-medium'>
+                  v{approval.rubricVersion} · {approval.approvedBy}
+                </div>
+                <div className='text-xs text-muted-foreground'>
+                  {new Date(approval.approvedAt).toLocaleString()} · plan{' '}
+                  {approval.planVersion}
+                </div>
+                <div className='mt-1 font-mono text-xs text-muted-foreground'>
+                  {approval.contentHash}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+/** One rubric: its approval state, criteria and version history. */
+function RubricSection(props: {
+  resolved: ResolvedRubric
+  canApprove: boolean
+  approving: boolean
+  onApprove: () => void
+}) {
+  const { resolved } = props
+  return (
+    <Section
+      title={`${resolved.rubric.id} v${resolved.rubric.version} · ${resolved.rubric.title}`}
+      action={
+        <div className='flex flex-wrap items-center gap-2'>
+          <Badge tone={resolved.approved ? 'good' : resolved.stale ? 'bad' : 'warn'}>
+            {resolved.approved
+              ? 'human approved'
+              : resolved.stale
+                ? 'approval stale'
+                : 'approval pending'}
+          </Badge>
+          {resolved.criticalCriteria.length > 0 ? (
+            <Badge tone='bad'>{resolved.criticalCriteria.length} critical</Badge>
+          ) : null}
+          {resolved.approved ? (
+            <Button size='sm' variant='outline' disabled>
+              Approved
+            </Button>
+          ) : (
+            <Button
+              size='sm'
+              variant='success'
+              disabled={!props.canApprove || props.approving}
+              onClick={props.onApprove}
+            >
+              <CheckIcon data-icon='inline-start' />
+              {props.approving ? 'Approving…' : 'Approve rubric'}
+            </Button>
+          )}
+        </div>
+      }
+    >
+      {resolved.rubric.description ? (
+        <p className='mb-3 text-sm text-muted-foreground'>
+          {resolved.rubric.description}
+        </p>
+      ) : null}
+      <RubricCriteriaTable criteria={resolved.criteria} />
+      <div className='mt-4 text-xs text-muted-foreground'>
+        <div>
+          Approved by {resolved.approval?.approvedBy ?? '—'} on{' '}
+          {resolved.approval?.approvedAt
+            ? new Date(resolved.approval.approvedAt).toLocaleString()
+            : '—'}
+        </div>
+        <div className='mt-1'>
+          Content hash <span className='font-mono'>{resolved.contentHash}</span>
+        </div>
+      </div>
+      <RubricApprovalHistory history={resolved.approvalHistory} />
+    </Section>
+  )
+}
+
 export function RubricsTab(props: {
   detail: FeatureDetailView
   onRefresh: () => void
@@ -44,13 +209,11 @@ export function RubricsTab(props: {
     setBusyRubric(rubricId)
     setError(null)
     try {
-      await apiPost({
-        path: `/api/features/${encodeURIComponent(props.detail.feature.id)}/rubrics/${rubricId}/approve`,
-        body: {
-          confirmHuman: true,
-          approvedBy: effectiveReviewer,
-          note: note || undefined,
-        },
+      await approveRubric({
+        featureId: props.detail.feature.id,
+        rubricId: rubricId,
+        approvedBy: effectiveReviewer,
+        note,
       })
       props.onRefresh()
       if (props.detail.rubrics.filter((rubric) => !rubric.approved).length === 1)
@@ -73,13 +236,11 @@ export function RubricsTab(props: {
     setError(null)
     try {
       for (const rubric of pending) {
-        await apiPost({
-          path: `/api/features/${encodeURIComponent(props.detail.feature.id)}/rubrics/${rubric.rubric.id}/approve`,
-          body: {
-            confirmHuman: true,
-            approvedBy: effectiveReviewer,
-            note: note || undefined,
-          },
+        await approveRubric({
+          featureId: props.detail.feature.id,
+          rubricId: rubric.rubric.id,
+          approvedBy: effectiveReviewer,
+          note,
         })
       }
       props.onRefresh()
@@ -137,134 +298,13 @@ export function RubricsTab(props: {
       </Section>
 
       {props.detail.rubrics.map((resolved) => (
-        <Section
+        <RubricSection
           key={resolved.rubric.id}
-          title={`${resolved.rubric.id} v${resolved.rubric.version} · ${resolved.rubric.title}`}
-          action={
-            <div className='flex flex-wrap items-center gap-2'>
-              <Badge tone={resolved.approved ? 'good' : resolved.stale ? 'bad' : 'warn'}>
-                {resolved.approved
-                  ? 'human approved'
-                  : resolved.stale
-                    ? 'approval stale'
-                    : 'approval pending'}
-              </Badge>
-              {resolved.criticalCriteria.length > 0 ? (
-                <Badge tone='bad'>{resolved.criticalCriteria.length} critical</Badge>
-              ) : null}
-              {resolved.approved ? (
-                <Button size='sm' variant='outline' disabled>
-                  Approved
-                </Button>
-              ) : (
-                <Button
-                  size='sm'
-                  variant='success'
-                  disabled={
-                    !effectiveReviewer.trim() || busyRubric === resolved.rubric.id
-                  }
-                  onClick={() => void approve(resolved.rubric.id)}
-                >
-                  <CheckIcon data-icon='inline-start' />
-                  {busyRubric === resolved.rubric.id ? 'Approving…' : 'Approve rubric'}
-                </Button>
-              )}
-            </div>
-          }
-        >
-          {resolved.rubric.description ? (
-            <p className='mb-3 text-sm text-muted-foreground'>
-              {resolved.rubric.description}
-            </p>
-          ) : null}
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Criterion</TableHead>
-                <TableHead>Expectation</TableHead>
-                <TableHead>Weight</TableHead>
-                <TableHead>Critical</TableHead>
-                <TableHead>Evidence required</TableHead>
-                <TableHead>Evaluations</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {resolved.criteria.map((criterion) => (
-                <TableRow key={criterion.id}>
-                  <TableCell className='font-mono text-xs'>
-                    {criterion.id}
-                    <div className='mt-1 text-xs text-muted-foreground'>
-                      {criterion.requirementIds.join(', ')}
-                    </div>
-                  </TableCell>
-                  <TableCell className='whitespace-normal'>
-                    <div className='text-sm font-medium'>{criterion.description}</div>
-                    <div className='text-xs text-muted-foreground'>
-                      {criterion.expectation}
-                    </div>
-                  </TableCell>
-                  <TableCell>{criterion.weight}</TableCell>
-                  <TableCell>
-                    {criterion.critical ? (
-                      <Badge tone='bad'>critical</Badge>
-                    ) : (
-                      <Badge tone='neutral'>standard</Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className='whitespace-normal text-xs'>
-                    {criterion.evidenceRequired.join(', ') || '—'}
-                  </TableCell>
-                  <TableCell className='font-mono text-xs'>
-                    {criterion.evaluationIds.join(', ') || '—'}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <div className='mt-4 text-xs text-muted-foreground'>
-            <div>
-              Approved by {resolved.approval?.approvedBy ?? '—'} on{' '}
-              {resolved.approval?.approvedAt
-                ? new Date(resolved.approval.approvedAt).toLocaleString()
-                : '—'}
-            </div>
-            <div className='mt-1'>
-              Content hash <span className='font-mono'>{resolved.contentHash}</span>
-            </div>
-          </div>
-          <Collapsible className='mt-4'>
-            <CollapsibleTrigger asChild>
-              <Button variant='ghost' size='sm' className='w-fit'>
-                Version history ({resolved.approvalHistory.length})
-              </Button>
-            </CollapsibleTrigger>
-            <CollapsibleContent className='mt-2'>
-              {resolved.approvalHistory.length === 0 ? (
-                <p className='text-xs text-muted-foreground'>No approvals recorded.</p>
-              ) : (
-                <ul className='flex flex-col gap-2'>
-                  {resolved.approvalHistory.map((approval, index) => (
-                    <li
-                      key={`${approval.rubricVersion}-${approval.approvedAt}-${index}`}
-                      className='rounded-lg border border-border bg-muted/20 px-3 py-2'
-                    >
-                      <div className='text-sm font-medium'>
-                        v{approval.rubricVersion} · {approval.approvedBy}
-                      </div>
-                      <div className='text-xs text-muted-foreground'>
-                        {new Date(approval.approvedAt).toLocaleString()} · plan{' '}
-                        {approval.planVersion}
-                      </div>
-                      <div className='mt-1 font-mono text-xs text-muted-foreground'>
-                        {approval.contentHash}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </CollapsibleContent>
-          </Collapsible>
-        </Section>
+          resolved={resolved}
+          canApprove={Boolean(effectiveReviewer.trim())}
+          approving={busyRubric === resolved.rubric.id}
+          onApprove={() => void approve(resolved.rubric.id)}
+        />
       ))}
       {props.detail.rubrics.length === 0 ? (
         <EmptyState
