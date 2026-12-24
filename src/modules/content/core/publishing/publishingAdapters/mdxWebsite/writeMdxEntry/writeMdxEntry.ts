@@ -10,11 +10,10 @@ import {
 } from '../../publishingAdapters'
 import {
   prepareWebsiteEntry,
-  publishedMediaName,
   readWebsiteDocument,
   writeWebsiteDocument,
 } from '../utils/websiteDocument'
-import { z } from 'zod'
+import { assertWebsiteReferences, websiteMedia } from './utils/websiteMedia/websiteMedia'
 import { markdownToWebsiteMdx } from '../utils/markdownToWebsiteMdx'
 
 /** Writes an entry's MDX file and images to the website repository in one commit. */
@@ -28,16 +27,7 @@ export async function writeMdxEntry(
     previousUrl?: string
   },
 ): Promise<{ receipt: PublicationReceipt }> {
-  const {
-    github,
-    contentsPath,
-    readFile,
-    readManifest,
-    readSearchIndex,
-    commit,
-    locate,
-    documentPath,
-  } = repo
+  const { readFile, readManifest, readSearchIndex, commit, locate, documentPath } = repo
   const { payload, token, target } = props
   const { manifest } = await readManifest({ token, target })
   const prepared = prepareWebsiteEntry({ payload })
@@ -57,63 +47,21 @@ export async function writeMdxEntry(
         .join(', ')}.`,
     )
 
-  const bytes = new Map(props.media.map((item) => [item.info.name, item.bytes]))
-  const mediaFiles: File[] = []
-  const sources: Record<string, string> = {}
-  for (const media of payload.media) {
-    const extension = media.name.slice(media.name.lastIndexOf('.')).toLowerCase()
-    if (!manifest.media.imageExtensions.includes(extension))
-      throw new PublishingFailure(
-        'rejected',
-        `The website does not accept "${media.name}". Use ${manifest.media.imageExtensions.join(', ')} images.`,
-      )
-    if (media.size > manifest.media.maxImageBytes)
-      throw new PublishingFailure(
-        'rejected',
-        `"${media.name}" is larger than the website’s ${(manifest.media.maxImageBytes / 1024 / 1024).toFixed(1)} MB image limit. Compress it first.`,
-      )
-    const name = publishedMediaName(media)
-    const mediaPath = `${manifest.media.directory}/${payload.contentId}/${name}`
-    const content = bytes.get(media.name)
-    if (content) mediaFiles.push({ path: mediaPath, bytes: content })
-    else if (
-      !(await github({
-        token,
-        path: contentsPath(target, mediaPath, manifest.branch),
-        schema: z.object({ sha: z.string() }).loose(),
-        allowMissing: true,
-      }))
-    )
-      throw new PublishingFailure(
-        'rejected',
-        `"${media.name}" is not on the website yet. An edit can only use images that were published before; publish new images in a new publication.`,
-      )
-    sources[media.name] = `${manifest.media.publicPath}/${payload.contentId}/${name}`
-  }
+  const { mediaFiles, sources } = await websiteMedia({
+    repo,
+    token,
+    target,
+    manifest,
+    payload,
+    media: props.media,
+  })
   const converted = markdownToWebsiteMdx({
     markdown: payload.text.join('\n\n'),
     media: sources,
   })
   if (converted.errors.length)
     throw new PublishingFailure('rejected', converted.errors.join(' '))
-
-  for (const [kind, ids] of [
-    ['projects', entry.projects],
-    ['plugins', entry.plugins],
-  ] as const)
-    for (const id of ids)
-      if (
-        !(await readFile({
-          token,
-          target,
-          path: `${manifest.contentRoot}/${kind}/${id}.json`,
-          ref: manifest.branch,
-        }))
-      )
-        throw new PublishingFailure(
-          'rejected',
-          `The website has no ${kind.slice(0, -1)} "${id}".`,
-        )
+  await assertWebsiteReferences({ repo, token, target, manifest, entry })
 
   const { records } = await readSearchIndex(manifest)
   const url = `${manifest.siteUrl}${manifest.collections[collection]!.route}/${entry.slug}`

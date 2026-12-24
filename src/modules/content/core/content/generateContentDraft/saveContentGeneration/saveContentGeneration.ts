@@ -7,7 +7,8 @@ import { getDatabase } from '../../../../../../core/database/databaseConnection/
 import { checkWritingCredentials } from '../../../writing/checkWritingCredentials/checkWritingCredentials'
 import { contentError } from '../../contentRepository/utils/contentFiles'
 import { loadContent, mutateContent } from '../../contentIndex/contentIndex'
-import { runTransaction } from '../../../../../../core/database/runTransaction/runTransaction'
+import { generatedEntryRequest } from './utils/generatedEntryRequest/generatedEntryRequest'
+import { markGenerationSaved } from './utils/markGenerationSaved/markGenerationSaved'
 import { getRun, abandonedAfter } from '../contentGenerationRuns/contentGenerationRuns'
 
 export type GeneratedDraft = {
@@ -85,56 +86,14 @@ export async function saveContentGeneration(props: {
     .run(Date.now(), projectId, props.id, Date.now() - abandonedAfter)
   if (!state.changes)
     contentError({ message: 'This draft is being saved or is unavailable.' })
-  const fields = {
+  const { request } = generatedEntryRequest({
+    draft,
+    previous,
+    writeId,
     title: props.title,
-    type: draft.strategy.format,
-    status: 'draft' as const,
-    contexts: [
-      ...new Set([
-        ...(previous?.entry.metadata.contexts ?? []),
-        ...draft.references.contexts,
-      ]),
-    ].slice(0, 64),
-    knowledgeRecords: [
-      ...new Set([
-        ...(previous?.entry.metadata.knowledgeRecords ?? []),
-        ...draft.references.records,
-      ]),
-    ].slice(0, 64),
-    conversations: [
-      ...new Map(
-        [
-          ...(previous?.entry.metadata.conversations ?? []),
-          ...draft.references.conversations,
-        ].map((item) => [JSON.stringify([item.featureId, item.id]), item]),
-      ).values(),
-    ].slice(0, 64),
-    revisions: [
-      ...new Set([
-        ...(previous?.entry.metadata.revisions ?? []),
-        ...draft.references.revisions,
-      ]),
-    ].slice(0, 64),
-    features: [
-      ...new Set([
-        ...(previous?.entry.metadata.features ?? []),
-        ...draft.references.features,
-      ]),
-    ].slice(0, 64),
-    writingProfile: draft.profile.id,
-    writingProfileVersion: String(draft.profile.version),
-    contentStrategy: draft.strategy.id,
-    contentStrategyVersion: String(draft.strategy.version),
-    generation: {
-      id: draft.id,
-      opportunities: [
-        ...new Set([
-          ...draft.references.opportunities,
-          ...(previous?.entry.metadata.generation?.opportunities ?? []),
-        ]),
-      ].slice(0, 8),
-    },
-  }
+    body: props.body,
+    applyToExisting: props.applyToExisting,
+  })
   try {
     await mutateContent({
       project: props.project,
@@ -150,51 +109,9 @@ export async function saveContentGeneration(props: {
             message: 'This draft’s sources were invalidated before saving.',
           })
       },
-      request:
-        props.applyToExisting && draft.related
-          ? {
-              action: 'update',
-              id: writeId,
-              expected: draft.related.token,
-              fields,
-              body: props.body,
-            }
-          : {
-              action: 'create',
-              category: draft.category,
-              featureId: draft.featureId,
-              fields: {
-                ...fields,
-                audience: draft.audience.slice(0, 64),
-                destinations: draft.strategy.destination
-                  ? [draft.strategy.destination]
-                  : [],
-                relatedPosts: draft.related ? [draft.related.id] : [],
-              },
-              body: props.body,
-              slug:
-                new Date(draft.generatedAt).toISOString().slice(0, 10) + '-' + draft.id,
-            },
+      request,
     })
-    runTransaction({
-      database,
-      run: () => {
-        database
-          .prepare(`
-          UPDATE content_generation_runs SET state = 'saved', content_id = ?, updated_at = ?, edit_json = NULL
-          WHERE project_id = ? AND id = ? AND state = 'saving'
-        `)
-          .run(writeId, Date.now(), projectId, props.id)
-        draft.references.opportunities.forEach((opportunity) =>
-          database
-            .prepare(`
-          UPDATE content_opportunities SET status = 'converted' WHERE project_id = ? AND id = ?
-          AND status IN ('selected', 'suggested')
-        `)
-            .run(projectId, opportunity),
-        )
-      },
-    })
+    markGenerationSaved({ database, projectId, id: props.id, writeId, draft })
     return { contentId: writeId, category: draft.category }
   } catch (error) {
     database
