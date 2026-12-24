@@ -26,6 +26,8 @@ import {
   setAgentTypeDefault,
   setCommitMessageEffort,
   setCommitMessageModel,
+  setGuideEffort,
+  setGuideModel,
   setDefaultAgentEffort,
   setDefaultAgentModel,
   setPlanningEffort,
@@ -431,6 +433,34 @@ test('sets the commit message effort', async () => {
     assert.equal(view.commitMessageEffort, 'high')
     const listed = await listAgentModelSettings({ root: fixture.root })
     assert.equal(listed.commitMessageEffort, 'high')
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('Ask Agent Center defaults to Haiku at medium and only takes a Claude model', async () => {
+  const fixture = await createTempRepository()
+  try {
+    const listed = await listAgentModelSettings({ root: fixture.root })
+    assert.equal(listed.guideModelId, 'claude-haiku-5-5')
+    assert.equal(listed.guideEffort, 'medium')
+    await assert.rejects(
+      setGuideModel({ root: fixture.root, id: 'gpt-6.1-terra' }),
+      /enabled Claude model/,
+    )
+    const view = await setGuideModel({ root: fixture.root, id: 'claude-sonnet-5-5' })
+    assert.equal(view.guideModelId, 'claude-sonnet-5-5')
+    assert.equal(
+      (await setGuideEffort({ root: fixture.root, effort: 'high' })).guideEffort,
+      'high',
+    )
+    await assert.rejects(
+      setGuideEffort({ root: fixture.root, effort: 'ludicrous' }),
+      /supports/,
+    )
+    const saved = await listAgentModelSettings({ root: fixture.root })
+    assert.equal(saved.guideModelId, 'claude-sonnet-5-5')
+    assert.equal(saved.guideEffort, 'high')
   } finally {
     await fixture.cleanup()
   }

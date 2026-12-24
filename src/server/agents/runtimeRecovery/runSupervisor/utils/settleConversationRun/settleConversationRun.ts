@@ -15,7 +15,7 @@ export async function settleConversationRun(props: {
   const { conversations, genericActive, workspace, handoffs } = state
   if (genericActive.get(id) !== entry) return
   const inspected = await conversations.inspect({ conversationId: id })
-  if (inspected.busy) return
+  if (inspected.busy || genericActive.get(id) !== entry) return
   const result = inspected.conversation.messages
     .slice(entry.baseline)
     .filter((item) => item.role === 'agent' || item.role === 'error')

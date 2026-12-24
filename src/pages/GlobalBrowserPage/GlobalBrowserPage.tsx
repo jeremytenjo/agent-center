@@ -19,6 +19,7 @@ import {
 import { AddWebsiteAction } from '../WorkspacePage/AddWebsiteAction/AddWebsiteAction'
 import { useNativePreviewDragSync } from '../WorkspacePage/useNativePreviewDragSync/useNativePreviewDragSync'
 import {
+  GLOBAL_PREVIEW_PREFIX,
   GLOBAL_WORKSPACE_ID,
   addBrowserTab,
   browserTabMenuItems,
@@ -48,15 +49,23 @@ export function GlobalBrowserPage(props?: { embedded?: boolean }) {
   const applyingExternalLayout = useRef(false)
   const lastLayoutJson = useRef<string | null>(null)
   const closedTabs = useRef<BrowserDockRefs['closedTabs']['current']>([])
+  const closeRequestAt = useRef(0)
 
-  useDockTabCycle({ api: dock, container: dockElement })
+  useDockTabCycle({
+    api: dock,
+    container: dockElement,
+    previewPrefix: GLOBAL_PREVIEW_PREFIX,
+    onlyWhenFocused: embedded,
+  })
   useDockviewTabNavigation({ api: dock, container: dockElement })
   const refs: BrowserDockRefs = {
     dock,
+    dockElement,
     layoutReady,
     applyingExternalLayout,
     lastLayoutJson,
     closedTabs,
+    closeRequestAt,
   }
   const addWebsiteTab: AddBrowserTab = (tab) => addBrowserTab({ refs, ...tab })
 
@@ -73,8 +82,11 @@ export function GlobalBrowserPage(props?: { embedded?: boolean }) {
   }
 
   return (
-    <div className='flex min-h-0 flex-1 flex-col'>
-      <div ref={dockElement} className='min-h-0 flex-1'>
+    <div
+      data-global-browser={embedded ? 'embedded' : 'standalone'}
+      className='flex min-h-0 flex-1 flex-col'
+    >
+      <div ref={dockElement} tabIndex={-1} className='min-h-0 flex-1 outline-none'>
         <WorkspaceIdentityContext.Provider value={GLOBAL_WORKSPACE_ID}>
           <MainPreviewFavoriteContext.Provider value={null}>
             <AddWebsiteContext.Provider value={addWebsiteTab}>

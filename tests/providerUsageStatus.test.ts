@@ -36,6 +36,8 @@ const settings: AgentModelSettingsView = {
   defaultEffort: 'medium',
   commitMessageModelId: model.id,
   commitMessageEffort: 'medium',
+  guideModelId: model.id,
+  guideEffort: 'medium',
   planningModelId: model.id,
   planningEffort: 'medium',
   providerDefaults: { DeepSeek: model.id },

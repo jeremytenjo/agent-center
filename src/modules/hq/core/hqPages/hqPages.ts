@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCenterError'
@@ -320,6 +320,82 @@ export async function setHqPageImportant(props: {
   })
   if (next !== source) await writeFileAtomically({ file: absolute, content: next })
   return readHqPage({ root: props.root, id: props.id })
+}
+
+/**
+ * Renames a page (updating its front matter title) or a folder (renaming its
+ * directory and updating stored sibling orders).
+ */
+export async function renameHqPage(props: {
+  root: string
+  id: string
+  title: string
+}): Promise<{ id: string; title: string }> {
+  const hq = await openHq(props)
+  const { absolute } = await pageFile({ hqDirectory: hq.absolute, id: props.id })
+  const source = await readFile(absolute, 'utf8').catch(() => null)
+  if (source !== null) {
+    const { frontMatter, body } = parseHqPage({ source })
+    const { source: next } = serializeHqPage({
+      frontMatter: { ...frontMatter, title: props.title },
+      body,
+    })
+    if (next !== source) await writeFileAtomically({ file: absolute, content: next })
+    return { id: props.id, title: props.title }
+  }
+  const folder = absolute.slice(0, -3)
+  const info = await stat(folder).catch(() => null)
+  if (!info?.isDirectory()) hqNotFound({ what: `The page ${props.id}` })
+  const topLevel = !props.id.includes('/')
+  if (topLevel && (HQ_RESERVED_FOLDERS as readonly string[]).includes(props.id))
+    throw new AgentCenterError({
+      code: ERROR_CODES.invalidArguments,
+      message: 'This HQ folder cannot be renamed.',
+    })
+  const parentId = topLevel ? '' : props.id.slice(0, props.id.lastIndexOf('/'))
+  const oldName = props.id.split('/').pop() ?? props.id
+  const { slug } = hqSlug({ title: props.title })
+  const desired =
+    topLevel && (HQ_RESERVED_FOLDERS as readonly string[]).includes(slug)
+      ? `${slug}-folder`
+      : slug
+  if (desired === oldName)
+    return {
+      id: props.id,
+      title: hqPageTitle({ frontMatter: {}, body: '', id: props.id }).title,
+    }
+  const { id: nextId, name: nextName } = await pickAvailableName({
+    hqDirectory: hq.absolute,
+    parentId: parentId || undefined,
+    title: props.title,
+    reservedSuffix: 'folder',
+  })
+  const { absolute: nextFolder } = await containedHqPath({
+    hqDirectory: hq.absolute,
+    relativePath: nextId,
+  })
+  await rename(folder, nextFolder)
+  await updateHqIndex({
+    hqDirectory: hq.absolute,
+    update: (index) => {
+      const order: Record<string, string[]> = {}
+      for (const [key, list] of Object.entries(index.order)) {
+        const nextKey =
+          key === props.id || key.startsWith(`${props.id}/`)
+            ? `${nextId}${key.slice(props.id.length)}`
+            : key
+        order[nextKey] =
+          key === parentId
+            ? list.map((item) => (item === oldName ? nextName : item))
+            : list
+      }
+      return { ...index, order }
+    },
+  })
+  return {
+    id: nextId,
+    title: hqPageTitle({ frontMatter: {}, body: '', id: nextId }).title,
+  }
 }
 
 /** Deletes a page with all its sub-pages. */

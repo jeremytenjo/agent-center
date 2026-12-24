@@ -1,5 +1,6 @@
 import { Button } from '../../../components/ui/button'
 import { DefaultModelRow } from '../DefaultModelRow/DefaultModelRow'
+import { GuideModelRow } from '../GuideModelRow/GuideModelRow'
 import type { AgentModelsView } from '../deriveAgentModelsView/deriveAgentModelsView'
 
 export function DefaultsSection({ model }: { model: AgentModelsView }) {
@@ -41,7 +42,7 @@ export function DefaultsSection({ model }: { model: AgentModelsView }) {
         <p className='text-sm text-foreground/75'>
           {scope === 'global'
             ? 'Defaults for projects using Agent Center accounts. Projects can override any of these.'
-            : 'Defaults used by new agents, feature planning, and commit messages.'}
+            : 'Defaults used by new agents, feature planning, commit messages, and Ask Agent Center.'}
         </p>
       </div>
       {inheritsDefaults ? (
@@ -129,6 +130,7 @@ export function DefaultsSection({ model }: { model: AgentModelsView }) {
         effortDisabled={savingCommitEffort}
         effortAriaLabel='Commit message effort'
       />
+      <GuideModelRow model={model} />
     </>
   )
 }

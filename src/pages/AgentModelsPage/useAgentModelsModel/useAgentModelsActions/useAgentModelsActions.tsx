@@ -27,7 +27,7 @@ async function saveModelSettings<T>(props: {
   }
 }
 
-/** The default model and effort settings for new agents, commit messages and planning. */
+/** The default model and effort settings for new agents, commit messages, planning and Ask Agent Center. */
 function useModelDefaultsActions(previous: ModelForm) {
   const {
     setActionError,
@@ -35,6 +35,8 @@ function useModelDefaultsActions(previous: ModelForm) {
     setSavingGlobalEffort,
     setSavingCommitModel,
     setSavingCommitEffort,
+    setSavingGuideModel,
+    setSavingGuideEffort,
     setSavingGlobalDefault,
     setApplyingDefault,
     setSavingPlanningModel,
@@ -69,6 +71,22 @@ function useModelDefaultsActions(previous: ModelForm) {
       on: true,
       off: false,
       path: '/api/agent-models/commit-message-effort',
+      body: { effort },
+    })
+  const setGuideModel = (modelId: string) =>
+    save({
+      busy: setSavingGuideModel,
+      on: true,
+      off: false,
+      path: '/api/agent-models/guide-model',
+      body: { id: modelId },
+    })
+  const setGuideEffort = (effort: string) =>
+    save({
+      busy: setSavingGuideEffort,
+      on: true,
+      off: false,
+      path: '/api/agent-models/guide-effort',
       body: { effort },
     })
   const setGlobalDefault = (modelId: string) =>
@@ -107,6 +125,8 @@ function useModelDefaultsActions(previous: ModelForm) {
     setGlobalEffort,
     setCommitMessageModel,
     setCommitMessageEffort,
+    setGuideModel,
+    setGuideEffort,
     setGlobalDefault,
     applyDefaultEverywhere,
     setPlanningModel,

@@ -28,6 +28,8 @@ function useSavingFlags() {
   const [savingPlanningEffort, setSavingPlanningEffort] = useState(false)
   const [savingCommitModel, setSavingCommitModel] = useState(false)
   const [savingCommitEffort, setSavingCommitEffort] = useState(false)
+  const [savingGuideModel, setSavingGuideModel] = useState(false)
+  const [savingGuideEffort, setSavingGuideEffort] = useState(false)
   const [applyingDefault, setApplyingDefault] = useState(false)
   return {
     savingProviderDefault,
@@ -48,6 +50,10 @@ function useSavingFlags() {
     setSavingCommitModel,
     savingCommitEffort,
     setSavingCommitEffort,
+    savingGuideModel,
+    setSavingGuideModel,
+    savingGuideEffort,
+    setSavingGuideEffort,
     applyingDefault,
     setApplyingDefault,
   }

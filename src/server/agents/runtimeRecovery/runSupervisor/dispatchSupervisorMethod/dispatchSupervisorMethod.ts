@@ -117,7 +117,7 @@ export async function dispatchSupervisorMethod(
       if (entry) {
         await saveJournal({
           root: props.root,
-          journal: transition(entry.journal, 'interrupted'),
+          journal: transition(entry.journal, 'stopped'),
         })
         active.delete(id)
       }

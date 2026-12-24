@@ -111,6 +111,8 @@ function providerResponse(path: string) {
       defaultEffort: '',
       commitMessageModelId: '',
       commitMessageEffort: '',
+      guideModelId: '',
+      guideEffort: '',
       planningModelId: '',
       planningEffort: '',
       providerDefaults: {},

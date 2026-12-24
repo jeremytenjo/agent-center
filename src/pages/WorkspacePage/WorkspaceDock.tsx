@@ -16,6 +16,7 @@ import {
   AddWebsiteContext,
   MainPreviewFavoriteContext,
   WorkspaceIdentityContext,
+  previewIdFor,
 } from './workspaceDockContext'
 import { WebsitePanel, WebsiteTab } from './WebsitePanel/WebsitePanel'
 import { FilePanel, FileTab } from './FilePanel/FilePanel'
@@ -97,6 +98,40 @@ function useProjectPanel(
   return { project, syncProjectPanel }
 }
 
+/** Opens a requested file in the active workspace dock once layout is ready. */
+function useRequestedFile(props: {
+  active: RefObject<boolean>
+  isActive: boolean
+  layoutReady: RefObject<boolean>
+  fileRequest?: { path: string; id: number } | null
+  openFile: (path: string, line?: number, column?: number) => void
+  onHandled?: (id: number) => void
+}) {
+  const request = useRef(props.fileRequest)
+  const handledRequest = useRef<number | null>(null)
+  request.current = props.fileRequest
+  const openRequestedFile = (): void => {
+    if (
+      !props.layoutReady.current ||
+      !props.active.current ||
+      !request.current ||
+      handledRequest.current === request.current.id
+    )
+      return
+    handledRequest.current = request.current.id
+    props.openFile(request.current.path)
+    props.onHandled?.(request.current.id)
+  }
+  useEffect(() => {
+    openRequestedFile()
+  }, [props.fileRequest])
+  useEffect(() => {
+    window.dispatchEvent(new Event('workspace-preview-update'))
+    if (props.isActive) openRequestedFile()
+  }, [props.isActive])
+  return openRequestedFile
+}
+
 export function WorkspaceDock(props: {
   active?: boolean
   projectName: string
@@ -116,43 +151,33 @@ export function WorkspaceDock(props: {
   const active = useRef(props.active !== false)
   active.current = props.active !== false
   const dockElement = useRef<HTMLDivElement>(null)
-  useDockTabCycle({ api: dock, container: dockElement })
+  const workspaceId = props.workspaceId ?? 'main'
+  useDockTabCycle({
+    api: dock,
+    container: dockElement,
+    previewPrefix: previewIdFor({ workspaceId, panelId: '' }),
+  })
   const layoutReady = useRef(false)
   const closedTabs = useRef<ClosedTab[]>([])
-  const request = useRef(props.fileRequest)
-  const handledRequest = useRef<number | null>(null)
-  request.current = props.fileRequest
   const { project, syncProjectPanel } = useProjectPanel({ ...props, dock })
   useDockviewTabNavigation({ api: dock, container: dockElement })
-  useEffect(() => {
-    openRequestedFile()
-  }, [props.fileRequest])
-  useEffect(() => {
-    window.dispatchEvent(new Event('workspace-preview-update'))
-    if (props.active !== false) openRequestedFile()
-  }, [props.active])
 
   const openFile = (path: string, line?: number, column?: number): void => {
     if (!path || !dock.current || !layoutReady.current || !active.current) return
     openFilePanel({ api: dock.current, path, line, column })
   }
+  const openRequestedFile = useRequestedFile({
+    active,
+    isActive: props.active !== false,
+    layoutReady,
+    fileRequest: props.fileRequest,
+    openFile,
+    onHandled: props.onFileRequestHandled,
+  })
   function reopenClosedTab(): void {
     if (!active.current || !dock.current || !layoutReady.current) return
     const closed = closedTabs.current.pop()
     if (closed) restoreClosedTab({ api: dock.current, closed })
-  }
-
-  const openRequestedFile = (): void => {
-    if (
-      !layoutReady.current ||
-      !active.current ||
-      !request.current ||
-      handledRequest.current === request.current.id
-    )
-      return
-    handledRequest.current = request.current.id
-    openFile(request.current.path)
-    props.onFileRequestHandled?.(request.current.id)
   }
   useNativePreviewDragSync(dockElement)
 
@@ -196,6 +221,7 @@ export function WorkspaceDock(props: {
   useWorkspaceDockEvents({
     workspaceId: props.workspaceId,
     dock,
+    dockElement,
     active,
     layoutReady,
     addWebsiteTab,
@@ -222,7 +248,7 @@ export function WorkspaceDock(props: {
 
   return (
     <div className='flex min-h-0 flex-1 flex-col'>
-      <div ref={dockElement} className='min-h-0 flex-1'>
+      <div ref={dockElement} tabIndex={-1} className='min-h-0 flex-1 outline-none'>
         <WorkspaceIdentityContext.Provider value={props.workspaceId ?? 'main'}>
           <MainPreviewFavoriteContext.Provider
             value={

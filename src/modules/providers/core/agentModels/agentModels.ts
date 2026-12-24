@@ -69,6 +69,8 @@ export const defaultAgentModelSettings: AgentModelSettings = {
   defaultEffort: 'medium',
   commitMessageModelId: 'gpt-6.1-terra',
   commitMessageEffort: 'low',
+  guideModelId: 'claude-haiku-5-5',
+  guideEffort: 'medium',
   providerDefaults: {
     OpenAI: 'gpt-6.1-terra',
     DeepSeek: 'deepseek-flash',

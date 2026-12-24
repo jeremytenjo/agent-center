@@ -66,6 +66,13 @@ function stubApi() {
       pageList.push(folder)
       return Response.json({ folder })
     }
+    if (path === '/api/hq/page/rename' && init?.method === 'POST') {
+      const id = url.searchParams.get('id') ?? ''
+      const body = JSON.parse(String(init.body)) as { title: string }
+      const item = pageList.find((entry) => entry.id === id)
+      if (item) item.title = body.title
+      return Response.json({ id, title: body.title })
+    }
     if (path === '/api/hq/page' && init?.method === 'POST') {
       const body = JSON.parse(String(init.body)) as { title: string; body: string }
       return Response.json({ page: { ...notes, ...body, revision: 'r3' } })
@@ -213,7 +220,32 @@ test('page actions live in the sidebar right-click context menu', async () => {
   await expect
     .element(screen.getByRole('menuitem', { name: 'Add sub-page' }))
     .toBeVisible()
+  await expect.element(screen.getByRole('menuitem', { name: 'Rename' })).toBeVisible()
   await expect.element(screen.getByRole('menuitem', { name: 'Delete' })).toBeVisible()
+})
+
+test('renaming a page from the sidebar context menu updates its title', async () => {
+  const { fetch } = stubApi()
+  const screen = await render(withCache(<HqPanel />))
+  await expect.element(screen.getByRole('button', { name: 'Notes' })).toBeVisible()
+
+  await screen.getByRole('button', { name: 'Notes' }).click({ button: 'right' })
+  await screen.getByRole('menuitem', { name: 'Rename' }).click()
+  const input = screen.getByRole('textbox', { name: 'Page title' })
+  await expect.element(input).toHaveValue('Notes')
+  await input.fill('Project Notes')
+  await screen.getByRole('button', { name: 'Rename' }).click()
+
+  await vi.waitFor(() => {
+    const call = fetch.mock.calls.find(
+      ([inputUrl, init]) =>
+        String(inputUrl) === '/api/hq/page/rename?id=notes' && init?.method === 'POST',
+    )
+    expect(call).toBeTruthy()
+  })
+  await expect
+    .element(screen.getByRole('button', { name: 'Project Notes' }))
+    .toBeVisible()
 })
 
 afterEach(expectEveryRequestMocked)

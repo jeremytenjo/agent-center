@@ -69,7 +69,7 @@ export function PreviewSurface(props: {
     }
   }
   return (
-    <div className='flex size-full min-h-0 flex-col'>
+    <div data-website-panel={previewId} className='flex size-full min-h-0 flex-col'>
       {desktopBridge() ? (
         <WebsiteToolbar
           previewId={previewId}

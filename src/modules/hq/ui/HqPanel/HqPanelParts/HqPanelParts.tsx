@@ -140,6 +140,61 @@ export function CreateHqItemDialog(props: {
   )
 }
 
+/** Renames an existing page (its title) or folder (its directory name). */
+export function RenameHqItemDialog(props: {
+  page: HqPageSummary | null
+  onClose: () => void
+  onRename: (input: { page: HqPageSummary; title: string }) => void
+}) {
+  const { page } = props
+  const [title, setTitle] = useState('')
+  useEffect(() => {
+    if (page) setTitle(page.title)
+  }, [page])
+  const isFolder = Boolean(page?.isFolder)
+  return (
+    <Dialog
+      open={page !== null}
+      onOpenChange={(open) => {
+        if (!open) props.onClose()
+      }}
+    >
+      <DialogContent className='sm:max-w-md'>
+        <DialogHeader>
+          <DialogTitle>{isFolder ? 'Rename folder' : 'Rename page'}</DialogTitle>
+          <DialogDescription>
+            {isFolder
+              ? 'Updates the folder name in the sidebar and on disk.'
+              : 'Updates the page title in the sidebar and heading.'}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className='flex flex-col gap-3'
+          onSubmit={(event) => {
+            event.preventDefault()
+            const next = title.trim()
+            if (!next || !page) return
+            props.onRename({ page, title: next })
+          }}
+        >
+          <Input
+            autoFocus
+            aria-label={isFolder ? 'Folder name' : 'Page title'}
+            value={title}
+            onFocus={(event) => event.currentTarget.select()}
+            onChange={(event) => setTitle(event.target.value)}
+          />
+          <DialogFooter>
+            <Button type='submit' disabled={!title.trim()}>
+              Rename
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export function DeleteHqPageDialog(props: {
   open: boolean
   page?: HqPageSummary

@@ -50,7 +50,7 @@ import { createAppTray } from './tray/createAppTray/createAppTray'
 import { syncDockVisibility } from './dockVisibility/dockVisibility'
 import { showTrayMenu } from './tray/showTrayMenu'
 import { windowControlRoutes } from './windowControls/windowControlRoutes'
-import type { AppWindow } from './appWindows/appWindow'
+import { closeActiveTabInWindow, type AppWindow } from './appWindows/appWindow'
 import { allowQuitOnShutdown, quitExits, quitForReal } from './quitPolicy/quitPolicy'
 
 /**
@@ -181,6 +181,7 @@ const lifecycle = createHostLifecycle({
 
 const notifications = createHostNotifications({
   buildDirectory: __dirname,
+  home,
   windows,
   projects: () =>
     registeredProjects()
@@ -318,10 +319,9 @@ if (hasSingleInstanceLock) {
       appName: app.getName(),
       openProjects: () => void openProjectsWindow().catch(reportError),
       closeActiveTab: () =>
-        windows
-          .live()
-          .find((item) => item.window === BrowserWindow.getFocusedWindow())
-          ?.window.webContents.send('app:close-active-tab'),
+        closeActiveTabInWindow(
+          windows.live().find((item) => item.window === BrowserWindow.getFocusedWindow()),
+        ),
       // On macOS ⌘Q closes the windows and Agent Center keeps running in the
       // menu bar; Quit in the menu bar menu quits for real.
       quit: () =>

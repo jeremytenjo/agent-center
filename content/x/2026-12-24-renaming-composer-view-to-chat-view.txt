@@ -1,0 +1,3 @@
+"Composer View" always sounded like it was just about the input box, when the mode is really about keeping the whole agent conversation in a narrow window.
+
+It's now "Chat View" across settings, menus, and the title bar. Old saved settings still load.

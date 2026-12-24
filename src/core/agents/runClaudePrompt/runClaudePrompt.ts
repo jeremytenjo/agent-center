@@ -11,6 +11,9 @@ export async function runClaudePrompt(props: {
   connection: AgentModelConnection
   prompt: string
   isolated?: boolean
+  /** Extra CLI arguments, such as the read-only tool set of a code question. */
+  args?: string[]
+  timeoutMs?: number
 }): Promise<{
   text: string
   inputTokens?: number
@@ -48,6 +51,7 @@ export async function runClaudePrompt(props: {
             '{"disableAllHooks":true,"autoMemoryEnabled":false}',
           ]
         : []),
+      ...(props.args ?? []),
     ],
     { cwd: props.root, env: props.connection.env, stdio: 'pipe' },
   )
@@ -64,7 +68,7 @@ export async function runClaudePrompt(props: {
     const timer = setTimeout(() => {
       child.kill()
       reject(new Error('Claude did not finish the text request before the timeout.'))
-    }, 90_000)
+    }, props.timeoutMs ?? 90_000)
     child.once('error', (error) => {
       clearTimeout(timer)
       reject(error)

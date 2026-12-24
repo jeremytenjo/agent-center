@@ -11,6 +11,7 @@ import { demoActions } from '../demoActions/demoActions'
 import { mirrorNativeViews } from '../mirrorNativeViews/mirrorNativeViews'
 import { prepareMacWindow } from '../prepareMacWindow/prepareMacWindow'
 import { recordScreencast } from '../recordScreencast/recordScreencast'
+import { recordWindowVideo } from '../recordWindowVideo/recordWindowVideo'
 import { showCursor } from '../showCursor/showCursor'
 import { showTouches } from '../showTouches/showTouches'
 
@@ -35,6 +36,16 @@ export async function recordPostVideo(props: {
   phone?: boolean
   /** Capture the Browser panel's pages, which are native views the screencast misses. */
   nativeViews?: boolean
+  /** Output frame rate for desktop videos (defaults to 60 for window capture, 30 for screencast). */
+  fps?: number
+  /**
+   * Capture the Electron window directly at 60fps via Chromium desktop capture
+   * (`chromeMediaSourceId` + `MediaRecorder`). Enabled by default for desktop
+   * videos; pass `false` to fall back to the CDP screencast.
+   */
+  smoothCapture?: boolean
+  /** Cap screencast capture width when falling back to CDP screencast. */
+  maxWidth?: number
   /** Called with the page before setup, for example to stage fictional email. */
   prepare?: (props: { page: Page }) => Promise<void>
   /** Puts the app in its first frame before recording starts. */
@@ -57,15 +68,14 @@ export async function recordPostVideo(props: {
         ).newPage()
       : props.launched.window
     await props.prepare?.({ page })
-    const windowShot = props.phone
+    const macWindow = props.phone
       ? undefined
-      : (
-          await prepareMacWindow({
-            app: props.launched.app,
-            page,
-            workDirectory,
-          })
-        ).windowShot
+      : await prepareMacWindow({
+          app: props.launched.app,
+          page,
+          workDirectory,
+        })
+    const windowShot = macWindow?.windowShot
     if (props.phone) {
       await page.goto(`${props.launched.serverUrl}/`)
       await showTouches({ page })
@@ -78,14 +88,28 @@ export async function recordPostVideo(props: {
       await page.screenshot({ path: join(peek, `${props.post}.png`) })
       return { video: '' }
     }
+    const useSmoothCapture = Boolean(macWindow && props.smoothCapture !== false)
     const mirror =
-      props.nativeViews && !props.phone
+      props.nativeViews && !props.phone && !useSmoothCapture
         ? await mirrorNativeViews({ app: props.launched.app, page })
         : undefined
-    const { screencast } = await recordScreencast({
-      page,
-      directory: join(workDirectory, 'frames'),
-    })
+    const windowCapture = useSmoothCapture
+      ? await recordWindowVideo({
+          page,
+          mediaSourceId: macWindow!.mediaSourceId,
+          width: macWindow!.windowShot.width,
+          height: macWindow!.windowShot.height,
+          file: join(workDirectory, 'window.webm'),
+          fps: props.fps ?? 60,
+        })
+      : undefined
+    const screencastCapture = useSmoothCapture
+      ? undefined
+      : await recordScreencast({
+          page,
+          directory: join(workDirectory, 'frames'),
+          ...(props.maxWidth ? { maxWidth: props.maxWidth } : {}),
+        })
     await props.scenario({ page, demo: demoActions({ page }) }).catch(async (error) => {
       // What the screen showed when the scenario failed, for fixing it.
       await page
@@ -98,13 +122,32 @@ export async function recordPostVideo(props: {
           ),
         })
         .catch(() => undefined)
+      await windowCapture?.recording.stop().catch(() => undefined)
       await mirror?.stop()
       throw error
     })
-    const { frames, endedAt } = await screencast.stop()
+    if (windowCapture && windowShot) {
+      const { file, duration } = await windowCapture.recording.stop()
+      const { video } = await composeMacVideo({
+        videoInput: { file, duration },
+        windowShot,
+        workDirectory,
+        output,
+        fps: props.fps ?? 60,
+      })
+      return { video }
+    }
+    const { frames, endedAt } = await screencastCapture!.screencast.stop()
     await mirror?.stop()
     const { video } = windowShot
-      ? await composeMacVideo({ frames, endedAt, windowShot, workDirectory, output })
+      ? await composeMacVideo({
+          frames,
+          endedAt,
+          windowShot,
+          workDirectory,
+          output,
+          ...(props.fps ? { fps: props.fps } : {}),
+        })
       : await composePhoneVideo({
           frames,
           endedAt,

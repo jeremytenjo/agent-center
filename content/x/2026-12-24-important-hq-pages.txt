@@ -1,0 +1,3 @@
+Some HQ pages are reference docs you check once a month. Others need to stay in front of you.
+
+Right-click any HQ page to mark it as important. It gets a star in the sidebar, and the HQ tab badges the count, nested pages included.

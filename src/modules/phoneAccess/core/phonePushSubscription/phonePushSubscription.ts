@@ -61,6 +61,15 @@ export const phonePushPayloadSchema = z.object({
   tag: z.string().max(120),
   /** Absolute unread count from the shared notification inbox. */
   unreadCount: z.number().int().nonnegative().optional(),
+  /** A same-origin image path shown instead of the app icon, such as the email logo. */
+  icon: z
+    .string()
+    .regex(/^\/[\w./-]+$/)
+    .max(120)
+    .optional(),
 })
+
+/** The email logo, served by the phone build from `public/`. */
+export const EMAIL_PUSH_ICON = '/email-logo.png'
 
 export type PhonePushPayload = z.infer<typeof phonePushPayloadSchema>

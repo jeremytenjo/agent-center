@@ -17,6 +17,7 @@ export function desktopBuildOptions(): { options: BuildOptions } {
         handoffMcp: 'src/mcp/handoffServer.ts',
         gmailMcp: 'src/mcp/gmailServer.ts',
         hqMcp: 'src/mcp/hqServer.ts',
+        guideMcp: 'src/mcp/guideServer.ts',
       },
       outdir: 'desktop/.build',
       outExtension: { '.js': '.cjs' },

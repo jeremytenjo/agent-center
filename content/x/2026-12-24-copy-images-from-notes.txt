@@ -1,0 +1,3 @@
+Drop a screenshot into a note, and later you want to paste it somewhere else without hunting for the file on disk.
+
+Right-clicking an image in an Agent Center note now shows a "Copy" option that puts it straight on your clipboard.

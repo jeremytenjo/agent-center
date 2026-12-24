@@ -5,6 +5,7 @@ import type { z } from 'zod'
 
 import type { agentModelRuntimeSchema } from '../../../../schemas/agentModel.schema'
 import { HANDOFF_MCP_SERVER_NAME } from '../../../../modules/handoffs/server/handoffCapability/handoffCapability'
+import { GUIDE_MCP_SERVER_NAME } from '../../../../modules/agentCenterGuide/server/guideCapability/guideCapability'
 import {
   resolveAgentCapabilities,
   type AgentCapabilities,
@@ -57,9 +58,13 @@ function formatCodexMcpArgs(props: { servers: AgentMcpServerSpec[] }): {
     // Codex turns run with approvalPolicy never, which rejects any MCP call
     // that needs approval. Agent Center's handoff tools are bound to this
     // conversation by its credential and only read its assignment or record
-    // its report, so they are approved; every other server keeps Codex's rule.
-    if (server.name === HANDOFF_MCP_SERVER_NAME)
+    // its report, and the guide only reads code, so they are approved; every
+    // other server keeps Codex's rule.
+    if (server.name === HANDOFF_MCP_SERVER_NAME || server.name === GUIDE_MCP_SERVER_NAME)
       args.push('-c', `${key}.default_tools_approval_mode="approve"`)
+    // A guide answer runs an agent over the code, past Codex's 60-second default.
+    if (server.name === GUIDE_MCP_SERVER_NAME)
+      args.push('-c', `${key}.tool_timeout_sec=600`)
   })
   return { args }
 }

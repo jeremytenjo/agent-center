@@ -8,6 +8,20 @@ import { agentTypeStartModel } from '../../../modules/providers/core/agentTypeSt
 import { type ModelGroup, type Provider } from '../agentModelsForm'
 import { AddProviderDropdown } from '../AddProviderDropdown/AddProviderDropdown'
 
+/** A default's model, the efforts it offers and the saved effort it supports. */
+function effortChoice(props: {
+  settings: AgentModelSettingsView
+  modelId: string
+  effort: string
+}) {
+  const model = props.settings.models.find((entry) => entry.id === props.modelId)
+  const efforts = model?.efforts?.length ? model.efforts : ['low', 'medium', 'high']
+  const effort = efforts.includes(props.effort)
+    ? props.effort
+    : (model?.defaultEffort ?? efforts[0])
+  return { model, efforts, effort }
+}
+
 export function deriveAgentModelsView(
   model: AgentModelsModel & { settings: AgentModelSettingsView },
 ) {
@@ -58,24 +72,24 @@ export function deriveAgentModelsView(
             : 3
     return all.sort((left, right) => rank(left) - rank(right))
   })()
-  const globalDefaultModel = settings.models.find(
-    (model) => model.id === settings.defaultModelId,
-  )
-  const globalEfforts = globalDefaultModel?.efforts?.length
-    ? globalDefaultModel.efforts
-    : ['low', 'medium', 'high']
-  const globalEffort = globalEfforts.includes(settings.defaultEffort)
-    ? settings.defaultEffort
-    : (globalDefaultModel?.defaultEffort ?? globalEfforts[0])
-  const planningModel = settings.models.find(
-    (model) => model.id === settings.planningModelId,
-  )
-  const planningEfforts = planningModel?.efforts?.length
-    ? planningModel.efforts
-    : ['low', 'medium', 'high']
-  const planningEffort = planningEfforts.includes(settings.planningEffort)
-    ? settings.planningEffort
-    : (planningModel?.defaultEffort ?? planningEfforts[0])
+  const {
+    model: globalDefaultModel,
+    efforts: globalEfforts,
+    effort: globalEffort,
+  } = effortChoice({
+    settings,
+    modelId: settings.defaultModelId,
+    effort: settings.defaultEffort,
+  })
+  const {
+    model: planningModel,
+    efforts: planningEfforts,
+    effort: planningEffort,
+  } = effortChoice({
+    settings,
+    modelId: settings.planningModelId,
+    effort: settings.planningEffort,
+  })
   // Whether every other default already matches the project default.
   const defaultUsedEverywhere =
     settings.planningModelId === settings.defaultModelId &&
@@ -88,15 +102,20 @@ export function deriveAgentModelsView(
         const { start } = agentTypeStartModel({ settings, type })
         return start.modelId === settings.defaultModelId && start.effort === globalEffort
       })
-  const commitModel = settings.models.find(
-    (model) => model.id === settings.commitMessageModelId,
-  )
-  const commitEfforts = commitModel?.efforts?.length
-    ? commitModel.efforts
-    : ['low', 'medium', 'high']
-  const commitEffort = commitEfforts.includes(settings.commitMessageEffort)
-    ? settings.commitMessageEffort
-    : (commitModel?.defaultEffort ?? commitEfforts[0])
+  const {
+    model: commitModel,
+    efforts: commitEfforts,
+    effort: commitEffort,
+  } = effortChoice({
+    settings,
+    modelId: settings.commitMessageModelId,
+    effort: settings.commitMessageEffort,
+  })
+  const { efforts: guideEfforts, effort: guideEffort } = effortChoice({
+    settings,
+    modelId: settings.guideModelId,
+    effort: settings.guideEffort,
+  })
   const addProviderControl = (
     <PopoverPrimitive.Root>
       <PopoverPrimitive.Trigger asChild>
@@ -149,6 +168,8 @@ export function deriveAgentModelsView(
     commitModel,
     commitEfforts,
     commitEffort,
+    guideEfforts,
+    guideEffort,
     addProviderControl,
   }
 }

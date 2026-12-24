@@ -11,6 +11,7 @@ import {
   hqPageIdSchema,
   hqPageImportantSchema,
   hqPageMoveSchema,
+  hqPageRenameSchema,
   hqPageWriteSchema,
 } from '../../../../schemas/hq.schema'
 import {
@@ -20,6 +21,7 @@ import {
   listHqPages,
   orderHqPages,
   readHqPage,
+  renameHqPage,
   saveHqPage,
   setHqPageImportant,
 } from '../../core/hqPages/hqPages'
@@ -179,6 +181,20 @@ export const hqRoutes: Route[] = [
         root: props.options.root,
         id: pageId(props),
         important: input.important,
+      })
+      changed(props)
+      send(props, result)
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/hq/page/rename',
+    handle: async (props) => {
+      const input = await parse({ schema: hqPageRenameSchema, request: props.request })
+      const result = await renameHqPage({
+        root: props.options.root,
+        id: pageId(props),
+        title: input.title,
       })
       changed(props)
       send(props, result)

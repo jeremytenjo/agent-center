@@ -186,6 +186,8 @@ function RailHeaderActions({ model }: { model: AgentSidebarModel }) {
                 selectedConversation?.pinnedAt ? 'unpin' : 'pin',
               )
             }
+            chatView={props.chatView?.enabled}
+            onToggleChatView={props.chatView?.toggle}
             onRename={() => {
               setConversationName(selectedConversation?.title ?? '')
               setConversationNameError(null)

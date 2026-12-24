@@ -1,0 +1,3 @@
+Reading raw Markdown in a code editor works until you just want to scan a doc cleanly.
+
+Right-click any .md, .markdown, or .mdx tab and pick "Show preview." The tab shows an eye icon while previewing and tells you if the editor has unsaved edits.

@@ -7,6 +7,8 @@ import {
   clearAgentTypeDefault,
   setCommitMessageModel,
   setCommitMessageEffort,
+  setGuideModel,
+  setGuideEffort,
   setPlanningModel,
   setPlanningEffort,
   setDefaultAgentEffort,
@@ -183,6 +185,66 @@ export const agentModelDefaultRoutes: Route[] = [
             error instanceof Error
               ? error.message
               : 'Could not set the commit message effort.',
+        })
+      }
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/agent-models/guide-model',
+    handle: async ({ request, response, modelRoot }) => {
+      const parsed = z
+        .object({ id: z.string().trim().min(1).max(64) })
+        .strict()
+        .safeParse(await readBody({ request }))
+      if (!parsed.success)
+        throw new AgentCenterError({
+          code: ERROR_CODES.invalidArguments,
+          message: 'Choose an enabled Claude model to answer Agent Center questions.',
+        })
+      try {
+        sendJson({
+          response,
+          status: 200,
+          body: await setGuideModel({ root: modelRoot, id: parsed.data.id }),
+        })
+      } catch (error) {
+        throw new AgentCenterError({
+          code: ERROR_CODES.invalidArguments,
+          message:
+            error instanceof Error
+              ? error.message
+              : 'Could not set the Ask Agent Center model.',
+        })
+      }
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/agent-models/guide-effort',
+    handle: async ({ request, response, modelRoot }) => {
+      const parsed = z
+        .object({ effort: z.string().trim().min(1).max(40) })
+        .strict()
+        .safeParse(await readBody({ request }))
+      if (!parsed.success)
+        throw new AgentCenterError({
+          code: ERROR_CODES.invalidArguments,
+          message: 'Choose a supported Ask Agent Center effort.',
+        })
+      try {
+        sendJson({
+          response,
+          status: 200,
+          body: await setGuideEffort({ root: modelRoot, effort: parsed.data.effort }),
+        })
+      } catch (error) {
+        throw new AgentCenterError({
+          code: ERROR_CODES.invalidArguments,
+          message:
+            error instanceof Error
+              ? error.message
+              : 'Could not set the Ask Agent Center effort.',
         })
       }
     },

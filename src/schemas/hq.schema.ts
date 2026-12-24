@@ -94,6 +94,10 @@ export const hqPageWriteSchema = z
 
 export const hqPageImportantSchema = z.object({ important: z.boolean() }).strict()
 
+export const hqPageRenameSchema = z
+  .object({ title: z.string().trim().min(1).max(200) })
+  .strict()
+
 export const hqPageCreateSchema = z
   .object({
     parentId: hqPageIdSchema.optional(),

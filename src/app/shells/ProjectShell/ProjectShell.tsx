@@ -68,6 +68,7 @@ export function ProjectShell(props: {
       {agents.open || chatView.enabled ? (
         <AgentSidebar
           docked={chatView.enabled}
+          chatView={chatView}
           autoOpenConversationId={autoOpenConversationId}
           hideSetupBanner
           onCreateFeature={props.onCreateFeature}

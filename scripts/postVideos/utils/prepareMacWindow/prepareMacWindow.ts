@@ -15,7 +15,7 @@ export async function prepareMacWindow(props: {
   page: Page
   workDirectory: string
   size?: { width: number; height: number }
-}): Promise<{ windowShot: WindowShot }> {
+}): Promise<{ windowShot: WindowShot; mediaSourceId: string }> {
   const size = props.size ?? { width: 1280, height: 800 }
   const window = await props.app.evaluate(({ BrowserWindow, app, screen }, size) => {
     const target = BrowserWindow.getAllWindows().find((window) => window.isVisible())
@@ -43,5 +43,6 @@ export async function prepareMacWindow(props: {
       height: size.height * window.scale,
       scale: window.scale,
     },
+    mediaSourceId: window.mediaSourceId,
   }
 }

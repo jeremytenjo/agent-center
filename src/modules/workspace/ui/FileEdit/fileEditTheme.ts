@@ -7,7 +7,7 @@ export const fileEditTheme = [
     {
       '&': {
         height: '100%',
-        fontSize: '14px',
+        fontSize: '12px',
         color: 'var(--foreground)',
         backgroundColor: 'var(--background)',
       },

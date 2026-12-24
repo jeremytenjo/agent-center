@@ -1,0 +1,3 @@
+When you have a handful of agents in the sidebar, a tiny spinner is easy to miss.
+
+Running agent cards now get a faint outline with a bright arc circling the border, so you can spot what's still working at a glance.

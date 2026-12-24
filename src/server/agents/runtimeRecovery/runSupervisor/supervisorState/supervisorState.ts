@@ -108,9 +108,11 @@ export function createSupervisorState(props: SupervisorProps) {
       featureId: '@conversation',
       agentId: conversationId,
     })
-    if (journal)
-      await saveJournal({ root: props.root, journal: transition(journal, 'interrupted') })
+    // Forget the run before recording it, so a settle racing this stop sees
+    // it is no longer active and does not record it as interrupted.
     genericActive.delete(conversationId)
+    if (journal)
+      await saveJournal({ root: props.root, journal: transition(journal, 'stopped') })
     return result
   }
   const workspace = createWorkspaceCoordinator({

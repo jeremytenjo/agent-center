@@ -14,6 +14,7 @@ import {
   CreateHqItemDialog,
   DeleteHqPageDialog,
   HqPanelSkeleton,
+  RenameHqItemDialog,
   type HqCreating,
 } from './HqPanelParts/HqPanelParts'
 import { askPersonalAssistant } from '../utils/askPersonalAssistant/askPersonalAssistant'
@@ -23,6 +24,7 @@ import {
   deleteHqPage,
   HQ_EVENTS,
   orderHqPages,
+  renameHqPage,
   setHqPageImportant,
   type HqAnalyticsResponse,
   type HqPagesResponse,
@@ -57,6 +59,7 @@ function useHqPanelActions(props: {
 }) {
   const { view, setView, refresh } = props
   const [creating, setCreating] = useState<HqCreating | null>(null)
+  const [renaming, setRenaming] = useState<HqPageSummary | null>(null)
   const [deleting, setDeleting] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
 
@@ -95,6 +98,24 @@ function useHqPanelActions(props: {
     })
   }
 
+  const rename = (input: { page: HqPageSummary; title: string }) => {
+    setRenaming(null)
+    void act(async () => {
+      const result = await renameHqPage({ id: input.page.id, title: input.title })
+      if (
+        result.id !== input.page.id &&
+        view?.kind === 'page' &&
+        (view.id === input.page.id || view.id.startsWith(`${input.page.id}/`))
+      ) {
+        setView({
+          kind: 'page',
+          id: `${result.id}${view.id.slice(input.page.id.length)}`,
+        })
+      }
+      refresh()
+    })
+  }
+
   const remove = () => {
     const id = deleting
     setDeleting(null)
@@ -109,12 +130,15 @@ function useHqPanelActions(props: {
   return {
     creating,
     setCreating,
+    renaming,
+    setRenaming,
     deleting,
     setDeleting,
     message,
     act,
     ask,
     create,
+    rename,
     remove,
   }
 }
@@ -154,17 +178,7 @@ export function HqPanel() {
     setView(initial ? { kind: 'page', id: initial.id } : { kind: 'journal' })
   }, [data, view])
 
-  const {
-    creating,
-    setCreating,
-    deleting,
-    setDeleting,
-    message,
-    act,
-    ask,
-    create,
-    remove,
-  } = useHqPanelActions({ view, setView, refresh })
+  const actions = useHqPanelActions({ view, setView, refresh })
 
   if (error && !data)
     return (
@@ -177,7 +191,7 @@ export function HqPanel() {
     )
   if (!data) return <HqPanelSkeleton phone={phone} />
 
-  const deletingPage = deleting ? findPage(pages, deleting) : undefined
+  const deletingPage = actions.deleting ? findPage(pages, actions.deleting) : undefined
   const Content = phone ? 'div' : 'main'
 
   return (
@@ -195,21 +209,22 @@ export function HqPanel() {
           canManage={canManage}
           onSelect={open}
           onCreate={(parentId) =>
-            setCreating({ kind: 'page', ...(parentId ? { parentId } : {}) })
+            actions.setCreating({ kind: 'page', ...(parentId ? { parentId } : {}) })
           }
           onCreateFolder={(parentId) =>
-            setCreating({ kind: 'folder', ...(parentId ? { parentId } : {}) })
+            actions.setCreating({ kind: 'folder', ...(parentId ? { parentId } : {}) })
           }
-          onDelete={setDeleting}
-          onAsk={ask}
+          onRename={actions.setRenaming}
+          onDelete={actions.setDeleting}
+          onAsk={actions.ask}
           onSetImportant={(input) =>
-            void act(async () => {
+            void actions.act(async () => {
               await setHqPageImportant({ id: input.pageId, important: input.important })
               refresh()
             })
           }
           onReorder={(order) =>
-            void act(async () => {
+            void actions.act(async () => {
               await orderHqPages({ order })
               refresh()
             })
@@ -235,9 +250,9 @@ export function HqPanel() {
             </Button>
           </div>
         ) : null}
-        {message && (
+        {actions.message && (
           <p role='alert' className='border-b px-4 py-2 text-xs text-destructive'>
-            {message}
+            {actions.message}
           </p>
         )}
         <div className='min-h-0 flex-1'>
@@ -257,16 +272,21 @@ export function HqPanel() {
         </div>
       </Content>
       <CreateHqItemDialog
-        creating={creating}
+        creating={actions.creating}
         directory={data.directory}
-        onClose={() => setCreating(null)}
-        onCreate={create}
+        onClose={() => actions.setCreating(null)}
+        onCreate={actions.create}
+      />
+      <RenameHqItemDialog
+        page={actions.renaming}
+        onClose={() => actions.setRenaming(null)}
+        onRename={actions.rename}
       />
       <DeleteHqPageDialog
-        open={deleting !== null}
+        open={actions.deleting !== null}
         page={deletingPage}
-        onClose={() => setDeleting(null)}
-        onDelete={remove}
+        onClose={() => actions.setDeleting(null)}
+        onDelete={actions.remove}
       />
     </div>
   )

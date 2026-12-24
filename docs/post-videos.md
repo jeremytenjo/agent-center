@@ -21,18 +21,20 @@ test that:
 2. stages fictional data in the real UI: `fakeMailbox` and `demoMailbox` for
    email, `stageProjectList` and `stageNotifications` for desktop IPC lists;
 3. drives the app with `demoActions` (paced clicks, typing, touch swipes) while
-   `recordScreencast` captures the page;
+   `recordWindowVideo` captures the Electron window directly at 60fps via
+   `chromeMediaSourceId` + `MediaRecorder` (phone and transparent-overlay
+   recordings use `recordScreencast`);
 4. writes the MP4 into the post folder: `composeMacVideo` frames the window
    with its real corners and traffic lights (from `screencapture -l`), and
    `composePhoneVideo` frames the phone layout (`recordPostVideo({ phone: true })`,
    a 390x844 browser on the same Agent Center server).
 
-Browser panel pages are native views drawn over the app page, so the page
-screencast misses them. A scenario that shows a loaded page passes
-`nativeViews: true` to `recordPostVideo`: `mirrorNativeViews` captures each
-visible view and paints it at its bounds in an overlay the screencast records.
-`demoStorefront` serves a fictional shop for such scenarios, and a scripted
-reply's `browser` steps drive the panel through the real browser control bridge.
+Because `recordWindowVideo` captures the native macOS window framebuffer
+directly, Browser panel native views appear automatically. If a scenario falls
+back to `smoothCapture: false`, `nativeViews: true` mirrors native views via
+`mirrorNativeViews` so the CDP screencast sees them. `demoStorefront` serves a
+fictional shop for Browser panel scenarios, and a scripted reply's `browser`
+steps drive the panel through the real browser control bridge.
 
 The recording opens a real window on your screen for a minute or two, and
 `screencapture` needs Screen Recording permission for the terminal.

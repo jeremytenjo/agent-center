@@ -11,6 +11,7 @@ import {
 } from '../../../src/modules/phoneAccess/core/phonePushEvents/phonePushEvents'
 import { phonePageUrl } from '../../../src/modules/phoneAccess/core/phoneUrls/phoneUrls'
 import {
+  EMAIL_PUSH_ICON,
   type PhonePushPayload,
   type PhonePushSubscription,
 } from '../../../src/modules/phoneAccess/core/phonePushSubscription/phonePushSubscription'
@@ -89,37 +90,39 @@ export function createPhonePushWatcher(props: {
       return
     await Promise.all(
       pushable.map(async (item) => {
-        const route =
+        const email =
           item.kind === 'email' || item.projectPath === EMAIL_NOTIFICATION_SOURCE
-            ? item.emailAccountId && item.emailThreadId
+        const route = email
+          ? item.emailAccountId && item.emailThreadId
+            ? pushRoute({
+                email: {
+                  accountId: item.emailAccountId,
+                  threadId: item.emailThreadId,
+                },
+              })
+            : { url: phonePageUrl({ kind: 'email' }), tag: `email:${item.title}` }
+          : item.isPersonal || item.projectPath === PERSONAL_NOTIFICATION_SOURCE
+            ? pushRoute({
+                personal: true,
+                ...(item.conversationId ? { conversationId: item.conversationId } : {}),
+              })
+            : item.conversationId && !item.featureId
               ? pushRoute({
-                  email: {
-                    accountId: item.emailAccountId,
-                    threadId: item.emailThreadId,
+                  projectId: phoneProjectId({ directory: item.projectPath }).id,
+                  conversationId: item.conversationId,
+                })
+              : pushRoute({
+                  projectId: phoneProjectId({ directory: item.projectPath }).id,
+                  feature: {
+                    featureId: item.featureId,
+                    ...(item.agentId ? { agentId: item.agentId } : {}),
                   },
                 })
-              : { url: phonePageUrl({ kind: 'email' }), tag: `email:${item.title}` }
-            : item.isPersonal || item.projectPath === PERSONAL_NOTIFICATION_SOURCE
-              ? pushRoute({
-                  personal: true,
-                  ...(item.conversationId ? { conversationId: item.conversationId } : {}),
-                })
-              : item.conversationId && !item.featureId
-                ? pushRoute({
-                    projectId: phoneProjectId({ directory: item.projectPath }).id,
-                    conversationId: item.conversationId,
-                  })
-                : pushRoute({
-                    projectId: phoneProjectId({ directory: item.projectPath }).id,
-                    feature: {
-                      featureId: item.featureId,
-                      ...(item.agentId ? { agentId: item.agentId } : {}),
-                    },
-                  })
         const payload: PhonePushPayload = {
           title: clip(`${item.title} · ${item.projectName}`, 120),
           body: clip(item.body ?? '', 300),
           ...route,
+          ...(email ? { icon: EMAIL_PUSH_ICON } : {}),
         }
         await Promise.all(
           notifyTargets.map(async (target) => {

@@ -1,0 +1,3 @@
+Clicking a link inside Agent Center used to kick you out to your Mac's default browser and break your flow.
+
+Web links across the app, including "Open page" on MCP approval cards, now open in Agent Center's built-in browser instead.

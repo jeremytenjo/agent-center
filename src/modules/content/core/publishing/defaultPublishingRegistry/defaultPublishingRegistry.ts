@@ -8,6 +8,7 @@ import { redditAdapter } from '../publishingAdapters/reddit/reddit'
 import { blueskyAdapter } from '../publishingAdapters/bluesky/bluesky'
 import { mastodonAdapter } from '../publishingAdapters/mastodon/mastodon'
 import { devToAdapter } from '../publishingAdapters/devTo/devTo'
+import { discordAdapter } from '../publishingAdapters/discord/discord'
 
 export const defaultPublishingRegistry = publishingRegistry({
   adapters: [
@@ -19,6 +20,7 @@ export const defaultPublishingRegistry = publishingRegistry({
     blueskyAdapter().adapter,
     mastodonAdapter().adapter,
     devToAdapter().adapter,
+    discordAdapter().adapter,
     manualAdapter,
   ],
 }).entries

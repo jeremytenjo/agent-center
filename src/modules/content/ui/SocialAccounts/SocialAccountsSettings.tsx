@@ -20,6 +20,7 @@ import {
 import { SOCIAL_PLATFORMS } from './socialPlatforms/socialPlatforms'
 import { SocialAccountRow } from './SocialAccountRow/SocialAccountRow'
 import { SocialAccountForm } from './SocialAccountForm/SocialAccountForm'
+import { DiscordSettings } from './DiscordSettings/DiscordSettings'
 
 function SocialPlatformSkeleton() {
   return (
@@ -44,9 +45,10 @@ function SocialPlatformSkeleton() {
 /**
  * Social accounts every project's Content Studio can publish through. Supports
  * adding accounts by username for computer-use posting, alongside any
- * API-connected accounts.
+ * API-connected accounts. Discord connects per project: `projectId` limits it
+ * to one project, and app settings pick the project when connecting.
  */
-export function SocialAccountsSettings() {
+export function SocialAccountsSettings(props: { projectId?: string } = {}) {
   const catalog = useSWR<PublishingCatalog>(['publishing-accounts', 'all'], () =>
     publishingApi({ body: { operation: 'catalog', all: true } }),
   )
@@ -185,6 +187,7 @@ export function SocialAccountsSettings() {
               </Card>
             )
           })}
+      <DiscordSettings projectId={props.projectId} />
     </div>
   )
 }

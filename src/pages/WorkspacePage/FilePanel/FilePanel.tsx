@@ -6,6 +6,7 @@ import { Button } from '../../../components/ui/button'
 import { PinStateIcon } from '../../../components/ui/PinStateIcon'
 import { apiUrl } from '../../../utils/api/api/api'
 import { getProjectMedia } from '../../../utils/project/projectMedia/projectMedia'
+import { ZoomableImage } from '../../../components/ui/ZoomableImage/ZoomableImage'
 import { Skeleton } from '../../../components/ui/skeleton'
 import { WorkspaceIdentityContext, closePanel } from '../workspaceDockContext'
 import { useFileRevision } from './utils/useFileRevision/useFileRevision'
@@ -55,16 +56,17 @@ export function FilePanel(props: IDockviewPanelProps<FileParams>) {
             src={source}
             className='min-h-0 w-full flex-1 border-0'
           />
+        ) : media.kind === 'image' ? (
+          <ZoomableImage
+            src={source}
+            alt={filename}
+            className='min-h-0 flex-1'
+            contentClassName='p-4'
+            onError={() => setFailed(true)}
+          />
         ) : (
           <div className='flex min-h-0 flex-1 items-center justify-center overflow-auto p-4'>
-            {media.kind === 'image' ? (
-              <img
-                src={source}
-                alt={filename}
-                onError={() => setFailed(true)}
-                className='max-h-full max-w-full object-contain'
-              />
-            ) : media.kind === 'video' ? (
+            {media.kind === 'video' ? (
               <video
                 src={source}
                 controls

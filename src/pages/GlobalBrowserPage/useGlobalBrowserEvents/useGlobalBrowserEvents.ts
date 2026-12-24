@@ -3,7 +3,12 @@ import { type WebsiteParams } from '../../WorkspacePage/WebsitePanel/WebsitePane
 import { getPersistablePreviewUrl } from '../../WorkspacePage/utils/workspaceLayout'
 import { previewIdFor } from '../../WorkspacePage/workspaceDockContext'
 import { desktopBridge } from '../../../utils/host/host/host'
-import { newTabGroup } from '../../../modules/browser/lib/browserNewTab/browserNewTab'
+import {
+  eventPreviewId,
+  isGlobalBrowserFocused,
+  isGlobalPreviewId,
+  newTabGroup,
+} from '../../../modules/browser/lib/browserNewTab/browserNewTab'
 import {
   GLOBAL_LAYOUT_STORAGE_KEY,
   GLOBAL_PREVIEW_PREFIX,
@@ -15,6 +20,11 @@ import {
   saveBrowserLayout,
   type BrowserDockRefs,
 } from '../globalBrowserDock/globalBrowserDock'
+
+function targetsGlobalBrowser(props: { previewId?: string; embedded: boolean }): boolean {
+  if (props.previewId) return isGlobalPreviewId(props.previewId)
+  return !props.embedded
+}
 
 /** Tabs the desktop host opens, closes or reopens for the global browser. */
 export function useBrowserBridgeEvents(props: {
@@ -68,31 +78,43 @@ export function useBrowserBridgeEvents(props: {
       panel.api.close()
       saveBrowserLayout({ refs })
     })
-    const unsubscribeNewTab = embedded
-      ? undefined
-      : bridge?.onPreviewNewTabRequest?.((request) => {
-          addBrowserTab({
-            refs,
-            ...newTabGroup({
-              dock: refs.dock.current,
-              event: new CustomEvent('', { detail: { previewId: request?.id } }),
-              previewPrefix: GLOBAL_PREVIEW_PREFIX,
-            }),
-          })
-        })
-    const unsubscribeCloseTab = embedded
-      ? undefined
-      : bridge?.onPreviewCloseTabRequest?.((request) => {
-          closeActiveBrowserTab({
-            refs,
-            event: new CustomEvent('', { detail: { previewId: request?.id } }),
-          })
-        })
-    const unsubscribeReopenTab = embedded
-      ? undefined
-      : bridge?.onPreviewReopenTab?.(() => {
-          reopenClosedBrowserTab({ refs })
-        })
+    const unsubscribeNewTab = bridge?.onPreviewNewTabRequest?.((request) => {
+      if (!targetsGlobalBrowser({ previewId: request?.id, embedded })) return
+      addBrowserTab({
+        refs,
+        ...newTabGroup({
+          dock: refs.dock.current,
+          event: new CustomEvent('', { detail: { previewId: request?.id } }),
+          previewPrefix: GLOBAL_PREVIEW_PREFIX,
+        }),
+      })
+    })
+    const unsubscribeCloseTab = bridge?.onPreviewCloseTabRequest?.((request) => {
+      if (!targetsGlobalBrowser({ previewId: request?.id, embedded })) return
+      closeActiveBrowserTab({
+        refs,
+        event: new CustomEvent('', { detail: { previewId: request?.id } }),
+      })
+    })
+    const unsubscribeReopenTab = bridge?.onPreviewReopenTab?.((request) => {
+      if (!targetsGlobalBrowser({ previewId: request?.id, embedded })) return
+      reopenClosedBrowserTab({ refs })
+    })
+    const unsubscribeCycleTab = bridge?.onPreviewCycleSectionTab?.(
+      (direction, request) => {
+        if (!targetsGlobalBrowser({ previewId: request?.id, embedded })) return
+        window.dispatchEvent(
+          new CustomEvent('workspace-cycle-inner-tab', {
+            detail: { direction, previewId: request?.id },
+            cancelable: true,
+          }),
+        )
+      },
+    )
+    const unsubscribeCloseActive = bridge?.onCloseActiveTab?.(() => {
+      if (embedded && !isGlobalBrowserFocused()) return
+      closeActiveBrowserTab({ refs })
+    })
     return () => {
       unsubscribePopup?.()
       unsubscribeAgentTab?.()
@@ -100,6 +122,8 @@ export function useBrowserBridgeEvents(props: {
       unsubscribeNewTab?.()
       unsubscribeCloseTab?.()
       unsubscribeReopenTab?.()
+      unsubscribeCycleTab?.()
+      unsubscribeCloseActive?.()
     }
   }, [embedded])
 }
@@ -147,17 +171,14 @@ export function useBrowserLayoutSync(props: { refs: BrowserDockRefs }) {
   }, [])
 }
 
-/** Window events and shortcuts for tabs, when the browser is the page rather than embedded. */
+/** Window events and shortcuts for tabs, both standalone and when focused in the sidebar. */
 export function useBrowserWindowEvents(props: {
   refs: BrowserDockRefs
   embedded: boolean
 }) {
   const { refs, embedded } = props
-  const closeActiveTab = (event?: Event) => closeActiveBrowserTab({ refs, event })
-  const reopenClosedTab = () => reopenClosedBrowserTab({ refs })
   useEffect(() => {
-    if (embedded) return
-    const refresh = (): void => {
+    const refreshActiveTab = (): void => {
       const panel = refs.dock.current?.activePanel
       if (!panel) return
       window.dispatchEvent(
@@ -166,7 +187,8 @@ export function useBrowserWindowEvents(props: {
         }),
       )
     }
-    const addWebsite = (event: Event): void =>
+    const addWebsite = (event: Event): void => {
+      if (!targetsGlobalBrowser({ previewId: eventPreviewId(event), embedded })) return
       addBrowserTab({
         refs,
         ...newTabGroup({
@@ -175,8 +197,13 @@ export function useBrowserWindowEvents(props: {
           previewPrefix: GLOBAL_PREVIEW_PREFIX,
         }),
       })
+    }
+    const closeActiveTab = (event: Event): void => {
+      if (!targetsGlobalBrowser({ previewId: eventPreviewId(event), embedded })) return
+      closeActiveBrowserTab({ refs, event })
+    }
     const openBrowserUrl = (event: Event): void => {
-      if (!refs.dock.current || !refs.layoutReady.current) return
+      if (embedded || !refs.dock.current || !refs.layoutReady.current) return
       const detail = (event as CustomEvent<{ url?: unknown }>).detail
       if (!detail || typeof detail.url !== 'string') return
       let url: URL
@@ -193,9 +220,14 @@ export function useBrowserWindowEvents(props: {
         title: url.hostname,
       })
     }
+    const reopenClosedTab = (): void => {
+      if (embedded) return
+      reopenClosedBrowserTab({ refs })
+    }
     const handleKeyDown = (event: KeyboardEvent): void => {
+      if (embedded && !isGlobalBrowserFocused()) return
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return
-      if (event.isComposing || event.repeat) return
+      if (event.defaultPrevented || event.isComposing || event.repeat) return
       const key = event.key.toLowerCase()
       if (event.shiftKey && key === 't') {
         event.preventDefault()
@@ -215,26 +247,34 @@ export function useBrowserWindowEvents(props: {
         })
         return
       }
-      if (!event.shiftKey && key === 'w') {
-        const panel = refs.dock.current?.activePanel
-        if (!panel || ((panel.params ?? {}) as WebsiteParams).pinned) return
+      if (!event.shiftKey && key === 'r') {
         event.preventDefault()
         event.stopPropagation()
-        closeActiveTab()
+        refreshActiveTab()
+        return
+      }
+      if (!event.shiftKey && key === 'w') {
+        event.preventDefault()
+        event.stopPropagation()
+        closeActiveBrowserTab({ refs })
       }
     }
-    window.addEventListener('workspace-refresh-focused-preview', refresh)
+    if (!embedded) {
+      window.addEventListener('workspace-refresh-focused-preview', refreshActiveTab)
+      window.addEventListener('workspace-open-browser-url', openBrowserUrl)
+      window.addEventListener('workspace-reopen-closed-tab', reopenClosedTab)
+    }
     window.addEventListener('workspace-add-website', addWebsite)
-    window.addEventListener('workspace-open-browser-url', openBrowserUrl)
     window.addEventListener('workspace-close-active-website-tab', closeActiveTab)
-    window.addEventListener('workspace-reopen-closed-tab', reopenClosedTab)
     window.addEventListener('keydown', handleKeyDown, true)
     return () => {
-      window.removeEventListener('workspace-refresh-focused-preview', refresh)
+      if (!embedded) {
+        window.removeEventListener('workspace-refresh-focused-preview', refreshActiveTab)
+        window.removeEventListener('workspace-open-browser-url', openBrowserUrl)
+        window.removeEventListener('workspace-reopen-closed-tab', reopenClosedTab)
+      }
       window.removeEventListener('workspace-add-website', addWebsite)
-      window.removeEventListener('workspace-open-browser-url', openBrowserUrl)
       window.removeEventListener('workspace-close-active-website-tab', closeActiveTab)
-      window.removeEventListener('workspace-reopen-closed-tab', reopenClosedTab)
       window.removeEventListener('keydown', handleKeyDown, true)
     }
   }, [embedded])

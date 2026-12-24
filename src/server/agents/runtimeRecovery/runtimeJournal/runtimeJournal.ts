@@ -13,7 +13,8 @@ export type Journal = {
   featureId: string
   agentId: string
   ownerPid: number
-  status: 'starting' | 'running' | 'completed' | 'failed' | 'interrupted'
+  /** `stopped` is a run the person stopped; `interrupted` is one that ended unexpectedly. */
+  status: 'starting' | 'running' | 'completed' | 'failed' | 'interrupted' | 'stopped'
   startedAt: string
   updatedAt: string
   events: { type: string; at: string }[]
@@ -93,7 +94,7 @@ export async function readJournal(props: {
       value.agentId !== props.agentId ||
       !Number.isInteger(value.ownerPid) ||
       value.ownerPid <= 1 ||
-      !['starting', 'running', 'completed', 'failed', 'interrupted'].includes(
+      !['starting', 'running', 'completed', 'failed', 'interrupted', 'stopped'].includes(
         value.status,
       ) ||
       typeof value.runId !== 'string' ||

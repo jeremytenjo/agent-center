@@ -306,6 +306,8 @@ export function useAgentSidebarData(props: AgentSidebarProps) {
 
 export type AgentSidebarProps = {
   docked?: boolean
+  /** Toggles Chat View from the open conversation's actions menu when in a project shell. */
+  chatView?: { enabled: boolean; toggle: () => void }
   /** Which edge of the shell the rail sits on. The default is the web sidebar. */
   side?: 'left' | 'right'
   /** Select this conversation once when it appears and nothing else is open. */

@@ -28,6 +28,7 @@ export function HqSidebar(props: {
   onSelect: (view: HqView) => void
   onCreate: (parentId?: string) => void
   onCreateFolder: (parentId?: string) => void
+  onRename?: (page: HqPageSummary) => void
   onDelete: (id: string) => void
   onAsk: (props: { pageId: string; pageTitle: string }) => void
   onSetImportant: (props: { pageId: string; important: boolean }) => void
@@ -56,6 +57,7 @@ export function HqSidebar(props: {
     onSelect: (id) => props.onSelect({ kind: 'page', id }),
     onCreate: props.onCreate,
     onCreateFolder: props.onCreateFolder,
+    onRename: props.onRename ?? (() => undefined),
     onDelete: props.onDelete,
     onAsk: props.onAsk,
     onSetImportant: props.onSetImportant,

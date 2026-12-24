@@ -42,3 +42,16 @@ export type AppWindow = {
 
 /** Builds an IPC route served to Agent Center windows. */
 export const appRoute = ipcRouteFor<AppWindow>()
+
+/** Closes the active tab in `target`, naming the focused preview when one has focus. */
+export function closeActiveTabInWindow(target: AppWindow | undefined): void {
+  if (!target || target.window.isDestroyed()) return
+  for (const [id, view] of target.views) {
+    if (!view.webContents.isDestroyed() && view.webContents.isFocused()) {
+      target.window.webContents.focus()
+      target.window.webContents.send('preview:close-tab-request', { id })
+      return
+    }
+  }
+  target.window.webContents.send('app:close-active-tab')
+}

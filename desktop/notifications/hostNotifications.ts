@@ -20,6 +20,8 @@ type HubOptions = Parameters<typeof createNotificationHub>[0]
  */
 export function createHostNotifications(props: {
   buildDirectory: string
+  /** The Agent Center checkout, whose `public/` holds the notification images. */
+  home: string
   windows: WindowRegistry
   /** The registered projects that are available on disk. */
   projects: HubOptions['projects']
@@ -54,6 +56,10 @@ export function createHostNotifications(props: {
       title: item.title,
       subtitle: item.projectName,
       ...(item.body ? { body: item.body } : {}),
+      // macOS shows this beside the text; the app icon on the left cannot change.
+      ...(item.kind === 'email'
+        ? { icon: path.join(props.home, 'public', 'email-logo.png') }
+        : {}),
     })
     notification.on('click', () => void open(item).catch(() => undefined))
     notification.show()

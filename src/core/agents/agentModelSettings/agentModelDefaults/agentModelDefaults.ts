@@ -182,6 +182,37 @@ export async function setCommitMessageEffort(props: {
   return settingsView({ settings: next })
 }
 
+export async function setGuideModel(props: {
+  root: string
+  id: string
+}): Promise<AgentModelSettingsView> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const model = settings.models.find(
+    (candidate) =>
+      candidate.id === props.id && candidate.enabled && candidate.runtime === 'claude',
+  )
+  if (!model)
+    throw new Error('Choose an enabled Claude model to answer Agent Center questions.')
+  const next = normalizeSettings({ settings: { ...settings, guideModelId: props.id } })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
+export async function setGuideEffort(props: {
+  root: string
+  effort: string
+}): Promise<AgentModelSettingsView> {
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const current = normalizeSettings({ settings })
+  const model = current.models.find((candidate) => candidate.id === current.guideModelId)
+  const efforts = model?.efforts?.length ? model.efforts : ['low', 'medium', 'high']
+  if (!efforts.includes(props.effort))
+    throw new Error(`The Ask Agent Center model supports ${efforts.join(', ')} effort.`)
+  const next = normalizeSettings({ settings: { ...settings, guideEffort: props.effort } })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
 export async function setDefaultAgentEffort(props: {
   root: string
   effort: string

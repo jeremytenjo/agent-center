@@ -37,6 +37,8 @@ const initialSettings = (): AgentModelSettingsView => ({
   defaultEffort: 'medium',
   commitMessageModelId: 'b',
   commitMessageEffort: 'medium',
+  guideModelId: 'b',
+  guideEffort: 'medium',
   planningModelId: 'b',
   planningEffort: 'medium',
   providerDefaults: { Example: 'b' },

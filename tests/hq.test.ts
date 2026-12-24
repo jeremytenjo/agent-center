@@ -27,6 +27,7 @@ import {
   listHqPages,
   orderHqPages,
   readHqPage,
+  renameHqPage,
   saveHqPage,
   setHqPageImportant,
 } from '../src/modules/hq/core/hqPages/hqPages'
@@ -464,5 +465,43 @@ test('marks a page important and lists the flag until it is removed', async () =
     const cleared = await readFile(join(root, 'hq/roadmap/q1-goals.md'), 'utf8')
     assert.doesNotMatch(cleared, /important/)
     await assert.rejects(setHqPageImportant({ root, id: 'missing', important: true }))
+  })
+})
+
+test('renames a page title in place and renames a folder with its children and order', async () => {
+  await withRoot(async (root) => {
+    await createHqPage({ root, title: 'Notes', body: 'Keep body' })
+    await createHqFolder({ root, title: 'Product' })
+    await createHqPage({ root, parentId: 'product', title: 'Alpha' })
+    await createHqPage({ root, parentId: 'product', title: 'Beta' })
+    await orderHqPages({ root, order: ['product', 'notes'] })
+    await orderHqPages({ root, order: ['product/beta', 'product/alpha'] })
+
+    const renamedPage = await renameHqPage({
+      root,
+      id: 'notes',
+      title: 'Meeting Notes',
+    })
+    assert.deepEqual(renamedPage, { id: 'notes', title: 'Meeting Notes' })
+    const loaded = await readHqPage({ root, id: 'notes' })
+    assert.equal(loaded.page.title, 'Meeting Notes')
+    assert.equal(loaded.page.body.trim(), 'Keep body')
+
+    const renamedFolder = await renameHqPage({
+      root,
+      id: 'product',
+      title: 'Engineering',
+    })
+    assert.deepEqual(renamedFolder, { id: 'engineering', title: 'Engineering' })
+    const { pages } = await listHqPages({ root })
+    assert.deepEqual(
+      pages.map((item) => item.id),
+      ['engineering', 'notes'],
+    )
+    assert.deepEqual(
+      pages[0]?.children.map((item) => item.id),
+      ['engineering/beta', 'engineering/alpha'],
+    )
+    await assert.rejects(renameHqPage({ root, id: 'missing', title: 'Nope' }))
   })
 })

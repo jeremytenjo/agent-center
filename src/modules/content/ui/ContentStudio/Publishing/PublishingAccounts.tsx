@@ -39,13 +39,14 @@ export function PublishingAccounts(props: { active: boolean; projectId?: string 
     (item) =>
       item.mode !== 'browser' &&
       item.mode !== 'local' &&
+      item.destination !== 'discord' &&
       (!item.projectId || item.projectId === projectId),
   )
 
   return (
     <div className='flex flex-col gap-6'>
       <PortfolioSettings />
-      <SocialAccountsSettings />
+      <SocialAccountsSettings projectId={projectId} />
       <Collapsible>
         <CollapsibleTrigger asChild>
           <Button

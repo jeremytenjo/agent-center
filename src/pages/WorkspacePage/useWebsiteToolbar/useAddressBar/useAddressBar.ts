@@ -13,6 +13,7 @@ import {
   type RefObject,
 } from 'react'
 import { isSearchSuggestionQuery } from '../../../../modules/browser/core/addressSuggestions/addressSuggestions'
+import { isGlobalBrowserFocused } from '../../../../modules/browser/lib/browserNewTab/browserNewTab'
 import { apiGet } from '../../../../utils/api/api/api'
 import { browserAddress } from '../../utils/websiteAddress'
 import type { desktopBridge } from '../../../../utils/host/host/host'
@@ -78,9 +79,21 @@ function useAddressFocus(props: {
 
   useEffect(() => {
     const focusAddress = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return
       if (event.key.toLowerCase() !== 'l') return
-      if (!root.current?.offsetParent) return
+      const toolbar = root.current
+      if (!toolbar?.offsetParent) return
+      const inGlobalBrowser = Boolean(toolbar.closest('[data-global-browser]'))
+      const embeddedGlobal = Boolean(toolbar.closest('[data-global-browser="embedded"]'))
+      const globalFocused = isGlobalBrowserFocused()
+      if (globalFocused && !inGlobalBrowser) return
+      if (!globalFocused && embeddedGlobal) return
+      const focused = document.activeElement
+      const focusedPanel =
+        focused instanceof Element ? focused.closest('[data-website-panel]') : null
+      const ownPanel = toolbar.closest('[data-website-panel]')
+      if (focusedPanel && ownPanel && focusedPanel !== ownPanel) return
       const input = addressInput.current
       if (!input) return
       event.preventDefault()

@@ -708,6 +708,7 @@ test('email notifications route to email thread and conversation-activity is not
       body: 'Alice — Looks good',
       url: '/personal/#/email/acct-1?thread=thr-99',
       tag: 'email:acct-1:thr-99',
+      icon: '/email-logo.png',
     },
   ])
 })

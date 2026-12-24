@@ -22,6 +22,8 @@ export {
   clearAgentTypeDefault,
   setCommitMessageModel,
   setCommitMessageEffort,
+  setGuideModel,
+  setGuideEffort,
   setDefaultAgentEffort,
   setDefaultAgentModel,
   applyDefaultModelEverywhere,

@@ -82,6 +82,16 @@ export async function setHqPageImportant(props: {
   })
 }
 
+export async function renameHqPage(props: {
+  id: string
+  title: string
+}): Promise<{ id: string; title: string }> {
+  return apiPost<{ id: string; title: string }>({
+    path: `/api/hq/page/rename?${new URLSearchParams({ id: props.id })}`,
+    body: { title: props.title },
+  })
+}
+
 export async function orderHqPages(props: { order: string[] }): Promise<void> {
   await apiPost({ path: '/api/hq/pages/order', body: { order: props.order } })
 }

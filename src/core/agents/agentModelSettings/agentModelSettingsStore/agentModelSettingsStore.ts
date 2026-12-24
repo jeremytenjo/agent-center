@@ -29,6 +29,11 @@ import {
   withClaudeAccount,
 } from '../agentModelConnection/agentModelConnection'
 import { resolveCodexAccount } from '../../codexAccounts/codexAccounts'
+import {
+  GUIDE_DEFAULT_EFFORT,
+  guideModelChoice,
+  normalizedEffort,
+} from './utils/normalizeModelChoice/normalizeModelChoice'
 import { rmSync, existsSync } from 'node:fs'
 
 const configDirectory = (props: { root: string }): string =>
@@ -58,6 +63,8 @@ const projectDefaultsSchema = z
     commitMessageEffort: z.string().trim().min(1).max(40).optional(),
     planningModelId: z.string().min(1).max(64).optional(),
     planningEffort: z.string().trim().min(1).max(40).optional(),
+    guideModelId: z.string().min(1).max(64).optional(),
+    guideEffort: z.string().trim().min(1).max(40).optional(),
     typeDefaults: z
       .record(z.string().trim().min(1).max(64), agentModelTypeDefaultSchema)
       .transform(migrateAgentTypeKeys)
@@ -127,55 +134,39 @@ export function normalizeSettings(props: {
   )
     ? props.settings.defaultModelId
     : (Object.values(providerDefaults)[0] ?? selectable[0].id)
-  const defaultModel = models.find((model) => model.id === defaultModelId)
-  const defaultEfforts = defaultModel?.efforts?.length
-    ? defaultModel.efforts
-    : ['low', 'medium', 'high']
-  const requestedEffort = props.settings.defaultEffort ?? ''
-  const defaultEffort = defaultEfforts.includes(requestedEffort)
-    ? requestedEffort
-    : defaultModel?.defaultEffort && defaultEfforts.includes(defaultModel.defaultEffort)
-      ? defaultModel.defaultEffort
-      : defaultEfforts.includes('medium')
-        ? 'medium'
-        : defaultEfforts[0]
+  const defaultEffort = normalizedEffort({
+    model: models.find((model) => model.id === defaultModelId),
+    requested: props.settings.defaultEffort ?? '',
+  })
   const enabledModelIds = new Set(selectable.map((model) => model.id))
   const commitMessageModelId =
     props.settings.commitMessageModelId &&
     enabledModelIds.has(props.settings.commitMessageModelId)
       ? props.settings.commitMessageModelId
       : defaultModelId
-  const commitModel = models.find((model) => model.id === commitMessageModelId)
-  const commitEfforts = commitModel?.efforts?.length
-    ? commitModel.efforts
-    : ['low', 'medium', 'high']
-  const requestedCommitEffort = props.settings.commitMessageEffort ?? ''
-  const commitMessageEffort = commitEfforts.includes(requestedCommitEffort)
-    ? requestedCommitEffort
-    : commitModel?.defaultEffort && commitEfforts.includes(commitModel.defaultEffort)
-      ? commitModel.defaultEffort
-      : commitEfforts.includes('medium')
-        ? 'medium'
-        : commitEfforts[0]
+  const commitMessageEffort = normalizedEffort({
+    model: models.find((model) => model.id === commitMessageModelId),
+    requested: props.settings.commitMessageEffort ?? '',
+  })
   const planningModelId =
     props.settings.planningModelId && enabledModelIds.has(props.settings.planningModelId)
       ? props.settings.planningModelId
       : defaultModelId
-  const planningModel = models.find((model) => model.id === planningModelId)
-  const planningEfforts = planningModel?.efforts?.length
-    ? planningModel.efforts
-    : ['low', 'medium', 'high']
-  const requestedPlanningEffort =
-    props.settings.planningEffort ??
-    (planningModelId === defaultModelId ? defaultEffort : '')
-  const planningEffort = planningEfforts.includes(requestedPlanningEffort)
-    ? requestedPlanningEffort
-    : planningModel?.defaultEffort &&
-        planningEfforts.includes(planningModel.defaultEffort)
-      ? planningModel.defaultEffort
-      : planningEfforts.includes('medium')
-        ? 'medium'
-        : planningEfforts[0]
+  const planningEffort = normalizedEffort({
+    model: models.find((model) => model.id === planningModelId),
+    requested:
+      props.settings.planningEffort ??
+      (planningModelId === defaultModelId ? defaultEffort : ''),
+  })
+  const { modelId: guideModelId } = guideModelChoice({
+    requested: props.settings.guideModelId,
+    selectable,
+    fallbackModelId: defaultModelId,
+  })
+  const guideEffort = normalizedEffort({
+    model: models.find((model) => model.id === guideModelId),
+    requested: props.settings.guideEffort ?? GUIDE_DEFAULT_EFFORT,
+  })
   const typeDefaults: Record<string, { modelId: string; effort: string }> = {}
   for (const [typeId, value] of Object.entries(props.settings.typeDefaults ?? {})) {
     const model = models.find(
@@ -202,6 +193,8 @@ export function normalizeSettings(props: {
     commitMessageEffort,
     planningModelId,
     planningEffort,
+    guideModelId,
+    guideEffort,
   }
 }
 
@@ -227,6 +220,8 @@ export function settingsView(props: {
       'medium',
     planningModelId: settings.planningModelId ?? settings.defaultModelId,
     planningEffort: settings.planningEffort ?? settings.defaultEffort,
+    guideModelId: settings.guideModelId ?? settings.defaultModelId,
+    guideEffort: settings.guideEffort ?? GUIDE_DEFAULT_EFFORT,
     providerDefaults: Object.fromEntries(
       Object.entries(settings.providerDefaults).filter(([providerName]) =>
         configuredProviders.includes(providerName),
@@ -421,6 +416,8 @@ const defaultKeys = [
   'commitMessageEffort',
   'planningModelId',
   'planningEffort',
+  'guideModelId',
+  'guideEffort',
 ] as const
 
 /** The project defaults that differ from the ones it inherits. */

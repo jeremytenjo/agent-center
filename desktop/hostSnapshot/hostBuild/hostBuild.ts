@@ -127,6 +127,7 @@ export async function buildDesktop(props: {
   const handoffMcpEntry = path.join(props.path, 'src/mcp/handoffServer.ts')
   const gmailMcpEntry = path.join(props.path, 'src/mcp/gmailServer.ts')
   const hqMcpEntry = path.join(props.path, 'src/mcp/hqServer.ts')
+  const guideMcpEntry = path.join(props.path, 'src/mcp/guideServer.ts')
   const projectWheelPreloadEntry = path.join(
     props.path,
     'desktop/projectWheel/projectWheelPreload.ts',
@@ -143,6 +144,7 @@ export async function buildDesktop(props: {
       ...(existsSync(handoffMcpEntry) ? { handoffMcp: 'src/mcp/handoffServer.ts' } : {}),
       ...(existsSync(gmailMcpEntry) ? { gmailMcp: 'src/mcp/gmailServer.ts' } : {}),
       ...(existsSync(hqMcpEntry) ? { hqMcp: 'src/mcp/hqServer.ts' } : {}),
+      ...(existsSync(guideMcpEntry) ? { guideMcp: 'src/mcp/guideServer.ts' } : {}),
       ...(existsSync(projectWheelPreloadEntry)
         ? { projectWheelPreload: 'desktop/projectWheel/projectWheelPreload.ts' }
         : {}),

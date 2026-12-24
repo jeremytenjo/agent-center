@@ -153,6 +153,23 @@ export const publishingRequestSchema = z.discriminatedUnion('operation', [
     target: z.string().max(200).optional(),
     ownership: z.enum(['personal', 'project']),
   }),
+  /**
+   * Connects an API destination with a pasted secret, such as a Discord channel
+   * webhook URL. The server saves it in macOS Keychain and stores only the
+   * Keychain reference.
+   */
+  z.strictObject({
+    operation: z.literal('connect-key'),
+    ...scope,
+    destination: destinationId,
+    secret: z
+      .string()
+      .trim()
+      .min(8)
+      .max(8192)
+      .regex(/^[!-~]+$/, 'Paste the key without spaces.'),
+    ownership: z.enum(['personal', 'project']),
+  }),
   z.strictObject({
     operation: z.literal('connect-browser'),
     ...scope,

@@ -18,9 +18,13 @@ export function ConversationActionsMenu(props: {
   /** Shows Pin or Unpin when given. */
   pinned?: boolean
   onTogglePin?: () => void
+  /** Shows Chat View or Exit Chat View when given. */
+  chatView?: boolean
+  onToggleChatView?: () => void
 }) {
   const canPin = Boolean(props.onTogglePin)
-  if (!props.canRename && !props.canDelete && !canPin) return null
+  const canToggleChatView = Boolean(props.onToggleChatView)
+  if (!props.canRename && !props.canDelete && !canPin && !canToggleChatView) return null
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -44,7 +48,12 @@ export function ConversationActionsMenu(props: {
         {props.canRename ? (
           <DropdownMenuItem onSelect={props.onRename}>Rename</DropdownMenuItem>
         ) : null}
-        {(props.canRename || canPin) && props.canDelete ? (
+        {canToggleChatView ? (
+          <DropdownMenuItem onSelect={props.onToggleChatView}>
+            {props.chatView ? 'Exit Chat View' : 'Chat View'}
+          </DropdownMenuItem>
+        ) : null}
+        {(props.canRename || canPin || canToggleChatView) && props.canDelete ? (
           <DropdownMenuSeparator />
         ) : null}
         {props.canDelete ? (

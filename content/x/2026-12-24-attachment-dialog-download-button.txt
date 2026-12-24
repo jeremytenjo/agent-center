@@ -1,0 +1,3 @@
+Small polish in Agent Center: when you preview the files on a queued agent message, "Download" used to be a plain text link that blended into the filename row.
+
+It's now an outlined button with a download icon, so it's easy to spot.

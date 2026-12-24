@@ -12,7 +12,7 @@ import { readWorkspaceLayout } from '../../WorkspacePage/utils/workspaceLayout'
 import { closePanel } from '../../WorkspacePage/workspaceDockContext'
 import { desktopBridge } from '../../../utils/host/host/host'
 import { tabToClose } from '../../../modules/browser/lib/browserNewTab/browserNewTab'
-import type { MutableRefObject } from 'react'
+import type { MutableRefObject, RefObject } from 'react'
 
 export const GLOBAL_WORKSPACE_ID = 'global'
 export const GLOBAL_PREVIEW_PREFIX = `workspace-${GLOBAL_WORKSPACE_ID}-`
@@ -30,10 +30,18 @@ type ClosedTab = {
 /** The dock and the layout bookkeeping every browser dock operation shares. */
 export type BrowserDockRefs = {
   dock: MutableRefObject<DockviewApi | null>
+  dockElement: RefObject<HTMLDivElement | null>
   layoutReady: MutableRefObject<boolean>
   applyingExternalLayout: MutableRefObject<boolean>
   lastLayoutJson: MutableRefObject<string | null>
   closedTabs: MutableRefObject<ClosedTab[]>
+  closeRequestAt: MutableRefObject<number>
+}
+
+function focusBrowserDock(refs: BrowserDockRefs): void {
+  const element = refs.dockElement.current
+  if (element && !element.contains(document.activeElement))
+    element.focus({ preventScroll: true })
 }
 
 /** Saves the layout locally and to the desktop host when it changed. */
@@ -174,6 +182,7 @@ export function reopenClosedBrowserTab(props: { refs: BrowserDockRefs }): void {
       : {}),
   })
   panel.api.setActive()
+  focusBrowserDock(props.refs)
 }
 
 /** Closes the active (or requested) tab unless it is pinned. */
@@ -181,6 +190,9 @@ export function closeActiveBrowserTab(props: {
   refs: BrowserDockRefs
   event?: Event
 }): void {
+  const now = Date.now()
+  if (now - props.refs.closeRequestAt.current < 80) return
+  props.refs.closeRequestAt.current = now
   const event = props.event
   const { panel } = tabToClose({
     dock: props.refs.dock.current,
@@ -191,6 +203,7 @@ export function closeActiveBrowserTab(props: {
   const params = (panel.params ?? {}) as WebsiteParams
   if (params.pinned) return
   closePanel({ panel, workspaceId: GLOBAL_WORKSPACE_ID })
+  focusBrowserDock(props.refs)
 }
 
 /** Opens a URL another page queued for the browser, once. */

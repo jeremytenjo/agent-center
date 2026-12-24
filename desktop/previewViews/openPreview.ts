@@ -15,12 +15,12 @@ const pageRequests: Partial<
   Record<PreviewKeyAction, (id: string) => [channel: string, ...args: unknown[]]>
 > = {
   'npm-scripts': (id) => ['preview:open-npm-scripts-request', { id }],
-  'cycle-next': () => ['preview:cycle-section-tab', { direction: 'next' }],
-  'cycle-previous': () => ['preview:cycle-section-tab', { direction: 'previous' }],
+  'cycle-next': (id) => ['preview:cycle-section-tab', { id, direction: 'next' }],
+  'cycle-previous': (id) => ['preview:cycle-section-tab', { id, direction: 'previous' }],
   find: (id) => ['preview:find-request', { id }],
   'focus-address': (id) => ['preview:focus-address', { id }],
   'file-search': () => ['preview:open-file-search-request'],
-  'reopen-tab': () => ['preview:reopen-closed-tab'],
+  'reopen-tab': (id) => ['preview:reopen-closed-tab', { id }],
   'new-tab': (id) => ['preview:new-tab-request', { id }],
   'close-tab': (id) => ['preview:close-tab-request', { id }],
 }

@@ -22,30 +22,40 @@ export async function recordScreencast(props: {
   format?: 'jpeg' | 'png'
   /** The widest frame to capture, in device pixels. */
   maxWidth?: number
+  /** JPEG quality (1-100). Lower values encode faster for fluid animations. */
+  quality?: number
 }): Promise<{ screencast: Screencast }> {
   const format = props.format ?? 'jpeg'
   await mkdir(props.directory, { recursive: true })
   const session = await props.page.context().newCDPSession(props.page)
   const frames: ScreencastFrame[] = []
   const writes: Promise<void>[] = []
+  let clockOffset: number | undefined
   session.on('Page.screencastFrame', (frame) => {
+    // Ack immediately before base64 decoding / disk I/O so Chromium pipelines
+    // the next frame without waiting on Node.
+    void session
+      .send('Page.screencastFrameAck', { sessionId: frame.sessionId })
+      .catch(() => undefined)
+    const now = Date.now() / 1000
+    const metaTs = frame.metadata?.timestamp
+    let timestamp = now
+    if (typeof metaTs === 'number' && Number.isFinite(metaTs)) {
+      if (clockOffset === undefined) clockOffset = now - metaTs
+      timestamp = metaTs + clockOffset
+    }
     const file = join(
       props.directory,
       `${String(frames.length).padStart(6, '0')}.${format === 'png' ? 'png' : 'jpg'}`,
     )
-    // Arrival time, on the same clock as `endedAt`: Chromium's own frame
-    // timestamps use a different epoch outside Electron.
-    frames.push({ file, timestamp: Date.now() / 1000 })
+    frames.push({ file, timestamp })
     writes.push(writeFile(file, Buffer.from(frame.data, 'base64')))
-    void session
-      .send('Page.screencastFrameAck', { sessionId: frame.sessionId })
-      .catch(() => undefined)
   })
   await session.send('Page.startScreencast', {
     format,
-    ...(format === 'jpeg' ? { quality: 95 } : {}),
+    ...(format === 'jpeg' ? { quality: props.quality ?? 90 } : {}),
     maxWidth: props.maxWidth ?? 4096,
-    maxHeight: 4096,
+    maxHeight: props.maxWidth ?? 4096,
     everyNthFrame: 1,
   })
   return {

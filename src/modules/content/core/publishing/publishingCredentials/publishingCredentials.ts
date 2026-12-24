@@ -106,3 +106,23 @@ export async function writePublishingCredential(props: {
     )
   return { saved: true }
 }
+
+/** Removes a saved credential; a missing item is already removed. */
+export async function deletePublishingCredential(props: {
+  destination: string
+  reference: string
+}) {
+  if (process.platform !== 'darwin') return { deleted: false }
+  await run(
+    '/usr/bin/security',
+    [
+      'delete-generic-password',
+      '-s',
+      'Agent Center Publishing ' + props.destination,
+      '-a',
+      props.reference,
+    ],
+    { timeout: 7000, maxBuffer: 32_768 },
+  ).catch(() => undefined)
+  return { deleted: true }
+}

@@ -9,6 +9,7 @@ import {
   FolderOpenIcon,
   FolderPlusIcon,
   MessageCircleMoreIcon,
+  PencilIcon,
   PlusIcon,
   StarIcon,
   StarOffIcon,
@@ -40,6 +41,7 @@ export type HqTree = {
   onSelect: (id: string) => void
   onCreate: (parentId?: string) => void
   onCreateFolder: (parentId?: string) => void
+  onRename: (page: HqPageSummary) => void
   onDelete: (id: string) => void
   onAsk: (props: { pageId: string; pageTitle: string }) => void
   onSetImportant: (props: { pageId: string; important: boolean }) => void
@@ -229,6 +231,15 @@ function HqPageMenu(props: { page: HqPageSummary; tree: HqTree }) {
             />
           )}
           <span>{page.important ? 'Remove important' : 'Mark as important'}</span>
+        </ContextMenuItem>
+      ) : null}
+      {tree.canManage ? (
+        <ContextMenuItem onSelect={() => tree.onRename(page)}>
+          <PencilIcon
+            aria-hidden='true'
+            className='size-3.5 shrink-0 text-muted-foreground'
+          />
+          <span>Rename</span>
         </ContextMenuItem>
       ) : null}
       {tree.canManage ? (

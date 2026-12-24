@@ -1,8 +1,10 @@
 import type { Ref, AddWebsiteTab } from '../utils/workspaceDockTypes/workspaceDockTypes'
 import type { DockviewApi } from 'dockview-react'
-import { useEffect } from 'react'
+import { useEffect, type RefObject } from 'react'
 import { previewIdFor, closePanel } from '../workspaceDockContext'
 import {
+  isEventForOtherBrowser,
+  isGlobalBrowserFocused,
   newTabGroup,
   tabToClose,
 } from '../../../modules/browser/lib/browserNewTab/browserNewTab'
@@ -12,14 +14,27 @@ import type { WebsiteParams } from '../WebsitePanel/WebsitePanel'
 export function useWorkspaceDockEvents(props: {
   workspaceId?: string
   dock: Ref<DockviewApi | null>
+  dockElement?: RefObject<HTMLDivElement | null>
   active: Ref<boolean>
   layoutReady: Ref<boolean>
   addWebsiteTab: AddWebsiteTab
   openFile: (path: string, line?: number, column?: number) => void
   reopenClosedTab: () => void
 }) {
-  const { dock, active, layoutReady, addWebsiteTab, openFile, reopenClosedTab } = props
+  const {
+    dock,
+    dockElement,
+    active,
+    layoutReady,
+    addWebsiteTab,
+    openFile,
+    reopenClosedTab,
+  } = props
   useEffect(() => {
+    const previewPrefix = previewIdFor({
+      workspaceId: props.workspaceId ?? 'main',
+      panelId: '',
+    })
     const refresh = () => {
       if (!active.current) return
       const panel = dock.current?.activePanel
@@ -35,14 +50,12 @@ export function useWorkspaceDockEvents(props: {
     }
     const addWebsite = (event: Event) => {
       if (!active.current) return
+      if (isEventForOtherBrowser({ event, previewPrefix })) return
       addWebsiteTab(
         newTabGroup({
           dock: dock.current,
           event,
-          previewPrefix: previewIdFor({
-            workspaceId: props.workspaceId ?? 'main',
-            panelId: '',
-          }),
+          previewPrefix,
         }),
       )
     }
@@ -87,6 +100,7 @@ export function useWorkspaceDockEvents(props: {
     }
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!active.current) return
+      if (isGlobalBrowserFocused()) return
       if (!(event.metaKey || event.ctrlKey) || !event.shiftKey || event.altKey) return
       if (event.isComposing || event.repeat) return
       if (event.key.toLowerCase() !== 't') return
@@ -96,18 +110,17 @@ export function useWorkspaceDockEvents(props: {
     }
     const closeActiveTab = (event: Event) => {
       if (!active.current) return
+      if (isEventForOtherBrowser({ event, previewPrefix })) return
       const { panel } = tabToClose({
         dock: dock.current,
         event,
-        previewPrefix: previewIdFor({
-          workspaceId: props.workspaceId ?? 'main',
-          panelId: '',
-        }),
+        previewPrefix,
       })
       if (!panel) return
       const params = (panel.params ?? {}) as WebsiteParams
       if (params.project || params.pinned) return
       closePanel({ panel, workspaceId: props.workspaceId ?? 'main' })
+      if (isGlobalBrowserFocused()) dockElement?.current?.focus({ preventScroll: true })
     }
     window.addEventListener('workspace-refresh-focused-preview', refresh)
     window.addEventListener('workspace-add-website', addWebsite)

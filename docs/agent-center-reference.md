@@ -446,6 +446,10 @@ Adding a model can load the provider's model list. OpenAI and Codex names come f
 Provider cards also merge in every model returned by the provider API, marked **Available**. Checking **Show in composer** or choosing an available model as the provider default imports it with the provider's runtime, authentication, command and saved API key.
 Agent lists and conversations are cached with SWR per feature and agent. Switching back to a previously viewed agent renders its cached conversation immediately while SWR revalidates it in the background; conversations poll every 1.5 seconds while visible and revalidate on focus.
 
+### Agent Center guide
+
+Project conversations also get the `agent-center-guide` server (`src/mcp/guideServer.ts`), so an agent in another project can ask what Agent Center does instead of guessing. Its one tool, `ask_agent_center(question)`, starts a read-only Claude Code agent (`Read`, `Grep`, `Glob`; no MCP servers or hooks) in the Agent Center source the person runs (`AGENT_CENTER_HOME`, the checkout or host snapshot) with the asking project added read-only. The agent answers from the current code and project files, and cites the source files it used. No separate documentation is maintained for it. The answer uses the project's Claude Code model (the default when it is Claude) and can take a minute. Conversations in the Agent Center repository skip the server because they already have the code. Codex approves the tool automatically and allows it 600 seconds.
+
 ## HTTP API
 
 Served by the Vite plugin in dev and preview:

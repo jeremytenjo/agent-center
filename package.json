@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit",
     "baseline": "tsx scripts/baseline/runBaseline.ts",
     "contracts:generate": "tsx scripts/contracts/generateContracts.ts",
+    "logos:build": "tsx scripts/logos/buildLogos.ts",
     "test": "node scripts/runVerification/runVerification.mjs",
     "test:watch": "node --import tsx --import ./tests/setupTestEnv.ts --test --watch tests/*.test.ts",
     "test:e2e": "playwright test --project app",

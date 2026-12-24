@@ -144,12 +144,17 @@ self.addEventListener('push', (event) => {
   const notification = data.notification || data
   const target = safeTarget(notification.navigate || data.url)
   const badge = data.unreadCount ?? notification.app_badge
+  // Email pushes carry the email logo; anything else shows the app icon.
+  const icon =
+    typeof notification.icon === 'string' && /^\/[\w./-]+$/.test(notification.icon)
+      ? notification.icon
+      : '/icon-192.png'
   event.waitUntil(
     Promise.all([
       self.registration.showNotification(notification.title || 'Agent Center', {
         body: notification.body || '',
         tag: notification.tag || undefined,
-        icon: '/icon-192.png',
+        icon,
         badge: '/icon-192.png',
         data: { url: target.href },
       }),

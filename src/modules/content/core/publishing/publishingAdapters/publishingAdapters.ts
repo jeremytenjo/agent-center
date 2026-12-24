@@ -159,6 +159,7 @@ export type PublishingAdapter = {
       | 'externalId'
       | 'displayName'
       | 'username'
+      | 'profileUrl'
       | 'permissions'
       | 'capabilities'
       | 'expiresAt'

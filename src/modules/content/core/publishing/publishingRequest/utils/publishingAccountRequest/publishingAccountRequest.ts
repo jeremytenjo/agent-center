@@ -1,4 +1,9 @@
+import { randomBytes } from 'node:crypto'
 import { readPortfolioSite } from '../../../portfolioSite/portfolioSite'
+import {
+  deletePublishingCredential,
+  writePublishingCredential,
+} from '../../../publishingCredentials/publishingCredentials'
 import { contentError } from '../../../../content/contentRepository/utils/contentFiles'
 import { defaultPublishingRegistry } from '../../../defaultPublishingRegistry/defaultPublishingRegistry'
 import type { PublishingScope, RequestFor } from '../publishingScope/publishingScope'
@@ -45,6 +50,34 @@ export async function publishingAccountRequest(
       target: request.target,
       ownership: request.ownership,
     })
+  }
+  if (request.operation === 'connect-key') {
+    const adapter = adapterFor(request.destination)
+    if (props.describe)
+      return {
+        confirmation: {
+          title: 'Connect ' + adapter.label + '?',
+          detail: [
+            adapter.label,
+            request.ownership === 'personal'
+              ? 'Available across projects'
+              : 'Restricted to this project',
+            'The key is saved in macOS Keychain.',
+          ].join('\n'),
+        },
+      }
+    const reference = 'key-' + randomBytes(16).toString('hex')
+    await writePublishingCredential({
+      destination: adapter.id,
+      reference,
+      credential: { accessToken: request.secret },
+    })
+    return accounts
+      .connect({ adapter, project, reference, ownership: request.ownership })
+      .catch(async (error: unknown) => {
+        await deletePublishingCredential({ destination: adapter.id, reference })
+        throw error
+      })
   }
   if (request.operation === 'connect-browser') {
     const label =

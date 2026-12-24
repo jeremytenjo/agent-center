@@ -63,6 +63,9 @@ export const agentModelSettingsSchema = z
     commitMessageEffort: z.string().trim().min(1).max(40).optional(),
     planningModelId: z.string().min(1).max(64).optional(),
     planningEffort: z.string().trim().min(1).max(40).optional(),
+    /** The Claude model and effort that answer Ask Agent Center questions. */
+    guideModelId: z.string().min(1).max(64).optional(),
+    guideEffort: z.string().trim().min(1).max(40).optional(),
     codexAccountId: z.string().trim().min(1).max(64).nullable().default(null),
     /**
      * Which Claude Code sign-in the project uses: the machine's own Claude Code
@@ -183,6 +186,8 @@ export type AgentModelSettingsView = {
   commitMessageEffort: string
   planningModelId: string
   planningEffort: string
+  guideModelId: string
+  guideEffort: string
   providerDefaults: Record<string, string>
   typeDefaults: Record<string, AgentModelTypeDefault>
   models: AgentModelSummary[]
