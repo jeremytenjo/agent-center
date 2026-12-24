@@ -11,7 +11,7 @@ import type { IDockviewPanelHeaderProps, IDockviewPanelProps } from 'dockview-re
 import { PlusIcon, TerminalIcon } from 'lucide-react'
 import { Button } from '../../../../../components/ui/button'
 import { PanelTab } from '../../../../../components/ui/PanelTab/DockPanelTab/DockPanelTab'
-import { useDockPanelVisibility } from '../../DockableWorkspace/DockableWorkspace'
+import { useDockPanelVisibility } from '../../DockableWorkspace/DockableWorkspacePanelContent/DockableWorkspacePanelContent'
 import { Skeleton } from '../../../../../components/ui/skeleton'
 import type { TerminalParams } from '../utils/runTerminalScript/runTerminalScript'
 

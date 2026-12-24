@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
 import useSWRSubscription from 'swr/subscription'
-import { useDockPanelVisibility } from '../../../workspace/ui/DockableWorkspace/DockableWorkspace'
+import { useDockPanelVisibility } from '../../../workspace/ui/DockableWorkspace/DockableWorkspacePanelContent/DockableWorkspacePanelContent'
 import {
   PROJECT_FILE_CHANGES_KEY,
   subscribeProjectFileChanges,
