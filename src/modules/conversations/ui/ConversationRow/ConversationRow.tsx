@@ -35,14 +35,7 @@ function RowWorkingBorder() {
   )
 }
 
-/**
- * One row in the sidebar conversation list. Feature agents, task agents, and
- * general agent conversations all use this row: the status dot, the unread
- * indicator, the draft or message-match preview, and the same hover actions
- * wherever the runtime supports them. Pinned rows are listed under a Pinned
- * heading (`ConversationSection`), so the row itself carries no pin marker.
- */
-export function ConversationRow(props: {
+type ConversationRowProps = {
   title: string
   status: ConversationRowStatus
   timestamp?: ReactNode
@@ -64,7 +57,99 @@ export function ConversationRow(props: {
   onToggleSettled?: () => void
   onDiscardDraft?: () => void
   onDelete?: () => void
-}) {
+}
+
+/** The row's pin, settle, discard-draft and delete buttons, revealed on hover on desktop. */
+function ConversationRowActions(
+  props: Pick<
+    ConversationRowProps,
+    | 'pinned'
+    | 'settled'
+    | 'settling'
+    | 'draft'
+    | 'onTogglePin'
+    | 'onToggleSettled'
+    | 'onDiscardDraft'
+    | 'onDelete'
+  >,
+) {
+  return (
+    <div
+      className={cn(
+        'relative flex shrink-0 flex-row items-center justify-center gap-1 px-1 opacity-100 transition-opacity sm:pointer-events-none sm:absolute sm:top-2 sm:right-2 sm:gap-0.5 sm:px-0 sm:opacity-0 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:pointer-events-auto sm:group-focus-within:opacity-100',
+        // Disabling the button drops its focus; keep the spinner in view.
+        props.settling && 'sm:pointer-events-auto sm:opacity-100',
+      )}
+    >
+      {props.settled ? null : (
+        <>
+          {props.onTogglePin ? (
+            <button
+              type='button'
+              aria-label={props.pinned ? 'Unpin conversation' : 'Pin conversation'}
+              title={props.pinned ? 'Unpin conversation' : 'Pin conversation'}
+              aria-pressed={props.pinned === true}
+              className='flex min-h-9 min-w-9 touch-manipulation items-center justify-center rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground sm:min-h-0 sm:min-w-0 sm:p-1'
+              onClick={props.onTogglePin}
+            >
+              <PinStateIcon pinned={props.pinned === true} className='size-4 sm:size-3' />
+            </button>
+          ) : null}
+        </>
+      )}
+      {props.onToggleSettled ? (
+        <button
+          type='button'
+          aria-label={props.settled ? 'Un-settle conversation' : 'Settle conversation'}
+          title={props.settled ? 'Un-settle conversation' : 'Settle conversation'}
+          className='flex min-h-9 min-w-9 touch-manipulation items-center justify-center rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground disabled:pointer-events-none sm:min-h-0 sm:min-w-0 sm:p-1'
+          disabled={props.settling}
+          aria-busy={props.settling}
+          onClick={props.onToggleSettled}
+        >
+          {props.settling ? (
+            <LoaderIcon className='size-4 motion-safe:animate-spin sm:size-3' />
+          ) : props.settled ? (
+            <Undo2Icon className='size-4 sm:size-3' />
+          ) : (
+            <CheckIcon className='size-4 sm:size-3' />
+          )}
+        </button>
+      ) : null}
+      {props.draft && props.onDiscardDraft ? (
+        <button
+          type='button'
+          aria-label='Discard draft'
+          title='Discard draft'
+          className='flex min-h-9 min-w-9 touch-manipulation items-center justify-center rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground sm:min-h-0 sm:min-w-0 sm:p-1'
+          onClick={props.onDiscardDraft}
+        >
+          <XIcon className='size-4 sm:size-3' />
+        </button>
+      ) : null}
+      {props.onDelete ? (
+        <button
+          type='button'
+          aria-label='Delete conversation'
+          title='Delete conversation'
+          className='flex min-h-9 min-w-9 touch-manipulation items-center justify-center rounded-md p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:min-h-0 sm:min-w-0 sm:p-1'
+          onClick={props.onDelete}
+        >
+          <Trash2Icon className='size-4 sm:size-3' />
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * One row in the sidebar conversation list. Feature agents, task agents, and
+ * general agent conversations all use this row: the status dot, the unread
+ * indicator, the draft or message-match preview, and the same hover actions
+ * wherever the runtime supports them. Pinned rows are listed under a Pinned
+ * heading (`ConversationSection`), so the row itself carries no pin marker.
+ */
+export function ConversationRow(props: ConversationRowProps) {
   const phone = usePhoneLayout()
   const hasActions = Boolean(
     (!props.settled && props.onTogglePin) ||
@@ -173,76 +258,16 @@ export function ConversationRow(props: {
               </span>
             ) : null}
           </button>
-          <div
-            className={cn(
-              'relative flex shrink-0 flex-row items-center justify-center gap-1 px-1 opacity-100 transition-opacity sm:pointer-events-none sm:absolute sm:top-2 sm:right-2 sm:gap-0.5 sm:px-0 sm:opacity-0 sm:group-hover:pointer-events-auto sm:group-hover:opacity-100 sm:group-focus-within:pointer-events-auto sm:group-focus-within:opacity-100',
-              // Disabling the button drops its focus; keep the spinner in view.
-              props.settling && 'sm:pointer-events-auto sm:opacity-100',
-            )}
-          >
-            {props.settled ? null : (
-              <>
-                {props.onTogglePin ? (
-                  <button
-                    type='button'
-                    aria-label={props.pinned ? 'Unpin conversation' : 'Pin conversation'}
-                    title={props.pinned ? 'Unpin conversation' : 'Pin conversation'}
-                    aria-pressed={props.pinned === true}
-                    className='flex min-h-9 min-w-9 touch-manipulation items-center justify-center rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground sm:min-h-0 sm:min-w-0 sm:p-1'
-                    onClick={props.onTogglePin}
-                  >
-                    <PinStateIcon
-                      pinned={props.pinned === true}
-                      className='size-4 sm:size-3'
-                    />
-                  </button>
-                ) : null}
-              </>
-            )}
-            {props.onToggleSettled ? (
-              <button
-                type='button'
-                aria-label={
-                  props.settled ? 'Un-settle conversation' : 'Settle conversation'
-                }
-                title={props.settled ? 'Un-settle conversation' : 'Settle conversation'}
-                className='flex min-h-9 min-w-9 touch-manipulation items-center justify-center rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground disabled:pointer-events-none sm:min-h-0 sm:min-w-0 sm:p-1'
-                disabled={props.settling}
-                aria-busy={props.settling}
-                onClick={props.onToggleSettled}
-              >
-                {props.settling ? (
-                  <LoaderIcon className='size-4 motion-safe:animate-spin sm:size-3' />
-                ) : props.settled ? (
-                  <Undo2Icon className='size-4 sm:size-3' />
-                ) : (
-                  <CheckIcon className='size-4 sm:size-3' />
-                )}
-              </button>
-            ) : null}
-            {props.draft && props.onDiscardDraft ? (
-              <button
-                type='button'
-                aria-label='Discard draft'
-                title='Discard draft'
-                className='flex min-h-9 min-w-9 touch-manipulation items-center justify-center rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground sm:min-h-0 sm:min-w-0 sm:p-1'
-                onClick={props.onDiscardDraft}
-              >
-                <XIcon className='size-4 sm:size-3' />
-              </button>
-            ) : null}
-            {props.onDelete ? (
-              <button
-                type='button'
-                aria-label='Delete conversation'
-                title='Delete conversation'
-                className='flex min-h-9 min-w-9 touch-manipulation items-center justify-center rounded-md p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive sm:min-h-0 sm:min-w-0 sm:p-1'
-                onClick={props.onDelete}
-              >
-                <Trash2Icon className='size-4 sm:size-3' />
-              </button>
-            ) : null}
-          </div>
+          <ConversationRowActions
+            pinned={props.pinned}
+            settled={props.settled}
+            settling={props.settling}
+            draft={props.draft}
+            onTogglePin={props.onTogglePin}
+            onToggleSettled={props.onToggleSettled}
+            onDiscardDraft={props.onDiscardDraft}
+            onDelete={props.onDelete}
+          />
         </div>
       </SwipeActionRow>
     </li>

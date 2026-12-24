@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import useSWR, { useSWRConfig } from 'swr'
 import useSWRSubscription from 'swr/subscription'
 import { useDockPanelVisibility } from '../../../workspace/ui/DockableWorkspace/DockableWorkspace'
@@ -33,6 +33,90 @@ const studioCacheKeys = [
 ]
 
 /**
+ * Refreshes Content Studio's cached data shortly after a post, context file or
+ * the project config changes on disk.
+ */
+function useStudioFileRefresh(props: { visible: boolean }) {
+  const { mutate } = useSWRConfig()
+  const changes = useSWRSubscription(
+    props.visible ? PROJECT_FILE_CHANGES_KEY : null,
+    subscribeProjectFileChanges,
+  )
+  const change = changes.data
+  useEffect(() => {
+    if (
+      !props.visible ||
+      !change?.paths.some((path) =>
+        /(?:^|\/)content\/(?:posts|context)(?:\/|$)|(?:^|\/)agent-center\.config\.ts$/.test(
+          path,
+        ),
+      )
+    )
+      return
+    const timer = window.setTimeout(
+      () => void mutate((key) => Array.isArray(key) && studioCacheKeys.includes(key[0])),
+      200,
+    )
+    return () => window.clearTimeout(timer)
+  }, [change, mutate, props.visible])
+}
+
+/** Opens a post another surface asked for, such as the command bar. */
+function useOpenPostRequests(props: { onOpen: (reference: ContentReference) => void }) {
+  const onOpen = useRef(props.onOpen)
+  onOpen.current = props.onOpen
+  useEffect(() => {
+    const { post } = takePendingStudioPost()
+    if (post) onOpen.current(post)
+    return subscribeOpenStudioPost({ onOpen: (reference) => onOpen.current(reference) })
+      .unsubscribe
+  }, [])
+}
+
+/** One open post. Only the current project's posts get file links and the Content Agent. */
+function OpenPost(props: {
+  reference: ContentReference
+  active: boolean
+  projectName: string
+  current: boolean
+  onBack: () => void
+  onOpenFile?: (path: string) => void
+  onOpenSettings: () => void
+}) {
+  const editor = props.reference
+  const { mutate } = useSWRConfig()
+  return (
+    <div className='flex h-full min-h-0'>
+      <div className='min-w-0 flex-1'>
+        <SectionErrorBoundary label='Post editor' resetKey={editor.projectId + editor.id}>
+          <ContentEditor
+            key={editor.projectId + editor.id}
+            reference={editor}
+            active={props.active}
+            projectName={props.projectName}
+            onBack={props.onBack}
+            onOpenFile={props.current ? props.onOpenFile : undefined}
+            onOpenSettings={props.onOpenSettings}
+            actions={
+              props.current ? (
+                <PostAgentButton reference={editor} active={props.active} />
+              ) : undefined
+            }
+            onChanged={() => {
+              void mutate(
+                (key) =>
+                  Array.isArray(key) &&
+                  ['studio-list', 'studio-evidence'].includes(key[0]),
+              )
+            }}
+          />
+        </SectionErrorBoundary>
+      </div>
+    </div>
+  )
+}
+
+/**
  * The project's Content Studio: the posts homepage, opportunities, Content
  * Studio Settings, and one open post with its Content Agent chat.
  */
@@ -59,27 +143,7 @@ export function ContentStudio(props: {
     () => contentApi({ body: { operation: 'projects', all: false } }),
     { revalidateOnFocus: false },
   )
-  const changes = useSWRSubscription(
-    visible ? PROJECT_FILE_CHANGES_KEY : null,
-    subscribeProjectFileChanges,
-  )
-  const change = changes.data
-  useEffect(() => {
-    if (
-      !visible ||
-      !change?.paths.some((path) =>
-        /(?:^|\/)content\/(?:posts|context)(?:\/|$)|(?:^|\/)agent-center\.config\.ts$/.test(
-          path,
-        ),
-      )
-    )
-      return
-    const timer = window.setTimeout(
-      () => void mutate((key) => Array.isArray(key) && studioCacheKeys.includes(key[0])),
-      200,
-    )
-    return () => window.clearTimeout(timer)
-  }, [change, mutate, visible])
+  useStudioFileRefresh({ visible })
   const projects = catalog.data?.projects ?? []
   const currentProjectId = catalog.data?.currentProjectId
   const projectName = (id: string) =>
@@ -88,19 +152,7 @@ export function ContentStudio(props: {
     setEditor({ projectId: reference.projectId, id: reference.id })
     setPage('posts')
   }
-  useEffect(() => {
-    const { post } = takePendingStudioPost()
-    if (post) {
-      setEditor({ projectId: post.projectId, id: post.id })
-      setPage('posts')
-    }
-    return subscribeOpenStudioPost({
-      onOpen: (reference) => {
-        setEditor({ projectId: reference.projectId, id: reference.id })
-        setPage('posts')
-      },
-    }).unsubscribe
-  }, [])
+  useOpenPostRequests({ onOpen: openPost })
   const openCreate = () => {
     setCreateKey((value) => value + 1)
     setCreating({})
@@ -157,38 +209,15 @@ export function ContentStudio(props: {
           )}
           <div className='min-h-0 flex-1'>
             {editor ? (
-              <div className='flex h-full min-h-0'>
-                <div className='min-w-0 flex-1'>
-                  <SectionErrorBoundary
-                    label='Post editor'
-                    resetKey={editor.projectId + editor.id}
-                  >
-                    <ContentEditor
-                      key={editor.projectId + editor.id}
-                      reference={editor}
-                      active={postsVisible}
-                      projectName={projectName(editor.projectId)}
-                      onBack={() => setEditor(undefined)}
-                      onOpenFile={
-                        editor.projectId === currentProjectId ? onOpenFile : undefined
-                      }
-                      onOpenSettings={() => setPage('settings')}
-                      actions={
-                        editor.projectId === currentProjectId ? (
-                          <PostAgentButton reference={editor} active={postsVisible} />
-                        ) : undefined
-                      }
-                      onChanged={() => {
-                        void mutate(
-                          (key) =>
-                            Array.isArray(key) &&
-                            ['studio-list', 'studio-evidence'].includes(key[0]),
-                        )
-                      }}
-                    />
-                  </SectionErrorBoundary>
-                </div>
-              </div>
+              <OpenPost
+                reference={editor}
+                active={postsVisible}
+                projectName={projectName(editor.projectId)}
+                current={editor.projectId === currentProjectId}
+                onBack={() => setEditor(undefined)}
+                onOpenFile={onOpenFile}
+                onOpenSettings={() => setPage('settings')}
+              />
             ) : (
               <SectionErrorBoundary label='Posts'>
                 <PostsHome

@@ -17,6 +17,91 @@ const kindLabels: Record<CalendarEvent['kind'], string> = {
 /** Events a day cell lists before folding the rest into "+N more". */
 const cellLimit = 3
 
+const time = (date: Date) =>
+  new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(date)
+
+/** One post on the calendar, colored by whether it is scheduled or published. */
+function CalendarEventButton(props: {
+  event: CalendarEvent
+  compact: boolean
+  destinationLabel: (id: string) => string
+  onOpen: (reference: ContentReference) => void
+}) {
+  const { event, compact } = props
+  const destinations = event.destinations.map(props.destinationLabel).join(', ')
+  return (
+    <Button
+      key={event.key}
+      data-search-result
+      variant='ghost'
+      size='sm'
+      title={`${kindLabels[event.kind]} ${time(event.at)} · ${destinations}`}
+      aria-label={`${event.title}, ${kindLabels[event.kind].toLowerCase()} ${time(event.at)} on ${destinations}`}
+      onClick={() => props.onOpen({ projectId: event.projectId, id: event.id })}
+      className={cn(
+        'h-auto w-full min-w-0 justify-start gap-1.5 border-l-2 px-1.5 py-1 text-left font-normal',
+        event.kind === 'published'
+          ? 'border-l-success bg-success/10 hover:bg-success/20'
+          : 'border-l-warning bg-warning/10 hover:bg-warning/20',
+        compact ? 'rounded-sm text-xs' : 'rounded-md text-sm',
+      )}
+    >
+      <span className='shrink-0 text-muted-foreground tabular-nums'>
+        {time(event.at)}
+      </span>
+      <span className='truncate'>{event.title}</span>
+    </Button>
+  )
+}
+
+/** The month's name, the controls that change it, and the color key. */
+function CalendarHeader(props: {
+  month: Date
+  onToday: () => void
+  onShift: (by: number) => void
+}) {
+  return (
+    <header className='flex flex-wrap items-center gap-2'>
+      <h3 className='text-base font-semibold' aria-live='polite'>
+        {new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(
+          props.month,
+        )}
+      </h3>
+      <div className='ml-auto flex items-center gap-1'>
+        <Button variant='outline' size='sm' onClick={props.onToday}>
+          Today
+        </Button>
+        <Button
+          variant='ghost'
+          size='icon-sm'
+          aria-label='Previous month'
+          onClick={() => props.onShift(-1)}
+        >
+          <ChevronLeftIcon />
+        </Button>
+        <Button
+          variant='ghost'
+          size='icon-sm'
+          aria-label='Next month'
+          onClick={() => props.onShift(1)}
+        >
+          <ChevronRightIcon />
+        </Button>
+      </div>
+      <div className='flex w-full items-center gap-3 text-xs text-muted-foreground'>
+        <span className='flex items-center gap-1.5'>
+          <span className='size-2 rounded-full bg-warning' aria-hidden />
+          Scheduled
+        </span>
+        <span className='flex items-center gap-1.5'>
+          <span className='size-2 rounded-full bg-success' aria-hidden />
+          Published
+        </span>
+      </div>
+    </header>
+  )
+}
+
 /**
  * Scheduled and published posts by day. A post appears on the day it went
  * live, and on the day each send still ahead of it is due.
@@ -45,82 +130,26 @@ export function PostsCalendar(props: {
     setExpanded(undefined)
     setMonth(new Date(month.getFullYear(), month.getMonth() + by, 1))
   }
-  const time = (date: Date) =>
-    new Intl.DateTimeFormat(undefined, { timeStyle: 'short' }).format(date)
-  const eventButton = (event: CalendarEvent, compact: boolean) => {
-    const destinations = event.destinations.map(props.destinationLabel).join(', ')
-    return (
-      <Button
-        key={event.key}
-        data-search-result
-        variant='ghost'
-        size='sm'
-        title={`${kindLabels[event.kind]} ${time(event.at)} · ${destinations}`}
-        aria-label={`${event.title}, ${kindLabels[event.kind].toLowerCase()} ${time(event.at)} on ${destinations}`}
-        onClick={() => props.onOpen({ projectId: event.projectId, id: event.id })}
-        className={cn(
-          'h-auto w-full min-w-0 justify-start gap-1.5 border-l-2 px-1.5 py-1 text-left font-normal',
-          event.kind === 'published'
-            ? 'border-l-success bg-success/10 hover:bg-success/20'
-            : 'border-l-warning bg-warning/10 hover:bg-warning/20',
-          compact ? 'rounded-sm text-xs' : 'rounded-md text-sm',
-        )}
-      >
-        <span className='shrink-0 text-muted-foreground tabular-nums'>
-          {time(event.at)}
-        </span>
-        <span className='truncate'>{event.title}</span>
-      </Button>
-    )
-  }
+  const eventButton = (event: CalendarEvent, compact: boolean) => (
+    <CalendarEventButton
+      key={event.key}
+      event={event}
+      compact={compact}
+      destinationLabel={props.destinationLabel}
+      onOpen={props.onOpen}
+    />
+  )
   return (
     <section aria-label='Posts calendar' className='flex flex-col gap-3'>
-      <header className='flex flex-wrap items-center gap-2'>
-        <h3 className='text-base font-semibold' aria-live='polite'>
-          {new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(
-            month,
-          )}
-        </h3>
-        <div className='ml-auto flex items-center gap-1'>
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => {
-              const now = new Date()
-              setExpanded(undefined)
-              setMonth(new Date(now.getFullYear(), now.getMonth(), 1))
-            }}
-          >
-            Today
-          </Button>
-          <Button
-            variant='ghost'
-            size='icon-sm'
-            aria-label='Previous month'
-            onClick={() => shift(-1)}
-          >
-            <ChevronLeftIcon />
-          </Button>
-          <Button
-            variant='ghost'
-            size='icon-sm'
-            aria-label='Next month'
-            onClick={() => shift(1)}
-          >
-            <ChevronRightIcon />
-          </Button>
-        </div>
-        <div className='flex w-full items-center gap-3 text-xs text-muted-foreground'>
-          <span className='flex items-center gap-1.5'>
-            <span className='size-2 rounded-full bg-warning' aria-hidden />
-            Scheduled
-          </span>
-          <span className='flex items-center gap-1.5'>
-            <span className='size-2 rounded-full bg-success' aria-hidden />
-            Published
-          </span>
-        </div>
-      </header>
+      <CalendarHeader
+        month={month}
+        onToday={() => {
+          const now = new Date()
+          setExpanded(undefined)
+          setMonth(new Date(now.getFullYear(), now.getMonth(), 1))
+        }}
+        onShift={shift}
+      />
       {/* A month grid where there is room for it. */}
       <div
         role='grid'

@@ -159,16 +159,44 @@ type AgentTypesResponse = {
   types: AgentType[]
 }
 
-export function CommandBar(props: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onFocusTab: (panelId: WorkspaceTabPanelId) => void
+/**
+ * The title bar menu's actions, when the desktop host reports them; otherwise
+ * only the agents sidebar toggle.
+ */
+function titleBarMenuCommands(props: {
+  state: ReturnType<typeof useTitleBarMenuState>['state']
+  shortcutFor: (actionId: KeyboardShortcutActionId) => string | null
   onToggleAgents: () => void
-  onNewFeature: () => void
-  onCreateAgent: (props: { typeId: string }) => void
-  onProjectHome: () => void
-  onRefresh: () => void
-}) {
+}): { commands: CommandEntry[] } {
+  const commands: CommandEntry[] = props.state
+    ? resolveTitleBarMenuActions({
+        state: props.state,
+        surface: 'command-palette',
+      }).actions.map((item): CommandEntry => ({
+        id: item.id,
+        group: 'actions',
+        label: item.label,
+        value: `${item.label} ${item.keywords.join(' ')}`,
+        icon: TITLE_BAR_MENU_ICONS[item.icon],
+        shortcut: item.shortcutActionId ? props.shortcutFor(item.shortcutActionId) : null,
+        onSelect: () => dispatchTitleBarMenuAction({ action: item.id }),
+      }))
+    : [
+        {
+          id: 'toggle-agents',
+          group: 'actions',
+          label: 'Toggle agents sidebar',
+          value: 'Toggle agents sidebar',
+          icon: PanelLeftIcon,
+          shortcut: props.shortcutFor('toggle-agents'),
+          onSelect: props.onToggleAgents,
+        },
+      ]
+  return { commands }
+}
+
+/** The shortcuts, agent types, posts and recent commands the bar lists. */
+function useCommandBarData(props: { open: boolean }) {
   // Shortcuts are project configuration, which only the Mac reads.
   const shortcuts = useHostCapability('projectConfig.read')
   const { data } = useSWR<KeyboardShortcutsResponse>(
@@ -186,7 +214,6 @@ export function CommandBar(props: {
     { revalidateOnFocus: false, shouldRetryOnError: false },
   )
   const bindings = resolveKeyboardShortcuts({ overrides: data?.shortcuts })
-  const mac = isMacPlatform()
   const [recents, setRecents] = useState<string[]>([])
 
   // Re-read on open: the project scope, agent types, or posts can change while the bar is mounted.
@@ -197,6 +224,61 @@ export function CommandBar(props: {
     void mutateStudioPosts()
   }, [mutateAgentTypes, mutateStudioPosts, props.open])
 
+  return {
+    bindings,
+    agentTypes: agentTypesData?.types ?? [],
+    studioPosts: studioPostsData?.posts ?? [],
+    recents,
+    setRecents,
+  }
+}
+
+/** The bar's groups in order, recent commands first and listed only there. */
+function commandGroups(props: { commands: CommandEntry[]; recents: string[] }) {
+  const { commands, recents } = props
+  const byId = new Map(commands.map((command) => [command.id, command]))
+  const recentCommands = recents
+    .map((id) => byId.get(id))
+    .filter((command): command is CommandEntry => Boolean(command))
+  const recentIds = new Set(recentCommands.map((command) => command.id))
+  // Recent commands are listed once, at the top, so cmdk values stay unique.
+  const tabCommands = commands.filter(
+    (command) => command.group === 'tabs' && !recentIds.has(command.id),
+  )
+  const postCommands = commands.filter(
+    (command) => command.group === 'posts' && !recentIds.has(command.id),
+  )
+  const agentCommands = commands.filter(
+    (command) => command.group === 'agents' && !recentIds.has(command.id),
+  )
+  const actionCommands = commands.filter(
+    (command) => command.group === 'actions' && !recentIds.has(command.id),
+  )
+  const groups = [
+    { heading: 'Recent', items: recentCommands },
+    { heading: 'Focus tab', items: tabCommands },
+    { heading: 'Posts', items: postCommands },
+    { heading: 'New agent', items: agentCommands },
+    { heading: 'Actions', items: actionCommands },
+  ].filter((group) => group.items.length > 0)
+  return { groups }
+}
+
+export function CommandBar(props: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onFocusTab: (panelId: WorkspaceTabPanelId) => void
+  onToggleAgents: () => void
+  onNewFeature: () => void
+  onCreateAgent: (props: { typeId: string }) => void
+  onProjectHome: () => void
+  onRefresh: () => void
+}) {
+  const { bindings, agentTypes, studioPosts, recents, setRecents } = useCommandBarData({
+    open: props.open,
+  })
+  const mac = isMacPlatform()
+
   const shortcutFor = (actionId: KeyboardShortcutActionId): string | null => {
     const binding = bindings[actionId]
     if (!binding) return null
@@ -204,33 +286,14 @@ export function CommandBar(props: {
   }
 
   const { commands: agentTypeCommands } = buildAgentTypeCommands({
-    types: agentTypesData?.types ?? [],
+    types: agentTypes,
   })
   const { state: titleBarMenuState } = useTitleBarMenuState()
-  const titleBarCommands: CommandEntry[] = titleBarMenuState
-    ? resolveTitleBarMenuActions({
-        state: titleBarMenuState,
-        surface: 'command-palette',
-      }).actions.map((item): CommandEntry => ({
-        id: item.id,
-        group: 'actions',
-        label: item.label,
-        value: `${item.label} ${item.keywords.join(' ')}`,
-        icon: TITLE_BAR_MENU_ICONS[item.icon],
-        shortcut: item.shortcutActionId ? shortcutFor(item.shortcutActionId) : null,
-        onSelect: () => dispatchTitleBarMenuAction({ action: item.id }),
-      }))
-    : [
-        {
-          id: 'toggle-agents',
-          group: 'actions',
-          label: 'Toggle agents sidebar',
-          value: 'Toggle agents sidebar',
-          icon: PanelLeftIcon,
-          shortcut: shortcutFor('toggle-agents'),
-          onSelect: props.onToggleAgents,
-        },
-      ]
+  const { commands: titleBarCommands } = titleBarMenuCommands({
+    state: titleBarMenuState,
+    shortcutFor,
+    onToggleAgents: props.onToggleAgents,
+  })
 
   const commands: CommandEntry[] = [
     ...WORKSPACE_TAB_COMMANDS.map((item): CommandEntry => ({
@@ -251,7 +314,7 @@ export function CommandBar(props: {
       shortcut: null,
       onSelect: () => props.onFocusTab('content-studio'),
     },
-    ...(studioPostsData?.posts ?? []).map((post): CommandEntry => ({
+    ...studioPosts.map((post): CommandEntry => ({
       id: `post:${post.projectId}:${post.id}`,
       group: 'posts',
       label: post.title,
@@ -295,25 +358,6 @@ export function CommandBar(props: {
     },
   ]
 
-  const byId = new Map(commands.map((command) => [command.id, command]))
-  const recentCommands = recents
-    .map((id) => byId.get(id))
-    .filter((command): command is CommandEntry => Boolean(command))
-  const recentIds = new Set(recentCommands.map((command) => command.id))
-  // Recent commands are listed once, at the top, so cmdk values stay unique.
-  const tabCommands = commands.filter(
-    (command) => command.group === 'tabs' && !recentIds.has(command.id),
-  )
-  const postCommands = commands.filter(
-    (command) => command.group === 'posts' && !recentIds.has(command.id),
-  )
-  const agentCommands = commands.filter(
-    (command) => command.group === 'agents' && !recentIds.has(command.id),
-  )
-  const actionCommands = commands.filter(
-    (command) => command.group === 'actions' && !recentIds.has(command.id),
-  )
-
   const run = (command: CommandEntry): void => {
     setRecents(recordCommandBarRecent({ commandId: command.id }))
     props.onOpenChange(false)
@@ -331,13 +375,7 @@ export function CommandBar(props: {
     )
   }
 
-  const groups = [
-    { heading: 'Recent', items: recentCommands },
-    { heading: 'Focus tab', items: tabCommands },
-    { heading: 'Posts', items: postCommands },
-    { heading: 'New agent', items: agentCommands },
-    { heading: 'Actions', items: actionCommands },
-  ].filter((group) => group.items.length > 0)
+  const { groups } = commandGroups({ commands, recents })
 
   return (
     <CommandDialog

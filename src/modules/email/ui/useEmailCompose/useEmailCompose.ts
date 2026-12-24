@@ -37,6 +37,19 @@ const contactHints: Record<string, string | null> = {
     'Turn on the People API in your Google Cloud project to include your Google contacts.',
 }
 
+/** Whether a message has a sender, recipients, a subject, and a body or files. */
+const hasMessage = (props: {
+  accountId: string | null
+  to: string
+  subject: string
+  body: string
+  attachments: File[]
+}): boolean =>
+  Boolean(props.accountId) &&
+  Boolean(props.to.trim()) &&
+  Boolean(props.subject.trim()) &&
+  (Boolean(props.body.trim()) || props.attachments.length > 0)
+
 export type EmailComposeState = {
   to: string
   subject: string
@@ -60,6 +73,65 @@ export type EmailComposeState = {
   pickSuggestion: (props: { email: string }) => void
   handleToKeyDown: (props: { event: KeyboardEvent<HTMLInputElement> }) => void
   submit: () => Promise<void>
+}
+
+/**
+ * Who the To field can suggest: people from the inbox and sent folders, and
+ * Google contacts matching the address being typed. Null searches nothing.
+ */
+function useRecipientCandidates(props: {
+  accountId: string | null
+  to: string
+  excludeEmails: string[]
+}) {
+  // People from the inbox and sent folders feed the To suggestions.
+  const inboxResource = useApiResource<EmailThreadsResponse>({
+    path: props.accountId
+      ? emailThreadsPath({ accountId: props.accountId, folder: 'inbox' })
+      : null,
+    events: EMAIL_EVENTS,
+  })
+  const sentResource = useApiResource<EmailThreadsResponse>({
+    path: props.accountId
+      ? emailThreadsPath({ accountId: props.accountId, folder: 'sent' })
+      : null,
+    events: EMAIL_EVENTS,
+  })
+
+  const { recipients } = useMemo(
+    () =>
+      collectEmailRecipients({
+        threads: [
+          ...(sentResource.data?.threads ?? []),
+          ...(inboxResource.data?.threads ?? []),
+        ],
+        excludeEmails: props.excludeEmails,
+      }),
+    [inboxResource.data, sentResource.data, props.excludeEmails.join('\n')],
+  )
+
+  // Google contacts are searched for the address being typed, after a short pause.
+  const { token } = currentRecipientToken({ value: props.to })
+  const [contactQuery, setContactQuery] = useState('')
+  useEffect(() => {
+    const timer = window.setTimeout(() => setContactQuery(token), CONTACT_SEARCH_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [token])
+
+  const contactsPath =
+    props.accountId && contactQuery
+      ? emailContactsPath({ accountId: props.accountId, query: contactQuery })
+      : null
+  const contactSearch = useSWR(
+    contactsPath,
+    (path: string) => apiGet({ path, schema: emailContactSearchSchema }),
+    { revalidateOnFocus: false, keepPreviousData: true, dedupingInterval: 60_000 },
+  )
+
+  const searched = token ? (contactSearch.data?.contacts ?? []) : []
+  const contactHint = contactHints[contactSearch.data?.status ?? 'ok'] ?? null
+
+  return { recipients, searched, contactHint }
 }
 
 /** Shared state, recipient autocomplete, and submission flow for composing an email. */
@@ -89,54 +161,13 @@ export function useEmailCompose(props: {
 
   const activeAccountId = props.enabled ? props.accountId : null
 
-  // People from the inbox and sent folders feed the To suggestions.
-  const inboxResource = useApiResource<EmailThreadsResponse>({
-    path: activeAccountId
-      ? emailThreadsPath({ accountId: activeAccountId, folder: 'inbox' })
-      : null,
-    events: EMAIL_EVENTS,
+  const { recipients, searched, contactHint } = useRecipientCandidates({
+    accountId: activeAccountId,
+    to,
+    excludeEmails: [props.accountEmail, props.accountLabel].filter(
+      (item): item is string => Boolean(item),
+    ),
   })
-  const sentResource = useApiResource<EmailThreadsResponse>({
-    path: activeAccountId
-      ? emailThreadsPath({ accountId: activeAccountId, folder: 'sent' })
-      : null,
-    events: EMAIL_EVENTS,
-  })
-
-  const { recipients } = useMemo(
-    () =>
-      collectEmailRecipients({
-        threads: [
-          ...(sentResource.data?.threads ?? []),
-          ...(inboxResource.data?.threads ?? []),
-        ],
-        excludeEmails: [props.accountEmail, props.accountLabel].filter(
-          (item): item is string => Boolean(item),
-        ),
-      }),
-    [inboxResource.data, sentResource.data, props.accountEmail, props.accountLabel],
-  )
-
-  // Google contacts are searched for the address being typed, after a short pause.
-  const { token } = currentRecipientToken({ value: to })
-  const [contactQuery, setContactQuery] = useState('')
-  useEffect(() => {
-    const timer = window.setTimeout(() => setContactQuery(token), CONTACT_SEARCH_DELAY_MS)
-    return () => window.clearTimeout(timer)
-  }, [token])
-
-  const contactsPath =
-    activeAccountId && contactQuery
-      ? emailContactsPath({ accountId: activeAccountId, query: contactQuery })
-      : null
-  const contactSearch = useSWR(
-    contactsPath,
-    (path: string) => apiGet({ path, schema: emailContactSearchSchema }),
-    { revalidateOnFocus: false, keepPreviousData: true, dedupingInterval: 60_000 },
-  )
-
-  const searched = token ? (contactSearch.data?.contacts ?? []) : []
-  const contactHint = contactHints[contactSearch.data?.status ?? 'ok'] ?? null
   const { suggestions } = suggestEmailRecipients({ value: to, recipients, searched })
   const showSuggestions = toFocused && dismissedFor !== to && suggestions.length > 0
   const highlighted = Math.min(activeSuggestion, Math.max(suggestions.length - 1, 0))
@@ -192,24 +223,13 @@ export function useEmailCompose(props: {
     setError(null)
   }
 
-  const canSend =
-    Boolean(props.accountId) &&
-    Boolean(to.trim()) &&
-    Boolean(subject.trim()) &&
-    (Boolean(body.trim()) || attachments.length > 0) &&
-    !sending &&
+  const ready =
+    hasMessage({ accountId: props.accountId, to, subject, body, attachments }) &&
     attachmentsReady
+  const canSend = ready && !sending
 
   const submit = async (): Promise<void> => {
-    if (
-      !props.accountId ||
-      !to.trim() ||
-      !subject.trim() ||
-      (!body.trim() && attachments.length === 0) ||
-      sending ||
-      !attachmentsReady
-    )
-      return
+    if (!props.accountId || !canSend) return
     setSending(true)
     setError(null)
     try {

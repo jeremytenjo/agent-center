@@ -29,7 +29,7 @@ import { MessageText } from '../../../../conversations/ui/ConversationMessage/Me
 import {
   ConversationActivity,
   LiveAgentWork,
-} from '../../../../conversations/ui/ConversationThread/ConversationThread'
+} from '../../../../conversations/ui/ConversationActivity/ConversationActivity'
 import { Button } from '../../../../../components/ui/button'
 import {
   Collapsible,

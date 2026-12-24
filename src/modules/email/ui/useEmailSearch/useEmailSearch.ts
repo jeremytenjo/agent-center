@@ -43,73 +43,23 @@ const addressOf = (from: string): { email: string; name: string } => {
   return { email, name: formatSenderName({ from }).name }
 }
 
-/**
- * Email search, the same in every shell: Gmail search with instant hits among
- * loaded threads, people suggestions, filters, where to search, recent
- * searches and the email agent. The open search survives leaving for a thread.
- */
-export function useEmailSearch(props: {
+/** Gmail's results for a search, page by page; null searches nothing. */
+function useSearchResults(props: {
   accountId: string
-  loadedThreads: EmailThreadSummary[]
-  storage: EmailSearchStorage
+  scope: EmailSearchScope
+  query: string | null
 }) {
   const { scope: shellScope } = useEmailShell()
-  const [initial] = useState(() => readStoredEmailSearch({ storage: props.storage }))
-  const [query, setQuery] = useState(initial.query)
-  const [debounced, setDebounced] = useState(initial.query)
-  const [filters, setFilters] = useState<FilterId[]>(initial.filters)
-  const [scope, setScope] = useState<EmailSearchScope>(initial.scope)
-  const [recent, setRecent] = useState<string[]>(() => readRecent(props.storage))
-  const [agent, setAgent] = useState<AgentState | null>(() =>
-    initial.agent ? { status: 'done', ...initial.agent } : null,
-  )
-  const agentRun = useRef(0)
-
-  useEffect(() => {
-    if (query === debounced) return
-    const timer = window.setTimeout(() => setDebounced(query), DEBOUNCE_MS)
-    return () => window.clearTimeout(timer)
-  }, [query, debounced])
-
-  useEffect(() => {
-    saveStoredSearch(props.storage, {
-      open: true,
-      query,
-      filters,
-      scope,
-      ...(agent?.status === 'done'
-        ? { agent: { request: agent.request, result: agent.result } }
-        : {}),
-    })
-  }, [query, filters, scope, agent, props.storage])
-
-  useEffect(
-    () => () => {
-      agentRun.current += 1
-    },
-    [],
-  )
-
-  const trimmed = debounced.trim()
-  const gmailQuery = [
-    trimmed,
-    ...filters.map((id) => FILTERS.find((filter) => filter.id === id)!.operator),
-  ]
-    .filter(Boolean)
-    .join(' ')
-  const active = gmailQuery.length > 0
-  const { terms } = searchTerms({ query: trimmed })
-
-  const results = useSWRInfinite<EmailThreadsResponse>(
+  return useSWRInfinite<EmailThreadsResponse>(
     (index, previous: EmailThreadsResponse | null) => {
-      if (!active) return null
+      if (props.query === null) return null
       if (index > 0 && !previous?.nextPageToken) return null
       return emailKey(
         shellScope,
         emailThreadsPath({
           accountId: props.accountId,
-          folder: scope,
-          query: gmailQuery,
+          folder: props.scope,
+          query: props.query,
           ...(index > 0 && previous?.nextPageToken
             ? { pageToken: previous.nextPageToken }
             : {}),
@@ -119,8 +69,15 @@ export function useEmailSearch(props: {
     fetchEmail<EmailThreadsResponse>,
     { revalidateFirstPage: false, revalidateOnFocus: false },
   )
+}
 
-  const peopleQuery = query.trim()
+/** Up to four people matching the search, from loaded threads and then contacts. */
+function useSearchPeople(props: {
+  accountId: string
+  query: string
+  loadedThreads: EmailThreadSummary[]
+}) {
+  const peopleQuery = props.query.trim()
   const peopleEnabled =
     peopleQuery.length >= 2 && !/[:"]/.test(peopleQuery) && peopleQuery.length < 100
   const contacts = useEmailResource<EmailContactSearch>({
@@ -149,6 +106,96 @@ export function useEmailSearch(props: {
       for (const person of contacts.data.contacts) add(person)
     return list.slice(0, 4)
   }, [peopleEnabled, peopleQuery, props.loadedThreads, contacts.data])
+  return { people }
+}
+
+/**
+ * The email agent's answer to a search. A run that a newer one replaced, or
+ * that finishes after the search closed, is dropped.
+ */
+function useSearchAgent(props: {
+  accountId: string
+  initial: ReturnType<typeof readStoredEmailSearch>['agent']
+  remember: (value: string) => void
+}) {
+  const [agent, setAgent] = useState<AgentState | null>(() =>
+    props.initial ? { status: 'done', ...props.initial } : null,
+  )
+  const agentRun = useRef(0)
+
+  useEffect(
+    () => () => {
+      agentRun.current += 1
+    },
+    [],
+  )
+
+  const askAgent = async (value: string): Promise<void> => {
+    const request = value.trim()
+    if (!request) return
+    const run = ++agentRun.current
+    props.remember(request)
+    setAgent({ request, status: 'running' })
+    try {
+      const result = await searchEmailWithAgent({ accountId: props.accountId, request })
+      if (run === agentRun.current) setAgent({ request, status: 'done', result })
+    } catch (reason) {
+      if (run === agentRun.current)
+        setAgent({ request, status: 'error', error: errorMessage(reason) })
+    }
+  }
+
+  const leaveAgent = (): void => {
+    agentRun.current += 1
+    setAgent(null)
+  }
+
+  return { agent, askAgent, leaveAgent }
+}
+
+/**
+ * Email search, the same in every shell: Gmail search with instant hits among
+ * loaded threads, people suggestions, filters, where to search, recent
+ * searches and the email agent. The open search survives leaving for a thread.
+ */
+export function useEmailSearch(props: {
+  accountId: string
+  loadedThreads: EmailThreadSummary[]
+  storage: EmailSearchStorage
+}) {
+  const [initial] = useState(() => readStoredEmailSearch({ storage: props.storage }))
+  const [query, setQuery] = useState(initial.query)
+  const [debounced, setDebounced] = useState(initial.query)
+  const [filters, setFilters] = useState<FilterId[]>(initial.filters)
+  const [scope, setScope] = useState<EmailSearchScope>(initial.scope)
+  const [recent, setRecent] = useState<string[]>(() => readRecent(props.storage))
+
+  useEffect(() => {
+    if (query === debounced) return
+    const timer = window.setTimeout(() => setDebounced(query), DEBOUNCE_MS)
+    return () => window.clearTimeout(timer)
+  }, [query, debounced])
+
+  const trimmed = debounced.trim()
+  const gmailQuery = [
+    trimmed,
+    ...filters.map((id) => FILTERS.find((filter) => filter.id === id)!.operator),
+  ]
+    .filter(Boolean)
+    .join(' ')
+  const active = gmailQuery.length > 0
+  const { terms } = searchTerms({ query: trimmed })
+
+  const results = useSearchResults({
+    accountId: props.accountId,
+    scope,
+    query: active ? gmailQuery : null,
+  })
+  const { people } = useSearchPeople({
+    accountId: props.accountId,
+    query,
+    loadedThreads: props.loadedThreads,
+  })
 
   const local = useMemo(
     () =>
@@ -175,30 +222,28 @@ export function useEmailSearch(props: {
     writeRecent(props.storage, next)
   }
 
+  const { agent, askAgent, leaveAgent } = useSearchAgent({
+    accountId: props.accountId,
+    initial: initial.agent,
+    remember,
+  })
+
+  useEffect(() => {
+    saveStoredSearch(props.storage, {
+      open: true,
+      query,
+      filters,
+      scope,
+      ...(agent?.status === 'done'
+        ? { agent: { request: agent.request, result: agent.result } }
+        : {}),
+    })
+  }, [query, filters, scope, agent, props.storage])
+
   const runQuery = (value: string): void => {
     setQuery(value)
     setDebounced(value)
     remember(value)
-  }
-
-  const askAgent = async (value: string): Promise<void> => {
-    const request = value.trim()
-    if (!request) return
-    const run = ++agentRun.current
-    remember(request)
-    setAgent({ request, status: 'running' })
-    try {
-      const result = await searchEmailWithAgent({ accountId: props.accountId, request })
-      if (run === agentRun.current) setAgent({ request, status: 'done', result })
-    } catch (reason) {
-      if (run === agentRun.current)
-        setAgent({ request, status: 'error', error: errorMessage(reason) })
-    }
-  }
-
-  const leaveAgent = (): void => {
-    agentRun.current += 1
-    setAgent(null)
   }
 
   const setRecentList = (next: string[]): void => {
