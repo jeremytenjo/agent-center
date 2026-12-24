@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { GlobeIcon, MailIcon, SettingsIcon, SparklesIcon } from 'lucide-react'
 import { motion, useReducedMotion } from 'motion/react'
 
 import {
   ADD_EXISTING_PROJECT_ITEM_ID,
   ADD_PROJECT_ITEM_ID,
-  WHEEL_GLOBAL_ACTIONS,
   type HoldModifier,
   type Point,
   type ProjectWheelSnapshot,
@@ -27,6 +25,8 @@ import { wheelPages } from '../../core/wheelItems/wheelItems'
 import { ProjectWheel, WHEEL_SIZE } from '../ProjectWheel/ProjectWheel'
 import { projectWheelBridge } from '../projectWheelBridge'
 import { useProjectAccents } from '../useProjectAccents/useProjectAccents'
+import { WheelGlobalActions } from './WheelGlobalActions/WheelGlobalActions'
+import { useWheelKeys } from './useWheelKeys/useWheelKeys'
 
 type Phase = 'hidden' | 'open' | 'closing'
 
@@ -46,19 +46,6 @@ function stackReducer(state: WheelStack, action: Action): WheelStack {
 
 const WHEEL_RADIUS = WHEEL_SIZE / 2
 const GLOBAL_ACTION_SPACE = 86
-const GLOBAL_ACTION_ICONS = {
-  email: MailIcon,
-  'personal-assistant': SparklesIcon,
-  browser: GlobeIcon,
-  settings: SettingsIcon,
-}
-
-const MODIFIER_KEYS: Record<string, HoldModifier> = {
-  Alt: 'alt',
-  Meta: 'meta',
-  Control: 'control',
-  Shift: 'shift',
-}
 
 /** Whether the shortcut's modifiers are down, or null when it has none. */
 function modifiersHeld(props: {
@@ -73,6 +60,120 @@ function modifiersHeld(props: {
     shift: props.event.shiftKey,
   }
   return props.modifiers.every((modifier) => flags[modifier])
+}
+
+type WheelBridge = NonNullable<ReturnType<typeof projectWheelBridge>['bridge']>
+type WheelOpening = Parameters<Parameters<WheelBridge['onOpen']>[0]>[0]
+
+/** Follows the host: it opens the wheel, updates its projects, cycles and closes it. */
+function useWheelOpening(props: {
+  bridge: WheelBridge | null | undefined
+  onOpen: (opening: WheelOpening) => void
+  onState: (snapshot: ProjectWheelSnapshot) => void
+  onCycle: (step: Parameters<Parameters<WheelBridge['onCycle']>[0]>[0]) => void
+  onClose: () => void
+}) {
+  const handlers = useRef(props)
+  handlers.current = props
+  const { bridge } = props
+  useEffect(() => {
+    if (!bridge) return
+    const unsubscribe = [
+      bridge.onOpen((opening) => handlers.current.onOpen(opening)),
+      bridge.onState((snapshot) => handlers.current.onState(snapshot)),
+      bridge.onCycle((step) => handlers.current.onCycle(step)),
+      bridge.onClose(() => handlers.current.onClose()),
+    ]
+    return () => {
+      unsubscribe.forEach((stop) => stop())
+    }
+  }, [bridge])
+}
+
+/** The wheel event for a pointer move over the overlay. */
+function pointerEvent(props: {
+  event: {
+    clientX: number
+    clientY: number
+    target: EventTarget | null
+    altKey: boolean
+    metaKey: boolean
+    ctrlKey: boolean
+    shiftKey: boolean
+  }
+  centers: Point[]
+  holdModifiers: HoldModifier[]
+}): WheelStackEvent {
+  const pointer = { x: props.event.clientX, y: props.event.clientY }
+  const open = props.centers
+  const { wheel } = wheelAtPoint({
+    point: pointer,
+    centers: open,
+    radius: WHEEL_RADIUS,
+  })
+  // Outside every wheel the newest one takes the pointer's direction.
+  const origin = open[wheel ?? open.length - 1] ?? { x: 0, y: 0 }
+  // Over the hub's button no wedge is selected, even past the dead zone.
+  const onAction =
+    props.event.target instanceof Element &&
+    props.event.target.closest('[data-wheel-action]')
+  return {
+    type: 'pointer',
+    wheel,
+    point: onAction
+      ? { x: 0, y: 0 }
+      : { x: pointer.x - origin.x, y: pointer.y - origin.y },
+    modifiersHeld: modifiersHeld({ event: props.event, modifiers: props.holdModifiers }),
+  }
+}
+
+type WheelProps = Parameters<typeof ProjectWheel>[0]
+
+/** One wheel in the stack; wheels after the first fade in beside their parent. */
+function StackedWheel(props: {
+  items: WheelProps['items']
+  wheel: number
+  center: Point
+  animateIn: boolean
+  settled: boolean
+  selection: WheelProps['selection']
+  expandedIndex: WheelProps['expandedIndex']
+  accents: WheelProps['accents']
+  onActivate: (index: number) => void
+  onAddProject: () => void
+  onAddExistingProject: () => void
+}) {
+  const { wheel } = props
+  return (
+    <motion.div
+      className='absolute'
+      initial={{
+        scale: props.animateIn ? (wheel > 0 ? 0.95 : 0.96) : 1,
+        opacity: wheel > 0 ? 0 : 1,
+      }}
+      animate={{
+        scale: props.settled ? 1 : 0.96,
+        opacity: 1,
+      }}
+      transition={{ duration: props.animateIn ? 0.15 : 0, ease: 'easeOut' }}
+      style={{
+        left: props.center.x - WHEEL_RADIUS,
+        top: props.center.y - WHEEL_RADIUS,
+      }}
+    >
+      <ProjectWheel
+        items={props.items}
+        selection={props.selection}
+        expandedIndex={props.expandedIndex}
+        title={wheel === 0 ? 'Switch project' : 'More projects'}
+        showActions={wheel === 0}
+        accents={props.accents}
+        onActivate={props.onActivate}
+        onAddProject={props.onAddProject}
+        onAddExistingProject={props.onAddExistingProject}
+      />
+    </motion.div>
+  )
 }
 
 /**
@@ -130,79 +231,35 @@ export function ProjectWheelOverlay() {
   const runActionRef = useRef(runAction)
   runActionRef.current = runAction
 
-  useEffect(() => {
-    if (!bridge) return
-    const unsubscribe = [
-      bridge.onOpen((opening) => {
-        dispatch({ type: 'reset' })
-        setSnapshot(opening.snapshot)
-        setHoldModifiers(opening.holdModifiers)
-        setSize(opening.size)
-        setCenter(
-          clampWheelCenter({
-            point: opening.cursor,
-            width: opening.size.width,
-            height: opening.size.height,
-            radius: WHEEL_RADIUS,
-            topInset: GLOBAL_ACTION_SPACE,
-          }).center,
-        )
-        setPhase('open')
-      }),
-      bridge.onState(setSnapshot),
-      bridge.onCycle((step) =>
-        dispatch({
-          type: 'event',
-          event: { type: 'cycle', step },
-          pages: live.current.shapes,
-        }),
-      ),
-      bridge.onClose(() => {
-        setPhase((current) => (current === 'hidden' ? current : 'closing'))
-      }),
-    ]
-    return () => {
-      unsubscribe.forEach((stop) => stop())
-    }
-  }, [bridge])
-
-  useEffect(() => {
-    const keyDown = (event: KeyboardEvent): void => {
-      if (live.current.phase === 'hidden' || live.current.phase === 'closing') return
-      const digit = /^Digit([1-8])$/.exec(event.code)
-      const globalAction = WHEEL_GLOBAL_ACTIONS.find(
-        (action) => action.key === event.code,
+  useWheelOpening({
+    bridge,
+    onOpen: (opening) => {
+      dispatch({ type: 'reset' })
+      setSnapshot(opening.snapshot)
+      setHoldModifiers(opening.holdModifiers)
+      setSize(opening.size)
+      setCenter(
+        clampWheelCenter({
+          point: opening.cursor,
+          width: opening.size.width,
+          height: opening.size.height,
+          radius: WHEEL_RADIUS,
+          topInset: GLOBAL_ACTION_SPACE,
+        }).center,
       )
-      if (event.key === 'Escape') send({ type: 'cancel' })
-      else if (event.key === 'Tab') send({ type: 'cycle', step: event.shiftKey ? -1 : 1 })
-      else if (event.key === 'ArrowRight' || event.key === 'ArrowDown')
-        send({ type: 'cycle', step: 1 })
-      else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp')
-        send({ type: 'cycle', step: -1 })
-      // Space stays out: it is part of the default shortcut.
-      else if (event.key === 'Enter') send({ type: 'confirm' })
-      else if (event.code === 'KeyN') runActionRef.current(ADD_PROJECT_ITEM_ID)
-      else if (event.code === 'KeyO') runActionRef.current(ADD_EXISTING_PROJECT_ITEM_ID)
-      else if (globalAction) runActionRef.current(globalAction.id)
-      else if (digit) {
-        send({ type: 'select', index: Number(digit[1]) - 1 })
-        send({ type: 'confirm' })
-      } else return
-      event.preventDefault()
-    }
-    const keyUp = (event: KeyboardEvent): void => {
-      if (live.current.phase === 'hidden' || live.current.phase === 'closing') return
-      const modifier = MODIFIER_KEYS[event.key]
-      if (modifier && live.current.holdModifiers.includes(modifier))
-        send({ type: 'release' })
-    }
-    window.addEventListener('keydown', keyDown)
-    window.addEventListener('keyup', keyUp)
-    return () => {
-      window.removeEventListener('keydown', keyDown)
-      window.removeEventListener('keyup', keyUp)
-    }
-  }, [])
+      setPhase('open')
+    },
+    onState: setSnapshot,
+    onCycle: (step) =>
+      dispatch({
+        type: 'event',
+        event: { type: 'cycle', step },
+        pages: live.current.shapes,
+      }),
+    onClose: () => setPhase((current) => (current === 'hidden' ? current : 'closing')),
+  })
+
+  useWheelKeys({ live, send, runAction: (itemId) => runActionRef.current(itemId) })
 
   // Hand a finished interaction to the host once.
   const handled = useRef<WheelStack['action']>(null)
@@ -227,28 +284,15 @@ export function ProjectWheelOverlay() {
         duration: reducedMotion ? 0 : phase === 'closing' ? 0.1 : 0.15,
         ease: phase === 'closing' ? 'easeIn' : 'easeOut',
       }}
-      onPointerMove={(event) => {
-        const pointer = { x: event.clientX, y: event.clientY }
-        const { centers: open } = live.current
-        const { wheel } = wheelAtPoint({
-          point: pointer,
-          centers: open,
-          radius: WHEEL_RADIUS,
-        })
-        // Outside every wheel the newest one takes the pointer's direction.
-        const origin = open[wheel ?? open.length - 1] ?? { x: 0, y: 0 }
-        // Over the hub's button no wedge is selected, even past the dead zone.
-        const onAction =
-          event.target instanceof Element && event.target.closest('[data-wheel-action]')
-        send({
-          type: 'pointer',
-          wheel,
-          point: onAction
-            ? { x: 0, y: 0 }
-            : { x: pointer.x - origin.x, y: pointer.y - origin.y },
-          modifiersHeld: modifiersHeld({ event, modifiers: live.current.holdModifiers }),
-        })
-      }}
+      onPointerMove={(event) =>
+        send(
+          pointerEvent({
+            event,
+            centers: live.current.centers,
+            holdModifiers: live.current.holdModifiers,
+          }),
+        )
+      }
       onPointerDown={(event) => {
         // Anywhere but the wheel itself dismisses it.
         if (
@@ -260,89 +304,31 @@ export function ProjectWheelOverlay() {
           send({ type: 'cancel' })
       }}
     >
-      {pages.slice(0, depth).map((items, wheel) => {
-        const wheelCenter = centers[wheel] ?? center
-        return (
-          <motion.div
-            key={wheel}
-            className='absolute'
-            initial={{
-              scale: reducedMotion ? 1 : wheel > 0 ? 0.95 : 0.96,
-              opacity: wheel > 0 ? 0 : 1,
-            }}
-            animate={{
-              scale: reducedMotion || wheel > 0 || phase !== 'hidden' ? 1 : 0.96,
-              opacity: 1,
-            }}
-            transition={{ duration: reducedMotion ? 0 : 0.15, ease: 'easeOut' }}
-            style={{
-              left: wheelCenter.x - WHEEL_RADIUS,
-              top: wheelCenter.y - WHEEL_RADIUS,
-            }}
-          >
-            <ProjectWheel
-              items={items}
-              selection={stack.active === wheel ? stack.selection : null}
-              expandedIndex={wheel < depth - 1 ? shapes[wheel]?.moreIndex : null}
-              title={wheel === 0 ? 'Switch project' : 'More projects'}
-              showActions={wheel === 0}
-              accents={accents}
-              onActivate={(index) => {
-                send({ type: 'select', index, wheel })
-                send({ type: 'confirm' })
-              }}
-              onAddProject={() => runAction(ADD_PROJECT_ITEM_ID)}
-              onAddExistingProject={() => runAction(ADD_EXISTING_PROJECT_ITEM_ID)}
-            />
-          </motion.div>
-        )
-      })}
-      <div
-        role='group'
-        aria-label='Agent Center pages'
-        className='absolute z-10 flex -translate-x-1/2 items-center gap-2'
-        style={{
-          left: center.x,
-          top: Math.max(0, center.y - WHEEL_RADIUS - GLOBAL_ACTION_SPACE),
-        }}
-      >
-        {WHEEL_GLOBAL_ACTIONS.map((action) => {
-          const Icon = GLOBAL_ACTION_ICONS[action.page]
-          const key = action.key.slice(-1)
-          return (
-            <motion.button
-              key={action.id}
-              initial='idle'
-              animate='idle'
-              whileHover='highlight'
-              whileFocus='highlight'
-              type='button'
-              data-wheel-action=''
-              aria-keyshortcuts={key}
-              title={`${action.label} (${key})`}
-              onClick={() => runAction(action.id)}
-              className='group relative flex h-[76px] min-w-28 flex-col items-center justify-center gap-1.5 overflow-hidden rounded-xl border border-border bg-card/95 px-4 text-xs font-medium text-foreground/75 shadow-md hover:border-info/40 hover:text-foreground focus-visible:border-info/40 focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
-            >
-              {/* Gradients don't transition, so the hover fades an overlay in. */}
-              <motion.span
-                aria-hidden='true'
-                className='pointer-events-none absolute inset-0 bg-linear-to-t from-info/25 via-info/10 to-transparent'
-                variants={{ idle: { opacity: 0 }, highlight: { opacity: 1 } }}
-                transition={{ duration: reducedMotion ? 0 : 0.15, ease: 'easeOut' }}
-              />
-              <span className='relative flex size-9 items-center justify-center rounded-[10px] bg-muted group-hover:bg-info/15 group-focus-visible:bg-info/15'>
-                <Icon
-                  aria-hidden='true'
-                  className='size-4.5 text-muted-foreground group-hover:text-foreground group-focus-visible:text-foreground'
-                />
-              </span>
-              <span className='relative text-center whitespace-nowrap'>
-                {action.label}
-              </span>
-            </motion.button>
-          )
-        })}
-      </div>
+      {pages.slice(0, depth).map((items, wheel) => (
+        <StackedWheel
+          key={wheel}
+          items={items}
+          wheel={wheel}
+          center={centers[wheel] ?? center}
+          animateIn={!reducedMotion}
+          settled={Boolean(reducedMotion) || wheel > 0 || phase !== 'hidden'}
+          selection={stack.active === wheel ? stack.selection : null}
+          expandedIndex={wheel < depth - 1 ? shapes[wheel]?.moreIndex : null}
+          accents={accents}
+          onActivate={(index) => {
+            send({ type: 'select', index, wheel })
+            send({ type: 'confirm' })
+          }}
+          onAddProject={() => runAction(ADD_PROJECT_ITEM_ID)}
+          onAddExistingProject={() => runAction(ADD_EXISTING_PROJECT_ITEM_ID)}
+        />
+      ))}
+      <WheelGlobalActions
+        center={center}
+        top={Math.max(0, center.y - WHEEL_RADIUS - GLOBAL_ACTION_SPACE)}
+        reducedMotion={Boolean(reducedMotion)}
+        onAction={runAction}
+      />
     </motion.div>
   )
 }

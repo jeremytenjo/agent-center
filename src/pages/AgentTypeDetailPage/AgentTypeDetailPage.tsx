@@ -36,6 +36,219 @@ const formatDate = (value: string): string =>
     day: 'numeric',
   })
 
+function AgentTypeSkeleton() {
+  return (
+    <div className='flex flex-col gap-6' role='status' aria-label='Loading agent type'>
+      <div aria-hidden='true' className='flex flex-col gap-2'>
+        <div className='flex items-center gap-2'>
+          <Skeleton className='h-8 w-48' />
+          <Skeleton className='h-5 w-16 rounded-full' />
+        </div>
+        <Skeleton className='h-4 w-96 max-w-full' />
+      </div>
+      <Card aria-hidden='true' className='gap-0'>
+        <CardHeader className='pb-3'>
+          <Skeleton className='h-4 w-20' />
+        </CardHeader>
+        <CardContent className='flex flex-col gap-4'>
+          <Skeleton className='h-4 w-5/6' />
+          <dl className='grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2'>
+            {[0, 1, 2, 3, 4, 5].map((item) => (
+              <div key={item} className='flex flex-col gap-1.5'>
+                <Skeleton className='h-3 w-24' />
+                <Skeleton className='h-4 w-36' />
+              </div>
+            ))}
+          </dl>
+        </CardContent>
+      </Card>
+      <Card aria-hidden='true' className='gap-0'>
+        <CardHeader className='pb-3'>
+          <Skeleton className='h-4 w-28' />
+        </CardHeader>
+        <CardContent className='flex flex-col gap-3'>
+          <Skeleton className='h-3.5 w-3/4' />
+          <Skeleton className='h-32 w-full rounded-lg' />
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+function BackToAgentTypes(props: { scope: AgentTypeScope; onBack?: () => void }) {
+  const { scope } = props
+  return props.onBack ? (
+    <Button
+      type='button'
+      variant='ghost'
+      size='sm'
+      className='w-fit px-1.5 text-muted-foreground'
+      onClick={props.onBack}
+    >
+      <ArrowLeftIcon aria-hidden='true' data-icon='inline-start' />
+      Agent Types
+    </Button>
+  ) : (
+    <Button
+      asChild
+      variant='ghost'
+      size='sm'
+      className='w-fit px-1.5 text-muted-foreground'
+    >
+      <a href={agentTypesHref({ scope })}>
+        <ArrowLeftIcon aria-hidden='true' data-icon='inline-start' />
+        Agent Types
+      </a>
+    </Button>
+  )
+}
+
+/** The type's name and badges, with Edit and Archive for custom types. */
+function AgentTypeHeader(props: {
+  type: AgentType
+  inherited: boolean
+  overrides: boolean
+  busy: boolean
+  canEdit: boolean
+  onEdit: () => void
+  onToggleArchive: () => void
+}) {
+  const { type, inherited, overrides } = props
+  return (
+    <header className='flex flex-wrap items-start justify-between gap-4'>
+      <div className='flex min-w-0 flex-col gap-2'>
+        <div className='flex flex-wrap items-center gap-2'>
+          <h1 className='text-2xl font-semibold tracking-tight text-balance'>
+            {capitalizeName(type.name)}
+          </h1>
+          {type.builtIn ? <Badge tone='info'>Built-in</Badge> : null}
+          {type.archivedAt ? <Badge tone='neutral'>Archived</Badge> : null}
+          {inherited ? <Badge tone='info'>Agent Center</Badge> : null}
+          {overrides ? <Badge tone='info'>Overrides Agent Center</Badge> : null}
+        </div>
+        {type.description ? (
+          <p className='max-w-2xl text-sm text-pretty text-muted-foreground'>
+            {type.description}
+          </p>
+        ) : null}
+      </div>
+      {type.builtIn ? null : (
+        <div className='flex shrink-0 gap-2'>
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            disabled={props.busy || !props.canEdit}
+            onClick={props.onEdit}
+          >
+            Edit
+          </Button>
+          <Button
+            type='button'
+            variant='ghost'
+            size='sm'
+            disabled={props.busy}
+            onClick={props.onToggleArchive}
+          >
+            {type.archivedAt ? 'Restore' : 'Archive'}
+          </Button>
+        </div>
+      )}
+    </header>
+  )
+}
+
+/** The type's own prompt and, when known, everything a new conversation receives. */
+function AgentTypePrompts(props: { type: AgentType; instructions?: string }) {
+  const { type } = props
+  const featureAgent = type.id === FEATURE_AGENT_TYPE_ID
+  return (
+    <>
+      <Section title='System prompt'>
+        <div className='flex flex-col gap-3'>
+          <p className='text-xs text-pretty text-muted-foreground'>
+            {featureAgent
+              ? 'Feature agents run a briefing generated for their feature: its plan version, approvals, decisions, open questions, and what the agent may do. This text describes the type and is not sent as is.'
+              : type.builtIn
+                ? 'The instructions this type adds. Built-in prompts cannot be edited.'
+                : 'The instructions this type adds. Editing them affects new conversations only; existing conversations keep the prompt they started with.'}
+          </p>
+          <Prompt text={type.systemPrompt} />
+        </div>
+      </Section>
+
+      {props.instructions ? (
+        <Section title='Full instructions'>
+          <div className='flex flex-col gap-3'>
+            <p className='text-xs text-pretty text-muted-foreground'>
+              Everything a new conversation receives: Agent Center’s rules for
+              conversations without a feature, this type’s prompt, and the enabled
+              capabilities.
+            </p>
+            <Prompt text={props.instructions} />
+          </div>
+        </Section>
+      ) : null}
+    </>
+  )
+}
+
+/** What the type is for, how it starts, and where it is defined. */
+function AgentTypeOverview(props: {
+  data: AgentTypeDetail
+  modelLabel?: string
+  scope: AgentTypeScope
+  inherited: boolean
+  overrides: boolean
+}) {
+  const { data, scope, inherited, overrides } = props
+  const type = data.type
+  const featureAgent = type.id === FEATURE_AGENT_TYPE_ID
+  return (
+    <Section title='Overview'>
+      <div className='flex flex-col gap-4'>
+        <p className='text-sm text-pretty text-muted-foreground'>
+          {agentTypeNote({ type })}
+        </p>
+        <dl className='grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2'>
+          <Detail label='Default model'>
+            {featureAgent
+              ? 'Chosen per agent'
+              : (props.modelLabel ?? data.startDefault?.modelId ?? type.defaultModelId)}
+          </Detail>
+          <Detail label='Default effort'>
+            {featureAgent
+              ? 'Chosen per agent'
+              : capitalize(data.startDefault?.effort ?? type.defaultEffort)}
+          </Detail>
+          <Detail label='Conversations'>
+            {featureAgent
+              ? 'Feature agents are listed with their features'
+              : data.conversations}
+          </Detail>
+          <Detail label='Defined in'>
+            {type.builtIn
+              ? 'Agent Center (built-in)'
+              : inherited
+                ? 'Agent Center settings'
+                : overrides
+                  ? 'This project, overriding Agent Center settings'
+                  : scope === 'global'
+                    ? 'Agent Center settings'
+                    : 'This project'}
+          </Detail>
+          <Detail label='Id'>
+            <code className='font-mono text-xs'>{type.id}</code>
+          </Detail>
+          {type.builtIn ? null : (
+            <Detail label='Updated'>{formatDate(type.updatedAt)}</Detail>
+          )}
+        </dl>
+      </div>
+    </Section>
+  )
+}
+
 /**
  * One agent type: what it is for, how it starts, its prompt, and the full
  * instructions a new conversation of it receives.
@@ -66,7 +279,6 @@ export function AgentTypeDetailPage(props: {
   const model = models.data?.models.find(
     (candidate) => candidate.id === (data?.startDefault?.modelId ?? type?.defaultModelId),
   )
-  const featureAgent = type?.id === FEATURE_AGENT_TYPE_ID
   const inherited = scope === 'project' && data?.origin.origin === 'global'
   const overrides = scope === 'project' && Boolean(data?.origin.overridesGlobal)
 
@@ -95,114 +307,23 @@ export function AgentTypeDetailPage(props: {
           : 'mx-auto flex w-full max-w-4xl flex-col gap-6 px-4 py-8'
       }
     >
-      {props.onBack ? (
-        <Button
-          type='button'
-          variant='ghost'
-          size='sm'
-          className='w-fit px-1.5 text-muted-foreground'
-          onClick={props.onBack}
-        >
-          <ArrowLeftIcon aria-hidden='true' data-icon='inline-start' />
-          Agent Types
-        </Button>
-      ) : (
-        <Button
-          asChild
-          variant='ghost'
-          size='sm'
-          className='w-fit px-1.5 text-muted-foreground'
-        >
-          <a href={agentTypesHref({ scope })}>
-            <ArrowLeftIcon aria-hidden='true' data-icon='inline-start' />
-            Agent Types
-          </a>
-        </Button>
-      )}
+      <BackToAgentTypes scope={scope} onBack={props.onBack} />
 
       {detail.error ? (
         <ErrorState message={detail.error} onRetry={detail.refresh} />
       ) : !data || !type ? (
-        <div
-          className='flex flex-col gap-6'
-          role='status'
-          aria-label='Loading agent type'
-        >
-          <div aria-hidden='true' className='flex flex-col gap-2'>
-            <div className='flex items-center gap-2'>
-              <Skeleton className='h-8 w-48' />
-              <Skeleton className='h-5 w-16 rounded-full' />
-            </div>
-            <Skeleton className='h-4 w-96 max-w-full' />
-          </div>
-          <Card aria-hidden='true' className='gap-0'>
-            <CardHeader className='pb-3'>
-              <Skeleton className='h-4 w-20' />
-            </CardHeader>
-            <CardContent className='flex flex-col gap-4'>
-              <Skeleton className='h-4 w-5/6' />
-              <dl className='grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2'>
-                {[0, 1, 2, 3, 4, 5].map((item) => (
-                  <div key={item} className='flex flex-col gap-1.5'>
-                    <Skeleton className='h-3 w-24' />
-                    <Skeleton className='h-4 w-36' />
-                  </div>
-                ))}
-              </dl>
-            </CardContent>
-          </Card>
-          <Card aria-hidden='true' className='gap-0'>
-            <CardHeader className='pb-3'>
-              <Skeleton className='h-4 w-28' />
-            </CardHeader>
-            <CardContent className='flex flex-col gap-3'>
-              <Skeleton className='h-3.5 w-3/4' />
-              <Skeleton className='h-32 w-full rounded-lg' />
-            </CardContent>
-          </Card>
-        </div>
+        <AgentTypeSkeleton />
       ) : (
         <>
-          <header className='flex flex-wrap items-start justify-between gap-4'>
-            <div className='flex min-w-0 flex-col gap-2'>
-              <div className='flex flex-wrap items-center gap-2'>
-                <h1 className='text-2xl font-semibold tracking-tight text-balance'>
-                  {capitalizeName(type.name)}
-                </h1>
-                {type.builtIn ? <Badge tone='info'>Built-in</Badge> : null}
-                {type.archivedAt ? <Badge tone='neutral'>Archived</Badge> : null}
-                {inherited ? <Badge tone='info'>Agent Center</Badge> : null}
-                {overrides ? <Badge tone='info'>Overrides Agent Center</Badge> : null}
-              </div>
-              {type.description ? (
-                <p className='max-w-2xl text-sm text-pretty text-muted-foreground'>
-                  {type.description}
-                </p>
-              ) : null}
-            </div>
-            {type.builtIn ? null : (
-              <div className='flex shrink-0 gap-2'>
-                <Button
-                  type='button'
-                  variant='outline'
-                  size='sm'
-                  disabled={busy || !models.data?.models.length}
-                  onClick={() => setEditorOpen(true)}
-                >
-                  Edit
-                </Button>
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='sm'
-                  disabled={busy}
-                  onClick={() => void toggleArchive()}
-                >
-                  {type.archivedAt ? 'Restore' : 'Archive'}
-                </Button>
-              </div>
-            )}
-          </header>
+          <AgentTypeHeader
+            type={type}
+            inherited={inherited}
+            overrides={overrides}
+            busy={busy}
+            canEdit={Boolean(models.data?.models.length)}
+            onEdit={() => setEditorOpen(true)}
+            onToggleArchive={() => void toggleArchive()}
+          />
 
           {actionError ? (
             <p role='alert' className='text-sm text-destructive'>
@@ -210,73 +331,15 @@ export function AgentTypeDetailPage(props: {
             </p>
           ) : null}
 
-          <Section title='Overview'>
-            <div className='flex flex-col gap-4'>
-              <p className='text-sm text-pretty text-muted-foreground'>
-                {agentTypeNote({ type })}
-              </p>
-              <dl className='grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2'>
-                <Detail label='Default model'>
-                  {featureAgent
-                    ? 'Chosen per agent'
-                    : (model?.label ?? data.startDefault?.modelId ?? type.defaultModelId)}
-                </Detail>
-                <Detail label='Default effort'>
-                  {featureAgent
-                    ? 'Chosen per agent'
-                    : capitalize(data.startDefault?.effort ?? type.defaultEffort)}
-                </Detail>
-                <Detail label='Conversations'>
-                  {featureAgent
-                    ? 'Feature agents are listed with their features'
-                    : data.conversations}
-                </Detail>
-                <Detail label='Defined in'>
-                  {type.builtIn
-                    ? 'Agent Center (built-in)'
-                    : inherited
-                      ? 'Agent Center settings'
-                      : overrides
-                        ? 'This project, overriding Agent Center settings'
-                        : scope === 'global'
-                          ? 'Agent Center settings'
-                          : 'This project'}
-                </Detail>
-                <Detail label='Id'>
-                  <code className='font-mono text-xs'>{type.id}</code>
-                </Detail>
-                {type.builtIn ? null : (
-                  <Detail label='Updated'>{formatDate(type.updatedAt)}</Detail>
-                )}
-              </dl>
-            </div>
-          </Section>
+          <AgentTypeOverview
+            data={data}
+            modelLabel={model?.label}
+            scope={scope}
+            inherited={inherited}
+            overrides={overrides}
+          />
 
-          <Section title='System prompt'>
-            <div className='flex flex-col gap-3'>
-              <p className='text-xs text-pretty text-muted-foreground'>
-                {featureAgent
-                  ? 'Feature agents run a briefing generated for their feature: its plan version, approvals, decisions, open questions, and what the agent may do. This text describes the type and is not sent as is.'
-                  : type.builtIn
-                    ? 'The instructions this type adds. Built-in prompts cannot be edited.'
-                    : 'The instructions this type adds. Editing them affects new conversations only; existing conversations keep the prompt they started with.'}
-              </p>
-              <Prompt text={type.systemPrompt} />
-            </div>
-          </Section>
-
-          {data.instructions ? (
-            <Section title='Full instructions'>
-              <div className='flex flex-col gap-3'>
-                <p className='text-xs text-pretty text-muted-foreground'>
-                  Everything a new conversation receives: Agent Center’s rules for
-                  conversations without a feature, this type’s prompt, and the enabled
-                  capabilities.
-                </p>
-                <Prompt text={data.instructions} />
-              </div>
-            </Section>
-          ) : null}
+          <AgentTypePrompts type={type} instructions={data.instructions} />
 
           <AgentTypeEditor
             open={editorOpen}

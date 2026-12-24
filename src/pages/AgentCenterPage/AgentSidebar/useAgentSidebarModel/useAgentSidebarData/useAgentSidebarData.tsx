@@ -30,27 +30,23 @@ import {
 import { filterAgentConversationGroups } from '../../../utils/agentCenterFormat'
 import { type SettleTarget } from '../../../SettleToast/SettleToast'
 
-export function useAgentSidebarData(props: AgentSidebarProps) {
-  const canDeleteConversations = useHostCapability('conversations.delete')
-  const canRenameConversations = useHostCapability('conversations.rename')
-  const canManageFeatureAgents = useHostCapability('featureAgents.manage')
-  const { connectedModel } = useConnectedModelLabel()
+type SidebarData = {
+  features: ListedFeature[]
+  agentConversations?: ListedAgentConversations
+}
+
+/**
+ * The rail's features and conversations, refreshed on server events, with
+ * pending settles applied and conversations limited to the open workspace.
+ */
+function useSidebarAgents(props: { workspace: AgentSidebarProps['workspace'] }) {
   const {
     data: agentsData,
     error: agentsRequestError,
     mutate: mutateAgents,
-  } = useSWR<{
-    features: ListedFeature[]
-    agentConversations?: ListedAgentConversations
-  }>(
+  } = useSWR<SidebarData>(
     '/api/agents/sidebar',
-    (path) =>
-      apiGet<{
-        features: ListedFeature[]
-        agentConversations?: ListedAgentConversations
-      }>({
-        path,
-      }),
+    (path) => apiGet<SidebarData>({ path }),
     { refreshInterval: 60_000, revalidateOnFocus: true },
   )
   useEffect(() => {
@@ -100,6 +96,76 @@ export function useAgentSidebarData(props: AgentSidebarProps) {
       ? agentsRequestError.message
       : String(agentsRequestError)
     : null
+  return {
+    agentsData,
+    agentsRequestError,
+    mutateAgents,
+    settling,
+    runOptimisticSettle,
+    features,
+    agentConversations,
+    error,
+  }
+}
+
+/** The rail's delete, rename and settle dialogs, and the undo toast. */
+function useSidebarDialogs() {
+  const [newAgentOpen, setNewAgentOpen] = useState(false)
+  const [pendingDelete, setPendingDelete] = useState<ListedAgent | null>(null)
+  const [deletingAgent, setDeletingAgent] = useState(false)
+  const [pendingDeleteConversation, setPendingDeleteConversation] = useState<{
+    id: string
+    title?: string
+  } | null>(null)
+  const [deletingConversation, setDeletingConversation] = useState(false)
+  const [renamingConversation, setRenamingConversation] = useState(false)
+  const [conversationName, setConversationName] = useState('')
+  const [savingConversationName, setSavingConversationName] = useState(false)
+  const [conversationNameError, setConversationNameError] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [settleToast, setSettleToast] = useState<{
+    target: SettleTarget
+    /** The header button also closed the item; undo opens it again. */
+    reopen: boolean
+  } | null>(null)
+  useEffect(() => {
+    if (!settleToast) return
+    const timer = window.setTimeout(() => setSettleToast(null), 8000)
+    return () => window.clearTimeout(timer)
+  }, [settleToast])
+  return {
+    newAgentOpen,
+    setNewAgentOpen,
+    pendingDelete,
+    setPendingDelete,
+    deletingAgent,
+    setDeletingAgent,
+    pendingDeleteConversation,
+    setPendingDeleteConversation,
+    deletingConversation,
+    setDeletingConversation,
+    renamingConversation,
+    setRenamingConversation,
+    conversationName,
+    setConversationName,
+    savingConversationName,
+    setSavingConversationName,
+    conversationNameError,
+    setConversationNameError,
+    deleteError,
+    setDeleteError,
+    settleToast,
+    setSettleToast,
+  }
+}
+
+export function useAgentSidebarData(props: AgentSidebarProps) {
+  const canDeleteConversations = useHostCapability('conversations.delete')
+  const canRenameConversations = useHostCapability('conversations.rename')
+  const canManageFeatureAgents = useHostCapability('featureAgents.manage')
+  const { connectedModel } = useConnectedModelLabel()
+  const agents = useSidebarAgents({ workspace: props.workspace })
+  const { features, agentConversations } = agents
   const { sidebarWidth, startSidebarResize, resizeSidebarWithKeyboard } =
     useAgentSidebarWidth({ side: props.side })
   const [selectedFeature, setSelectedFeature] = useState<ListedFeature | null>(null)
@@ -184,43 +250,16 @@ export function useAgentSidebarData(props: AgentSidebarProps) {
     )
     window.dispatchEvent(new HashChangeEvent('hashchange'))
   }, [props.workspace?.id, props.workspace?.branch, props.workspace?.featureId, features])
-  const [newAgentOpen, setNewAgentOpen] = useState(false)
-  const [pendingDelete, setPendingDelete] = useState<ListedAgent | null>(null)
-  const [deletingAgent, setDeletingAgent] = useState(false)
-  const [pendingDeleteConversation, setPendingDeleteConversation] = useState<{
-    id: string
-    title?: string
-  } | null>(null)
-  const [deletingConversation, setDeletingConversation] = useState(false)
-  const [renamingConversation, setRenamingConversation] = useState(false)
-  const [conversationName, setConversationName] = useState('')
-  const [savingConversationName, setSavingConversationName] = useState(false)
-  const [conversationNameError, setConversationNameError] = useState<string | null>(null)
-  const [deleteError, setDeleteError] = useState<string | null>(null)
-  const [settleToast, setSettleToast] = useState<{
-    target: SettleTarget
-    /** The header button also closed the item; undo opens it again. */
-    reopen: boolean
-  } | null>(null)
-  useEffect(() => {
-    if (!settleToast) return
-    const timer = window.setTimeout(() => setSettleToast(null), 8000)
-    return () => window.clearTimeout(timer)
-  }, [settleToast])
+  const dialogs = useSidebarDialogs()
   return {
     props,
+    ...agents,
+    ...dialogs,
     canDeleteConversations,
     canRenameConversations,
     canManageFeatureAgents,
     connectedModel,
-    agentsData,
-    agentsRequestError,
-    mutateAgents,
-    settling,
-    runOptimisticSettle,
-    features,
     agentConversations,
-    error,
     sidebarWidth,
     startSidebarResize,
     resizeSidebarWithKeyboard,
@@ -262,28 +301,6 @@ export function useAgentSidebarData(props: AgentSidebarProps) {
     setUrlAgentId,
     selectedConversationId,
     setSelectedConversationId,
-    newAgentOpen,
-    setNewAgentOpen,
-    pendingDelete,
-    setPendingDelete,
-    deletingAgent,
-    setDeletingAgent,
-    pendingDeleteConversation,
-    setPendingDeleteConversation,
-    deletingConversation,
-    setDeletingConversation,
-    renamingConversation,
-    setRenamingConversation,
-    conversationName,
-    setConversationName,
-    savingConversationName,
-    setSavingConversationName,
-    conversationNameError,
-    setConversationNameError,
-    deleteError,
-    setDeleteError,
-    settleToast,
-    setSettleToast,
   }
 }
 
