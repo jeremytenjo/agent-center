@@ -14,6 +14,7 @@ import {
   writeWebsiteDocument,
 } from '../utils/websiteDocument'
 import { assertWebsiteReferences, websiteMedia } from './utils/websiteMedia/websiteMedia'
+import { onlyTimestampChanged } from './utils/onlyTimestampChanged/onlyTimestampChanged'
 import { markdownToWebsiteMdx } from '../utils/markdownToWebsiteMdx'
 
 /** Writes an entry's MDX file and images to the website repository in one commit. */
@@ -134,17 +135,8 @@ export async function writeMdxEntry(
     },
     body: converted.mdx,
   })
-  // Keep the existing file when only the timestamp would change, so retries are no-ops.
   const unchanged =
-    current &&
-    writeWebsiteDocument({
-      data: { ...current.data, updatedAt: undefined },
-      body: current.body,
-    }) ===
-      writeWebsiteDocument({
-        data: { ...readWebsiteDocument(document)!.data, updatedAt: undefined },
-        body: converted.mdx,
-      })
+    current && onlyTimestampChanged({ current, document, body: converted.mdx })
   const files: File[] = [
     ...(unchanged ? [] : [{ path, bytes: Buffer.from(document, 'utf8') }]),
     ...mediaFiles,

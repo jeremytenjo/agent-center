@@ -13,14 +13,12 @@ import {
   checkMediaBytes,
   mediaLimit,
 } from '../../content/contentRepository/utils/contentMarkdown'
-import { readContentGeneration } from '../../content/generateContentDraft/saveContentGeneration/saveContentGeneration'
-import { inspectReleaseAssertions } from '../../content/validateGeneratedClaims/validateGeneratedClaims'
 import { checkWritingCredentials } from '../../writing/checkWritingCredentials/checkWritingCredentials'
-import type {
-  PublishingAdapter,
-  PublishingMedia,
-  PublishingPayload,
-} from '../publishingAdapters/publishingAdapters'
+import type { PublishingAdapter } from '../publishingAdapters/publishingAdapters'
+import { previewSchedule } from './utils/previewSchedule/previewSchedule'
+import { previewMedia } from './utils/previewMedia/previewMedia'
+import { previewEvidenceWarnings } from './utils/previewEvidenceWarnings/previewEvidenceWarnings'
+import { previewPayload } from './utils/previewPayload/previewPayload'
 import { publishingAccounts } from '../publishingAccounts/publishingAccounts'
 
 export function publicationHash(props: { value: unknown }) {
@@ -112,152 +110,45 @@ export async function publishingPreview(props: {
   if (api && text.length > 1 && !capabilities.includes('threads'))
     errors.push('The chosen account does not support thread publishing.')
   if (text.length > 25) errors.push('Use at most 25 segments per publication.')
-  let timeZone: string | undefined
-  if (props.selection.scheduledAt) {
-    if (!api) errors.push('Choose a connected API account to schedule publication.')
-    if (!props.executing && Date.parse(props.selection.scheduledAt) <= Date.now())
-      errors.push('Select a future publication time.')
-    try {
-      timeZone = new Intl.DateTimeFormat('en', {
-        timeZone: props.selection.timeZone,
-      }).resolvedOptions().timeZone
-    } catch {
-      errors.push('Enter a recognized IANA time zone.')
-    }
-  }
-  const options = Object.fromEntries(
-    Object.entries(props.selection.options).sort(([left], [right]) =>
-      left.localeCompare(right),
-    ),
-  )
-  Object.entries(options).forEach(([key, value]) => {
-    const definition = props.adapter.options?.find((option) => option.id === key)
-    if (
-      !definition ||
-      typeof value !== (definition.type === 'text' ? 'string' : 'boolean')
-    )
-      errors.push('Unsupported publication option: ' + key)
+  const { timeZone, options } = previewSchedule({
+    selection: props.selection,
+    adapter: props.adapter,
+    api,
+    executing: props.executing,
+    errors,
   })
-  if (new Set(props.selection.media).size !== props.selection.media.length)
-    errors.push('Select each attachment only once.')
-  const selectedSize = entry.media
-    .filter((item) => props.selection.media.includes(item.name))
-    .reduce((size, item) => size + item.size, 0)
-  if (selectedSize > mediaLimit) errors.push('Selected media must total at most 100 MiB.')
-  const media: PublishingMedia[] =
-    selectedSize > mediaLimit
-      ? []
-      : props.selection.media.flatMap((name) => {
-          const asset = entry.media.find((item) => item.name === name)
-          if (!asset || asset.lfsPointer) {
-            errors.push('Materialize the colocated media file before publishing: ' + name)
-            return []
-          }
-          const video = /\.(mp4|webm|mov)$/i.test(name)
-          if (api && !capabilities.includes(video ? 'video' : 'images'))
-            errors.push(
-              'The selected account cannot upload ' + name + '. Use manual publication.',
-            )
-          const { fingerprint, bytes } = publishingMediaBytes({
-            project: props.project,
-            entryPath: entry.path,
-            name,
-          })
-          return [
-            {
-              name,
-              size: bytes.length,
-              alt: entry.metadata.media.find((item) => item.path === name)?.alt,
-              fingerprint,
-            },
-          ]
-        })
-  if (api && media.length > 1 && !capabilities.includes('multiple-media'))
-    errors.push('The account only supports one attachment.')
+  const { media } = previewMedia({
+    project: props.project,
+    entry,
+    selection: props.selection,
+    api,
+    capabilities,
+    errors,
+  })
   const { evidence } = await contentEvidence({
     project: props.project,
     id: props.selection.contentId,
   })
-  evidence.unavailable.forEach((item) => {
-    const message = `Evidence unavailable (${item.kind}, ${item.reason}).`
-    if (item.reason.includes('deleted') || item.reason === 'missing-or-invalidated')
-      errors.push(message)
-    else warnings.push(message)
-  })
-  const assertions = inspectReleaseAssertions({
-    text: [entry.metadata.title, ...text].join('\n'),
-  })
-  if (assertions.release)
-    warnings.push(
-      'The text refers to release or public availability. Confirm it is released before publishing.',
-    )
-  if (assertions.deployment)
-    warnings.push(
-      'The text refers to deployment. Confirm it is deployed before publishing.',
-    )
-  if (evidence.truncated)
-    warnings.push(
-      'The evidence inspector shows a bounded selection. Review remaining references separately.',
-    )
-  if (entry.metadata.generation) {
-    try {
-      const run = readContentGeneration({
-        project: props.project,
-        id: entry.metadata.generation.id,
-      })
-      const unresolved = run.draft.validation.claims.filter(
-        (item) => item.status !== 'supported',
-      )
-      if (unresolved.length)
-        warnings.push(
-          `Generation flagged ${unresolved.length} claims for editorial review. Review their evidence in Content Studio.`,
-        )
-      if (
-        run.draft.body.trimEnd() !== entry.body.trimEnd() ||
-        run.draft.title !== entry.metadata.title
-      )
-        warnings.push(
-          'The saved content differs from the generated draft. Review the current text and its claims.',
-        )
-    } catch {
-      warnings.push(
-        'The original generation and claim assessment are unavailable in this checkout.',
-      )
-    }
-  }
-  const { revision } = publishingEditorialRevision({ entry })
-  const payload: PublishingPayload = {
-    projectId: props.project.projectId,
-    contentId: entry.id,
-    featureId: entry.featureId,
-    revision,
-    destination: props.adapter.id,
-    adapterVersion: props.adapter.version,
-    accountId: account?.id,
-    externalAccount: account?.externalId,
-    title: entry.metadata.title,
-    description: entry.metadata.description,
+  previewEvidenceWarnings({
+    project: props.project,
+    entry,
     text,
-    // Only reformatting destinations record their source, so payloads (and
-    // fingerprints) of Markdown destinations stay as they were approved.
-    ...(props.adapter.formatText ? { segments: source } : {}),
+    evidence,
+    errors,
+    warnings,
+  })
+  const { payload } = previewPayload({
+    project: props.project,
+    entry,
+    selection: props.selection,
+    adapter: props.adapter,
+    account,
+    text,
+    source,
     media,
     options,
-    ...(props.adapter.includeEntryMetadata
-      ? {
-          entry: {
-            category: entry.category,
-            type: entry.metadata.type,
-            tags: entry.metadata.tags,
-            relatedPosts: entry.metadata.relatedPosts,
-          },
-        }
-      : {}),
-    scheduledAt: props.selection.scheduledAt
-      ? new Date(props.selection.scheduledAt).toISOString()
-      : undefined,
     timeZone,
-  }
+  })
   checkWritingCredentials({
     value: [
       payload.title,
