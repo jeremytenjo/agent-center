@@ -1,3 +1,4 @@
+import '@xterm/xterm/css/xterm.css'
 import { useEffect, useRef, useState } from 'react'
 import { Badge } from '../../../../components/ui/Ui'
 import { Button } from '../../../../components/ui/button'

@@ -1,3 +1,4 @@
+import 'dockview-react/dist/styles/dockview.css'
 import { useEffect, useRef, type RefObject } from 'react'
 import {
   DockviewReact,
