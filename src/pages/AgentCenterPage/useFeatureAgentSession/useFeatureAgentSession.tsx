@@ -24,23 +24,26 @@ import {
   useSessionUiState,
 } from './useFeatureAgentSessionParts/useFeatureAgentSessionParts'
 
+/** The run entry that stands for a feature's conversation. */
+function featureRun(props: { feature: { id: string; title: string } }): ListedRun {
+  return {
+    id: 'feature',
+    taskId: '',
+    planVersion: '',
+    status: 'completed',
+    startedAt: new Date().toISOString(),
+    featureId: props.feature.id,
+    featureTitle: props.feature.title,
+    taskTitle: '',
+  }
+}
+
 export function useFeatureAgentSession(props: AgentCenterPageProps) {
   const { runs, error, mutateRuns } = useFeatureRuns()
   const sourceControl = useHostCapability('sourceControl.read')
   const canManageAgents = useHostCapability('featureAgents.manage')
   const [selected, setSelected] = useState<ListedRun | null>(() =>
-    props.selectedFeature
-      ? {
-          id: 'feature',
-          taskId: '',
-          planVersion: '',
-          status: 'completed',
-          startedAt: new Date().toISOString(),
-          featureId: props.selectedFeature.id,
-          featureTitle: props.selectedFeature.title,
-          taskTitle: '',
-        }
-      : null,
+    props.selectedFeature ? featureRun({ feature: props.selectedFeature }) : null,
   )
   const appliedSelection = useRef<number | undefined>(
     props.selectedFeature ? props.selectionVersion : undefined,
@@ -84,16 +87,7 @@ export function useFeatureAgentSession(props: AgentCenterPageProps) {
   useEffect(() => {
     if (props.selectedFeature && appliedSelection.current !== props.selectionVersion) {
       appliedSelection.current = props.selectionVersion
-      setSelected({
-        id: 'feature',
-        taskId: '',
-        planVersion: '',
-        status: 'completed',
-        startedAt: new Date().toISOString(),
-        featureId: props.selectedFeature.id,
-        featureTitle: props.selectedFeature.title,
-        taskTitle: '',
-      })
+      setSelected(featureRun({ feature: props.selectedFeature }))
     }
   }, [props.selectedFeature, props.selectionVersion])
   const { plan: featureTaskPlan } = useFeatureTaskPlan({
