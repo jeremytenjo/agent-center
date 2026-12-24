@@ -158,4 +158,137 @@ test('a post shows its own publishing jobs and their reconciliation details', as
   await expect.element(mount.getByText(entry.body)).toBeVisible()
 })
 
+const threadEntry = {
+  ...entry,
+  body: 'First post.\n\nSecond post.\n',
+  media: [
+    { name: 'shot.png', size: 10, lfsPointer: false },
+    { name: 'clip.mov', size: 10, lfsPointer: true },
+  ],
+}
+const account = {
+  id: 'x-api-ada',
+  destination: 'x',
+  connected: true,
+  displayName: 'Ada',
+  username: 'ada',
+  mode: 'api',
+}
+const accountCatalog = {
+  ...catalog,
+  accounts: [account],
+  destinations: [
+    {
+      ...catalog.destinations[0],
+      options: [
+        { id: 'replies', label: 'Allow replies', type: 'boolean' },
+        { id: 'community', label: 'Community', type: 'text' },
+      ],
+    },
+  ],
+}
+
+/** Mounts the inspector for the thread entry, answering catalog and preview requests. */
+async function mountAccountInspector(props: { previews: unknown[] }) {
+  mockApi(async ({ url, body }) => {
+    if (url !== '/api/content/publishing') return
+    if (body.operation === 'catalog') return Response.json(accountCatalog)
+    if (body.operation === 'preview') {
+      props.previews.push(body.selection)
+      return Response.json({
+        preview: {
+          ...preview,
+          account,
+          warnings: [],
+          payload: {
+            ...preview.payload,
+            text: ['First post.', 'Second post.'],
+            scheduledAt: body.selection.scheduledAt,
+            timeZone: body.selection.timeZone,
+          },
+        },
+      })
+    }
+  })
+  const onRecorded = vi.fn()
+  const mount = await render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <PublishingInspector
+        entry={threadEntry}
+        reference={{ projectId, id: 'launch' }}
+        disabled={false}
+        onRecorded={onRecorded}
+      />
+    </SWRConfig>,
+  )
+  await mount.getByRole('tab', { name: 'One Destination' }).click()
+  await mount.getByRole('combobox', { name: 'Publishing account' }).click()
+  await mount.getByRole('option', { name: 'Ada · @ada' }).click()
+  return { mount, onRecorded }
+}
+
+test('a connected account sends its options, thread, attachments and schedule for approval', async () => {
+  const confirmPublishing = vi.fn(async () => ({ job: { status: 'scheduled' } }))
+  vi.stubGlobal('agentCenterDesktop', { confirmPublishing })
+  const previews: unknown[] = []
+  const { mount, onRecorded } = await mountAccountInspector({ previews })
+  await mount
+    .getByRole('checkbox', { name: 'Use blank lines to separate thread posts' })
+    .click()
+  await mount.getByRole('checkbox', { name: 'Allow replies' }).click()
+  await mount.getByRole('textbox', { name: 'Community' }).fill('builders')
+  await mount.getByRole('checkbox', { name: 'shot.png' }).click()
+  // A Git LFS pointer has no bytes to publish, so it cannot be attached.
+  await expect.element(mount.getByRole('checkbox', { name: /clip\.mov/ })).toBeDisabled()
+  await mount
+    .getByRole('textbox', { name: 'Schedule date and time (optional)' })
+    .fill('2027-01-05T09:30')
+  await mount.getByRole('textbox', { name: 'Schedule time zone' }).fill('UTC')
+  await mount.getByRole('button', { name: 'Prepare preview' }).click()
+  await expect.element(mount.getByText('Second post.')).toBeVisible()
+  expect(previews).toEqual([
+    expect.objectContaining({
+      accountId: account.id,
+      destination: 'x',
+      media: ['shot.png'],
+      options: { replies: true, community: 'builders' },
+      segments: ['First post.', 'Second post.'],
+      scheduledAt: '2027-01-05T09:30:00.000Z',
+      timeZone: 'UTC',
+    }),
+  ])
+  await expect.element(mount.getByRole('button', { name: 'Copy post 2' })).toBeVisible()
+  await mount.getByRole('button', { name: 'Approve schedule' }).click()
+  await expect.poll(() => confirmPublishing.mock.calls.length).toBe(1)
+  expect(confirmPublishing).toHaveBeenCalledWith({
+    operation: 'authorize',
+    fingerprint: preview.fingerprint,
+    selection: previews[0],
+  })
+  await expect
+    .element(mount.getByText('Publication authorized. Follow its status in Publishing.'))
+    .toBeVisible()
+  expect(onRecorded).toHaveBeenCalledOnce()
+})
+
+test('changing a field after preparing hides the stale preview, and the web cannot approve', async () => {
+  const previews: unknown[] = []
+  const { mount } = await mountAccountInspector({ previews })
+  await mount.getByRole('button', { name: 'Prepare preview' }).click()
+  const approve = mount.getByRole('button', { name: 'Approve and publish' })
+  await expect.element(approve).toBeDisabled()
+  await expect
+    .element(
+      mount.getByText(
+        'Open Agent Center desktop to confirm publication or record evidence.',
+      ),
+    )
+    .toBeVisible()
+  await mount.getByRole('checkbox', { name: 'Allow replies' }).click()
+  await expect.element(approve).not.toBeInTheDocument()
+  await mount.getByRole('button', { name: 'Prepare preview' }).click()
+  await expect.element(approve).toBeVisible()
+  expect(previews).toHaveLength(2)
+})
+
 afterEach(expectEveryRequestMocked)
