@@ -16,6 +16,64 @@ import {
 } from '../../core/projectWheelSettings/projectWheelSettings'
 import { desktopBridge } from '../../../../utils/host/host/host'
 
+function ProjectWheelSkeleton() {
+  return (
+    <Section title='Project Wheel' action={<Skeleton className='h-5 w-9 rounded-full' />}>
+      <div
+        role='status'
+        aria-label='Loading Project Wheel settings'
+        className='flex flex-col gap-4 text-sm'
+      >
+        <div className='flex max-w-xl flex-col gap-1.5'>
+          <Skeleton className='h-4 w-full' />
+          <Skeleton className='h-4 w-5/6' />
+        </div>
+        <div className='flex flex-wrap items-center gap-3'>
+          <Skeleton className='h-4 w-16' />
+          <div className='flex items-center gap-1'>
+            <Skeleton className='h-6 w-7 rounded-md' />
+            <Skeleton className='h-6 w-7 rounded-md' />
+          </div>
+          <Skeleton className='h-8 w-32 rounded-md' />
+        </div>
+        <div className='flex items-start justify-between gap-4 border-t pt-4'>
+          <div className='flex flex-1 flex-col gap-1.5'>
+            <Skeleton className='h-4 w-24' />
+            <Skeleton className='h-4 w-full max-w-xl' />
+            <Skeleton className='h-4 w-3/4 max-w-md' />
+          </div>
+          <Skeleton className='h-5 w-9 shrink-0 rounded-full' />
+        </div>
+      </div>
+    </Section>
+  )
+}
+
+function OpenAtLoginRow(props: {
+  checked: boolean
+  disabled: boolean
+  onChange: (openAtLogin: boolean) => void
+}) {
+  return (
+    <div className='flex items-start justify-between gap-4 border-t pt-4'>
+      <div className='flex flex-col gap-1'>
+        <span>Open at login</span>
+        <span className='max-w-xl text-pretty text-muted-foreground'>
+          Start Agent Center in the menu bar when you log in, so the wheel works before
+          you open a window. ⌘Q closes the windows and keeps Agent Center in the menu bar;
+          quit it from the menu bar menu.
+        </span>
+      </div>
+      <Switch
+        aria-label='Open at login'
+        checked={props.checked}
+        disabled={props.disabled}
+        onCheckedChange={props.onChange}
+      />
+    </div>
+  )
+}
+
 /**
  * Turns the Project Wheel on or off and records its global shortcut. Saving
  * registers the shortcut right away and reports when another app holds it.
@@ -68,40 +126,7 @@ export function ProjectWheelSettings() {
   }
 
   if (!bridge?.projectWheelSettings) return null
-  if (!status && !error)
-    return (
-      <Section
-        title='Project Wheel'
-        action={<Skeleton className='h-5 w-9 rounded-full' />}
-      >
-        <div
-          role='status'
-          aria-label='Loading Project Wheel settings'
-          className='flex flex-col gap-4 text-sm'
-        >
-          <div className='flex max-w-xl flex-col gap-1.5'>
-            <Skeleton className='h-4 w-full' />
-            <Skeleton className='h-4 w-5/6' />
-          </div>
-          <div className='flex flex-wrap items-center gap-3'>
-            <Skeleton className='h-4 w-16' />
-            <div className='flex items-center gap-1'>
-              <Skeleton className='h-6 w-7 rounded-md' />
-              <Skeleton className='h-6 w-7 rounded-md' />
-            </div>
-            <Skeleton className='h-8 w-32 rounded-md' />
-          </div>
-          <div className='flex items-start justify-between gap-4 border-t pt-4'>
-            <div className='flex flex-1 flex-col gap-1.5'>
-              <Skeleton className='h-4 w-24' />
-              <Skeleton className='h-4 w-full max-w-xl' />
-              <Skeleton className='h-4 w-3/4 max-w-md' />
-            </div>
-            <Skeleton className='h-5 w-9 shrink-0 rounded-full' />
-          </div>
-        </div>
-      </Section>
-    )
+  if (!status && !error) return <ProjectWheelSkeleton />
 
   const { labels } = acceleratorLabels({
     accelerator: status?.settings.shortcut ?? DEFAULT_PROJECT_WHEEL_SETTINGS.shortcut,
@@ -171,24 +196,11 @@ export function ProjectWheelSettings() {
           </div>
         ) : null}
         {status?.login.supported ? (
-          <div className='flex items-start justify-between gap-4 border-t pt-4'>
-            <div className='flex flex-col gap-1'>
-              <span>Open at login</span>
-              <span className='max-w-xl text-pretty text-muted-foreground'>
-                Start Agent Center in the menu bar when you log in, so the wheel works
-                before you open a window. ⌘Q closes the windows and keeps Agent Center in
-                the menu bar; quit it from the menu bar menu.
-              </span>
-            </div>
-            <Switch
-              aria-label='Open at login'
-              checked={status.settings.openAtLogin}
-              disabled={saving}
-              onCheckedChange={(openAtLogin) =>
-                void save({ ...status.settings, openAtLogin })
-              }
-            />
-          </div>
+          <OpenAtLoginRow
+            checked={status.settings.openAtLogin}
+            disabled={saving}
+            onChange={(openAtLogin) => void save({ ...status.settings, openAtLogin })}
+          />
         ) : null}
         {status?.login.error ? (
           <p role='alert' className='text-pretty text-destructive'>

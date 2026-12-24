@@ -6,6 +6,7 @@ import { revalidateProviderUsage } from '../../../../modules/providers/lib/usePr
 import { apiPost } from '../../../../utils/api/api/api'
 import {
   type DiscoveredModel,
+  type ModelForm,
   type Provider,
   type Runtime,
   emptyForm,
@@ -13,6 +14,61 @@ import {
   providerPresets,
 } from '../../agentModelsForm'
 import type { useAgentModelsState } from '../useAgentModelsState/useAgentModelsState'
+
+/** Why the form cannot be saved yet, or null when it can. */
+function formProblem(props: { form: ModelForm }): string | null {
+  const { form } = props
+  if (!form.label.trim() || !form.model.trim() || !form.providerName.trim())
+    return 'Name, provider and model id are required.'
+  if (form.authType === 'api-key' && !/^[A-Z][A-Z0-9_]*$/.test(form.envKey))
+    return 'Use an environment variable name such as DEEPSEEK_API_KEY.'
+  return null
+}
+
+/**
+ * Saves the form as a new model, an edit of one, or, when the provider is being
+ * edited, the provider's shared connection.
+ */
+async function saveModelForm(props: {
+  form: ModelForm
+  editing: AgentModelSummary | null
+  editScope: 'model' | 'provider'
+}): Promise<AgentModelSettingsView> {
+  const { form, editing } = props
+  const body = {
+    label: form.label,
+    description: form.description,
+    provider: form.provider,
+    providerName: form.providerName,
+    model: form.model,
+    runtime: form.runtime,
+    auth:
+      form.authType === 'cli'
+        ? { type: 'cli' }
+        : { type: 'api-key', envKey: form.envKey },
+    command: form.command.trim() || null,
+    apiKey:
+      form.authType === 'api-key' && form.apiKey.trim() ? form.apiKey.trim() : undefined,
+    clearApiKey: form.authType === 'api-key' ? form.clearApiKey : false,
+    enabled: form.enabled,
+  }
+  if (editing && props.editScope === 'provider')
+    return apiPost<AgentModelSettingsView>({
+      path: '/api/agent-models/provider-connection',
+      body: {
+        providerName: editing.providerName,
+        runtime: body.runtime,
+        auth: body.auth,
+        command: body.command,
+        apiKey: body.apiKey,
+        clearApiKey: body.clearApiKey,
+      },
+    })
+  return apiPost<AgentModelSettingsView>({
+    path: editing ? `/api/agent-models/${editing.id}` : '/api/agent-models',
+    body,
+  })
+}
 
 export function useAgentModelForm(previous: ReturnType<typeof useAgentModelsState>) {
   const {
@@ -129,59 +185,15 @@ export function useAgentModelForm(previous: ReturnType<typeof useAgentModelsStat
     }))
   }
   const save = async (): Promise<void> => {
-    if (!form.label.trim() || !form.model.trim() || !form.providerName.trim()) {
-      setFormError('Name, provider and model id are required.')
-      return
-    }
-    if (form.authType === 'api-key' && !/^[A-Z][A-Z0-9_]*$/.test(form.envKey)) {
-      setFormError('Use an environment variable name such as DEEPSEEK_API_KEY.')
+    const invalid = formProblem({ form })
+    if (invalid) {
+      setFormError(invalid)
       return
     }
     setSaving(true)
     setFormError(null)
     try {
-      const body = {
-        label: form.label,
-        description: form.description,
-        provider: form.provider,
-        providerName: form.providerName,
-        model: form.model,
-        runtime: form.runtime,
-        auth:
-          form.authType === 'cli'
-            ? { type: 'cli' }
-            : { type: 'api-key', envKey: form.envKey },
-        command: form.command.trim() || null,
-        apiKey:
-          form.authType === 'api-key' && form.apiKey.trim()
-            ? form.apiKey.trim()
-            : undefined,
-        clearApiKey: form.authType === 'api-key' ? form.clearApiKey : false,
-        enabled: form.enabled,
-      }
-      setSettings(
-        editing && editScope === 'provider'
-          ? await apiPost<AgentModelSettingsView>({
-              path: '/api/agent-models/provider-connection',
-              body: {
-                providerName: editing.providerName,
-                runtime: body.runtime,
-                auth: body.auth,
-                command: body.command,
-                apiKey: body.apiKey,
-                clearApiKey: body.clearApiKey,
-              },
-            })
-          : editing
-            ? await apiPost<AgentModelSettingsView>({
-                path: `/api/agent-models/${editing.id}`,
-                body,
-              })
-            : await apiPost<AgentModelSettingsView>({
-                path: '/api/agent-models',
-                body,
-              }),
-      )
+      setSettings(await saveModelForm({ form, editing, editScope }))
       window.dispatchEvent(new Event('agent-models-changed'))
       revalidateProviderUsage()
       setDialogOpen(false)

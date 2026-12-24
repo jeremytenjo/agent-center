@@ -63,6 +63,87 @@ const formOf = (chart?: HqChartSpec): Form => ({
   y: chart?.chart.y?.join(', ') ?? '',
 })
 
+/** The chart spec a form describes, or the first problems with it. */
+function parseChartForm(props: { form: Form }): {
+  chart: HqChartSpec | null
+  error: string
+} {
+  const { form } = props
+  const parsed = hqChartSpecSchema.safeParse({
+    id: form.id || slugOf(form.title),
+    title: form.title,
+    ...(form.description.trim() ? { description: form.description.trim() } : {}),
+    query: form.query,
+    chart: {
+      type: form.type,
+      ...(form.x.trim() ? { x: form.x.trim() } : {}),
+      ...(form.y.trim()
+        ? {
+            y: form.y
+              .split(',')
+              .map((item) => item.trim())
+              .filter(Boolean),
+          }
+        : {}),
+    },
+  })
+  if (parsed.success) return { chart: parsed.data, error: '' }
+  return {
+    chart: null,
+    error: parsed.error.issues
+      .slice(0, 2)
+      .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+      .join('; '),
+  }
+}
+
+/** How the chart draws its query's columns. */
+function ChartDrawingFields(props: {
+  form: Form
+  onChange: (patch: Partial<Form>) => void
+}) {
+  return (
+    <div className='grid gap-3 sm:grid-cols-3'>
+      <Field>
+        <FieldLabel>Chart type</FieldLabel>
+        <Select
+          value={props.form.type}
+          onValueChange={(value) => props.onChange({ type: value as Form['type'] })}
+        >
+          <SelectTrigger aria-label='Chart type'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {TYPES.map((type) => (
+              <SelectItem key={type.id} value={type.id}>
+                {type.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor='hq-chart-x'>X / label column</FieldLabel>
+        <Input
+          id='hq-chart-x'
+          placeholder='day'
+          value={props.form.x}
+          onChange={(event) => props.onChange({ x: event.target.value })}
+        />
+      </Field>
+      <Field>
+        <FieldLabel htmlFor='hq-chart-y'>Value columns</FieldLabel>
+        <Input
+          id='hq-chart-y'
+          placeholder='events, users'
+          value={props.form.y}
+          onChange={(event) => props.onChange({ y: event.target.value })}
+        />
+      </Field>
+    </div>
+  )
+}
+
 /** Creates or edits a chart spec, with a preview of its query. */
 export function HqChartEditor(props: {
   open: boolean
@@ -83,31 +164,9 @@ export function HqChartEditor(props: {
   }, [props.open, props.chart])
 
   const spec = (): HqChartSpec | null => {
-    const parsed = hqChartSpecSchema.safeParse({
-      id: form.id || slugOf(form.title),
-      title: form.title,
-      ...(form.description.trim() ? { description: form.description.trim() } : {}),
-      query: form.query,
-      chart: {
-        type: form.type,
-        ...(form.x.trim() ? { x: form.x.trim() } : {}),
-        ...(form.y.trim()
-          ? {
-              y: form.y
-                .split(',')
-                .map((item) => item.trim())
-                .filter(Boolean),
-            }
-          : {}),
-      },
-    })
-    if (parsed.success) return parsed.data
-    setError(
-      parsed.error.issues
-        .slice(0, 2)
-        .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-        .join('; '),
-    )
+    const parsed = parseChartForm({ form })
+    if (parsed.chart) return parsed.chart
+    setError(parsed.error)
     return null
   }
 
@@ -166,44 +225,7 @@ export function HqChartEditor(props: {
               onChange={(event) => set({ query: event.target.value })}
             />
           </Field>
-          <div className='grid gap-3 sm:grid-cols-3'>
-            <Field>
-              <FieldLabel>Chart type</FieldLabel>
-              <Select
-                value={form.type}
-                onValueChange={(value) => set({ type: value as Form['type'] })}
-              >
-                <SelectTrigger aria-label='Chart type'>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {TYPES.map((type) => (
-                    <SelectItem key={type.id} value={type.id}>
-                      {type.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor='hq-chart-x'>X / label column</FieldLabel>
-              <Input
-                id='hq-chart-x'
-                placeholder='day'
-                value={form.x}
-                onChange={(event) => set({ x: event.target.value })}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor='hq-chart-y'>Value columns</FieldLabel>
-              <Input
-                id='hq-chart-y'
-                placeholder='events, users'
-                value={form.y}
-                onChange={(event) => set({ y: event.target.value })}
-              />
-            </Field>
-          </div>
+          <ChartDrawingFields form={form} onChange={set} />
           {error && (
             <p role='alert' className='text-sm text-destructive'>
               {error}

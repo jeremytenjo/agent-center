@@ -94,6 +94,68 @@ async function patchAgentType(props: { id: string; body: unknown }): Promise<voi
   if (!response.ok) throw new Error(await errorMessage(response))
 }
 
+/** The model a new conversation of this type starts with, and its effort. */
+function ModelAndEffortFields(props: {
+  models: AgentModelSummary[]
+  modelId: string
+  effort: string
+  efforts: string[]
+  onModelChange: (modelId: string) => void
+  onEffortChange: (effort: string) => void
+}) {
+  return (
+    <div className='grid gap-4 sm:grid-cols-2'>
+      <Field>
+        <FieldLabel htmlFor='agent-type-model'>Default model</FieldLabel>
+        <Select value={props.modelId} onValueChange={props.onModelChange}>
+          <SelectTrigger id='agent-type-model' className='w-full'>
+            <SelectValue placeholder='Choose a model' />
+          </SelectTrigger>
+          <SelectContent>
+            {props.models.map((model) => (
+              <SelectItem key={model.id} value={model.id}>
+                <span>{model.label}</span>
+                {model.enabled ? null : (
+                  <span className='ml-auto text-xs text-muted-foreground'>Hidden</span>
+                )}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+
+      <Field>
+        <FieldLabel htmlFor='agent-type-effort'>Default effort</FieldLabel>
+        <Select value={props.effort} onValueChange={props.onEffortChange}>
+          <SelectTrigger id='agent-type-effort' className='w-full'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {props.efforts.map((effort) => (
+              <SelectItem key={effort} value={effort}>
+                {effortLabel(effort)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
+    </div>
+  )
+}
+
+function PromptBoundaryNotice() {
+  return (
+    <Alert variant='warning'>
+      <ShieldAlertIcon aria-hidden='true' />
+      <AlertTitle>The prompt is configuration, not a security boundary</AlertTitle>
+      <AlertDescription>
+        Conversations from this type run at the repository root with the normal shell and
+        file tools. The prompt cannot restrict which files the agent can read or write.
+      </AlertDescription>
+    </Alert>
+  )
+}
+
 /**
  * Typed editor for one custom agent type. The prompt is configuration, not a
  * security boundary, and the dialog says so before it is saved.
@@ -205,47 +267,14 @@ export function AgentTypeEditor(props: AgentTypeEditorProps) {
             </span>
           </Field>
 
-          <div className='grid gap-4 sm:grid-cols-2'>
-            <Field>
-              <FieldLabel htmlFor='agent-type-model'>Default model</FieldLabel>
-              <Select value={form.defaultModelId} onValueChange={updateModel}>
-                <SelectTrigger id='agent-type-model' className='w-full'>
-                  <SelectValue placeholder='Choose a model' />
-                </SelectTrigger>
-                <SelectContent>
-                  {props.models.map((model) => (
-                    <SelectItem key={model.id} value={model.id}>
-                      <span>{model.label}</span>
-                      {model.enabled ? null : (
-                        <span className='ml-auto text-xs text-muted-foreground'>
-                          Hidden
-                        </span>
-                      )}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-
-            <Field>
-              <FieldLabel htmlFor='agent-type-effort'>Default effort</FieldLabel>
-              <Select
-                value={form.defaultEffort}
-                onValueChange={(effort) => setForm({ ...form, defaultEffort: effort })}
-              >
-                <SelectTrigger id='agent-type-effort' className='w-full'>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {efforts.map((effort) => (
-                    <SelectItem key={effort} value={effort}>
-                      {effortLabel(effort)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-          </div>
+          <ModelAndEffortFields
+            models={props.models}
+            modelId={form.defaultModelId}
+            effort={form.defaultEffort}
+            efforts={efforts}
+            onModelChange={updateModel}
+            onEffortChange={(effort) => setForm({ ...form, defaultEffort: effort })}
+          />
 
           {props.models.length === 0 ? (
             <p role='alert' className='text-sm text-destructive'>
@@ -254,15 +283,7 @@ export function AgentTypeEditor(props: AgentTypeEditorProps) {
             </p>
           ) : null}
 
-          <Alert variant='warning'>
-            <ShieldAlertIcon aria-hidden='true' />
-            <AlertTitle>The prompt is configuration, not a security boundary</AlertTitle>
-            <AlertDescription>
-              Conversations from this type run at the repository root with the normal
-              shell and file tools. The prompt cannot restrict which files the agent can
-              read or write.
-            </AlertDescription>
-          </Alert>
+          <PromptBoundaryNotice />
 
           {error ? (
             <p role='alert' className='text-sm text-destructive'>

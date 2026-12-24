@@ -1,48 +1,40 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type RefObject,
+} from 'react'
 import {
   getBrowserProfilesSnapshot,
   loadBrowserProfiles,
   subscribeBrowserProfiles,
 } from '../../../browser/lib/browserProfiles/browserProfiles'
 import { desktopBridge } from '../../../../utils/host/host/host'
+import { capturePreviewPoster } from './utils/capturePreviewPoster/capturePreviewPoster'
+import { boundsOf, previewPlacement } from './utils/previewPlacement/previewPlacement'
 import type { PreviewMetadata } from '../../../../utils/host/desktopBridgeTypes/desktopBridgeTypes'
 
-export function NativePreview(props: {
+/**
+ * Opens the native view for a preview and keeps it placed over its element,
+ * hidden behind a captured frame while a popup covers it.
+ */
+function useNativePreviewView(props: {
   id: string
   url: string
-  visible?: boolean
   retainOnUnmount?: boolean
-  onMetadata?: (metadata: PreviewMetadata) => void
+  profileGeneration: number
+  element: RefObject<HTMLDivElement | null>
+  panelVisible: RefObject<boolean>
+  currentUrl: RefObject<string>
+  onMetadata: RefObject<((metadata: PreviewMetadata) => void) | undefined>
 }) {
-  const element = useRef<HTMLDivElement>(null)
   const [poster, setPoster] = useState('')
   const posterRef = useRef('')
   const capturing = useRef(false)
   const captureGeneration = useRef(0)
   const overlayOpen = useRef(false)
-  const onMetadata = useRef(props.onMetadata)
-  onMetadata.current = props.onMetadata
-  const panelVisible = useRef(props.visible !== false)
-  const currentUrl = useRef(props.url)
-  const previousPropUrl = useRef(props.url)
-  if (previousPropUrl.current !== props.url) {
-    previousPropUrl.current = props.url
-    currentUrl.current = props.url
-  }
-  const profileGeneration = useSyncExternalStore(
-    subscribeBrowserProfiles,
-    getBrowserProfilesSnapshot,
-    getBrowserProfilesSnapshot,
-  ).generation
-  useEffect(() => {
-    void loadBrowserProfiles()
-  }, [])
-  // Apply a tab switch before the browser paints, so the native view is
-  // measured in the same frame as dockview reveals the panel.
-  useLayoutEffect(() => {
-    panelVisible.current = props.visible !== false
-    window.dispatchEvent(new Event('workspace-preview-update'))
-  }, [props.visible])
   useEffect(() => {
     let disposed = false
     let frame = 0
@@ -63,61 +55,25 @@ export function NativePreview(props: {
       bridge.setPreviewBounds(next)
     }
     const unsubscribe = bridge.onPreviewMetadata?.((metadata) => {
-      if (!disposed && metadata.id === props.id) onMetadata.current?.(metadata)
+      if (!disposed && metadata.id === props.id) props.onMetadata.current?.(metadata)
     })
     const unsubscribeState = bridge.onPreviewState?.((next) => {
       if (!disposed && next.id === props.id && next.url && next.url !== 'about:blank') {
-        currentUrl.current = next.url
+        props.currentUrl.current = next.url
       }
     })
     const update = (): void => {
       frame = 0
-      if (!element.current || disposed) return
-      const rect = element.current.getBoundingClientRect()
-      const previewVisible =
-        panelVisible.current &&
-        !document.body.hasAttribute('data-workspace-dragging') &&
-        rect.width > 0 &&
-        rect.height > 0 &&
-        element.current.getClientRects().length > 0 &&
-        getComputedStyle(element.current).visibility !== 'hidden'
-      // Hidden because another tab of the same dock took its place (the dock
-      // itself is still on screen), so the main process may keep the page
-      // painted until the replacing tab's preview shows.
-      const dockHost = element.current.closest('.dv-render-overlay')?.parentElement
-      const handoff =
-        !previewVisible &&
-        !document.body.hasAttribute('data-workspace-dragging') &&
-        dockHost != null &&
-        dockHost.getClientRects().length > 0 &&
-        getComputedStyle(dockHost).visibility !== 'hidden'
-      const hasOverlappingPopup =
-        previewVisible &&
-        Array.from(
-          document.querySelectorAll(
-            '[role=dialog][data-state=open], [role=alertdialog][data-state=open], .dv-context-menu, [role=menu][data-state=open], [role=listbox][data-state=open]',
-          ),
-        ).some((popup) => {
-          const bounds = popup.getBoundingClientRect()
-          return (
-            bounds.width > 0 &&
-            bounds.height > 0 &&
-            bounds.right > rect.left &&
-            bounds.left < rect.right &&
-            bounds.bottom > rect.top &&
-            bounds.top < rect.bottom
-          )
-        })
+      if (!props.element.current || disposed) return
+      const { rect, previewVisible, handoff, hasOverlappingPopup } = previewPlacement({
+        element: props.element.current,
+        panelVisible: props.panelVisible.current,
+      })
       overlayOpen.current = hasOverlappingPopup
       if (hasOverlappingPopup && posterRef.current) {
         sendBounds({
           id: props.id,
-          bounds: {
-            x: rect.x,
-            y: rect.y,
-            width: rect.width,
-            height: rect.height,
-          },
+          bounds: boundsOf(rect),
           visible: false,
         })
         return
@@ -133,12 +89,7 @@ export function NativePreview(props: {
         }
         sendBounds({
           id: props.id,
-          bounds: {
-            x: rect.x,
-            y: rect.y,
-            width: rect.width,
-            height: rect.height,
-          },
+          bounds: boundsOf(rect),
           visible: previewVisible,
           ...(handoff ? { handoff: true } : {}),
         })
@@ -148,51 +99,27 @@ export function NativePreview(props: {
       if (!bridge.capturePreview) {
         sendBounds({
           id: props.id,
-          bounds: {
-            x: rect.x,
-            y: rect.y,
-            width: rect.width,
-            height: rect.height,
-          },
+          bounds: boundsOf(rect),
           visible: false,
         })
         return
       }
-      // Capture the native page before hiding the view. The frozen frame sits
-      // under the React popup so the page does not flash to an empty panel.
-      capturing.current = true
-      const generation = ++captureGeneration.current
-      void bridge
-        .capturePreview(props.id)
-        .then((data) => {
-          if (
-            disposed ||
-            generation !== captureGeneration.current ||
-            !overlayOpen.current ||
-            !data
-          )
-            return
-          posterRef.current = data
-          setPoster(data)
-        })
-        .catch(() => undefined)
-        .finally(() => {
-          if (disposed || generation !== captureGeneration.current) return
-          capturing.current = false
-          if (overlayOpen.current) {
-            sendBounds({
-              id: props.id,
-              bounds: {
-                x: rect.x,
-                y: rect.y,
-                width: rect.width,
-                height: rect.height,
-              },
-              visible: false,
-            })
-            schedule()
-          }
-        })
+      capturePreviewPoster({
+        id: props.id,
+        poster: {
+          capturing,
+          generation: captureGeneration,
+          overlayOpen,
+          poster: posterRef,
+          setPoster,
+        },
+        capturePreview: bridge.capturePreview,
+        isDisposed: () => disposed,
+        onStillCovered: () => {
+          sendBounds({ id: props.id, bounds: boundsOf(rect), visible: false })
+          schedule()
+        },
+      })
     }
     const schedule = (): void => {
       if (!frame) frame = requestAnimationFrame(update)
@@ -201,7 +128,7 @@ export function NativePreview(props: {
     // discarded mount cancel before it opens a native view.
     const created = window.setTimeout(() => {
       void bridge
-        .createPreview({ id: props.id, url: currentUrl.current })
+        .createPreview({ id: props.id, url: props.currentUrl.current })
         .then(() => {
           // Bounds sent before the view existed were dropped.
           lastSent = ''
@@ -210,7 +137,7 @@ export function NativePreview(props: {
         .catch(() => undefined)
     }, 0)
     const observer = new ResizeObserver(schedule)
-    if (element.current) observer.observe(element.current)
+    if (props.element.current) observer.observe(props.element.current)
     const mutations = new MutationObserver(schedule)
     mutations.observe(document.body, {
       attributes: true,
@@ -242,7 +169,51 @@ export function NativePreview(props: {
         bridge.removePreview(props.id)
       }
     }
-  }, [props.id, props.url, props.retainOnUnmount, profileGeneration])
+  }, [props.id, props.url, props.retainOnUnmount, props.profileGeneration])
+  return { poster }
+}
+
+export function NativePreview(props: {
+  id: string
+  url: string
+  visible?: boolean
+  retainOnUnmount?: boolean
+  onMetadata?: (metadata: PreviewMetadata) => void
+}) {
+  const element = useRef<HTMLDivElement>(null)
+  const onMetadata = useRef(props.onMetadata)
+  onMetadata.current = props.onMetadata
+  const panelVisible = useRef(props.visible !== false)
+  const currentUrl = useRef(props.url)
+  const previousPropUrl = useRef(props.url)
+  if (previousPropUrl.current !== props.url) {
+    previousPropUrl.current = props.url
+    currentUrl.current = props.url
+  }
+  const profileGeneration = useSyncExternalStore(
+    subscribeBrowserProfiles,
+    getBrowserProfilesSnapshot,
+    getBrowserProfilesSnapshot,
+  ).generation
+  useEffect(() => {
+    void loadBrowserProfiles()
+  }, [])
+  // Apply a tab switch before the browser paints, so the native view is
+  // measured in the same frame as dockview reveals the panel.
+  useLayoutEffect(() => {
+    panelVisible.current = props.visible !== false
+    window.dispatchEvent(new Event('workspace-preview-update'))
+  }, [props.visible])
+  const { poster } = useNativePreviewView({
+    id: props.id,
+    url: props.url,
+    retainOnUnmount: props.retainOnUnmount,
+    profileGeneration,
+    element,
+    panelVisible,
+    currentUrl,
+    onMetadata,
+  })
   return (
     <div ref={element} className='relative min-h-0 w-full flex-1'>
       {poster ? (

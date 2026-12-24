@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import { Loader2Icon, PaperclipIcon, SendIcon, XIcon } from 'lucide-react'
+import { Loader2Icon, PaperclipIcon, SendIcon } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
 import {
@@ -14,6 +14,79 @@ import { Input } from '../../../../components/ui/input'
 import { Textarea } from '../../../../components/ui/textarea'
 import { cn } from 'cn'
 import { useEmailCompose } from '../useEmailCompose/useEmailCompose'
+import { EmailAttachmentChips } from '../EmailThreadParts/EmailThreadParts'
+
+type Compose = ReturnType<typeof useEmailCompose>['compose']
+
+/** The To field, with suggested recipients as a listbox under it. */
+function RecipientField(props: { compose: Compose }) {
+  const { compose } = props
+  return (
+    <div className='relative'>
+      <Input
+        autoFocus
+        inputMode='email'
+        autoCapitalize='none'
+        autoCorrect='off'
+        autoComplete='off'
+        role='combobox'
+        aria-autocomplete='list'
+        aria-expanded={compose.showSuggestions}
+        aria-controls={compose.listboxId}
+        aria-activedescendant={
+          compose.showSuggestions
+            ? `${compose.listboxId}-${compose.highlighted}`
+            : undefined
+        }
+        value={compose.to}
+        onChange={(event) => compose.setTo(event.target.value)}
+        onFocus={() => compose.setToFocused(true)}
+        onBlur={() => compose.setToFocused(false)}
+        onKeyDown={(event) => compose.handleToKeyDown({ event })}
+        placeholder='To (e.g. alex@example.com)'
+        aria-label='To'
+        disabled={compose.sending}
+      />
+      {compose.showSuggestions && (
+        <ul
+          id={compose.listboxId}
+          role='listbox'
+          aria-label='Suggested recipients'
+          className='absolute inset-x-0 top-full z-50 mt-1 flex max-h-64 flex-col overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md'
+        >
+          {compose.suggestions.map((suggestion, index) => (
+            <li
+              key={suggestion.email}
+              id={`${compose.listboxId}-${index}`}
+              role='option'
+              aria-selected={index === compose.highlighted}
+              // Keep focus in the input so the keyboard stays open on phones.
+              onMouseDown={(event) => event.preventDefault()}
+              onMouseEnter={() => compose.setActiveSuggestion(index)}
+              onClick={() => compose.pickSuggestion({ email: suggestion.email })}
+              className={cn(
+                'flex min-h-11 cursor-pointer flex-col justify-center rounded-sm px-2 py-1.5 text-sm',
+                index === compose.highlighted && 'bg-accent text-accent-foreground',
+              )}
+            >
+              <span className='truncate'>{suggestion.name || suggestion.email}</span>
+              {suggestion.name && (
+                <span className='truncate text-xs text-muted-foreground'>
+                  {suggestion.email}
+                </span>
+              )}
+            </li>
+          ))}
+          {compose.contactHint && (
+            <li role='presentation' className='px-2 py-1.5 text-xs text-muted-foreground'>
+              {compose.contactHint}
+            </li>
+          )}
+        </ul>
+      )}
+    </div>
+  )
+}
 
 /** Modal composer for sending a new email from the selected account. */
 export function EmailComposeDialog(props: {
@@ -51,74 +124,7 @@ export function EmailComposeDialog(props: {
             void compose.submit()
           }}
         >
-          <div className='relative'>
-            <Input
-              autoFocus
-              inputMode='email'
-              autoCapitalize='none'
-              autoCorrect='off'
-              autoComplete='off'
-              role='combobox'
-              aria-autocomplete='list'
-              aria-expanded={compose.showSuggestions}
-              aria-controls={compose.listboxId}
-              aria-activedescendant={
-                compose.showSuggestions
-                  ? `${compose.listboxId}-${compose.highlighted}`
-                  : undefined
-              }
-              value={compose.to}
-              onChange={(event) => compose.setTo(event.target.value)}
-              onFocus={() => compose.setToFocused(true)}
-              onBlur={() => compose.setToFocused(false)}
-              onKeyDown={(event) => compose.handleToKeyDown({ event })}
-              placeholder='To (e.g. alex@example.com)'
-              aria-label='To'
-              disabled={compose.sending}
-            />
-            {compose.showSuggestions && (
-              <ul
-                id={compose.listboxId}
-                role='listbox'
-                aria-label='Suggested recipients'
-                className='absolute inset-x-0 top-full z-50 mt-1 flex max-h-64 flex-col overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md'
-              >
-                {compose.suggestions.map((suggestion, index) => (
-                  <li
-                    key={suggestion.email}
-                    id={`${compose.listboxId}-${index}`}
-                    role='option'
-                    aria-selected={index === compose.highlighted}
-                    // Keep focus in the input so the keyboard stays open on phones.
-                    onMouseDown={(event) => event.preventDefault()}
-                    onMouseEnter={() => compose.setActiveSuggestion(index)}
-                    onClick={() => compose.pickSuggestion({ email: suggestion.email })}
-                    className={cn(
-                      'flex min-h-11 cursor-pointer flex-col justify-center rounded-sm px-2 py-1.5 text-sm',
-                      index === compose.highlighted && 'bg-accent text-accent-foreground',
-                    )}
-                  >
-                    <span className='truncate'>
-                      {suggestion.name || suggestion.email}
-                    </span>
-                    {suggestion.name && (
-                      <span className='truncate text-xs text-muted-foreground'>
-                        {suggestion.email}
-                      </span>
-                    )}
-                  </li>
-                ))}
-                {compose.contactHint && (
-                  <li
-                    role='presentation'
-                    className='px-2 py-1.5 text-xs text-muted-foreground'
-                  >
-                    {compose.contactHint}
-                  </li>
-                )}
-              </ul>
-            )}
-          </div>
+          <RecipientField compose={compose} />
           <Input
             value={compose.subject}
             onChange={(event) => compose.setSubject(event.target.value)}
@@ -151,31 +157,10 @@ export function EmailComposeDialog(props: {
             }}
           />
           {compose.attachments.length > 0 ? (
-            <ul
-              aria-label='Attached files'
-              className='flex flex-wrap items-center gap-1.5'
-            >
-              {compose.attachments.map((file, index) => (
-                <li
-                  key={`${file.name}-${file.size}-${index}`}
-                  className='inline-flex max-w-full items-center gap-1 rounded-full border border-border bg-muted/60 py-1 pr-1.5 pl-2.5 text-xs text-foreground'
-                >
-                  <PaperclipIcon
-                    aria-hidden='true'
-                    className='size-3 shrink-0 text-muted-foreground'
-                  />
-                  <span className='max-w-44 truncate'>{file.name}</span>
-                  <button
-                    type='button'
-                    aria-label={`Remove ${file.name}`}
-                    onClick={() => compose.removeAttachment(index)}
-                    className='flex size-5 shrink-0 touch-manipulation items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground'
-                  >
-                    <XIcon className='size-3' />
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <EmailAttachmentChips
+              files={compose.attachments}
+              onRemove={compose.removeAttachment}
+            />
           ) : null}
           {compose.error && (
             <p role='alert' className='text-xs text-destructive'>

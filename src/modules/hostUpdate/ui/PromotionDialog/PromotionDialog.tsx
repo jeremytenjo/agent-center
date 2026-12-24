@@ -19,17 +19,14 @@ export type PromotionReview = NonNullable<
   Extract<HostView, { available: true }>['promotion']
 >
 
-export function PromotionDialog(props: {
-  review: PromotionReview
-  close: () => void
-  promote: (selection: PromotionSelection) => Promise<void>
-  busy: boolean
-  error: string
-}) {
-  const { main, summary, candidates } = props.review
-  const [branches, setBranches] = useState(() =>
-    candidates.filter((item) => !item.blocked).map((item) => item.branch),
-  )
+type Candidate = PromotionReview['candidates'][number]
+
+/**
+ * Generates a commit message for each draft branch once. A message the person
+ * already typed, even an empty one, is never replaced.
+ */
+function useDraftMessages(props: { candidates: Candidate[] }) {
+  const { candidates } = props
   const [messages, setMessages] = useState<Record<string, string>>({})
   const started = useRef(new Set<string>())
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -59,6 +56,69 @@ export function PromotionDialog(props: {
         )
     }
   }, [candidates])
+  return { messages, setMessages, errors }
+}
+
+/** The branch, commits and files a candidate would bring in. */
+function CandidateChanges(props: { item: Candidate }) {
+  const { item } = props
+  return (
+    <details className='text-xs text-muted-foreground'>
+      <summary className='cursor-pointer'>
+        {item.commits.length} {item.commits.length === 1 ? 'commit' : 'commits'} ·{' '}
+        {item.files.length} {item.files.length === 1 ? 'file' : 'files'}
+      </summary>
+      <p className='my-2 break-all'>{item.branch}</p>
+      {item.commits.map((line) => (
+        <p className='mb-1 break-words' key={line}>
+          {line}
+        </p>
+      ))}
+      {item.files.map((file) => (
+        <p className='font-mono break-all' key={file}>
+          {file}
+        </p>
+      ))}
+    </details>
+  )
+}
+
+function MainSummary(props: { main: string; summary: PromotionReview['summary'] }) {
+  const { main, summary } = props
+  return (
+    <div className='rounded-lg bg-muted/50 p-3'>
+      <p className='font-medium'>Local main · {main.slice(0, 7)}</p>
+      {summary ? (
+        <details className='mt-1 text-xs text-muted-foreground'>
+          <summary className='cursor-pointer'>
+            {summary.total} {summary.total === 1 ? 'commit' : 'commits'} included{' '}
+            {summary.total > summary.changes.length ? '(showing latest 30)' : ''}
+          </summary>
+          {summary.changes.map((change) => (
+            <p className='mt-1 break-words' key={change.commit}>
+              {change.commit} {change.subject}
+            </p>
+          ))}
+        </details>
+      ) : (
+        <p className='text-xs text-muted-foreground'>Already promoted</p>
+      )}
+    </div>
+  )
+}
+
+export function PromotionDialog(props: {
+  review: PromotionReview
+  close: () => void
+  promote: (selection: PromotionSelection) => Promise<void>
+  busy: boolean
+  error: string
+}) {
+  const { main, summary, candidates } = props.review
+  const [branches, setBranches] = useState(() =>
+    candidates.filter((item) => !item.blocked).map((item) => item.branch),
+  )
+  const { messages, setMessages, errors } = useDraftMessages({ candidates })
   const selected = candidates
     .filter((item) => branches.includes(item.branch))
     .map(({ branch, head, draft }) => ({
@@ -88,24 +148,7 @@ export function PromotionDialog(props: {
           </DialogDescription>
         </DialogHeader>
         <div className='flex min-h-0 flex-col gap-3 overflow-y-auto p-1'>
-          <div className='rounded-lg bg-muted/50 p-3'>
-            <p className='font-medium'>Local main · {main.slice(0, 7)}</p>
-            {summary ? (
-              <details className='mt-1 text-xs text-muted-foreground'>
-                <summary className='cursor-pointer'>
-                  {summary.total} {summary.total === 1 ? 'commit' : 'commits'} included{' '}
-                  {summary.total > summary.changes.length ? '(showing latest 30)' : ''}
-                </summary>
-                {summary.changes.map((change) => (
-                  <p className='mt-1 break-words' key={change.commit}>
-                    {change.commit} {change.subject}
-                  </p>
-                ))}
-              </details>
-            ) : (
-              <p className='text-xs text-muted-foreground'>Already promoted</p>
-            )}
-          </div>
+          <MainSummary main={main} summary={summary} />
           {candidates.map((item) => (
             <div
               className='flex items-start gap-3 border-b pb-3 last:border-0'
@@ -160,24 +203,7 @@ export function PromotionDialog(props: {
                 {item.blocked ? (
                   <p className='text-xs text-muted-foreground'>{item.blocked}</p>
                 ) : null}
-                <details className='text-xs text-muted-foreground'>
-                  <summary className='cursor-pointer'>
-                    {item.commits.length}{' '}
-                    {item.commits.length === 1 ? 'commit' : 'commits'} ·{' '}
-                    {item.files.length} {item.files.length === 1 ? 'file' : 'files'}
-                  </summary>
-                  <p className='my-2 break-all'>{item.branch}</p>
-                  {item.commits.map((line) => (
-                    <p className='mb-1 break-words' key={line}>
-                      {line}
-                    </p>
-                  ))}
-                  {item.files.map((file) => (
-                    <p className='font-mono break-all' key={file}>
-                      {file}
-                    </p>
-                  ))}
-                </details>
+                <CandidateChanges item={item} />
               </div>
             </div>
           ))}

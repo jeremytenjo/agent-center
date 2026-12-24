@@ -90,10 +90,17 @@ export function emailThreadActions(thread: EmailThread): EmailThreadAction[] {
   return actions
 }
 
-/** The files attached to a reply, each removable. */
-function ReplyAttachments(props: { files: File[]; onRemove: (index: number) => void }) {
+/** Files attached to an email, each removable. */
+export function EmailAttachmentChips(props: {
+  files: File[]
+  onRemove: (index: number) => void
+  className?: string
+}) {
   return (
-    <ul aria-label='Attached files' className='flex flex-wrap items-center gap-1.5 px-1'>
+    <ul
+      aria-label='Attached files'
+      className={cn('flex flex-wrap items-center gap-1.5', props.className)}
+    >
       {props.files.map((file, index) => (
         <li
           key={`${file.name}-${file.size}-${index}`}
@@ -251,7 +258,11 @@ export function EmailReplyComposer(props: {
         </p>
       ) : null}
       {attachments.length > 0 ? (
-        <ReplyAttachments files={attachments} onRemove={removeAttachment} />
+        <EmailAttachmentChips
+          files={attachments}
+          onRemove={removeAttachment}
+          className='px-1'
+        />
       ) : null}
       <div className='flex items-end gap-1.5 rounded-[22px] border border-border bg-card py-1.5 pr-1.5 pl-1.5 transition-shadow focus-within:border-ring/40 focus-within:ring-2 focus-within:ring-ring/20'>
         <button

@@ -38,6 +38,85 @@ async function selectProjectModel(props: {
   })
 }
 
+function AntigravityConnect(props: {
+  busy: boolean
+  error: string
+  onConnect: () => void
+}) {
+  return (
+    <div className='flex flex-col gap-3'>
+      <p className='text-sm text-muted-foreground'>
+        Install the Antigravity CLI and run <code>agy acp --login</code> in your terminal
+        to sign in.
+      </p>
+      {props.error ? (
+        <Alert variant='destructive' role='alert'>
+          <AlertDescription>{props.error}</AlertDescription>
+        </Alert>
+      ) : null}
+      <Button
+        type='button'
+        size='sm'
+        className='w-fit'
+        disabled={props.busy}
+        onClick={() => props.onConnect()}
+      >
+        {props.busy ? 'Connecting…' : 'Connect Antigravity'}
+      </Button>
+    </div>
+  )
+}
+
+function DeepSeekKeyForm(props: {
+  apiKey: string
+  onApiKeyChange: (apiKey: string) => void
+  owner: string
+  busy: boolean
+  connected: boolean
+  error: string
+  onSubmit: () => void
+}) {
+  return (
+    <form
+      className='flex flex-col gap-2'
+      onSubmit={(event) => {
+        event.preventDefault()
+        props.onSubmit()
+      }}
+    >
+      <label htmlFor='setup-deepseek-key' className='text-xs font-medium'>
+        DeepSeek API key
+      </label>
+      <Input
+        id='setup-deepseek-key'
+        type='password'
+        value={props.apiKey}
+        autoFocus
+        autoComplete='off'
+        placeholder='sk-...'
+        disabled={props.busy || props.connected}
+        onChange={(event) => props.onApiKeyChange(event.target.value)}
+      />
+      <p className='text-[11px] text-pretty text-muted-foreground'>
+        Stored locally for {props.owner} and never returned to the browser.
+      </p>
+      <Button
+        type='submit'
+        size='sm'
+        className='w-fit'
+        disabled={props.busy || props.connected || !props.apiKey.trim()}
+      >
+        {props.connected ? 'Connected' : props.busy ? 'Connecting…' : 'Connect DeepSeek'}
+      </Button>
+      {props.error ? (
+        <p role='alert' className='text-xs text-destructive'>
+          {props.error}
+        </p>
+      ) : null}
+    </form>
+  )
+}
+
 /**
  * Connect one provider for the project. The choice happens in the setup chat;
  * this component only completes the connection the user picked.
@@ -56,13 +135,26 @@ export function SetupProviderConnect(props: {
   const [connected, setConnected] = useState(false)
   const [error, setError] = useState('')
 
-  // Runs only after the user picked a signed-in Codex account or finished a
-  // new sign-in, so OpenAI is never added on the click that opened the dialog.
-  const connectOpenAi = async (): Promise<void> => {
+  /** Runs one connection at a time and reports it to the setup chat. */
+  const attempt = async (action: () => Promise<void>): Promise<void> => {
     if (busy) return
     setBusy(true)
     setError('')
     try {
+      await action()
+      props.onChanged()
+      props.onConnected()
+    } catch (failure) {
+      setError(messageOf(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Runs only after the user picked a signed-in Codex account or finished a
+  // new sign-in, so OpenAI is never added on the click that opened the dialog.
+  const connectOpenAi = (): Promise<void> =>
+    attempt(async () => {
       const settings = await apiPost<AgentModelSettingsView>({
         path: '/api/agent-models/import',
         body: {
@@ -73,21 +165,12 @@ export function SetupProviderConnect(props: {
         },
       })
       await selectProjectModel({ settings, providerName: 'OpenAI' })
-      props.onChanged()
-      props.onConnected()
-    } catch (failure) {
-      setError(messageOf(failure))
-    } finally {
-      setBusy(false)
-    }
-  }
+    })
 
   const connectDeepSeek = async (): Promise<void> => {
     const key = apiKey.trim()
-    if (!key || busy) return
-    setBusy(true)
-    setError('')
-    try {
+    if (!key) return
+    await attempt(async () => {
       const settings = await apiPost<AgentModelSettingsView>({
         path: '/api/agent-models/provider-key',
         body: { providerName: 'DeepSeek', apiKey: key },
@@ -95,13 +178,7 @@ export function SetupProviderConnect(props: {
       await selectProjectModel({ settings, providerName: 'DeepSeek' })
       setApiKey('')
       setConnected(true)
-      props.onChanged()
-      props.onConnected()
-    } catch (failure) {
-      setError(messageOf(failure))
-    } finally {
-      setBusy(false)
-    }
+    })
   }
 
   // Claude connects only with a signed-in account; the server rechecks it.
@@ -114,46 +191,21 @@ export function SetupProviderConnect(props: {
     props.onConnected()
   }
 
-  const connectAntigravity = async (): Promise<void> => {
-    if (busy) return
-    setBusy(true)
-    setError('')
-    try {
+  const connectAntigravity = (): Promise<void> =>
+    attempt(async () => {
       await apiPost<AgentModelSettingsView>({
         path: '/api/agent-models/connect-antigravity',
         body: {},
       })
-      props.onChanged()
-      props.onConnected()
-    } catch (failure) {
-      setError(messageOf(failure))
-    } finally {
-      setBusy(false)
-    }
-  }
+    })
 
   if (props.provider === 'antigravity')
     return (
-      <div className='flex flex-col gap-3'>
-        <p className='text-sm text-muted-foreground'>
-          Install the Antigravity CLI and run <code>agy acp --login</code> in your
-          terminal to sign in.
-        </p>
-        {error ? (
-          <Alert variant='destructive' role='alert'>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : null}
-        <Button
-          type='button'
-          size='sm'
-          className='w-fit'
-          disabled={busy}
-          onClick={() => void connectAntigravity()}
-        >
-          {busy ? 'Connecting…' : 'Connect Antigravity'}
-        </Button>
-      </div>
+      <AntigravityConnect
+        busy={busy}
+        error={error}
+        onConnect={() => void connectAntigravity()}
+      />
     )
 
   if (props.provider === 'claude')
@@ -188,42 +240,14 @@ export function SetupProviderConnect(props: {
     )
 
   return (
-    <form
-      className='flex flex-col gap-2'
-      onSubmit={(event) => {
-        event.preventDefault()
-        void connectDeepSeek()
-      }}
-    >
-      <label htmlFor='setup-deepseek-key' className='text-xs font-medium'>
-        DeepSeek API key
-      </label>
-      <Input
-        id='setup-deepseek-key'
-        type='password'
-        value={apiKey}
-        autoFocus
-        autoComplete='off'
-        placeholder='sk-...'
-        disabled={busy || connected}
-        onChange={(event) => setApiKey(event.target.value)}
-      />
-      <p className='text-[11px] text-pretty text-muted-foreground'>
-        Stored locally for {owner} and never returned to the browser.
-      </p>
-      <Button
-        type='submit'
-        size='sm'
-        className='w-fit'
-        disabled={busy || connected || !apiKey.trim()}
-      >
-        {connected ? 'Connected' : busy ? 'Connecting…' : 'Connect DeepSeek'}
-      </Button>
-      {error ? (
-        <p role='alert' className='text-xs text-destructive'>
-          {error}
-        </p>
-      ) : null}
-    </form>
+    <DeepSeekKeyForm
+      apiKey={apiKey}
+      onApiKeyChange={setApiKey}
+      owner={owner}
+      busy={busy}
+      connected={connected}
+      error={error}
+      onSubmit={() => void connectDeepSeek()}
+    />
   )
 }

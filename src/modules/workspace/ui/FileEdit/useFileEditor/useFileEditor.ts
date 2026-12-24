@@ -4,7 +4,7 @@ import useSWRSubscription from 'swr/subscription'
 import { EditorView, keymap } from '@codemirror/view'
 import { Compartment, EditorState } from '@codemirror/state'
 import { basicSetup } from 'codemirror'
-import { lintGutter, lintKeymap, linter } from '@codemirror/lint'
+import { lintGutter, lintKeymap } from '@codemirror/lint'
 import {
   PROJECT_FILE_CHANGES_KEY,
   projectFileSwrKey,
@@ -31,7 +31,6 @@ import { readFileEditSettings, type FileEditSettings } from '../fileEditSettings
 import {
   computeInlineChangeHunks,
   computeInlineChanges,
-  hunkAtLine,
   inlineChanges,
   setInlineChanges,
   type InlineChangeHunk,
@@ -43,6 +42,8 @@ import {
   type CodeAction,
 } from '../utils/editorDocument/editorDocument'
 import type { FileEditProps } from '../FileEdit'
+import { changeGutterClick } from '../utils/changeGutterClick/changeGutterClick'
+import { fileDiagnosticsLinter } from '../utils/fileDiagnosticsLinter/fileDiagnosticsLinter'
 
 export function useFileEditor(props: FileEditProps) {
   const host = useRef<HTMLDivElement>(null)
@@ -264,28 +265,9 @@ export function useFileEditor(props: FileEditProps) {
               )
             },
           }).extensions,
-          EditorView.domEventHandlers({
-            mousedown(event, editorInstance) {
-              if (event.button !== 0 || event.altKey || event.metaKey || event.ctrlKey)
-                return false
-              const target = event.target
-              if (!(target instanceof HTMLElement)) return false
-              const lineElement = target.closest('.cm-line')
-              if (!(lineElement instanceof HTMLElement)) return false
-              const rect = lineElement.getBoundingClientRect()
-              if (event.clientX - rect.left > 6) return false
-              const pos = editorInstance.posAtDOM(lineElement, 0)
-              const line = editorInstance.state.doc.lineAt(pos).number
-              const hunk = hunkAtLine({ hunks: hunks.current, line })
-              if (!hunk) return false
-              event.preventDefault()
-              openChangePopup.current({
-                hunk,
-                clientX: event.clientX,
-                clientY: event.clientY,
-              })
-              return true
-            },
+          changeGutterClick({
+            hunks: () => hunks.current,
+            onOpen: (popup) => openChangePopup.current(popup),
           }),
           ...fileEditLanguage({ path: props.path }).extensions,
           fileEditCompletions({
@@ -313,54 +295,12 @@ export function useFileEditor(props: FileEditProps) {
           lintGutter(),
           inlineDiagnostics,
           keymap.of(lintKeymap),
-          linter(
-            async (editorInstance) => {
-              const text = editorInstance.state.sliceDoc()
-              try {
-                const diagResult = await apiPost<{
-                  diagnostics: {
-                    from: number
-                    to: number
-                    severity: 'error' | 'warning'
-                    message: string
-                    source: string
-                  }[]
-                  unavailable: boolean
-                  unavailableSources?: string[]
-                }>({
-                  path: '/api/project/file-diagnostics',
-                  body: { path: props.path, text },
-                })
-                if (!cancelled && editorInstance.state.sliceDoc() === text) {
-                  if (diagResult.unavailable) {
-                    const sources = diagResult.unavailableSources?.join(', ')
-                    setDiagnosticError(
-                      sources
-                        ? `Diagnostics unavailable (${sources}).`
-                        : 'Some diagnostics are unavailable.',
-                    )
-                  } else {
-                    setDiagnosticError('')
-                  }
-                  const errors = diagResult.diagnostics.filter(
-                    (item) => item.severity === 'error',
-                  ).length
-                  const warnings = diagResult.diagnostics.length - errors
-                  setDiagnosticCounts({ errors, warnings })
-                }
-                return diagResult.diagnostics.map((item) => ({
-                  ...item,
-                  from: Math.min(item.from, editorInstance.state.doc.length),
-                  to: Math.min(item.to, editorInstance.state.doc.length),
-                }))
-              } catch {
-                if (!cancelled && editorInstance.state.sliceDoc() === text)
-                  setDiagnosticError('Diagnostics are unavailable.')
-                return []
-              }
-            },
-            { delay: 300 },
-          ),
+          fileDiagnosticsLinter({
+            path: props.path,
+            isCancelled: () => cancelled,
+            onUnavailable: setDiagnosticError,
+            onCounts: setDiagnosticCounts,
+          }),
           keymap.of([
             {
               key: 'Mod-s',
