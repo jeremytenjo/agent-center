@@ -3,13 +3,35 @@ import { revalidateProviderUsage } from '../../../../modules/providers/lib/usePr
 import { apiDelete, apiPost } from '../../../../utils/api/api/api'
 import type { useAgentModelForm } from '../useAgentModelForm/useAgentModelForm'
 
-export function useAgentModelsActions(previous: ReturnType<typeof useAgentModelForm>) {
+/** Posts a settings change: marks it busy, stores the settings it returns and tells the app. */
+async function saveModelSettings<T>(props: {
+  setActionError: (error: string | null) => void
+  setSettings: (settings: AgentModelSettingsView) => void
+  busy: (value: T) => void
+  on: T
+  off: T
+  path: string
+  body: unknown
+}): Promise<void> {
+  props.setActionError(null)
+  props.busy(props.on)
+  try {
+    props.setSettings(
+      await apiPost<AgentModelSettingsView>({ path: props.path, body: props.body }),
+    )
+    window.dispatchEvent(new Event('agent-models-changed'))
+  } catch (failure) {
+    props.setActionError(failure instanceof Error ? failure.message : String(failure))
+  } finally {
+    props.busy(props.off)
+  }
+}
+
+/** The default model and effort settings for new agents, commit messages and planning. */
+function useModelDefaultsActions(previous: ModelForm) {
   const {
     setActionError,
-    setSavingProviderEffort,
     setSettings,
-    setSavingProviderDefault,
-    setSavingModelOrder,
     setSavingGlobalEffort,
     setSavingCommitModel,
     setSavingCommitEffort,
@@ -17,6 +39,89 @@ export function useAgentModelsActions(previous: ReturnType<typeof useAgentModelF
     setApplyingDefault,
     setSavingPlanningModel,
     setSavingPlanningEffort,
+  } = previous
+  const save = <T,>(input: {
+    busy: (value: T) => void
+    on: T
+    off: T
+    path: string
+    body: unknown
+  }) => saveModelSettings({ ...input, setActionError, setSettings })
+  const setGlobalEffort = (effort: string) =>
+    save({
+      busy: setSavingGlobalEffort,
+      on: true,
+      off: false,
+      path: '/api/agent-models/default-effort',
+      body: { effort },
+    })
+  const setCommitMessageModel = (modelId: string) =>
+    save({
+      busy: setSavingCommitModel,
+      on: true,
+      off: false,
+      path: '/api/agent-models/commit-message-model',
+      body: { id: modelId },
+    })
+  const setCommitMessageEffort = (effort: string) =>
+    save({
+      busy: setSavingCommitEffort,
+      on: true,
+      off: false,
+      path: '/api/agent-models/commit-message-effort',
+      body: { effort },
+    })
+  const setGlobalDefault = (modelId: string) =>
+    save({
+      busy: setSavingGlobalDefault,
+      on: true,
+      off: false,
+      path: `/api/agent-models/${modelId}/default`,
+      body: {},
+    })
+  const applyDefaultEverywhere = () =>
+    save({
+      busy: setApplyingDefault,
+      on: true,
+      off: false,
+      path: '/api/agent-models/apply-default',
+      body: {},
+    })
+  const setPlanningModel = (modelId: string) =>
+    save({
+      busy: setSavingPlanningModel,
+      on: true,
+      off: false,
+      path: '/api/agent-models/planning-model',
+      body: { id: modelId },
+    })
+  const setPlanningEffort = (effort: string) =>
+    save({
+      busy: setSavingPlanningEffort,
+      on: true,
+      off: false,
+      path: '/api/agent-models/planning-effort',
+      body: { effort },
+    })
+  return {
+    setGlobalEffort,
+    setCommitMessageModel,
+    setCommitMessageEffort,
+    setGlobalDefault,
+    applyDefaultEverywhere,
+    setPlanningModel,
+    setPlanningEffort,
+  }
+}
+
+/** Per-provider settings, API keys, and adding or removing models and providers. */
+function useProviderModelActions(previous: ModelForm) {
+  const {
+    setActionError,
+    setSavingProviderEffort,
+    setSettings,
+    setSavingProviderDefault,
+    setSavingModelOrder,
     providerKeyDrafts,
     setSavingProviderKey,
     setProviderKeyDrafts,
@@ -32,182 +137,37 @@ export function useAgentModelsActions(previous: ReturnType<typeof useAgentModelF
     setDialogOpen,
     mutateProviderSource,
   } = previous
-  const setProviderEffort = async (modelId: string, effort: string): Promise<void> => {
-    setActionError(null)
-    setSavingProviderEffort(modelId)
-    try {
-      setSettings(
-        await apiPost<AgentModelSettingsView>({
-          path: `/api/agent-models/${modelId}/effort`,
-          body: { effort },
-        }),
-      )
-      window.dispatchEvent(new Event('agent-models-changed'))
-    } catch (failure) {
-      setActionError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setSavingProviderEffort(null)
-    }
-  }
-  const setProviderDefault = async (
-    providerName: string,
-    modelId: string,
-  ): Promise<void> => {
-    setActionError(null)
-    setSavingProviderDefault(providerName)
-    try {
-      setSettings(
-        await apiPost<AgentModelSettingsView>({
-          path: `/api/agent-models/${modelId}/provider-default`,
-          body: {},
-        }),
-      )
-      window.dispatchEvent(new Event('agent-models-changed'))
-    } catch (failure) {
-      setActionError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setSavingProviderDefault(null)
-    }
-  }
-  const reorderModels = async (props: {
-    providerName: string
-    modelIds: string[]
-  }): Promise<void> => {
-    setActionError(null)
-    setSavingModelOrder(true)
-    try {
-      setSettings(
-        await apiPost<AgentModelSettingsView>({
-          path: '/api/agent-models/provider/reorder',
-          body: props,
-        }),
-      )
-      window.dispatchEvent(new Event('agent-models-changed'))
-    } catch (failure) {
-      setActionError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setSavingModelOrder(false)
-    }
-  }
-  const setGlobalEffort = async (effort: string): Promise<void> => {
-    setActionError(null)
-    setSavingGlobalEffort(true)
-    try {
-      setSettings(
-        await apiPost<AgentModelSettingsView>({
-          path: '/api/agent-models/default-effort',
-          body: { effort },
-        }),
-      )
-      window.dispatchEvent(new Event('agent-models-changed'))
-    } catch (failure) {
-      setActionError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setSavingGlobalEffort(false)
-    }
-  }
-  const setCommitMessageModel = async (modelId: string): Promise<void> => {
-    setActionError(null)
-    setSavingCommitModel(true)
-    try {
-      setSettings(
-        await apiPost<AgentModelSettingsView>({
-          path: '/api/agent-models/commit-message-model',
-          body: { id: modelId },
-        }),
-      )
-      window.dispatchEvent(new Event('agent-models-changed'))
-    } catch (failure) {
-      setActionError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setSavingCommitModel(false)
-    }
-  }
-  const setCommitMessageEffort = async (effort: string): Promise<void> => {
-    setActionError(null)
-    setSavingCommitEffort(true)
-    try {
-      setSettings(
-        await apiPost<AgentModelSettingsView>({
-          path: '/api/agent-models/commit-message-effort',
-          body: { effort },
-        }),
-      )
-      window.dispatchEvent(new Event('agent-models-changed'))
-    } catch (failure) {
-      setActionError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setSavingCommitEffort(false)
-    }
-  }
-  const setGlobalDefault = async (modelId: string): Promise<void> => {
-    setActionError(null)
-    setSavingGlobalDefault(true)
-    try {
-      setSettings(
-        await apiPost<AgentModelSettingsView>({
-          path: `/api/agent-models/${modelId}/default`,
-          body: {},
-        }),
-      )
-      window.dispatchEvent(new Event('agent-models-changed'))
-    } catch (failure) {
-      setActionError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setSavingGlobalDefault(false)
-    }
-  }
-  const applyDefaultEverywhere = async (): Promise<void> => {
-    setActionError(null)
-    setApplyingDefault(true)
-    try {
-      setSettings(
-        await apiPost<AgentModelSettingsView>({
-          path: '/api/agent-models/apply-default',
-          body: {},
-        }),
-      )
-      window.dispatchEvent(new Event('agent-models-changed'))
-    } catch (failure) {
-      setActionError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setApplyingDefault(false)
-    }
-  }
-  const setPlanningModel = async (modelId: string): Promise<void> => {
-    setActionError(null)
-    setSavingPlanningModel(true)
-    try {
-      setSettings(
-        await apiPost<AgentModelSettingsView>({
-          path: '/api/agent-models/planning-model',
-          body: { id: modelId },
-        }),
-      )
-      window.dispatchEvent(new Event('agent-models-changed'))
-    } catch (failure) {
-      setActionError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setSavingPlanningModel(false)
-    }
-  }
-  const setPlanningEffort = async (effort: string): Promise<void> => {
-    setActionError(null)
-    setSavingPlanningEffort(true)
-    try {
-      setSettings(
-        await apiPost<AgentModelSettingsView>({
-          path: '/api/agent-models/planning-effort',
-          body: { effort },
-        }),
-      )
-      window.dispatchEvent(new Event('agent-models-changed'))
-    } catch (failure) {
-      setActionError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setSavingPlanningEffort(false)
-    }
-  }
+  const save = <T,>(input: {
+    busy: (value: T) => void
+    on: T
+    off: T
+    path: string
+    body: unknown
+  }) => saveModelSettings({ ...input, setActionError, setSettings })
+  const setProviderEffort = (modelId: string, effort: string) =>
+    save({
+      busy: setSavingProviderEffort,
+      on: modelId,
+      off: null,
+      path: `/api/agent-models/${modelId}/effort`,
+      body: { effort },
+    })
+  const setProviderDefault = (providerName: string, modelId: string) =>
+    save({
+      busy: setSavingProviderDefault,
+      on: providerName,
+      off: null,
+      path: `/api/agent-models/${modelId}/provider-default`,
+      body: {},
+    })
+  const reorderModels = (props: { providerName: string; modelIds: string[] }) =>
+    save({
+      busy: setSavingModelOrder,
+      on: true,
+      off: false,
+      path: '/api/agent-models/provider/reorder',
+      body: props,
+    })
   const saveProviderKey = async (providerName: string): Promise<void> => {
     const apiKey = providerKeyDrafts[providerName]?.trim() ?? ''
     if (!apiKey) {
@@ -237,7 +197,7 @@ export function useAgentModelsActions(previous: ReturnType<typeof useAgentModelF
       setSavingProviderKey(null)
     }
   }
-  const importModel = async (props: {
+  const importModel = (props: {
     providerName: string
     modelId: string
     label: string
@@ -245,23 +205,14 @@ export function useAgentModelsActions(previous: ReturnType<typeof useAgentModelF
     efforts?: string[]
     defaultEffort?: string
     makeDefault?: boolean
-  }): Promise<void> => {
-    setActionError(null)
-    setImportingModelKey(`${props.providerName}:${props.modelId}`)
-    try {
-      setSettings(
-        await apiPost<AgentModelSettingsView>({
-          path: '/api/agent-models/import',
-          body: { ...props, description: props.description?.slice(0, 200) },
-        }),
-      )
-      window.dispatchEvent(new Event('agent-models-changed'))
-    } catch (failure) {
-      setActionError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setImportingModelKey(null)
-    }
-  }
+  }) =>
+    save({
+      busy: setImportingModelKey,
+      on: `${props.providerName}:${props.modelId}`,
+      off: null,
+      path: '/api/agent-models/import',
+      body: { ...props, description: props.description?.slice(0, 200) },
+    })
   const remove = async (): Promise<void> => {
     if (!deleteTarget) return
     setActionError(null)
@@ -278,11 +229,7 @@ export function useAgentModelsActions(previous: ReturnType<typeof useAgentModelF
       setActionError(failure instanceof Error ? failure.message : String(failure))
     }
   }
-  const removingLastProvider =
-    Boolean(removeProviderTarget) &&
-    (settings?.configuredProviders ?? []).every(
-      (providerName) => providerName === removeProviderTarget,
-    )
+  const removingLastProvider = isLastProvider({ settings, target: removeProviderTarget })
   const removeProvider = async (): Promise<void> => {
     if (!removeProviderTarget) return
     setRemovingProvider(true)
@@ -307,21 +254,36 @@ export function useAgentModelsActions(previous: ReturnType<typeof useAgentModelF
     }
   }
   return {
-    ...previous,
     setProviderEffort,
     setProviderDefault,
     reorderModels,
-    setGlobalEffort,
-    setCommitMessageModel,
-    setCommitMessageEffort,
-    setGlobalDefault,
-    applyDefaultEverywhere,
-    setPlanningModel,
-    setPlanningEffort,
     saveProviderKey,
     importModel,
     remove,
     removingLastProvider,
     removeProvider,
+  }
+}
+
+type ModelForm = ReturnType<typeof useAgentModelForm>
+
+/** Whether removing this provider leaves the project with none of its own. */
+function isLastProvider(props: {
+  settings: AgentModelSettingsView | null | undefined
+  target: string | null
+}) {
+  return (
+    Boolean(props.target) &&
+    (props.settings?.configuredProviders ?? []).every(
+      (providerName) => providerName === props.target,
+    )
+  )
+}
+
+export function useAgentModelsActions(previous: ModelForm) {
+  return {
+    ...previous,
+    ...useModelDefaultsActions(previous),
+    ...useProviderModelActions(previous),
   }
 }

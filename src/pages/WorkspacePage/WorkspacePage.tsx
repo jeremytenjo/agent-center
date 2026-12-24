@@ -1,19 +1,5 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import useSWR from 'swr'
-import {
-  BarChart3Icon,
-  GlobeIcon,
-  FolderIcon,
-  ListChecksIcon,
-  LayersIcon,
-  SettingsIcon,
-  PenLineIcon,
-  LayoutDashboardIcon,
-  MailIcon,
-} from 'lucide-react'
-
-import { TerminalDock } from '../../modules/workspace/ui/WorkspaceTerminal/TerminalDock'
-import { TerminalTabTitle } from '../../modules/workspace/ui/WorkspaceTerminal/TerminalTabTitle/TerminalTabTitle'
 import DockableWorkspace, {
   type DockableWorkspacePanel,
 } from '../../modules/workspace/ui/DockableWorkspace/DockableWorkspace'
@@ -21,27 +7,13 @@ import {
   loadDockableWorkspaceLayout,
   normalizeDockableWorkspaceLayout,
 } from '../../modules/workspace/ui/DockableWorkspace/layoutStorage'
-import { SourceControlTabTitle } from '../../modules/sourceControl/ui/SourceControl/SourceControlTabTitle'
-import { HandoffsTabTitle } from '../../modules/handoffs/ui/HandoffsPanel/HandoffsTabTitle/HandoffsTabTitle'
-import { PanelTitle } from '../../components/ui/PanelTitle/PanelTitle'
-import {
-  HANDOFFS_PANEL_ID,
-  registerHandoffsPanelHost,
-} from '../../modules/handoffs/lib/handoffsPanel/handoffsPanel'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '../../components/ui/dialog'
+import { registerHandoffsPanelHost } from '../../modules/handoffs/lib/handoffsPanel/handoffsPanel'
 import { useWorkspaces } from '../../modules/workspace/lib/workspaceServers/workspaceServers'
 import {
   setActiveWorkspaceId,
   useActiveWorkspaceId,
 } from '../../modules/workspace/lib/workspaceScope/workspaceScope'
 import { onWorkspaceDiffRequest } from '../../modules/sourceControl/lib/workspaceDiffRequest/workspaceDiffRequest'
-import { StatusBadge } from '../../components/ui/Ui'
-import { FeatureDetailSkeleton } from '../FeatureDetailPage/FeatureDetailSkeleton/FeatureDetailSkeleton'
 import type { AgentSettingsTab } from '../AgentSettingsPage/AgentSettingsPage'
 import { getProjectStartup } from '../../utils/project/projectStartup/projectStartup'
 import {
@@ -51,13 +23,13 @@ import {
 import { applyHiddenPanels, panelTabOptions } from './utils/panelTabs/panelTabs'
 import { migrateWorkspaceLayout } from './utils/migrateWorkspaceLayout/migrateWorkspaceLayout'
 import { desktopBridge } from '../../utils/host/host/host'
-import {
-  WorkspaceBrowser,
-  type WorkspaceFileRequest,
-} from './WorkspaceBrowser/WorkspaceBrowser'
-import { TerminalWorkspaceSkeleton } from './TerminalWorkspaceSkeleton/TerminalWorkspaceSkeleton'
-import { WorkspaceFeaturePanel } from './WorkspaceFeaturePanel/WorkspaceFeaturePanel'
+import { type WorkspaceFileRequest } from './WorkspaceBrowser/WorkspaceBrowser'
 import { useWorkspaceShortcuts } from './useWorkspaceShortcuts/useWorkspaceShortcuts'
+import {
+  WorkspaceDialogs,
+  workspaceFeaturePanel,
+  workspacePanels,
+} from './WorkspacePanels/WorkspacePanels'
 import { useWorkspaceApiEvents } from './useWorkspaceApiEvents/useWorkspaceApiEvents'
 import { useWorkspaceDevServer } from './useWorkspaceDevServer/useWorkspaceDevServer'
 import {
@@ -65,88 +37,10 @@ import {
   type WorkspaceFeatureRoute,
 } from './useWorkspaceFeatureRoute/useWorkspaceFeatureRoute'
 
-const ContentStudio = lazy(() =>
-  import('../../modules/content/ui/ContentStudio/ContentStudio').then((module) => ({
-    default: module.ContentStudio,
-  })),
-)
-const FileSearch = lazy(() =>
-  import('../../modules/workspace/ui/FileSearch/FileSearch').then((module) => ({
-    default: module.FileSearch,
-  })),
-)
-const FilesPanel = lazy(() =>
-  import('../../modules/workspace/ui/FilesPanel/FilesPanel').then((module) => ({
-    default: module.FilesPanel,
-  })),
-)
-const HandoffsPanel = lazy(() =>
-  import('../../modules/handoffs/ui/HandoffsPanel/HandoffsPanel').then((module) => ({
-    default: module.HandoffsPanel,
-  })),
-)
-const HqPanel = lazy(() =>
-  import('../../modules/hq/ui/HqPanel/HqPanel').then((module) => ({
-    default: module.HqPanel,
-  })),
-)
-const HqAnalytics = lazy(() =>
-  import('../../modules/hq/ui/HqAnalytics/HqAnalytics').then((module) => ({
-    default: module.HqAnalytics,
-  })),
-)
-const EmailClient = lazy(() =>
-  import('../../modules/email/ui/EmailClient/EmailClient').then((module) => ({
-    default: module.EmailClient,
-  })),
-)
-const SourceControlPanel = lazy(() =>
-  import('../../modules/sourceControl/ui/SourceControl/SourceControlPanel').then(
-    (module) => ({
-      default: module.SourceControlPanel,
-    }),
-  ),
-)
-const WorkspaceNpmScripts = lazy(() =>
-  import('../../modules/workspace/ui/WorkspaceNpmScripts/WorkspaceNpmScripts').then(
-    (module) => ({
-      default: module.WorkspaceNpmScripts,
-    }),
-  ),
-)
-const AgentSettingsPage = lazy(() =>
-  import('../AgentSettingsPage/AgentSettingsPage').then((module) => ({
-    default: module.AgentSettingsPage,
-  })),
-)
-
 const workspaceLayoutKey = 'agent-center-workspace-sections-v1'
 
-/** Where every panel but the Browser opens first: a background tab beside it. */
-const besideBrowser = {
-  defaultPosition: { referencePanel: 'main', direction: 'within' },
-  inactive: true,
-} satisfies Partial<DockableWorkspacePanel>
-
-export function WorkspacePage(props: {
-  mainAppUrl: string
-  onProjects: () => void
-  onProject: () => void
-  featureRoute?: WorkspaceFeatureRoute
-  /** Set while the settings route is open; it brings the Settings panel forward. */
-  settingsTab?: AgentSettingsTab
-  studioScope?: 'active'
-  refreshKey: number
-  onRefresh: () => void
-  navigate: (props: { to: string }) => void
-}) {
-  // The Settings panel keeps its last tab after the route moves on.
-  const [settingsTab, setSettingsTab] = useState<AgentSettingsTab>(
-    props.settingsTab ?? 'general',
-  )
-  useEffect(() => {
-    if (props.settingsTab) setSettingsTab(props.settingsTab)
-  }, [props.settingsTab])
+/** The project's saved workspace and layout, kept in step with the active workspace. */
+function useWorkspaceStartup() {
   const workspaceId = useActiveWorkspaceId()
   const [visitedWorkspaces, setVisitedWorkspaces] = useState<string[]>([workspaceId])
   useEffect(() => {
@@ -180,26 +74,25 @@ export function WorkspacePage(props: {
       workspaceName,
     }).catch(() => undefined)
   }, [saveStartup, workspaceId, workspaceName])
-  const { featureRoute, selectedFeature } = useWorkspaceFeatureRoute({
-    featureRoute: props.featureRoute,
-    workspaces,
-    activeWorkspace,
+  return {
     workspaceId,
-    refreshKey: props.refreshKey,
-  })
-  const { devError } = useWorkspaceDevServer({ workspace: activeWorkspace })
-  const { data: logo } = useSWR(
-    startup && workspaces ? 'desktop:project-logo' : null,
-    () => desktopBridge()?.projectLogo?.(),
-  )
-  const shortcuts = useWorkspaceShortcuts()
+    visitedWorkspaces,
+    startup,
+    workspaces,
+    workspacesError,
+    startupLayout,
+    activeWorkspace,
+  }
+}
+
+/** Requests from elsewhere to show a file in the Browser or a diff in Source Code. */
+function useWorkspaceRequests() {
   const [fileRequest, setFileRequest] = useState<WorkspaceFileRequest | null>(null)
   const fileRequestId = useRef(0)
   const openFileInBrowser = (path: string): void => {
     window.dispatchEvent(new CustomEvent('workspace-show-panel', { detail: 'main' }))
     setFileRequest({ path, id: ++fileRequestId.current })
   }
-  const hiddenPanels = useHiddenPanels()
   // Contextual "View handoff" actions open the panel only where it exists.
   useEffect(() => registerHandoffsPanelHost().unregister, [])
   const [diffRequest, setDiffRequest] = useState<{ path: string; id: number } | null>(
@@ -216,50 +109,67 @@ export function WorkspacePage(props: {
       }),
     [],
   )
+  return { fileRequest, setFileRequest, openFileInBrowser, diffRequest }
+}
+
+export function WorkspacePage(props: {
+  mainAppUrl: string
+  onProjects: () => void
+  onProject: () => void
+  featureRoute?: WorkspaceFeatureRoute
+  /** Set while the settings route is open; it brings the Settings panel forward. */
+  settingsTab?: AgentSettingsTab
+  studioScope?: 'active'
+  refreshKey: number
+  onRefresh: () => void
+  navigate: (props: { to: string }) => void
+}) {
+  // The Settings panel keeps its last tab after the route moves on.
+  const [settingsTab, setSettingsTab] = useState<AgentSettingsTab>(
+    props.settingsTab ?? 'general',
+  )
+  useEffect(() => {
+    if (props.settingsTab) setSettingsTab(props.settingsTab)
+  }, [props.settingsTab])
+  const {
+    workspaceId,
+    visitedWorkspaces,
+    startup,
+    workspaces,
+    workspacesError,
+    startupLayout,
+    activeWorkspace,
+  } = useWorkspaceStartup()
+  const { featureRoute, selectedFeature } = useWorkspaceFeatureRoute({
+    featureRoute: props.featureRoute,
+    workspaces,
+    activeWorkspace,
+    workspaceId,
+    refreshKey: props.refreshKey,
+  })
+  const { devError } = useWorkspaceDevServer({ workspace: activeWorkspace })
+  const { data: logo } = useSWR(
+    startup && workspaces ? 'desktop:project-logo' : null,
+    () => desktopBridge()?.projectLogo?.(),
+  )
+  const shortcuts = useWorkspaceShortcuts()
+  const { fileRequest, setFileRequest, openFileInBrowser, diffRequest } =
+    useWorkspaceRequests()
+  const hiddenPanels = useHiddenPanels()
   useWorkspaceApiEvents()
 
   const featurePending =
     !workspaces && Boolean(props.featureRoute || startupLayout?.panels.feature)
-  const featurePanel: DockableWorkspacePanel | null = featureRoute
-    ? {
-        id: 'feature',
-        title: (
-          <PanelTitle icon={LayersIcon} label='Feature'>
-            {selectedFeature ? (
-              <StatusBadge status={selectedFeature.feature.summary.status} />
-            ) : null}
-          </PanelTitle>
-        ),
-        label: 'Feature',
-        ...besideBrowser,
-        content: (
-          <WorkspaceFeaturePanel
-            route={featureRoute}
-            refreshKey={props.refreshKey}
-            onRefresh={props.onRefresh}
-            onProject={props.onProject}
-            navigate={props.navigate}
-          />
-        ),
-      }
-    : featurePending
-      ? {
-          id: 'feature',
-          title: 'Feature',
-          ...besideBrowser,
-          content: (
-            <div className='p-6'>
-              <FeatureDetailSkeleton
-                tab={
-                  props.featureRoute?.name === 'feature'
-                    ? props.featureRoute.tab
-                    : (props.featureRoute?.from ?? 'summary')
-                }
-              />
-            </div>
-          ),
-        }
-      : null
+  const featurePanel = workspaceFeaturePanel({
+    featureRoute,
+    selectedFeature,
+    requestedRoute: props.featureRoute,
+    featurePending,
+    refreshKey: props.refreshKey,
+    onRefresh: props.onRefresh,
+    onProject: props.onProject,
+    navigate: props.navigate,
+  })
 
   const activePanel = props.studioScope
     ? 'content-studio'
@@ -307,159 +217,26 @@ export function WorkspacePage(props: {
               ? JSON.stringify(featureRoute)
               : undefined)
         }
-        panels={withHiddenPanels([
-          {
-            id: 'main',
-            title: <PanelTitle icon={GlobeIcon} label='Browser' />,
-            label: 'Browser',
-            scrollable: false,
-            content: (
-              <WorkspaceBrowser
-                workspaces={workspaces}
-                workspacesError={workspacesError}
-                workspaceId={workspaceId}
-                visitedWorkspaces={visitedWorkspaces}
-                mainAppUrl={props.mainAppUrl}
-                projectFavicon={logo?.favicon}
-                devError={devError}
-                fileRequest={fileRequest}
-                onFileRequestHandled={(id) =>
-                  setFileRequest((current) => (current?.id === id ? null : current))
-                }
-              />
-            ),
-          },
-          ...(featurePanel ? [featurePanel] : []),
-          {
-            id: 'terminal',
-            title: <TerminalTabTitle />,
-            label: 'Terminal',
-            scrollable: false,
-            content: workspaces ? (
-              <TerminalDock key={workspaceId} />
-            ) : (
-              <TerminalWorkspaceSkeleton />
-            ),
-            ...besideBrowser,
-          },
-          {
-            id: 'files',
-            title: <PanelTitle icon={FolderIcon} label='Files' />,
-            label: 'Files',
-            mountOnFirstShow: true,
-            content: <FilesPanel key={workspaceId} />,
-            ...besideBrowser,
-          },
-          {
-            id: HANDOFFS_PANEL_ID,
-            title: <HandoffsTabTitle />,
-            label: 'Handoffs',
-            mountOnFirstShow: true,
-            scrollable: false,
-            content: <HandoffsPanel />,
-            ...besideBrowser,
-          },
-          {
-            id: 'hq',
-            title: <PanelTitle icon={LayoutDashboardIcon} label='HQ' />,
-            label: 'HQ',
-            mountOnFirstShow: true,
-            scrollable: false,
-            content: <HqPanel />,
-            ...besideBrowser,
-          },
-          {
-            id: 'analytics',
-            title: <PanelTitle icon={BarChart3Icon} label='Analytics' />,
-            label: 'Analytics',
-            mountOnFirstShow: true,
-            scrollable: false,
-            content: <HqAnalytics />,
-            ...besideBrowser,
-          },
-          {
-            id: 'email',
-            title: <PanelTitle icon={MailIcon} label='Email' />,
-            label: 'Email',
-            mountOnFirstShow: true,
-            scrollable: false,
-            content: <EmailClient compact />,
-            ...besideBrowser,
-          },
-          {
-            id: 'source-code',
-            title: <SourceControlTabTitle />,
-            label: 'Source Code',
-            mountOnFirstShow: true,
-            content: (
-              <SourceControlPanel
-                key={workspaceId}
-                inline
-                open
-                onOpenChange={() => {}}
-                diffRequest={diffRequest}
-              />
-            ),
-            ...besideBrowser,
-          },
-          {
-            id: 'npm-scripts',
-            title: <PanelTitle icon={ListChecksIcon} label='NPM Scripts' />,
-            label: 'NPM Scripts',
-            mountOnFirstShow: true,
-            content: <WorkspaceNpmScripts key={workspaceId} />,
-            ...besideBrowser,
-          },
-          {
-            id: 'content-studio',
-            title: <PanelTitle icon={PenLineIcon} label='Content Studio' />,
-            label: 'Content Studio',
-            mountOnFirstShow: true,
-            content: (
-              <ContentStudio
-                workspaceId={workspaceId}
-                onOpenFile={(path) => {
-                  if (workspaceId !== 'main') setActiveWorkspaceId('main')
-                  openFileInBrowser(path)
-                }}
-              />
-            ),
-            ...besideBrowser,
-            scrollable: false,
-          },
-          {
-            id: 'settings',
-            title: <PanelTitle icon={SettingsIcon} label='Project Settings' />,
-            label: 'Project Settings',
-            mountOnFirstShow: true,
-            content: <AgentSettingsPage tab={settingsTab} />,
-            ...besideBrowser,
-          },
-        ])}
+        panels={withHiddenPanels(
+          workspacePanels({
+            workspaces,
+            workspacesError,
+            workspaceId,
+            visitedWorkspaces,
+            mainAppUrl: props.mainAppUrl,
+            projectFavicon: logo?.favicon,
+            devError,
+            fileRequest,
+            setFileRequest,
+            featurePanel,
+            diffRequest,
+            openFileInBrowser,
+            settingsTab,
+          }),
+        )}
       />
       <Suspense fallback={null}>
-        <Dialog
-          open={shortcuts.npmScriptsOpen}
-          onOpenChange={shortcuts.setNpmScriptsOpen}
-        >
-          <DialogContent className='flex h-[min(70vh,620px)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl'>
-            <DialogTitle className='sr-only'>NPM scripts</DialogTitle>
-            <DialogDescription className='sr-only'>
-              Select a script to run it in a terminal tab.
-            </DialogDescription>
-            <WorkspaceNpmScripts
-              runOnSelect
-              onRun={() => shortcuts.setNpmScriptsOpen(false)}
-            />
-          </DialogContent>
-        </Dialog>
-        {shortcuts.fileSearchOpen && (
-          <FileSearch
-            open={shortcuts.fileSearchOpen}
-            onOpenChange={shortcuts.setFileSearchOpen}
-            onSelect={openFileInBrowser}
-          />
-        )}
+        <WorkspaceDialogs shortcuts={shortcuts} openFileInBrowser={openFileInBrowser} />
       </Suspense>
     </>
   )

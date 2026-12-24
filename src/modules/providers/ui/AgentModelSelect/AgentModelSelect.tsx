@@ -1,26 +1,17 @@
-import { useEffect, useId, useMemo, useRef, useState, type Ref } from 'react'
-import { LayoutGroup, MotionConfig, motion } from 'motion/react'
+import { type Ref } from 'react'
 import * as PopoverPrimitive from '../../../../components/ui/popover'
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  SearchIcon,
-  SettingsIcon,
-  StarIcon,
-} from 'lucide-react'
-
+import { ChevronDownIcon } from 'lucide-react'
 import { ProviderLogo } from '../ProviderLogo/ProviderLogo'
 import type { AgentModelSummary } from '../../../../schemas/agentModel.schema'
-import { groupAgentModels, resolveAgentModel } from '../../core/agentModels/agentModels'
 import { cn } from 'cn'
-import { withAgentCenterParams } from '../../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
-
-const effortLabel = (value: string): string =>
-  value === 'xhigh'
-    ? 'XHigh'
-    : value === 'minimal'
-      ? 'Minimal'
-      : value.charAt(0).toUpperCase() + value.slice(1)
+import { useModelPicker } from './useModelPicker/useModelPicker'
+import {
+  EffortPicker,
+  ModelOption,
+  ModelSearchField,
+  ProviderRail,
+  effortLabel,
+} from './ModelSelectParts/ModelSelectParts'
 
 type AgentModelSelectProps = {
   models: AgentModelSummary[]
@@ -36,131 +27,14 @@ type AgentModelSelectProps = {
 }
 
 export function AgentModelSelect(props: AgentModelSelectProps) {
-  const enabled = useMemo(
-    () => props.models.filter((model) => model.enabled),
-    [props.models],
-  )
-  const groups = useMemo(
-    () => groupAgentModels({ models: enabled, providerDefaults: props.providerDefaults }),
-    [enabled, props.providerDefaults],
-  )
-  const selected = resolveAgentModel({
-    models: enabled,
-    defaultModelId: props.defaultModelId,
-    id: props.modelId,
-  })
-  const selectedGroup =
-    groups.find((group) => group.label === selected?.providerName) ?? groups[0]
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
-  const [provider, setProvider] = useState(selectedGroup?.label ?? '')
-  const [activeIndex, setActiveIndex] = useState(0)
-  const searchRef = useRef<HTMLInputElement>(null)
-  const effortLevels = selected?.efforts?.length
-    ? selected.efforts
-    : ['low', 'medium', 'high']
-  const selectedEffort =
-    props.effort && effortLevels.includes(props.effort)
-      ? props.effort
-      : selected?.defaultEffort && effortLevels.includes(selected.defaultEffort)
-        ? selected.defaultEffort
-        : effortLevels[0]
-  const listId = useId()
-
-  const searching = query.trim().length > 0
-  const activeProvider =
-    groups.find((group) => group.label === provider) ?? selectedGroup ?? groups[0]
-  const visibleModels = useMemo(() => {
-    const needle = query.trim().toLowerCase()
-    const pool = needle
-      ? groups.flatMap((group) => group.models)
-      : (activeProvider?.models ?? [])
-    if (!needle) return pool
-    return pool.filter((model) =>
-      [model.label, model.shortName, model.providerName, model.model]
-        .join(' ')
-        .toLowerCase()
-        .includes(needle),
-    )
-  }, [activeProvider, groups, query])
-  const activeModel = visibleModels[Math.min(activeIndex, visibleModels.length - 1)]
-  const optionId = (model: AgentModelSummary): string => `${listId}-${model.id}`
-  const activeOptionId = activeModel ? optionId(activeModel) : null
-
-  useEffect(() => {
-    if (!open || !activeOptionId) return
-    document.getElementById(activeOptionId)?.scrollIntoView({ block: 'nearest' })
-  }, [activeOptionId, open])
+  const picker = useModelPicker(props)
+  const { groups, selected, open, setOpen, setQuery, activeIndex, setActiveIndex } =
+    picker
+  const { searchRef, effortLevels, selectedEffort, listId, searching } = picker
+  const { activeProvider, visibleModels, optionId, activeOptionId } = picker
+  const { handleOpenChange, selectModel, chooseProvider, handleSearchKeyDown } = picker
 
   if (!selected) return null
-
-  const prepareOpen = (): void => {
-    const group =
-      groups.find((candidate) => candidate.label === selected.providerName) ?? groups[0]
-    const initial = group?.models ?? []
-    setQuery('')
-    setProvider(group?.label ?? '')
-    setActiveIndex(
-      Math.max(
-        0,
-        initial.findIndex((model) => model.id === selected.id),
-      ),
-    )
-  }
-  const handleOpenChange = (next: boolean): void => {
-    if (props.disabled) {
-      setOpen(false)
-      return
-    }
-    setOpen(next)
-    if (next) prepareOpen()
-  }
-  const selectModel = (model: AgentModelSummary): void => {
-    setOpen(false)
-    props.onChange(model.id)
-  }
-  const chooseProvider = (label: string): void => {
-    setProvider(label)
-    setQuery('')
-    setActiveIndex(0)
-    window.requestAnimationFrame(() => searchRef.current?.focus())
-  }
-  const handleSearchKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
-    if (event.nativeEvent.isComposing) return
-    if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      event.stopPropagation()
-      setActiveIndex((current) =>
-        visibleModels.length
-          ? (Math.min(current, visibleModels.length - 1) + 1) % visibleModels.length
-          : 0,
-      )
-      return
-    }
-    if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      event.stopPropagation()
-      setActiveIndex((current) =>
-        visibleModels.length
-          ? (Math.min(current, visibleModels.length - 1) - 1 + visibleModels.length) %
-            visibleModels.length
-          : 0,
-      )
-      return
-    }
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      event.stopPropagation()
-      if (activeModel) selectModel(activeModel)
-      return
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      setOpen(false)
-    }
-  }
-
   return (
     <PopoverPrimitive.Root open={open} onOpenChange={handleOpenChange}>
       <PopoverPrimitive.Trigger asChild>
@@ -203,75 +77,26 @@ export function AgentModelSelect(props: AgentModelSelectProps) {
         >
           <div className='flex max-h-[min(21rem,var(--radix-popover-content-available-height))] min-h-0'>
             {searching ? null : (
-              <div
-                role='toolbar'
-                aria-label='Providers'
-                aria-orientation='vertical'
-                className='flex w-11 shrink-0 flex-col gap-1 border-r border-border/70 bg-muted/30 p-1'
-              >
-                {groups.map((group) => {
-                  const isActive = activeProvider?.label === group.label
-                  return (
-                    <button
-                      key={group.label}
-                      type='button'
-                      aria-label={group.label}
-                      aria-pressed={isActive}
-                      title={group.label}
-                      onClick={() => chooseProvider(group.label)}
-                      className={cn(
-                        'relative flex size-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:bg-foreground/10 focus-visible:text-foreground focus-visible:outline-none',
-                        isActive && 'bg-background text-foreground shadow-sm',
-                      )}
-                    >
-                      <ProviderLogo provider={group.provider} className='size-4' />
-                      {isActive ? (
-                        <span
-                          aria-hidden='true'
-                          className='absolute right-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-primary'
-                        />
-                      ) : null}
-                    </button>
-                  )
-                })}
-              </div>
+              <ProviderRail
+                groups={groups}
+                activeProvider={activeProvider}
+                chooseProvider={chooseProvider}
+              />
             )}
             <div className='flex min-w-0 flex-1 flex-col'>
-              <div className='flex h-10 shrink-0 items-center gap-2 border-b border-border/70 px-3'>
-                <SearchIcon
-                  aria-hidden='true'
-                  className='size-3.5 shrink-0 text-muted-foreground'
-                />
-                <input
-                  ref={searchRef}
-                  role='combobox'
-                  aria-expanded={open}
-                  aria-controls={listId}
-                  aria-activedescendant={activeOptionId ?? undefined}
-                  aria-autocomplete='list'
-                  aria-label='Search models'
-                  autoComplete='off'
-                  spellCheck={false}
-                  placeholder='Search models…'
-                  value={query}
-                  onChange={(event) => {
-                    setQuery(event.target.value)
-                    setActiveIndex(0)
-                  }}
-                  onKeyDown={handleSearchKeyDown}
-                  onPaste={(event) => event.stopPropagation()}
-                  className='min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground'
-                />
-                <a
-                  href={withAgentCenterParams('#/agent-center/settings/general')}
-                  onClick={() => setOpen(false)}
-                  aria-label='AI provider settings'
-                  title='AI provider settings'
-                  className='flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:bg-foreground/10 focus-visible:text-foreground focus-visible:outline-none'
-                >
-                  <SettingsIcon aria-hidden='true' className='size-3.5' />
-                </a>
-              </div>
+              <ModelSearchField
+                searchRef={searchRef}
+                open={open}
+                listId={listId}
+                activeOptionId={activeOptionId}
+                query={picker.query}
+                onQueryChange={(next) => {
+                  setQuery(next)
+                  setActiveIndex(0)
+                }}
+                onKeyDown={handleSearchKeyDown}
+                onClose={() => setOpen(false)}
+              />
               <div
                 id={listId}
                 role='listbox'
@@ -283,99 +108,32 @@ export function AgentModelSelect(props: AgentModelSelectProps) {
                     No models found.
                   </p>
                 ) : (
-                  visibleModels.map((model, index) => {
-                    const isCurrent = model.id === selected.id
-                    const isDefault =
-                      props.providerDefaults?.[model.providerName] === model.id
-                    const isActive = index === activeIndex
-                    return (
-                      <button
-                        key={model.id}
-                        id={optionId(model)}
-                        type='button'
-                        role='option'
-                        aria-selected={isCurrent}
-                        tabIndex={-1}
-                        title={model.label}
-                        onMouseEnter={() => setActiveIndex(index)}
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => selectModel(model)}
-                        onFocus={() => setActiveIndex(index)}
-                        className={cn(
-                          'group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm outline-none transition-colors',
-                          isActive
-                            ? 'bg-muted text-foreground'
-                            : 'text-foreground/90 hover:bg-muted/60',
-                        )}
-                      >
-                        <ProviderLogo
-                          provider={model.provider}
-                          className='size-4 text-muted-foreground'
-                        />
-                        <span className='min-w-0 flex-1 truncate'>
-                          {model.label}
-                          <span className='sr-only'>, {model.providerName}</span>
-                        </span>
-                        {isDefault ? (
-                          <StarIcon
-                            aria-label={`Default for ${model.providerName}`}
-                            className='size-3 shrink-0 fill-current text-warning'
-                          />
-                        ) : null}
-                        {isCurrent ? (
-                          <CheckIcon aria-hidden='true' className='size-3.5 shrink-0' />
-                        ) : null}
-                      </button>
-                    )
-                  })
+                  visibleModels.map((model, index) => (
+                    <ModelOption
+                      key={model.id}
+                      model={model}
+                      optionId={optionId(model)}
+                      isCurrent={model.id === selected.id}
+                      isDefault={
+                        props.providerDefaults?.[model.providerName] === model.id
+                      }
+                      isActive={index === activeIndex}
+                      onActivate={() => setActiveIndex(index)}
+                      onSelect={() => selectModel(model)}
+                    />
+                  ))
                 )}
               </div>
             </div>
           </div>
           {props.onEffortChange ? (
-            <div className='flex items-center justify-between gap-2 border-t border-border/70 px-3 py-2'>
-              <span className='text-xs text-muted-foreground'>Effort</span>
-              <div
-                role='group'
-                aria-label='Reasoning effort'
-                className='relative flex items-center gap-0.5 rounded-md bg-muted/60 p-0.5'
-              >
-                <MotionConfig reducedMotion='user'>
-                  <LayoutGroup id={listId}>
-                    {effortLevels.map((level) => {
-                      const active = selectedEffort === level
-                      const label = effortLabel(level)
-                      return (
-                        <button
-                          key={level}
-                          type='button'
-                          aria-pressed={active}
-                          disabled={props.disabled}
-                          onClick={() => props.onEffortChange?.(level)}
-                          className={cn(
-                            'relative z-10 rounded-lg px-1.5 py-0.5 text-xs transition-colors disabled:opacity-50',
-                            active
-                              ? 'text-foreground'
-                              : 'text-muted-foreground hover:text-foreground',
-                          )}
-                        >
-                          {active ? (
-                            <motion.span
-                              layoutId='effort-indicator'
-                              initial={false}
-                              transition={{ duration: 0.2, ease: 'easeOut' }}
-                              aria-hidden='true'
-                              className='absolute inset-0 rounded-lg bg-background shadow-sm'
-                            />
-                          ) : null}
-                          <span className='relative'>{label}</span>
-                        </button>
-                      )
-                    })}
-                  </LayoutGroup>
-                </MotionConfig>
-              </div>
-            </div>
+            <EffortPicker
+              listId={listId}
+              effortLevels={effortLevels}
+              selectedEffort={selectedEffort}
+              disabled={props.disabled}
+              onEffortChange={props.onEffortChange}
+            />
           ) : null}
         </PopoverPrimitive.Content>
       </PopoverPrimitive.Portal>
