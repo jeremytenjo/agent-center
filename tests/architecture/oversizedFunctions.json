@@ -1,5 +1,4 @@
 {
-  "src/app/shells/DesktopTitleBar/DesktopTitleBar.tsx::DesktopTitleBar": 420,
   "src/modules/content/ui/ContentStudio/ContentEditor.tsx::ContentEditor": 449,
   "src/modules/content/ui/ContentStudio/ContentOpportunities.tsx::ContentOpportunities": 463,
   "src/modules/content/ui/ContentStudio/Publishing/PublishingInspector.tsx::PublishingInspector": 512,
@@ -8,7 +7,6 @@
   "src/modules/handoffs/ui/HandoffsPanel/HandoffDetail/HandoffArtifacts.tsx::HandoffArtifacts": 473,
   "src/modules/handoffs/ui/HandoffsPanel/HandoffDetail/HandoffLiveOutput.tsx::HandoffLiveOutput": 502,
   "src/pages/AgentCenterPage/AgentSidebar/useAgentSidebarModel/useAgentSidebarActions/useAgentSidebarActions.tsx::useAgentSidebarActions": 521,
-  "src/pages/AppSettingsPage/DebugSettings/DebugSectionView/DebugSectionView.tsx::DebugSectionView": 424,
   "src/pages/FeatureDetailPage/tabs/EvalsTab/EvalsTab.tsx::EvalsTab": 490,
   "src/pages/GlobalBrowserPage/GlobalBrowserPage.tsx::GlobalBrowserPage": 498,
   "src/pages/WorkspacePage/WebsitePanel/WebsitePanel.tsx::WebsitePanel": 505,
