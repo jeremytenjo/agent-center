@@ -151,12 +151,5 @@
   "src/pages/WorkspacePage/WebsitePanel/WebsitePanel.tsx::WebsitePanel": 505,
   "src/pages/WorkspacePage/WebsiteToolbar.tsx::WebsiteToolbar": 500,
   "src/pages/WorkspacePage/WorkspaceDock.tsx::WorkspaceDock": 343,
-  "src/pages/WorkspacePage/WorkspacePage.tsx::WorkspacePage": 329,
-  "src/server/agents/conversationRunner/utils/startCodexClient/startCodexClient.ts::startCodexClient": 176,
-  "src/server/agents/runtimeActivity/runtimeActivity.ts::createRuntimeActivity": 157,
-  "src/server/terminalPlugin/terminalPlugin.ts::terminalPlugin": 491,
-  "src/server/terminalPlugin/terminalPlugin.ts::terminalPlugin.attach": 471,
-  "src/server/terminalPlugin/terminalPlugin.ts::terminalPlugin.attach.on()#3": 235,
-  "src/server/terminalPlugin/terminalProcesses/terminalProcesses.ts::createTerminalProcesses": 194,
-  "src/server/workspaces/devServers.ts::createDevServers": 322
+  "src/pages/WorkspacePage/WorkspacePage.tsx::WorkspacePage": 329
 }

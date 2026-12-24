@@ -1,5 +1,5 @@
 import { observeCodexTurn } from '../../../codexTurns/codexTurns'
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { appendAgentConversationMessages } from '../../../../../core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import type { AgentModelConnection } from '../../../../../core/agents/agentModelSettings/agentModelSettings'
 import { codexSignInRequiredMessage } from '../../../../../modules/projectSetup/core/providerSetupSteps/providerSetupSteps'
@@ -48,33 +48,7 @@ export async function startCodexClient(args: {
   enqueueSettle: <T>(operation: () => Promise<T>) => Promise<T>
 }): Promise<CodexClient> {
   const runtimeRoot = args.runtimeRoot
-  const { launch: codexCapabilities } = await prepareRuntimeCapabilities({
-    runtime: 'codex',
-    browserAgentId: `conversation:${args.conversationId}`,
-    ...(args.additionalServers ? { additionalServers: args.additionalServers } : {}),
-  })
-  const child = spawn(
-    args.connection.command,
-    [
-      // Conversations get full file system access; Codex defaults to read-only.
-      '-c',
-      `sandbox_mode="${codexSandboxMode().sandbox}"`,
-      'app-server',
-      ...codexCapabilities.cliArgs,
-      '--listen',
-      'stdio://',
-    ],
-    {
-      cwd: runtimeRoot,
-      env: {
-        ...args.connection.env,
-        AC_ROOT: args.root,
-        AC_CONVERSATION_ID: args.conversationId,
-        AC_AGENT_TYPE_NAME: args.typeName,
-      },
-      stdio: 'pipe',
-    },
-  )
+  const child = await spawnConversationCodex(args)
   const rpc = createCodexRpc(child)
   let exited = false
   const client: CodexClient = {
@@ -212,4 +186,37 @@ export async function startCodexClient(args: {
     child.kill()
     throw error
   }
+}
+
+/** Starts a conversation's Codex app server with full file system access. */
+async function spawnConversationCodex(
+  args: Parameters<typeof startCodexClient>[0],
+): Promise<ChildProcessWithoutNullStreams> {
+  const { launch: codexCapabilities } = await prepareRuntimeCapabilities({
+    runtime: 'codex',
+    browserAgentId: `conversation:${args.conversationId}`,
+    ...(args.additionalServers ? { additionalServers: args.additionalServers } : {}),
+  })
+  return spawn(
+    args.connection.command,
+    [
+      // Conversations get full file system access; Codex defaults to read-only.
+      '-c',
+      `sandbox_mode="${codexSandboxMode().sandbox}"`,
+      'app-server',
+      ...codexCapabilities.cliArgs,
+      '--listen',
+      'stdio://',
+    ],
+    {
+      cwd: args.runtimeRoot,
+      env: {
+        ...args.connection.env,
+        AC_ROOT: args.root,
+        AC_CONVERSATION_ID: args.conversationId,
+        AC_AGENT_TYPE_NAME: args.typeName,
+      },
+      stdio: 'pipe',
+    },
+  )
 }

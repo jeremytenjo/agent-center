@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { queueActivity } from '../../../core/activity/activityQueue/activityQueue'
-import { activityKey } from '../../../core/activity/projectActivity/projectActivity'
 import {
   type ActivityIdentity,
   type DevelopmentSession,
@@ -9,7 +8,10 @@ import type { AgentModelConfig } from '../../../schemas/agentModel.schema'
 import type { ProviderEvent } from '../../../schemas/providerEvent.schema'
 import { beginComputerUseTurn } from '../computerUseTurns/computerUseTurns'
 import { createActivityBuffer } from './utils/activityBuffer/activityBuffer'
-import { providerItemActivity } from './utils/providerItemActivity/providerItemActivity'
+import {
+  providerItemActivity,
+  providerResponseActivity,
+} from './utils/providerItemActivity/providerItemActivity'
 
 type TerminalStatus = 'completed' | 'interrupted' | 'failed'
 
@@ -103,31 +105,17 @@ export function createRuntimeActivity(props: {
           if (event) record(event)
         }
       })
-      const item = args.providerItem
-      if (
-        args.nativeFeatureTranscript &&
-        item?.type === 'agentMessage' &&
-        typeof item.id === 'string' &&
-        props.identity.featureId &&
-        props.identity.agentId
-      ) {
+      const response = args.nativeFeatureTranscript
+        ? providerResponseActivity({
+            item: args.providerItem,
+            identity: props.identity,
+            session: nativeSessionId ?? id,
+            responseText,
+          })
+        : undefined
+      if (response) {
         hasProviderResponse = true
-        record({
-          key: `response:${item.id}`,
-          type: 'agent_response',
-          text: typeof item.text === 'string' ? item.text : responseText,
-          messageId: item.id,
-          sourceId: activityKey({
-            parts: [
-              'agent-response',
-              props.identity.featureId,
-              props.identity.agentId,
-              nativeSessionId ?? id,
-              item.id,
-            ],
-          }),
-          reference: { kind: 'provider_item', id: item.id },
-        })
+        record(response)
       }
     },
     resolveApproval: (args: { id: string; decision: string }) => {

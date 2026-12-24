@@ -1,9 +1,7 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-
 import type { TerminalProcess } from '../../../schemas/terminalProcess.schema'
 import {
-  findForegroundProcess,
   parseProcessList,
   type ProcessEntry,
 } from '../foregroundProcess/foregroundProcess'
@@ -14,6 +12,11 @@ import {
   terminalScreenHash,
   type ScreenSession,
 } from '../screenSessions/screenSessions'
+import {
+  compareProcesses,
+  screenView,
+  sessionView,
+} from './utils/terminalProcessViews/terminalProcessViews'
 
 const exec = promisify(execFile)
 
@@ -127,56 +130,6 @@ export function createTerminalProcesses(props: {
     return workspaceCache
   }
 
-  const sessionView = (
-    session: TerminalProcessSession,
-    workspaces: { byId: Map<string, TerminalWorkspaceRoot> },
-  ): TerminalProcess => ({
-    id: session.id,
-    workspaceId: session.workspaceId,
-    workspaceName: workspaceName({
-      workspaceId: session.workspaceId,
-      workspace: workspaces.byId.get(session.workspaceId),
-    }),
-    title: sessionTitle({ session }),
-    kind: session.preview ? 'preview' : session.script ? 'script' : 'terminal',
-    status: session.clients > 0 ? 'running' : 'detached',
-    pid: session.pid > 0 ? session.pid : null,
-    clients: session.clients,
-    startedAt: new Date(session.startedAt).toISOString(),
-    terminatedAt: null,
-  })
-
-  const screenView = (params: {
-    screen: ScreenSession
-    sessionId: string
-    workspace: TerminalWorkspaceRoot
-    processes: ProcessEntry[]
-  }): TerminalProcess => {
-    const panelId = params.sessionId.includes('@')
-      ? params.sessionId.slice(0, params.sessionId.lastIndexOf('@'))
-      : params.sessionId
-    const title = findForegroundProcess({
-      processes: params.processes,
-      pid: params.screen.pid,
-      screenName: params.screen.name,
-    }).title
-    const attached = /^Attached/i.test(params.screen.state)
-    return {
-      id: params.sessionId,
-      workspaceId: params.workspace.id,
-      workspaceName: params.workspace.name.slice(0, 120),
-      title: (
-        title ?? (panelId === 'preview-dev' ? 'Preview dev server' : 'Shell')
-      ).slice(0, 160),
-      kind: panelId === 'preview-dev' ? 'preview' : 'terminal',
-      status: attached ? 'running' : 'detached',
-      pid: params.screen.pid,
-      clients: 0,
-      startedAt: null,
-      terminatedAt: null,
-    }
-  }
-
   const list = async (): Promise<TerminalProcess[]> => {
     pruneTerminated()
     const workspaces = await resolveWorkspaces()
@@ -267,39 +220,6 @@ export function createTerminalProcesses(props: {
     },
   }
 }
-
-const workspaceName = (params: {
-  workspaceId: string
-  workspace?: TerminalWorkspaceRoot
-}): string =>
-  (
-    params.workspace?.name ??
-    (params.workspaceId === 'main' ? 'Main' : params.workspaceId)
-  )
-    .trim()
-    .slice(0, 120) || 'Main'
-
-const sessionTitle = (params: { session: TerminalProcessSession }): string => {
-  const title =
-    params.session.title?.trim() ||
-    (params.session.preview
-      ? 'Preview dev server'
-      : params.session.script
-        ? `npm run ${params.session.script}`
-        : 'Shell')
-  return title.slice(0, 160)
-}
-
-const statusOrder: Record<TerminalProcess['status'], number> = {
-  running: 0,
-  detached: 1,
-  terminated: 2,
-}
-
-const compareProcesses = (left: TerminalProcess, right: TerminalProcess): number =>
-  statusOrder[left.status] - statusOrder[right.status] ||
-  left.workspaceName.localeCompare(right.workspaceName) ||
-  left.title.localeCompare(right.title)
 
 async function readProcesses(): Promise<ProcessEntry[]> {
   if (process.platform === 'win32') return []
