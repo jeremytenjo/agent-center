@@ -8,9 +8,14 @@ import { PHONE_FLOATING_BAR } from '../../../../app/shells/PhoneLayout/phoneInse
 import { usePhoneLayout } from '../../../../utils/host/host/usePhoneLayout'
 import { cn } from 'cn'
 import type { EmailMessage } from '../../../../schemas/email.schema'
+import { resolveReplyRecipients } from '../../core/replyRecipients/replyRecipients'
 import { EmailAttachmentDialog } from '../EmailAttachmentDialog/EmailAttachmentDialog'
+import { EmailComposeDialog } from '../EmailComposeDialog/EmailComposeDialog'
 import { EmailThreadAttachmentsDialog } from '../EmailThreadAttachmentsDialog/EmailThreadAttachmentsDialog'
 import { EmailContactAvatar } from '../EmailContactAvatar/EmailContactAvatar'
+import { EmailThreadMoreMenu } from '../EmailThreadMoreMenu/EmailThreadMoreMenu'
+import { notifyEmailChanged, useEmailShell } from '../emailData/emailData'
+import { formatForwardedEmail } from '../utils/formatForwardedEmail/formatForwardedEmail'
 import {
   EmailMessageStream,
   type OpenedEmailAttachment,
@@ -115,6 +120,95 @@ function ThreadHeading(props: {
   )
 }
 
+function resolveThreadReplyOptions(props: {
+  messages: EmailMessage[]
+  accountEmail?: string
+  fallbackFrom?: string
+  fallbackParticipants?: readonly string[]
+}): { replyAllNames: string[]; replyNames: string[] } {
+  const shared = {
+    messages: props.messages,
+    ...(props.accountEmail ? { accountEmail: props.accountEmail } : {}),
+    ...(props.fallbackFrom ? { fallbackFrom: props.fallbackFrom } : {}),
+    ...(props.fallbackParticipants
+      ? { fallbackParticipants: props.fallbackParticipants }
+      : {}),
+  }
+  return {
+    replyAllNames: resolveReplyRecipients({ ...shared, mode: 'reply-all' })
+      .recipientNames,
+    replyNames: resolveReplyRecipients({ ...shared, mode: 'reply' }).recipientNames,
+  }
+}
+
+function ThreadToolbar(props: {
+  accountId: string
+  threadId: string
+  thread: EmailThread
+  onForward: () => void
+}) {
+  return (
+    <div className='flex shrink-0 items-center gap-0.5 sm:gap-1'>
+      <EmailThreadAttachmentsDialog
+        messages={props.thread.messages}
+        load={(attachment, signal) =>
+          loadOpenedAttachment({
+            accountId: props.accountId,
+            threadId: props.threadId,
+            attachment,
+          })(signal)
+        }
+      />
+      {emailThreadActions(props.thread).map((action) => (
+        <Button
+          key={action.id}
+          size='icon-sm'
+          variant='ghost'
+          onClick={action.onSelect}
+          disabled={action.busy}
+          aria-label={action.label}
+          title={action.title}
+          className={cn(action.destructive && 'hover:text-destructive')}
+        >
+          {action.icon}
+        </Button>
+      ))}
+      <EmailThreadMoreMenu thread={props.thread} onForward={props.onForward} />
+    </div>
+  )
+}
+
+function ForwardEmailDialog(props: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  accountId: string
+  accountEmail?: string
+  threadId: string
+  thread: EmailThread
+  onSent: () => void
+}) {
+  if (!props.open) return null
+  const forwarded = formatForwardedEmail({
+    messages: props.thread.messages,
+    summary: props.thread.summary,
+  })
+  return (
+    <EmailComposeDialog
+      key={`forward:${props.accountId}:${props.threadId}`}
+      open={props.open}
+      onOpenChange={props.onOpenChange}
+      accountId={props.accountId}
+      accountLabel={props.accountEmail || props.accountId}
+      {...(props.accountEmail ? { accountEmail: props.accountEmail } : {})}
+      title='Forward email'
+      draftScope={`email-forward:${props.accountId}:${props.threadId}`}
+      initialSubject={forwarded.subject}
+      initialBody={forwarded.body}
+      onSent={props.onSent}
+    />
+  )
+}
+
 /**
  * The reading pane: the shared thread with a header toolbar and reply field.
  * On a phone the toolbar and the reply field float, translucent, over the
@@ -128,13 +222,22 @@ export function EmailThreadView(props: {
   threadId: string
   replyFocusTrigger: number
   onBack?: () => void
+  onStatus?: (message: string) => void
 }) {
   const { thread } = props
+  const shell = useEmailShell()
   const [preview, setPreview] = useState<OpenedEmailAttachment | null>(null)
+  const [forwardOpen, setForwardOpen] = useState(false)
   const partner = threadPartner({
     messages: thread.messages,
     fallbackFrom: thread.summary?.from,
     accountEmail: props.accountEmail,
+  })
+  const { replyAllNames, replyNames } = resolveThreadReplyOptions({
+    messages: thread.messages,
+    accountEmail: props.accountEmail,
+    fallbackFrom: thread.summary?.from,
+    fallbackParticipants: thread.summary?.participants,
   })
   const count = thread.summary?.messageCount ?? thread.messages.length
   const phone = usePhoneLayout()
@@ -181,32 +284,12 @@ export function EmailThreadView(props: {
             onBack={props.onBack}
           />
 
-          <div className='flex shrink-0 items-center gap-0.5 sm:gap-1'>
-            <EmailThreadAttachmentsDialog
-              messages={thread.messages}
-              load={(attachment, signal) =>
-                loadOpenedAttachment({
-                  accountId: props.accountId,
-                  threadId: props.threadId,
-                  attachment,
-                })(signal)
-              }
-            />
-            {emailThreadActions(thread).map((action) => (
-              <Button
-                key={action.id}
-                size='icon-sm'
-                variant='ghost'
-                onClick={action.onSelect}
-                disabled={action.busy}
-                aria-label={action.label}
-                title={action.title}
-                className={cn(action.destructive && 'hover:text-destructive')}
-              >
-                {action.icon}
-              </Button>
-            ))}
-          </div>
+          <ThreadToolbar
+            accountId={props.accountId}
+            threadId={props.threadId}
+            thread={thread}
+            onForward={() => setForwardOpen(true)}
+          />
         </div>
 
         {thread.actionError ? (
@@ -246,6 +329,8 @@ export function EmailThreadView(props: {
           accountId={props.accountId}
           threadId={props.threadId}
           recipientName={partner.name}
+          replyAllRecipients={replyAllNames}
+          replyRecipients={replyNames}
           focusTrigger={props.replyFocusTrigger}
           onReply={thread.reply}
         />
@@ -258,6 +343,18 @@ export function EmailThreadView(props: {
           threadId: props.threadId,
           attachment: preview,
         })}
+      />
+      <ForwardEmailDialog
+        open={forwardOpen}
+        onOpenChange={setForwardOpen}
+        accountId={props.accountId}
+        accountEmail={props.accountEmail}
+        threadId={props.threadId}
+        thread={thread}
+        onSent={() => {
+          props.onStatus?.('Email forwarded')
+          notifyEmailChanged({ scope: shell.scope })
+        }}
       />
     </section>
   )

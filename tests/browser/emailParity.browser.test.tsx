@@ -231,10 +231,14 @@ const shells: Shell[] = [
       return screen
     },
     threadAction: async (screen, label) => {
-      await screen
-        .getByRole('region', { name: 'Email thread' })
-        .getByRole('button', { name: label, exact: true })
-        .click()
+      const region = screen.getByRole('region', { name: 'Email thread' })
+      const button = region.getByRole('button', { name: label, exact: true })
+      if (button.query()) {
+        await button.click()
+        return
+      }
+      await region.getByRole('button', { name: /more/i }).first().click()
+      await screen.getByRole('menuitem', { name: label }).click()
     },
     afterLeavingThread: async () => undefined,
     openSearch: async () => undefined,

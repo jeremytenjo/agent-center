@@ -134,21 +134,62 @@ function useRecipientCandidates(props: {
   return { recipients, searched, contactHint }
 }
 
+function handleRecipientSuggestionKey(props: {
+  event: KeyboardEvent<HTMLInputElement>
+  showSuggestions: boolean
+  highlighted: number
+  suggestions: readonly EmailRecipient[]
+  to: string
+  setActiveSuggestion: (index: number) => void
+  pickSuggestion: (props: { email: string }) => void
+  setDismissedFor: (value: string | null) => void
+}): void {
+  if (!props.showSuggestions) return
+  const { event, highlighted, suggestions } = props
+  if (event.key === 'ArrowDown') {
+    event.preventDefault()
+    props.setActiveSuggestion((highlighted + 1) % suggestions.length)
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault()
+    props.setActiveSuggestion((highlighted - 1 + suggestions.length) % suggestions.length)
+  } else if (event.key === 'Enter' || event.key === 'Tab') {
+    const choice = suggestions[highlighted]
+    if (!choice) return
+    event.preventDefault()
+    props.pickSuggestion({ email: choice.email })
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    props.setDismissedFor(props.to)
+  }
+}
+
 /** Shared state, recipient autocomplete, and submission flow for composing an email. */
 export function useEmailCompose(props: {
   enabled: boolean
   accountId: string | null
   accountLabel?: string
   accountEmail?: string
+  draftScope?: string
+  initialSubject?: string
+  initialBody?: string
   onSent: () => void
 }): { compose: EmailComposeState } {
-  const draftKey = projectStorageKey({ key: `email-compose:${props.accountId}` })
+  const draftKey = projectStorageKey({
+    key: props.draftScope ?? `email-compose:${props.accountId}`,
+  })
   const [to, setToValue] = useEmailDraftText({ key: `${draftKey}:to` })
   const [toFocused, setToFocused] = useState(false)
   const [activeSuggestion, setActiveSuggestion] = useState(0)
   const [dismissedFor, setDismissedFor] = useState<string | null>(null)
-  const [subject, setSubject] = useEmailDraftText({ key: `${draftKey}:subject` })
-  const [body, setBody] = useEmailDraftText({ key: `${draftKey}:body` })
+  const [subject, setSubject] = useEmailDraftText({
+    key: `${draftKey}:subject`,
+    ...(props.initialSubject !== undefined ? { initialValue: props.initialSubject } : {}),
+  })
+  const [body, setBody] = useEmailDraftText({
+    key: `${draftKey}:body`,
+    ...(props.initialBody !== undefined ? { initialValue: props.initialBody } : {}),
+  })
   const {
     attachments,
     setAttachments,
@@ -182,29 +223,17 @@ export function useEmailCompose(props: {
     setActiveSuggestion(0)
   }
 
-  const handleToKeyDown = ({
-    event,
-  }: {
-    event: KeyboardEvent<HTMLInputElement>
-  }): void => {
-    if (!showSuggestions) return
-    if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      setActiveSuggestion((highlighted + 1) % suggestions.length)
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      setActiveSuggestion((highlighted - 1 + suggestions.length) % suggestions.length)
-    } else if (event.key === 'Enter' || event.key === 'Tab') {
-      const choice = suggestions[highlighted]
-      if (!choice) return
-      event.preventDefault()
-      pickSuggestion({ email: choice.email })
-    } else if (event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      setDismissedFor(to)
-    }
-  }
+  const handleToKeyDown = ({ event }: { event: KeyboardEvent<HTMLInputElement> }): void =>
+    handleRecipientSuggestionKey({
+      event,
+      showSuggestions,
+      highlighted,
+      suggestions,
+      to,
+      setActiveSuggestion,
+      pickSuggestion,
+      setDismissedFor,
+    })
 
   const addAttachments = (picked: File[]): void => {
     if (picked.length === 0 || !attachmentsReady) return

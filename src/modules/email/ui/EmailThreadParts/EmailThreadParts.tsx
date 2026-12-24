@@ -3,16 +3,15 @@ import {
   ArchiveIcon,
   ArrowUpIcon,
   Loader2Icon,
-  MailIcon,
-  MailOpenIcon,
   PaperclipIcon,
   SparklesIcon,
   StarIcon,
-  Trash2Icon,
   XIcon,
 } from 'lucide-react'
 
 import { cn } from 'cn'
+import type { EmailReplyMode } from '../../../../schemas/email.schema'
+import { EmailReplyModeDropdown } from '../EmailReplyModeDropdown/EmailReplyModeDropdown'
 import { errorMessage, useEmailShell } from '../emailData/emailData'
 import type { EmailThread } from '../useEmailThread/useEmailThread'
 import { validateEmailAttachments } from '../utils/emailAttachments/emailAttachments'
@@ -20,9 +19,9 @@ import { projectStorageKey } from '../../../../utils/project/projectStorage/proj
 import { useDraftAttachments } from '../../../conversations/lib/useDraftAttachments/useDraftAttachments'
 import { useEmailDraftText } from '../utils/useEmailDraftText/useEmailDraftText'
 
-/** One action on an open thread. Every shell renders the same list its own way. */
+/** One inline action on an open thread. Every shell renders the same list its own way. */
 export type EmailThreadAction = {
-  id: 'star' | 'unread' | 'archive' | 'trash' | 'conversation'
+  id: 'star' | 'archive' | 'conversation'
   label: string
   /** Tooltip, with the desktop shortcut. */
   title: string
@@ -34,10 +33,9 @@ export type EmailThreadAction = {
 
 const spinner = <Loader2Icon className='size-4 motion-safe:animate-spin' />
 
-/** The actions an open thread offers, in display order. */
+/** The inline actions an open thread offers, in display order. */
 export function emailThreadActions(thread: EmailThread): EmailThreadAction[] {
   const starred = Boolean(thread.summary?.starred)
-  const unread = Boolean(thread.summary?.unread)
   const actions: EmailThreadAction[] = [
     {
       id: 'star',
@@ -47,32 +45,12 @@ export function emailThreadActions(thread: EmailThread): EmailThreadAction[] {
       onSelect: () => void thread.toggleStar(),
     },
     {
-      id: 'unread',
-      label: unread ? 'Mark as read' : 'Mark as unread',
-      title: unread ? 'Mark as read (u)' : 'Mark as unread (u)',
-      icon: unread ? (
-        <MailOpenIcon className='size-4' />
-      ) : (
-        <MailIcon className='size-4' />
-      ),
-      onSelect: () => void thread.toggleUnread(),
-    },
-    {
       id: 'archive',
       label: 'Archive',
       title: 'Archive (e)',
       icon: thread.busy === 'archive' ? spinner : <ArchiveIcon className='size-4' />,
       busy: thread.busy === 'archive',
       onSelect: () => void thread.archive(),
-    },
-    {
-      id: 'trash',
-      label: 'Delete',
-      title: 'Delete (#)',
-      icon: thread.busy === 'trash' ? spinner : <Trash2Icon className='size-4' />,
-      busy: thread.busy === 'trash',
-      destructive: true,
-      onSelect: () => void thread.trash(),
     },
   ]
   if (thread.openConversation) {
@@ -129,8 +107,9 @@ export function EmailAttachmentChips(props: {
 function useReplyDraft(props: {
   accountId: string
   threadId: string
+  replyMode: EmailReplyMode
   disabled?: boolean
-  onReply: (body: string, files?: File[]) => Promise<void>
+  onReply: (body: string, files?: File[], mode?: EmailReplyMode) => Promise<void>
 }) {
   const draftKey = projectStorageKey({
     key: `email-reply:${props.accountId}:${props.threadId}`,
@@ -173,7 +152,7 @@ function useReplyDraft(props: {
     setSending(true)
     setError(null)
     try {
-      await props.onReply(trimmed, attachments)
+      await props.onReply(trimmed, attachments, props.replyMode)
       setBody('')
       setAttachments([])
     } catch (reason) {
@@ -197,6 +176,29 @@ function useReplyDraft(props: {
   }
 }
 
+function composerRecipientText(props: {
+  mode: EmailReplyMode
+  recipientName?: string
+  replyAllRecipients?: readonly string[]
+  replyRecipients?: readonly string[]
+}): {
+  replyAllNames: readonly string[]
+  replyNames: readonly string[]
+  placeholder: string
+} {
+  const fallback = props.recipientName ? [props.recipientName] : []
+  const replyAllNames = props.replyAllRecipients?.length
+    ? props.replyAllRecipients
+    : fallback
+  const replyNames = props.replyRecipients?.length ? props.replyRecipients : fallback
+  const active = props.mode === 'reply-all' ? replyAllNames : replyNames
+  return {
+    replyAllNames,
+    replyNames,
+    placeholder: active.length > 0 ? `Message ${active.join(', ')}…` : 'Reply…',
+  }
+}
+
 /**
  * The reply field pinned under a thread. Desktop sends on Enter (Shift+Enter
  * for a new line); touch keyboards keep Enter for new lines and send with the
@@ -206,28 +208,32 @@ export function EmailReplyComposer(props: {
   accountId: string
   threadId: string
   recipientName?: string
+  replyAllRecipients?: readonly string[]
+  replyRecipients?: readonly string[]
   disabled?: boolean
   focusTrigger?: number
-  onReply: (body: string, files?: File[]) => Promise<void>
+  onReply: (body: string, files?: File[], mode?: EmailReplyMode) => Promise<void>
   className?: string
 }) {
   const { touch } = useEmailShell()
-  const {
-    body,
-    setBody,
-    attachments,
-    attachmentError,
-    sending,
-    error,
-    addFiles,
-    removeAttachment,
-    canSend,
-    send,
-  } = useReplyDraft(props)
+  const [replyMode, setReplyMode] = useState<EmailReplyMode>('reply-all')
+  const draft = useReplyDraft({
+    accountId: props.accountId,
+    threadId: props.threadId,
+    replyMode,
+    disabled: props.disabled,
+    onReply: props.onReply,
+  })
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const formRef = useRef<HTMLFormElement | null>(null)
   const id = useId()
+  const { replyAllNames, replyNames, placeholder } = composerRecipientText({
+    mode: replyMode,
+    recipientName: props.recipientName,
+    replyAllRecipients: props.replyAllRecipients,
+    replyRecipients: props.replyRecipients,
+  })
 
   useEffect(() => {
     if (props.focusTrigger) requestAnimationFrame(() => textareaRef.current?.focus())
@@ -239,7 +245,7 @@ export function EmailReplyComposer(props: {
       className={cn('mx-auto flex w-full max-w-2xl flex-col gap-1.5', props.className)}
       onSubmit={(event) => {
         event.preventDefault()
-        void send()
+        void draft.send()
       }}
     >
       <input
@@ -248,19 +254,19 @@ export function EmailReplyComposer(props: {
         multiple
         className='hidden'
         onChange={(event) => {
-          addFiles(Array.from(event.target.files ?? []))
+          draft.addFiles(Array.from(event.target.files ?? []))
           event.target.value = ''
         }}
       />
-      {error || attachmentError ? (
+      {draft.error || draft.attachmentError ? (
         <p role='alert' className='px-2 text-xs text-destructive'>
-          {error ?? attachmentError}
+          {draft.error ?? draft.attachmentError}
         </p>
       ) : null}
-      {attachments.length > 0 ? (
+      {draft.attachments.length > 0 ? (
         <EmailAttachmentChips
-          files={attachments}
-          onRemove={removeAttachment}
+          files={draft.attachments}
+          onRemove={draft.removeAttachment}
           className='px-1'
         />
       ) : null}
@@ -269,7 +275,7 @@ export function EmailReplyComposer(props: {
           type='button'
           aria-label='Attach files'
           title='Attach files (up to 10, 25 MB total)'
-          disabled={sending || props.disabled}
+          disabled={draft.sending || props.disabled}
           onClick={() => fileInputRef.current?.click()}
           className={cn(
             'flex shrink-0 touch-manipulation items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50',
@@ -285,10 +291,10 @@ export function EmailReplyComposer(props: {
           ref={textareaRef}
           id={id}
           rows={1}
-          value={body}
-          onChange={(event) => setBody(event.target.value)}
-          placeholder={props.recipientName ? `Message ${props.recipientName}…` : 'Reply…'}
-          disabled={sending || props.disabled}
+          value={draft.body}
+          onChange={(event) => draft.setBody(event.target.value)}
+          placeholder={placeholder}
+          disabled={draft.sending || props.disabled}
           enterKeyHint={touch ? 'enter' : 'send'}
           autoCapitalize='sentences'
           spellCheck
@@ -305,20 +311,28 @@ export function EmailReplyComposer(props: {
             formRef.current?.requestSubmit()
           }}
         />
+        <EmailReplyModeDropdown
+          mode={replyMode}
+          onChange={setReplyMode}
+          replyAllRecipients={replyAllNames}
+          replyRecipients={replyNames}
+          disabled={draft.sending || props.disabled}
+          touch={touch}
+        />
         <button
           type='submit'
-          aria-label={sending ? 'Sending reply' : 'Send reply'}
+          aria-label={draft.sending ? 'Sending reply' : 'Send reply'}
           title={touch ? 'Send' : 'Send (Enter)'}
-          disabled={!canSend}
+          disabled={!draft.canSend}
           className={cn(
             'flex shrink-0 touch-manipulation items-center justify-center rounded-full transition-colors',
             touch ? 'size-10' : 'size-8',
-            canSend
+            draft.canSend
               ? 'bg-info text-info-foreground hover:opacity-90'
               : 'bg-muted text-muted-foreground opacity-50',
           )}
         >
-          {sending ? spinner : <ArrowUpIcon className='size-4' />}
+          {draft.sending ? spinner : <ArrowUpIcon className='size-4' />}
         </button>
       </div>
     </form>

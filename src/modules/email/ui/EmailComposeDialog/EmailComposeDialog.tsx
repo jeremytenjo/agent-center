@@ -88,7 +88,7 @@ function RecipientField(props: { compose: Compose }) {
   )
 }
 
-/** Modal composer for sending a new email from the selected account. */
+/** Modal composer for sending a new or forwarded email from the selected account. */
 export function EmailComposeDialog(props: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -96,6 +96,10 @@ export function EmailComposeDialog(props: {
   accountLabel: string
   /** The account's own address, left out of the To suggestions. */
   accountEmail?: string
+  title?: string
+  draftScope?: string
+  initialSubject?: string
+  initialBody?: string
   onSent: () => void
 }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -104,6 +108,11 @@ export function EmailComposeDialog(props: {
     accountId: props.accountId,
     accountLabel: props.accountLabel,
     ...(props.accountEmail ? { accountEmail: props.accountEmail } : {}),
+    ...(props.draftScope ? { draftScope: props.draftScope } : {}),
+    ...(props.initialSubject !== undefined
+      ? { initialSubject: props.initialSubject }
+      : {}),
+    ...(props.initialBody !== undefined ? { initialBody: props.initialBody } : {}),
     onSent: () => {
       props.onSent()
       props.onOpenChange(false)
@@ -114,7 +123,7 @@ export function EmailComposeDialog(props: {
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent className='max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl'>
         <DialogHeader>
-          <DialogTitle>New email</DialogTitle>
+          <DialogTitle>{props.title ?? 'New email'}</DialogTitle>
           <DialogDescription>From {props.accountLabel}</DialogDescription>
         </DialogHeader>
         <form

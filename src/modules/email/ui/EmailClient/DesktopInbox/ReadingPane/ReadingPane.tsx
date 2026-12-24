@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 
 import type {
   EmailAccount,
+  EmailReplyMode,
   EmailThreadSummary,
 } from '../../../../../../schemas/email.schema'
 import { EmailThreadView } from '../../../EmailThreadView/EmailThreadView'
@@ -28,8 +29,12 @@ export function ReadingPane(props: {
     inbox: props.inbox,
     onRemoved: props.onRemoved,
   })
-  const reply = async (body: string, files?: File[]): Promise<void> => {
-    await thread.reply(body, files)
+  const reply = async (
+    body: string,
+    files?: File[],
+    mode: EmailReplyMode = 'reply-all',
+  ): Promise<void> => {
+    await thread.reply(body, files, mode)
     props.onStatus('Reply sent')
   }
   useInboxShortcuts(
@@ -60,6 +65,7 @@ export function ReadingPane(props: {
       threadId={props.threadId}
       replyFocusTrigger={replyFocus}
       onBack={props.onBack}
+      onStatus={props.onStatus}
     />
   )
 }

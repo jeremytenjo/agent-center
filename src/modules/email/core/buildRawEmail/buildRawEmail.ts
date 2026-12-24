@@ -18,14 +18,17 @@ const wrapBase64 = (value: string): string =>
 /** Builds an RFC 2822 raw MIME email and its base64url form, with optional attachments. */
 export function buildRawEmail(props: {
   to: string
+  cc?: string
   subject: string
   body: string
   inReplyTo?: string
   references?: string
   attachments?: EmailOutgoingAttachment[]
 }): { raw: string; mime: string } {
+  const cc = props.cc?.replace(/[\r\n]+/g, ' ').trim()
   const headers = [
     `To: ${props.to}`,
+    ...(cc ? [`Cc: ${cc}`] : []),
     `Subject: ${props.subject}`,
     'MIME-Version: 1.0',
     ...(props.inReplyTo ? [`In-Reply-To: ${props.inReplyTo}`] : []),

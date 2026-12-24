@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import type { EmailMessage, EmailThreadSummary } from '../../../../schemas/email.schema'
+import type {
+  EmailMessage,
+  EmailReplyMode,
+  EmailThreadSummary,
+} from '../../../../schemas/email.schema'
 import {
   errorMessage,
   notifyEmailChanged,
@@ -171,7 +175,11 @@ export function useEmailThread(props: {
     }
   }
 
-  const reply = async (body: string, files: File[] = []): Promise<void> => {
+  const reply = async (
+    body: string,
+    files: File[] = [],
+    mode: EmailReplyMode = 'reply-all',
+  ): Promise<void> => {
     const encoded = files.length
       ? (await encodeEmailAttachments({ files })).attachments
       : undefined
@@ -179,6 +187,7 @@ export function useEmailThread(props: {
       accountId: props.accountId,
       threadId: props.threadId,
       body,
+      replyAll: mode === 'reply-all',
       ...(encoded?.length ? { attachments: encoded } : {}),
     })
     await resource.mutate()

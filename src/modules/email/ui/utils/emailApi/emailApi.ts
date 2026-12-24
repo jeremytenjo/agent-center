@@ -233,6 +233,8 @@ export async function replyToThread(props: {
   threadId: string
   body: string
   to?: string
+  cc?: string
+  replyAll?: boolean
   subject?: string
   attachments?: EmailOutgoingAttachment[]
 }): Promise<void> {
@@ -242,6 +244,8 @@ export async function replyToThread(props: {
       accountId: props.accountId,
       body: props.body,
       ...(props.to ? { to: props.to } : {}),
+      ...(props.cc ? { cc: props.cc } : {}),
+      ...(props.replyAll !== undefined ? { replyAll: props.replyAll } : {}),
       ...(props.subject ? { subject: props.subject } : {}),
       ...(props.attachments?.length ? { attachments: props.attachments } : {}),
     },

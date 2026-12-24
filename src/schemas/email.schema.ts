@@ -98,11 +98,16 @@ export const emailOutgoingAttachmentSchema = z
   .strict()
 export type EmailOutgoingAttachment = z.infer<typeof emailOutgoingAttachmentSchema>
 
+export const emailReplyModeSchema = z.enum(['reply-all', 'reply'])
+export type EmailReplyMode = z.infer<typeof emailReplyModeSchema>
+
 export const replyEmailSchema = z
   .object({
     accountId: z.string().min(1).max(120),
     body: z.string().trim().max(100_000),
     to: z.string().trim().max(500).optional(),
+    cc: z.string().trim().max(2_000).optional(),
+    replyAll: z.boolean().optional(),
     subject: z.string().trim().max(500).optional(),
     attachments: z.array(emailOutgoingAttachmentSchema).max(10).optional(),
   })

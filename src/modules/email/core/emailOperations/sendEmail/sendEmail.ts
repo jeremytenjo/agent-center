@@ -8,6 +8,7 @@ import {
   ERROR_CODES,
 } from '../../../../../core/errors/AgentCenterError'
 import { buildRawEmail } from '../../buildRawEmail/buildRawEmail'
+import { resolveReplyRecipients } from '../../replyRecipients/replyRecipients'
 import { getEmailThread } from '../emailOperations'
 
 async function sendMimeViaGmail(props: {
@@ -42,13 +43,15 @@ async function sendMimeViaGmail(props: {
   })
 }
 
-/** Replies to an existing email thread, preserving threading headers. */
+/** Replies to an existing email thread, preserving threading headers. Defaults to Reply all. */
 export async function replyEmailThread(props: {
   root: string
   accountId: string
   threadId: string
   body: string
   to?: string
+  cc?: string
+  replyAll?: boolean
   subject?: string
   attachments?: EmailOutgoingAttachment[]
 }): Promise<{ sent: true; id?: string }> {
@@ -62,7 +65,14 @@ export async function replyEmailThread(props: {
     threadId: props.threadId,
   })
   const latest = messages[messages.length - 1]
-  const to = props.to?.trim() || latest?.from || ''
+  const resolved = resolveReplyRecipients({
+    messages,
+    ...(account.email ? { accountEmail: account.email } : {}),
+    mode: props.replyAll === false ? 'reply' : 'reply-all',
+  })
+  const explicitTo = props.to?.trim()
+  const to = explicitTo || resolved.toHeader
+  const cc = explicitTo ? props.cc?.trim() || '' : props.cc?.trim() || resolved.ccHeader
   if (!to)
     throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
@@ -75,6 +85,7 @@ export async function replyEmailThread(props: {
     .join(' ')
   const { raw, mime } = buildRawEmail({
     to,
+    ...(cc ? { cc } : {}),
     subject,
     body: props.body,
     ...(latest?.messageIdHeader ? { inReplyTo: latest.messageIdHeader } : {}),

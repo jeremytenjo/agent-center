@@ -340,6 +340,8 @@ export const emailRoutes: Route[] = [
         threadId,
         body: input.body,
         ...(input.to ? { to: input.to } : {}),
+        ...(input.cc ? { cc: input.cc } : {}),
+        ...(input.replyAll !== undefined ? { replyAll: input.replyAll } : {}),
         ...(input.subject ? { subject: input.subject } : {}),
         ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       })

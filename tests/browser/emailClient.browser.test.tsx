@@ -67,7 +67,24 @@ function stubEmailApi() {
         ],
       })
     }
-    if (path === '/api/email/threads/thread-2') return Response.json({ messages: [] })
+    if (path === '/api/email/threads/thread-2')
+      return Response.json({
+        messages: [
+          {
+            id: 'msg-t2-1',
+            threadId: 'thread-2',
+            from: 'Jordan Kim <jordan@acme.dev>',
+            to: 'alex@acme.dev',
+            cc: 'Riley Park <riley@acme.dev>',
+            subject: 'Design review notes',
+            date: 'Thu, 17 Dec 2026 11:00:00 +0000',
+            snippet: 'Shared the updated Figma links.',
+            body: 'Shared the updated Figma links.',
+            labelIds: ['INBOX', 'STARRED'],
+            attachments: [],
+          },
+        ],
+      })
     if (path === '/api/email/threads/thread-1') {
       return Response.json({
         messages: [
@@ -166,6 +183,9 @@ function stubEmailApi() {
     }
     if (path.endsWith('/reply') && init?.method === 'POST') {
       return Response.json({ sent: true, id: 'msg-2' })
+    }
+    if (path === '/api/email/send' && init?.method === 'POST') {
+      return Response.json({ sent: true, id: 'msg-fwd' })
     }
   })
 
@@ -332,6 +352,99 @@ test('asking the agent finds mail in plain language and opens a pick outside the
         String(input).includes('q=from%3Alandlord+lease'),
       ),
     ).toBe(true)
+  })
+})
+
+test('reply composer defaults to Reply all and switches recipients via the reply options dropdown', async () => {
+  const { fetch } = stubEmailApi()
+  const screen = await render(withCache(<EmailClient />))
+
+  await screen.getByText('Design review notes').click()
+  const replyBox = screen.getByRole('textbox', { name: 'Reply message' })
+  await expect
+    .element(replyBox)
+    .toHaveAttribute('placeholder', 'Message Jordan Kim, Riley Park…')
+
+  await replyBox.fill('Looks good to everyone!')
+  await screen.getByRole('button', { name: 'Send reply' }).click()
+  await vi.waitFor(() => {
+    const replyCall = fetch.mock.calls.find(
+      ([input, init]) =>
+        String(input) === '/api/email/threads/thread-2/reply' && init?.method === 'POST',
+    )
+    expect(replyCall).toBeTruthy()
+    expect(JSON.parse(String(replyCall?.[1]?.body))).toMatchObject({
+      accountId: 'work-gmail',
+      body: 'Looks good to everyone!',
+      replyAll: true,
+    })
+  })
+
+  await screen.getByRole('button', { name: 'Reply options (Reply all)' }).click()
+  await screen.getByRole('menuitemradio', { name: /Reply Jordan Kim/ }).click()
+
+  await expect.element(replyBox).toHaveAttribute('placeholder', 'Message Jordan Kim…')
+  await replyBox.fill('Quick side note just for you.')
+  await screen.getByRole('button', { name: 'Send reply' }).click()
+  await vi.waitFor(() => {
+    const replyCalls = fetch.mock.calls.filter(
+      ([input, init]) =>
+        String(input) === '/api/email/threads/thread-2/reply' && init?.method === 'POST',
+    )
+    expect(replyCalls).toHaveLength(2)
+    expect(JSON.parse(String(replyCalls[1]?.[1]?.body))).toMatchObject({
+      accountId: 'work-gmail',
+      body: 'Quick side note just for you.',
+      replyAll: false,
+    })
+  })
+})
+
+test('thread header three-dot menu holds Forward, Mark as unread, and Delete', async () => {
+  const { fetch } = stubEmailApi()
+  const screen = await render(withCache(<EmailClient />))
+
+  await screen.getByText('Design review notes').click()
+  const threadRegion = screen.getByRole('region', { name: 'Email thread' })
+
+  await expect
+    .element(threadRegion.getByRole('button', { name: 'Delete', exact: true }))
+    .not.toBeInTheDocument()
+  await expect
+    .element(threadRegion.getByRole('button', { name: 'Mark as unread', exact: true }))
+    .not.toBeInTheDocument()
+
+  await threadRegion.getByRole('button', { name: 'More actions', exact: true }).click()
+  await expect.element(screen.getByRole('menuitem', { name: 'Forward' })).toBeVisible()
+  await expect
+    .element(screen.getByRole('menuitem', { name: /Mark as unread/ }))
+    .toBeVisible()
+  await expect.element(screen.getByRole('menuitem', { name: /Delete/ })).toBeVisible()
+
+  await screen.getByRole('menuitem', { name: 'Forward' }).click()
+  const dialog = screen.getByRole('dialog', { name: 'Forward email' })
+  await expect.element(dialog).toBeVisible()
+  await expect
+    .element(dialog.getByRole('textbox', { name: 'Subject' }))
+    .toHaveValue('Fwd: Design review notes')
+  const body = dialog.getByRole('textbox', { name: 'Message body' })
+  await expect.element(body).toBeVisible()
+  const bodyValue = (body.element() as HTMLTextAreaElement).value
+  expect(bodyValue).toContain('Forwarded message')
+  expect(bodyValue).toContain('Shared the updated Figma links.')
+
+  await dialog.getByRole('combobox', { name: 'To' }).fill('pat@acme.dev')
+  await dialog.getByRole('button', { name: 'Send' }).click()
+  await vi.waitFor(() => {
+    const sendCall = fetch.mock.calls.find(
+      ([input, init]) => String(input) === '/api/email/send' && init?.method === 'POST',
+    )
+    expect(sendCall).toBeTruthy()
+    expect(JSON.parse(String(sendCall?.[1]?.body))).toMatchObject({
+      accountId: 'work-gmail',
+      to: 'pat@acme.dev',
+      subject: 'Fwd: Design review notes',
+    })
   })
 })
 
