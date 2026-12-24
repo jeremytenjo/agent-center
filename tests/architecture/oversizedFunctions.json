@@ -1,7 +1,5 @@
 {
   "src/modules/content/ui/ContentStudio/Publishing/PublishingInspector.tsx::PublishingInspector": 512,
   "src/pages/AgentCenterPage/AgentSidebar/useAgentSidebarModel/useAgentSidebarActions/useAgentSidebarActions.tsx::useAgentSidebarActions": 521,
-  "src/pages/GlobalBrowserPage/GlobalBrowserPage.tsx::GlobalBrowserPage": 498,
-  "src/pages/WorkspacePage/WebsitePanel/WebsitePanel.tsx::WebsitePanel": 505,
-  "src/pages/WorkspacePage/WebsiteToolbar.tsx::WebsiteToolbar": 500
+  "src/pages/GlobalBrowserPage/GlobalBrowserPage.tsx::GlobalBrowserPage": 498
 }
