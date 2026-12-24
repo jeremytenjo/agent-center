@@ -28,9 +28,12 @@ import { desktopBridge } from '../../../utils/host/host/host'
 type CreatedProject = Extract<ProjectCreationResult, { status: 'created' }>['project']
 type Failure = Extract<ProjectCreationResult, { status: 'failed' }>
 
-export function CreateProjectDialog(props: {
+/**
+ * The new project's name and location, the destination check as the name is
+ * typed, and creating it, with recovery when an earlier attempt stopped part way.
+ */
+function useProjectCreation(props: {
   open: boolean
-  onOpenChange: (open: boolean) => void
   onCreated: (project: CreatedProject) => void
 }) {
   const desktop = desktopBridge()
@@ -122,6 +125,57 @@ export function CreateProjectDialog(props: {
     }
   }
 
+  const changeName = (value: string): void => {
+    setName(value)
+    setChecked(null)
+    setFailure(null)
+  }
+
+  const reveal = (): void => {
+    void desktop?.revealProjectCreationFolder(name).catch((error: unknown) => {
+      setFailure({
+        status: 'failed',
+        error: error instanceof Error ? error.message : String(error),
+        reveal: true,
+        recovery,
+      })
+    })
+  }
+
+  return {
+    name,
+    changeName,
+    location,
+    checked,
+    failure,
+    busy,
+    recovery,
+    isLocked,
+    browse,
+    create,
+    reveal,
+  }
+}
+
+export function CreateProjectDialog(props: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onCreated: (project: CreatedProject) => void
+}) {
+  const {
+    name,
+    changeName,
+    location,
+    checked,
+    failure,
+    busy,
+    recovery,
+    isLocked,
+    browse,
+    create,
+    reveal,
+  } = useProjectCreation({ open: props.open, onCreated: props.onCreated })
+
   return (
     <Dialog
       open={props.open}
@@ -147,11 +201,7 @@ export function CreateProjectDialog(props: {
                 disabled={isLocked}
                 aria-invalid={Boolean(checked?.error)}
                 aria-describedby={checked?.error ? 'new-project-error' : undefined}
-                onChange={(event) => {
-                  setName(event.target.value)
-                  setChecked(null)
-                  setFailure(null)
-                }}
+                onChange={(event) => changeName(event.target.value)}
               />
               {checked?.error ? (
                 <FieldError id='new-project-error'>{checked.error}</FieldError>
@@ -204,23 +254,7 @@ export function CreateProjectDialog(props: {
           ) : null}
           <DialogFooter>
             {failure?.reveal || recovery ? (
-              <Button
-                type='button'
-                variant='ghost'
-                disabled={isLocked}
-                onClick={() => {
-                  void desktop
-                    ?.revealProjectCreationFolder(name)
-                    .catch((error: unknown) => {
-                      setFailure({
-                        status: 'failed',
-                        error: error instanceof Error ? error.message : String(error),
-                        reveal: true,
-                        recovery,
-                      })
-                    })
-                }}
-              >
+              <Button type='button' variant='ghost' disabled={isLocked} onClick={reveal}>
                 Reveal folder
               </Button>
             ) : null}

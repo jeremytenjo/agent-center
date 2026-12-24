@@ -22,12 +22,128 @@ import { Skeleton } from '../../../../../components/ui/skeleton'
 import { approvalLabel } from '../utils/summaryDetails/summaryDetails'
 import type { SummaryReview } from '../useSummaryReview/useSummaryReview'
 
+/** Who approved the plan and when, with the approval history. */
+function RecordedApproval(props: { detail: SummaryReview['detail'] }) {
+  const { detail } = props
+  return (
+    <div className='flex flex-col gap-3'>
+      <p className='text-sm'>
+        Approved by <strong>{detail.summary.approval.approvedBy}</strong> on{' '}
+        {detail.summary.approval.approvedAt
+          ? new Date(detail.summary.approval.approvedAt).toLocaleString()
+          : 'unknown date'}{' '}
+        for plan{' '}
+        <span className='font-mono'>{detail.summary.approval.approvedPlanVersion}</span>.
+      </p>
+      <p className='text-xs text-muted-foreground'>
+        The planning agent proposed this plan. Approval means a human reviewed the
+        problem, users, outcome, critical assumptions, acceptance criteria, rubrics,
+        evaluation methods, and decisions.
+      </p>
+      <Collapsible>
+        <CollapsibleTrigger asChild>
+          <Button variant='outline' size='sm' className='w-fit'>
+            Approval history ({detail.approvalHistory.length})
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className='mb-4 mt-2'>
+          <ul className='flex flex-col gap-2'>
+            {detail.approvalHistory.map((approval, index) => (
+              <li
+                key={`${approval.planVersion}-${approval.approvedAt}-${index}`}
+                className='rounded-lg border border-border bg-muted/20 px-3 py-2'
+              >
+                <div className='text-sm font-medium'>
+                  {approval.approvedBy} · {approval.planVersion}
+                </div>
+                <div className='text-xs text-muted-foreground'>
+                  {new Date(approval.approvedAt).toLocaleString()}
+                  {approval.note ? ` — ${approval.note}` : ''}
+                </div>
+                <div className='mt-1 text-xs text-muted-foreground'>
+                  Acknowledged: {approval.acknowledgedAssumptionIds.join(', ') || 'none'}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </CollapsibleContent>
+      </Collapsible>
+    </div>
+  )
+}
+
+/** Which sections changed since the last approval, and the files behind them. */
+function StaleApprovalAlert(props: { review: SummaryReview }) {
+  const { detail, diffLoading, diffSummary, feature } = props.review
+  return (
+    <Alert variant='destructive'>
+      <AlertTitle>Approval is stale</AlertTitle>
+      <AlertDescription>
+        Changed since approval:{' '}
+        <strong>{detail.summary.approval.changedSections.join(', ')}</strong>. Review the
+        exact diff before approving.
+        {diffLoading ? (
+          <div role='status' aria-label='Loading change summary' className='mt-2'>
+            <Skeleton aria-hidden='true' className='h-3 w-40' />
+          </div>
+        ) : diffSummary ? (
+          <span className='mt-2 block text-xs'>
+            {diffSummary.files.length} file
+            {diffSummary.files.length === 1 ? '' : 's'} changed · +{diffSummary.additions}{' '}
+            / −{diffSummary.deletions}
+            <span className='mt-1 flex flex-col gap-0.5 font-mono text-[11px]'>
+              {diffSummary.files.slice(0, 8).map((file) => (
+                <span key={file}>{file.replace(`features/${feature.id}/`, '')}</span>
+              ))}
+              {diffSummary.files.length > 8 ? (
+                <span>+{diffSummary.files.length - 8} more files</span>
+              ) : null}
+            </span>
+          </span>
+        ) : null}
+      </AlertDescription>
+    </Alert>
+  )
+}
+
+/** The critical unvalidated assumptions the reviewer must acknowledge. */
+function AssumptionAcknowledgements(props: { review: SummaryReview }) {
+  const { detail, feature, acknowledged, acknowledge } = props.review
+  return (
+    <FieldSet>
+      <FieldLegend variant='label'>
+        Acknowledge critical unvalidated assumptions
+      </FieldLegend>
+      <FieldGroup className='gap-3'>
+        {detail.validation.criticalUnvalidatedAssumptionIds.map((id) => {
+          const assumption = feature.discovery.assumptions.find(
+            (candidate) => candidate.id === id,
+          )
+          return (
+            <Field key={id} orientation='horizontal'>
+              <Checkbox
+                id={`acknowledge-${id}`}
+                checked={acknowledged.includes(id)}
+                onCheckedChange={() => acknowledge(id)}
+              />
+              <FieldLabel htmlFor={`acknowledge-${id}`}>
+                <span className='font-mono'>{id}</span> —{' '}
+                {assumption?.description ?? 'Critical assumption'}{' '}
+                <em className='text-muted-foreground'>(unvalidated)</em>
+              </FieldLabel>
+            </Field>
+          )
+        })}
+      </FieldGroup>
+    </FieldSet>
+  )
+}
+
 /** The plan details section that records the human plan approval. */
 export function PlanApprovalPanel(props: { review: SummaryReview }) {
   const {
     detail,
     openPlanDiff,
-    feature,
     approvalOpen,
     setApprovalOpen,
     approvalReady,
@@ -35,10 +151,7 @@ export function PlanApprovalPanel(props: { review: SummaryReview }) {
     canApprove,
     submitApproval,
     submitting,
-    diffSummary,
     approvalError,
-    acknowledged,
-    acknowledge,
     effectiveReviewer,
     setReviewer,
     note,
@@ -96,89 +209,11 @@ export function PlanApprovalPanel(props: { review: SummaryReview }) {
           }
         >
           {detail.summary.approval.approved ? (
-            <div className='flex flex-col gap-3'>
-              <p className='text-sm'>
-                Approved by <strong>{detail.summary.approval.approvedBy}</strong> on{' '}
-                {detail.summary.approval.approvedAt
-                  ? new Date(detail.summary.approval.approvedAt).toLocaleString()
-                  : 'unknown date'}{' '}
-                for plan{' '}
-                <span className='font-mono'>
-                  {detail.summary.approval.approvedPlanVersion}
-                </span>
-                .
-              </p>
-              <p className='text-xs text-muted-foreground'>
-                The planning agent proposed this plan. Approval means a human reviewed the
-                problem, users, outcome, critical assumptions, acceptance criteria,
-                rubrics, evaluation methods, and decisions.
-              </p>
-              <Collapsible>
-                <CollapsibleTrigger asChild>
-                  <Button variant='outline' size='sm' className='w-fit'>
-                    Approval history ({detail.approvalHistory.length})
-                  </Button>
-                </CollapsibleTrigger>
-                <CollapsibleContent className='mb-4 mt-2'>
-                  <ul className='flex flex-col gap-2'>
-                    {detail.approvalHistory.map((approval, index) => (
-                      <li
-                        key={`${approval.planVersion}-${approval.approvedAt}-${index}`}
-                        className='rounded-lg border border-border bg-muted/20 px-3 py-2'
-                      >
-                        <div className='text-sm font-medium'>
-                          {approval.approvedBy} · {approval.planVersion}
-                        </div>
-                        <div className='text-xs text-muted-foreground'>
-                          {new Date(approval.approvedAt).toLocaleString()}
-                          {approval.note ? ` — ${approval.note}` : ''}
-                        </div>
-                        <div className='mt-1 text-xs text-muted-foreground'>
-                          Acknowledged:{' '}
-                          {approval.acknowledgedAssumptionIds.join(', ') || 'none'}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </CollapsibleContent>
-              </Collapsible>
-            </div>
+            <RecordedApproval detail={detail} />
           ) : (
             <div className='flex flex-col gap-4'>
               {detail.summary.approval.stale ? (
-                <Alert variant='destructive'>
-                  <AlertTitle>Approval is stale</AlertTitle>
-                  <AlertDescription>
-                    Changed since approval:{' '}
-                    <strong>{detail.summary.approval.changedSections.join(', ')}</strong>.
-                    Review the exact diff before approving.
-                    {diffLoading ? (
-                      <div
-                        role='status'
-                        aria-label='Loading change summary'
-                        className='mt-2'
-                      >
-                        <Skeleton aria-hidden='true' className='h-3 w-40' />
-                      </div>
-                    ) : diffSummary ? (
-                      <span className='mt-2 block text-xs'>
-                        {diffSummary.files.length} file
-                        {diffSummary.files.length === 1 ? '' : 's'} changed · +
-                        {diffSummary.additions} / −{diffSummary.deletions}
-                        <span className='mt-1 flex flex-col gap-0.5 font-mono text-[11px]'>
-                          {diffSummary.files.slice(0, 8).map((file) => (
-                            <span key={file}>
-                              {file.replace(`features/${feature.id}/`, '')}
-                            </span>
-                          ))}
-                          {diffSummary.files.length > 8 ? (
-                            <span>+{diffSummary.files.length - 8} more files</span>
-                          ) : null}
-                        </span>
-                      </span>
-                    ) : null}
-                  </AlertDescription>
-                </Alert>
+                <StaleApprovalAlert review={props.review} />
               ) : null}
               <p className='text-sm text-muted-foreground'>
                 By approving, you confirm that you reviewed the problem, users, outcome,
@@ -192,32 +227,7 @@ export function PlanApprovalPanel(props: { review: SummaryReview }) {
                 </Alert>
               ) : null}
               {detail.validation.criticalUnvalidatedAssumptionIds.length > 0 ? (
-                <FieldSet>
-                  <FieldLegend variant='label'>
-                    Acknowledge critical unvalidated assumptions
-                  </FieldLegend>
-                  <FieldGroup className='gap-3'>
-                    {detail.validation.criticalUnvalidatedAssumptionIds.map((id) => {
-                      const assumption = feature.discovery.assumptions.find(
-                        (candidate) => candidate.id === id,
-                      )
-                      return (
-                        <Field key={id} orientation='horizontal'>
-                          <Checkbox
-                            id={`acknowledge-${id}`}
-                            checked={acknowledged.includes(id)}
-                            onCheckedChange={() => acknowledge(id)}
-                          />
-                          <FieldLabel htmlFor={`acknowledge-${id}`}>
-                            <span className='font-mono'>{id}</span> —{' '}
-                            {assumption?.description ?? 'Critical assumption'}{' '}
-                            <em className='text-muted-foreground'>(unvalidated)</em>
-                          </FieldLabel>
-                        </Field>
-                      )
-                    })}
-                  </FieldGroup>
-                </FieldSet>
+                <AssumptionAcknowledgements review={props.review} />
               ) : null}
 
               <FieldGroup className='grid gap-3 md:grid-cols-2'>

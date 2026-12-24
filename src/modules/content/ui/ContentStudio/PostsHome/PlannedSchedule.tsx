@@ -43,17 +43,44 @@ const formatWhen = (send: PlannedSend) =>
   }).format(new Date(send.scheduledAt))
 
 /**
- * The schedule an agent proposed in `.agent-center/publishing-plan.json`.
- * With automatic scheduling on, Agent Center schedules what it can and only
- * sends it could not schedule remain here. Otherwise nothing is sent until the
- * person reviews it and confirms the whole batch once in the native dialog.
+ * Previews every resolved send, then asks the person to confirm the batch once
+ * in the native dialog. Nothing is confirmed while any preview has errors.
  */
-export function PlannedSchedule(props: {
-  active: boolean
-  projectId?: string
-  onScheduled: () => void
-}) {
-  const projectId = props.projectId
+async function authorizePlannedSends(props: {
+  sends: PlannedSend[]
+}): Promise<{ problems: Record<string, string>; scheduled: number }> {
+  const resolved = props.sends.filter((send) => send.selection)
+  const previews = await Promise.all(
+    resolved.map(async (send) => {
+      // The portfolio's agent writes the post at send time: there is no preview.
+      if (send.destination === 'portfolio') return { send, preview: undefined }
+      const { preview } = await publishingApi<{ preview: PublicationPreview }>({
+        body: { operation: 'preview', selection: send.selection },
+      })
+      return { send, preview }
+    }),
+  )
+  const problems = Object.fromEntries(
+    previews
+      .filter((item) => item.preview?.errors.length)
+      .map((item) => [item.send.key, item.preview!.errors.join(' ')]),
+  )
+  if (Object.keys(problems).length) return { problems, scheduled: 0 }
+  const { result } = await confirmPublishing({
+    request: {
+      operation: 'authorize-batch',
+      selections: previews.map((item) => ({
+        selection: item.send.selection!,
+        ...(item.preview ? { fingerprint: item.preview.fingerprint } : {}),
+      })),
+    },
+  })
+  return { problems, scheduled: result.cancelled ? 0 : previews.length }
+}
+
+/** The proposed plan, and the destinations and posts its sends refer to. */
+function usePublishingPlan(props: { active: boolean; projectId?: string }) {
+  const { projectId } = props
   const plan = useSWR<{ plan: PublishingPlan; problem?: string; autoSchedule?: boolean }>(
     props.active && projectId ? ['publishing-plan', projectId] : null,
     () => publishingApi({ body: { operation: 'plan', projectId } }),
@@ -77,6 +104,73 @@ export function PlannedSchedule(props: {
       }),
     { revalidateOnFocus: false },
   )
+  return { plan, items, catalog, posts }
+}
+
+/** Each planned send, with why it cannot be scheduled when it cannot. */
+function PlannedSendsTable(props: {
+  sends: PlannedSend[]
+  problems: Record<string, string>
+}) {
+  const { sends, problems } = props
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>When</TableHead>
+          <TableHead>Post</TableHead>
+          <TableHead>Destination</TableHead>
+          <TableHead>Status</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {sends.map((send) => {
+          const problem = send.problem ?? problems[send.key]
+          return (
+            <TableRow key={send.key}>
+              <TableCell className='whitespace-nowrap tabular-nums'>
+                {formatWhen(send)}
+              </TableCell>
+              <TableCell className='max-w-72 truncate'>{send.title}</TableCell>
+              <TableCell className='whitespace-nowrap'>
+                {send.destinationLabel}
+                {send.account && (
+                  <span className='text-muted-foreground'>
+                    {' · ' + send.account.displayName}
+                  </span>
+                )}
+              </TableCell>
+              <TableCell className='max-w-80'>
+                {problem ? (
+                  <span className='text-sm text-pretty text-destructive'>{problem}</span>
+                ) : (
+                  <Badge variant='secondary'>Ready</Badge>
+                )}
+              </TableCell>
+            </TableRow>
+          )
+        })}
+      </TableBody>
+    </Table>
+  )
+}
+
+/**
+ * The schedule an agent proposed in `.agent-center/publishing-plan.json`.
+ * With automatic scheduling on, Agent Center schedules what it can and only
+ * sends it could not schedule remain here. Otherwise nothing is sent until the
+ * person reviews it and confirms the whole batch once in the native dialog.
+ */
+export function PlannedSchedule(props: {
+  active: boolean
+  projectId?: string
+  onScheduled: () => void
+}) {
+  const projectId = props.projectId
+  const { plan, items, catalog, posts } = usePublishingPlan({
+    active: props.active,
+    projectId,
+  })
   const [chosen, setChosen] = useState<Record<string, string>>({})
   const [problems, setProblems] = useState<Record<string, string>>({})
   const [working, setWorking] = useState(false)
@@ -127,36 +221,11 @@ export function PlannedSchedule(props: {
 
   const schedule = () =>
     run(async () => {
-      const resolved = sends.filter((send) => send.selection)
-      const previews = await Promise.all(
-        resolved.map(async (send) => {
-          // The portfolio's agent writes the post at send time: there is no preview.
-          if (send.destination === 'portfolio') return { send, preview: undefined }
-          const { preview } = await publishingApi<{ preview: PublicationPreview }>({
-            body: { operation: 'preview', selection: send.selection },
-          })
-          return { send, preview }
-        }),
-      )
-      const found = Object.fromEntries(
-        previews
-          .filter((item) => item.preview?.errors.length)
-          .map((item) => [item.send.key, item.preview!.errors.join(' ')]),
-      )
-      setProblems(found)
-      if (Object.keys(found).length) return
-      const { result } = await confirmPublishing({
-        request: {
-          operation: 'authorize-batch',
-          selections: previews.map((item) => ({
-            selection: item.send.selection!,
-            ...(item.preview ? { fingerprint: item.preview.fingerprint } : {}),
-          })),
-        },
-      })
-      if (result.cancelled) return
+      const outcome = await authorizePlannedSends({ sends })
+      setProblems(outcome.problems)
+      if (!outcome.scheduled) return
       setFeedback(
-        `Scheduled ${previews.length} ${previews.length === 1 ? 'send' : 'sends'}. Follow them on the calendar.`,
+        `Scheduled ${outcome.scheduled} ${outcome.scheduled === 1 ? 'send' : 'sends'}. Follow them on the calendar.`,
       )
       await plan.mutate()
       props.onScheduled()
@@ -223,48 +292,7 @@ export function PlannedSchedule(props: {
             />
           </div>
         ))}
-        {!!sends.length && (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>When</TableHead>
-                <TableHead>Post</TableHead>
-                <TableHead>Destination</TableHead>
-                <TableHead>Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sends.map((send) => {
-                const problem = send.problem ?? problems[send.key]
-                return (
-                  <TableRow key={send.key}>
-                    <TableCell className='whitespace-nowrap tabular-nums'>
-                      {formatWhen(send)}
-                    </TableCell>
-                    <TableCell className='max-w-72 truncate'>{send.title}</TableCell>
-                    <TableCell className='whitespace-nowrap'>
-                      {send.destinationLabel}
-                      {send.account && (
-                        <span className='text-muted-foreground'>
-                          {' · ' + send.account.displayName}
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell className='max-w-80'>
-                      {problem ? (
-                        <span className='text-sm text-pretty text-destructive'>
-                          {problem}
-                        </span>
-                      ) : (
-                        <Badge variant='secondary'>Ready</Badge>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
-        )}
+        {!!sends.length && <PlannedSendsTable sends={sends} problems={problems} />}
         <StudioError error={failure} />
       </CardContent>
     </Card>

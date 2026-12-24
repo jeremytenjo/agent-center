@@ -21,17 +21,19 @@ import {
 } from '../../../../components/ui/alert-dialog'
 import { Badge } from '../../../../components/ui/badge'
 import { Button } from '../../../../components/ui/button'
-import { Skeleton } from '../../../../components/ui/skeleton'
 import { Switch } from '../../../../components/ui/switch'
 import { JobExamples } from '../JobExamples/JobExamples'
 import { JobMarkdown } from '../JobMarkdown/JobMarkdown'
-import { formatNextRun, jobRunLine } from '../utils/jobRunLine/jobRunLine'
+import { jobRunLine } from '../utils/jobRunLine/jobRunLine'
+import {
+  Heading,
+  JobDetailSkeleton,
+  JobHabit,
+  JobRuns,
+  JobSchedules,
+} from './JobDetailSections/JobDetailSections'
 
 const JOB_EVENTS = { types: ['jobs-changed', 'agent-conversations-changed'] }
-
-function Heading(props: { children: string }) {
-  return <h3 className='text-sm font-medium text-balance'>{props.children}</h3>
-}
 
 function JobActions(props: {
   job: JobDetailView
@@ -147,37 +149,7 @@ export function JobDetail(props: {
         Jobs
       </Button>
       {error ? <ErrorState message={error} onRetry={refresh} /> : null}
-      {!job && !error ? (
-        <div role='status' aria-label='Loading job' className='flex flex-col gap-6'>
-          <Skeleton className='h-28 w-full rounded-xl' />
-          <div className='flex flex-col gap-3'>
-            <div className='flex items-center gap-3'>
-              <Skeleton className='size-9 shrink-0 rounded-lg' />
-              <Skeleton className='h-7 w-56' />
-            </div>
-            <div className='flex flex-col gap-1.5'>
-              <Skeleton className='h-4 w-full max-w-2xl' />
-              <Skeleton className='h-4 w-3/4 max-w-xl' />
-            </div>
-            <Skeleton className='h-3.5 w-44' />
-            <div className='flex flex-wrap items-center gap-2'>
-              <Skeleton className='h-8 w-24 rounded-md' />
-              <Skeleton className='h-8 w-20 rounded-md' />
-            </div>
-          </div>
-          {[
-            ['w-20', 'w-full max-w-2xl', 'w-5/6 max-w-xl'],
-            ['w-28', 'w-3/4 max-w-lg', 'w-2/3 max-w-md'],
-            ['w-24', 'w-full max-w-xl', 'w-1/2 max-w-sm'],
-          ].map(([headingWidth, lineOneWidth, lineTwoWidth], index) => (
-            <section key={index} className='flex flex-col gap-2'>
-              <Skeleton className={`h-3.5 ${headingWidth}`} />
-              <Skeleton className={`h-4 ${lineOneWidth}`} />
-              <Skeleton className={`h-4 ${lineTwoWidth}`} />
-            </section>
-          ))}
-        </div>
-      ) : null}
+      {!job && !error ? <JobDetailSkeleton /> : null}
       {job ? (
         <>
           <div
@@ -235,21 +207,7 @@ export function JobDetail(props: {
             </section>
           ) : null}
           {job.habit ? (
-            <section className='flex flex-col gap-2'>
-              <Heading>What every agent is told while it is on</Heading>
-              <p className='rounded-lg bg-muted/40 p-3 text-sm text-pretty whitespace-pre-wrap ring-1 ring-foreground/10'>
-                {job.habit}
-              </p>
-              <p className='text-xs text-muted-foreground'>
-                {new TextEncoder().encode(job.habit).length} bytes in every conversation
-              </p>
-              {job.habitSwitchedOn ? (
-                <p className='text-xs text-muted-foreground'>
-                  The file changed since you switched it on. Agents still get the earlier
-                  wording; switch it off and on to use this one.
-                </p>
-              ) : null}
-            </section>
+            <JobHabit habit={job.habit} switchedOn={job.habitSwitchedOn} />
           ) : null}
           {job.examples.length ? (
             <section className='flex flex-col gap-2'>
@@ -258,76 +216,13 @@ export function JobDetail(props: {
             </section>
           ) : null}
           {job.schedules.length ? (
-            <section className='flex flex-col gap-2'>
-              <Heading>Schedules</Heading>
-              <ul className='flex flex-col gap-1 text-sm'>
-                {job.schedules.map((schedule) => (
-                  <li
-                    key={schedule.id}
-                    className='flex items-center justify-between gap-4'
-                  >
-                    <span>{schedule.title}</span>
-                    <span className='flex items-center gap-2 text-muted-foreground'>
-                      {schedule.paused
-                        ? 'Paused'
-                        : schedule.nextRunAt
-                          ? `Next ${formatNextRun({ at: schedule.nextRunAt }).text.toLowerCase()}`
-                          : schedule.cron}
-                      {job.schedules.length > 1 && job.state !== 'settingUp' ? (
-                        <Button
-                          variant='ghost'
-                          size='sm'
-                          disabled={props.busy}
-                          onClick={() => props.onRun(job, schedule.id)}
-                          aria-label={`Run ${schedule.title}`}
-                        >
-                          <PlayIcon data-icon='inline-start' />
-                          Run
-                        </Button>
-                      ) : null}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
+            <JobSchedules
+              job={job}
+              busy={props.busy}
+              onRun={(scheduleId) => props.onRun(job, scheduleId)}
+            />
           ) : null}
-          {job.runs.length ? (
-            <section className='flex flex-col gap-2'>
-              <Heading>Recent runs</Heading>
-              <ul className='flex flex-col'>
-                {job.runs.map((run) => (
-                  <li key={`${run.at}-${run.conversationId ?? run.outcome}`}>
-                    <button
-                      type='button'
-                      disabled={!run.conversationId}
-                      onClick={() => run.conversationId && open(run.conversationId)}
-                      className='flex w-full items-center justify-between gap-4 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 disabled:hover:bg-transparent'
-                    >
-                      <span
-                        className={cn(
-                          'truncate',
-                          run.outcome === 'failed' && 'text-destructive',
-                        )}
-                      >
-                        {run.title}
-                      </span>
-                      <span className='flex shrink-0 items-center gap-2 text-xs text-muted-foreground'>
-                        {run.outcome === 'failed' ? (
-                          <Badge variant='destructive'>Failed</Badge>
-                        ) : null}
-                        {run.working ? <Badge variant='secondary'>Working</Badge> : null}
-                        {run.needsYou ? <Badge>Needs you</Badge> : null}
-                        {new Date(run.at).toLocaleDateString(undefined, {
-                          day: 'numeric',
-                          month: 'short',
-                        })}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
+          {job.runs.length ? <JobRuns runs={job.runs} onOpen={open} /> : null}
           {job.file || job.workFolder ? (
             <p className='text-xs text-pretty text-muted-foreground'>
               {job.file ? `Job file: ${job.file}. ` : ''}

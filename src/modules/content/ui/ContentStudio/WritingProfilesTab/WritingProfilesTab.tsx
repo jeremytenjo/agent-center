@@ -7,19 +7,145 @@ import { TabsContent } from '../../../../../components/ui/tabs'
 import { StudioError, StudioSection } from '../StudioControls'
 import type { WritingStudioModel } from '../WritingStudioModel/useWritingStudio/useWritingStudio'
 
+type Profile = NonNullable<WritingStudioModel['profile']>
+
+/** Imports a portable profile file of up to 2 MiB. */
+function ProfileImport(props: { writingStudio: WritingStudioModel }) {
+  const { busy, run, send, reload, setNotice } = props.writingStudio
+  return (
+    <label className='flex flex-wrap items-center gap-2 text-xs'>
+      Import portable profile
+      <input
+        type='file'
+        accept='.json,application/json'
+        disabled={busy}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (file)
+            void run(async () => {
+              if (file.size > 2 * 1024 * 1024)
+                throw new Error('Choose a portable profile under 2 MiB.')
+              await send('profile.import', {
+                input: JSON.parse(await file.text()),
+              })
+              await reload()
+              setNotice('Profile imported.')
+            })
+        }}
+      />
+    </label>
+  )
+}
+
+/** Edit, default, archive, export and delete for the selected profile. */
+function ProfileActions(props: { writingStudio: WritingStudioModel; profile: Profile }) {
+  const { profile } = props
+  const {
+    busy,
+    open,
+    change,
+    exportProfile,
+    setConfirmation,
+    run,
+    send,
+    setSelected,
+    reload,
+  } = props.writingStudio
+  return (
+    <div className='flex flex-wrap gap-2'>
+      <Button
+        size='sm'
+        variant='outline'
+        disabled={busy || profile.archived}
+        onClick={() =>
+          open({
+            kind: 'profile',
+            id: profile.id,
+            expectedVersion: profile.activeVersion,
+            scope: profile.scope,
+            value: {
+              name: profile.name,
+              description: profile.description,
+              instructions: profile.instructions,
+              useBrandGuidelines: profile.useBrandGuidelines,
+            },
+          })
+        }
+      >
+        Edit profile
+      </Button>
+      {profile.scope === 'personal' && (
+        <Button
+          size='sm'
+          variant='outline'
+          disabled={busy || profile.isDefault || profile.archived}
+          onClick={() =>
+            change(
+              'profile.default',
+              { id: profile.id },
+              'Default personal profile updated.',
+            )
+          }
+        >
+          Set personal default
+        </Button>
+      )}
+      <Button
+        size='sm'
+        variant='outline'
+        disabled={busy}
+        onClick={() =>
+          change(
+            profile.archived ? 'profile.restore' : 'profile.archive',
+            { id: profile.id },
+            profile.archived ? 'Profile restored.' : 'Profile archived.',
+          )
+        }
+      >
+        {profile.archived ? 'Restore profile' : 'Archive profile'}
+      </Button>
+      <Button
+        size='sm'
+        variant='outline'
+        disabled={busy}
+        onClick={() => exportProfile(profile)}
+      >
+        Export portable profile
+      </Button>
+      <Button
+        size='sm'
+        variant='destructive'
+        disabled={busy}
+        onClick={() =>
+          setConfirmation({
+            title: 'Delete writing profile?',
+            message:
+              'The profile and its private versions and examples will be removed from the current library. Existing exported files and backups can retain copies.',
+            action: 'Delete profile',
+            confirm: () =>
+              void run(async () => {
+                await send('profile.delete', { id: profile.id, confirm: true })
+                setSelected(undefined)
+                await reload()
+              }),
+          })
+        }
+      >
+        Delete profile
+      </Button>
+    </div>
+  )
+}
+
 /** Writing profiles: create, import and edit profiles and their versions. */
 export function WritingProfilesTab(props: {
   writingStudio: WritingStudioModel
   projectId?: string
 }) {
   const {
-    setSelected,
     newProfile,
     busy,
-    run,
-    send,
-    reload,
-    setNotice,
     profiles,
     selected,
     choose,
@@ -31,8 +157,6 @@ export function WritingProfilesTab(props: {
     version,
     setConfirmation,
     change,
-    open,
-    exportProfile,
   } = props.writingStudio
   return (
     <TabsContent value='profiles' className='flex flex-col gap-3'>
@@ -48,28 +172,7 @@ export function WritingProfilesTab(props: {
         >
           New project brand profile
         </Button>
-        <label className='flex flex-wrap items-center gap-2 text-xs'>
-          Import portable profile
-          <input
-            type='file'
-            accept='.json,application/json'
-            disabled={busy}
-            onChange={(event) => {
-              const file = event.target.files?.[0]
-              event.target.value = ''
-              if (file)
-                void run(async () => {
-                  if (file.size > 2 * 1024 * 1024)
-                    throw new Error('Choose a portable profile under 2 MiB.')
-                  await send('profile.import', {
-                    input: JSON.parse(await file.text()),
-                  })
-                  await reload()
-                  setNotice('Profile imported.')
-                })
-            }}
-          />
-        </label>
+        <ProfileImport writingStudio={props.writingStudio} />
       </div>
       <StudioError error={profiles.error} />
       {profiles.isLoading && <WritingStudioListSkeleton kind='rows' />}
@@ -153,88 +256,7 @@ export function WritingProfilesTab(props: {
               </Button>
             </StudioSection>
           )}
-          <div className='flex flex-wrap gap-2'>
-            <Button
-              size='sm'
-              variant='outline'
-              disabled={busy || profile.archived}
-              onClick={() =>
-                open({
-                  kind: 'profile',
-                  id: profile.id,
-                  expectedVersion: profile.activeVersion,
-                  scope: profile.scope,
-                  value: {
-                    name: profile.name,
-                    description: profile.description,
-                    instructions: profile.instructions,
-                    useBrandGuidelines: profile.useBrandGuidelines,
-                  },
-                })
-              }
-            >
-              Edit profile
-            </Button>
-            {profile.scope === 'personal' && (
-              <Button
-                size='sm'
-                variant='outline'
-                disabled={busy || profile.isDefault || profile.archived}
-                onClick={() =>
-                  change(
-                    'profile.default',
-                    { id: profile.id },
-                    'Default personal profile updated.',
-                  )
-                }
-              >
-                Set personal default
-              </Button>
-            )}
-            <Button
-              size='sm'
-              variant='outline'
-              disabled={busy}
-              onClick={() =>
-                change(
-                  profile.archived ? 'profile.restore' : 'profile.archive',
-                  { id: profile.id },
-                  profile.archived ? 'Profile restored.' : 'Profile archived.',
-                )
-              }
-            >
-              {profile.archived ? 'Restore profile' : 'Archive profile'}
-            </Button>
-            <Button
-              size='sm'
-              variant='outline'
-              disabled={busy}
-              onClick={() => exportProfile(profile)}
-            >
-              Export portable profile
-            </Button>
-            <Button
-              size='sm'
-              variant='destructive'
-              disabled={busy}
-              onClick={() =>
-                setConfirmation({
-                  title: 'Delete writing profile?',
-                  message:
-                    'The profile and its private versions and examples will be removed from the current library. Existing exported files and backups can retain copies.',
-                  action: 'Delete profile',
-                  confirm: () =>
-                    void run(async () => {
-                      await send('profile.delete', { id: profile.id, confirm: true })
-                      setSelected(undefined)
-                      await reload()
-                    }),
-                })
-              }
-            >
-              Delete profile
-            </Button>
-          </div>
+          <ProfileActions writingStudio={props.writingStudio} profile={profile} />
         </div>
       )}
     </TabsContent>
