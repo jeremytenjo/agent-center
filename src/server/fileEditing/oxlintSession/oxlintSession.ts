@@ -3,31 +3,13 @@ import {
   type LinterExecutable,
   resolveBundledOxlint,
 } from '../detectProjectLinter/detectProjectLinter'
-import { pathToFileURL, fileURLToPath } from 'node:url'
+import { pathToFileURL } from 'node:url'
 import { basename } from 'node:path'
+import { type Diagnostic, realPathOrSelf } from '../fileEditingShared/fileEditingShared'
 import {
-  type Diagnostic,
-  realPathOrSelf,
-  lineStarts,
-} from '../fileEditingShared/fileEditingShared'
-
-type OxlintLspMessage = {
-  id?: number | string
-  method?: string
-  params?: {
-    uri?: string
-    items?: unknown[]
-    diagnostics?: {
-      range: {
-        start: { line: number; character: number }
-        end: { line: number; character: number }
-      }
-      severity?: number
-      message: string
-      code?: string | number
-    }[]
-  }
-}
+  handleOxlintMessage,
+  readLspFrames,
+} from './utils/oxlintLspMessages/oxlintLspMessages'
 
 export type OxlintLspSession = {
   key: string
@@ -79,7 +61,7 @@ function getOrCreateOxlintSession(props: {
   ;(child.stdin as unknown as { unref?: () => void }).unref?.()
   ;(child.stdout as unknown as { unref?: () => void }).unref?.()
   ;(child.stderr as unknown as { unref?: () => void }).unref?.()
-  let buffer = Buffer.alloc(0)
+  let buffer: Buffer = Buffer.alloc(0)
   let stderr = ''
   let resolveReady!: () => void
   let rejectReady!: (error: Error) => void
@@ -151,73 +133,21 @@ function getOrCreateOxlintSession(props: {
       session.dispose(new Error('Lint response is too large.'))
       return
     }
-    while (true) {
-      const boundary = buffer.indexOf('\r\n\r\n')
-      if (boundary < 0) return
-      const match = /content-length:\s*(\d+)/i.exec(
-        buffer.subarray(0, boundary).toString(),
-      )
-      if (!match) {
-        session.dispose(new Error('Invalid lint response.'))
-        return
-      }
-      const end = boundary + 4 + Number(match[1])
-      if (buffer.length < end) return
-      let message: OxlintLspMessage
-      try {
-        message = JSON.parse(
-          buffer.subarray(boundary + 4, end).toString(),
-        ) as OxlintLspMessage
-      } catch {
-        session.dispose(new Error('Invalid lint response.'))
-        return
-      }
-      buffer = buffer.subarray(end)
-      if (message.id === 1 && !message.method) {
-        if (!initialized) {
+    const frames = readLspFrames(buffer)
+    buffer = frames.rest
+    for (const message of frames.messages)
+      handleOxlintMessage({
+        session,
+        message,
+        onInitialized: () => {
+          if (initialized) return
           initialized = true
           clearTimeout(initTimer)
           send({ jsonrpc: '2.0', method: 'initialized', params: {} })
           resolveReady()
-        }
-      } else if (message.id !== undefined && message.method) {
-        if (message.method === 'workspace/configuration') {
-          const count = Array.isArray(message.params?.items)
-            ? message.params.items.length
-            : 1
-          send({
-            jsonrpc: '2.0',
-            id: message.id,
-            result: Array.from({ length: count }, () => ({})),
-          })
-        } else {
-          send({ jsonrpc: '2.0', id: message.id, result: null })
-        }
-      } else if (
-        message.method === 'textDocument/publishDiagnostics' &&
-        typeof message.params?.uri === 'string'
-      ) {
-        const normalized = normalizeLspUriPath(message.params.uri)
-        const waiter = session.pending.get(normalized)
-        if (!waiter) continue
-        session.pending.delete(normalized)
-        clearTimeout(waiter.timer)
-        const starts = lineStarts(waiter.text)
-        const diagnostics = (message.params.diagnostics ?? [])
-          .slice(0, 200)
-          .map((diagnostic) => ({
-            from:
-              (starts[diagnostic.range.start.line] ?? 0) +
-              diagnostic.range.start.character,
-            to: (starts[diagnostic.range.end.line] ?? 0) + diagnostic.range.end.character,
-            severity:
-              diagnostic.severity === 1 ? ('error' as const) : ('warning' as const),
-            message: diagnostic.message,
-            source: diagnostic.code ? `oxlint: ${diagnostic.code}` : 'oxlint',
-          }))
-        waiter.resolve(diagnostics)
-      }
-    }
+        },
+      })
+    if (frames.error) session.dispose(new Error(frames.error))
   })
 
   const rootUri = pathToFileURL(realRoot + '/').href
@@ -341,14 +271,6 @@ export async function lintWithOxlint(props: {
       })
     }
     throw error
-  }
-}
-
-export function normalizeLspUriPath(uri: string): string {
-  try {
-    return realPathOrSelf(fileURLToPath(uri))
-  } catch {
-    return uri
   }
 }
 

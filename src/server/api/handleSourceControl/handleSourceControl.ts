@@ -13,6 +13,7 @@ import {
 } from '../../../core/sourceControl/sourceControl'
 import { generateSourceControlMessage } from '../../../core/sourceControl/generateCommitMessage'
 import { readBody, sendJson } from '../http/http'
+import { invalidOnFailure } from '../invalidArguments/invalidArguments'
 
 export async function handleSourceControl(props: {
   action: string
@@ -23,69 +24,31 @@ export async function handleSourceControl(props: {
   url: URL
 }): Promise<void> {
   const { action, root, settingsRoot, request, response, url } = props
+  const send = async (fallback: string, operation: () => Promise<unknown>) =>
+    sendJson({ response, status: 200, body: await invalidOnFailure(fallback, operation) })
   if (action === 'status' && request.method === 'GET') {
     sendJson({ response, status: 200, body: await getSourceControlStatus({ root }) })
     return
   }
-  if (action === 'diff' && request.method === 'GET') {
-    const filePath = url.searchParams.get('path') ?? ''
-    try {
-      sendJson({
-        response,
-        status: 200,
-        body: await readSourceControlDiff({ root, path: filePath }),
-      })
-    } catch (error) {
-      throw new AgentCenterError({
-        code: ERROR_CODES.invalidArguments,
-        message: error instanceof Error ? error.message : 'Could not read the diff.',
-      })
-    }
-    return
-  }
+  if (action === 'diff' && request.method === 'GET')
+    return send('Could not read the diff.', () =>
+      readSourceControlDiff({ root, path: url.searchParams.get('path') ?? '' }),
+    )
   if (action === 'media' && request.method === 'GET') {
-    const side = url.searchParams.get('side') === 'head' ? 'head' : 'working'
-    try {
-      const media = await readSourceControlMedia({
+    const media = await invalidOnFailure('Could not read the file.', () =>
+      readSourceControlMedia({
         root,
         path: url.searchParams.get('path') ?? '',
-        side,
-      })
-      response.statusCode = 200
-      response.setHeader('Content-Type', media.contentType)
-      response.setHeader('Content-Length', media.content.length)
-      response.setHeader('X-Content-Type-Options', 'nosniff')
-      response.setHeader('Cache-Control', 'no-store')
-      if (media.contentType === 'image/svg+xml')
-        response.setHeader(
-          'Content-Security-Policy',
-          "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-        )
-      response.end(media.content)
-    } catch (error) {
-      throw new AgentCenterError({
-        code: ERROR_CODES.invalidArguments,
-        message: error instanceof Error ? error.message : 'Could not read the file.',
-      })
-    }
+        side: url.searchParams.get('side') === 'head' ? 'head' : 'working',
+      }),
+    )
+    sendMedia({ response, media })
     return
   }
-  if (action === 'generate-message' && request.method === 'POST') {
-    try {
-      sendJson({
-        response,
-        status: 200,
-        body: await generateSourceControlMessage({ root, settingsRoot }),
-      })
-    } catch (error) {
-      throw new AgentCenterError({
-        code: ERROR_CODES.invalidArguments,
-        message:
-          error instanceof Error ? error.message : 'Could not generate a commit message.',
-      })
-    }
-    return
-  }
+  if (action === 'generate-message' && request.method === 'POST')
+    return send('Could not generate a commit message.', () =>
+      generateSourceControlMessage({ root, settingsRoot }),
+    )
   if (action === 'commit' && request.method === 'POST') {
     const parsed = z
       .object({ message: z.string().trim().min(1).max(5000) })
@@ -96,42 +59,14 @@ export async function handleSourceControl(props: {
         code: ERROR_CODES.invalidArguments,
         message: 'Write a commit message first.',
       })
-    try {
-      sendJson({
-        response,
-        status: 200,
-        body: await commitSourceControl({ root, message: parsed.data.message }),
-      })
-    } catch (error) {
-      throw new AgentCenterError({
-        code: ERROR_CODES.invalidArguments,
-        message: error instanceof Error ? error.message : 'Could not commit the changes.',
-      })
-    }
-    return
+    return send('Could not commit the changes.', () =>
+      commitSourceControl({ root, message: parsed.data.message }),
+    )
   }
-  if (action === 'push' && request.method === 'POST') {
-    try {
-      sendJson({ response, status: 200, body: await pushSourceControl({ root }) })
-    } catch (error) {
-      throw new AgentCenterError({
-        code: ERROR_CODES.invalidArguments,
-        message: error instanceof Error ? error.message : 'Could not push the branch.',
-      })
-    }
-    return
-  }
-  if (action === 'branches' && request.method === 'GET') {
-    try {
-      sendJson({ response, status: 200, body: await listSourceControlBranches({ root }) })
-    } catch (error) {
-      throw new AgentCenterError({
-        code: ERROR_CODES.invalidArguments,
-        message: error instanceof Error ? error.message : 'Could not list branches.',
-      })
-    }
-    return
-  }
+  if (action === 'push' && request.method === 'POST')
+    return send('Could not push the branch.', () => pushSourceControl({ root }))
+  if (action === 'branches' && request.method === 'GET')
+    return send('Could not list branches.', () => listSourceControlBranches({ root }))
   if (action === 'branch' && request.method === 'POST') {
     const parsed = z
       .object({ name: z.string().trim().min(1).max(120), create: z.boolean().optional() })
@@ -142,42 +77,39 @@ export async function handleSourceControl(props: {
         code: ERROR_CODES.invalidArguments,
         message: 'Provide a valid branch name.',
       })
-    try {
-      sendJson({
-        response,
-        status: 200,
-        body: await switchSourceControlBranch({
-          root,
-          name: parsed.data.name,
-          create: parsed.data.create,
-        }),
-      })
-    } catch (error) {
-      throw new AgentCenterError({
-        code: ERROR_CODES.invalidArguments,
-        message: error instanceof Error ? error.message : 'Could not switch branches.',
-      })
-    }
-    return
+    return send('Could not switch branches.', () =>
+      switchSourceControlBranch({
+        root,
+        name: parsed.data.name,
+        create: parsed.data.create,
+      }),
+    )
   }
-  if (action === 'discard' && request.method === 'POST') {
-    try {
-      sendJson({
-        response,
-        status: 200,
-        body: await discardSourceControlChanges({ root }),
-      })
-    } catch (error) {
-      throw new AgentCenterError({
-        code: ERROR_CODES.invalidArguments,
-        message:
-          error instanceof Error ? error.message : 'Could not discard the changes.',
-      })
-    }
-    return
-  }
+  if (action === 'discard' && request.method === 'POST')
+    return send('Could not discard the changes.', () =>
+      discardSourceControlChanges({ root }),
+    )
   throw new AgentCenterError({
     code: ERROR_CODES.invalidArguments,
     message: 'Unknown source control action.',
   })
+}
+
+/** Sends a file's bytes; an SVG gets a policy that blocks its scripts. */
+function sendMedia(props: {
+  response: ServerResponse
+  media: Awaited<ReturnType<typeof readSourceControlMedia>>
+}): void {
+  const { response, media } = props
+  response.statusCode = 200
+  response.setHeader('Content-Type', media.contentType)
+  response.setHeader('Content-Length', media.content.length)
+  response.setHeader('X-Content-Type-Options', 'nosniff')
+  response.setHeader('Cache-Control', 'no-store')
+  if (media.contentType === 'image/svg+xml')
+    response.setHeader(
+      'Content-Security-Policy',
+      "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+    )
+  response.end(media.content)
 }

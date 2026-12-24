@@ -8,15 +8,11 @@ import { appendAgentConversationMessages } from '../../../../core/agents/agentCo
 import { providerSetupMessage } from '../../../../modules/projectSetup/core/providerSetupSteps/providerSetupSteps'
 import { deriveConversationTitle } from '../../../../modules/conversations/core/conversationTitle/conversationTitle'
 import { createRuntimeActivity } from '../../runtimeActivity/runtimeActivity'
-import { decodeAttachments } from '../../attachments/attachments'
-import { join } from 'node:path'
-import { mkdir, writeFile, rm } from 'node:fs/promises'
-import { randomUUID } from 'node:crypto'
-import { updateAgentConversation } from '../../../../core/agents/agentConversations/agentConversations'
 import { refineConversationTitle } from '../utils/refineConversationTitle'
 import { SETUP_ASSISTANT_AGENT_TYPE_PROMPT } from '../../../../schemas/agentType.schema'
 import { createAgentModelConnection } from '../../../../core/agents/agentModelSettings/agentModelSettings'
 import { CodexSignInRequiredError } from '../utils/startCodexClient/startCodexClient'
+import { recordUserTurn } from './utils/recordUserTurn/recordUserTurn'
 
 export async function sendConversationTurn(
   state: ConversationRunnerState,
@@ -92,49 +88,13 @@ export async function sendConversationTurn(
         resolved.conversation.workspaceBranch ?? resolved.conversation.workspaceId,
     },
   })
-  const attachments: { id: string; name: string; path: string }[] = []
-  const { files: decoded } = decodeAttachments({
-    attachments: args.attachments ?? [],
+  const { attachments, directory } = await recordUserTurn({
+    state,
+    args,
+    message,
+    derivedTitle,
+    activity,
   })
-  const directory = join(
-    props.root,
-    '.agent-center',
-    'conversation-attachments',
-    args.conversationId,
-  )
-  try {
-    if (decoded.length) await mkdir(directory, { recursive: true, mode: 0o700 })
-    for (const file of decoded) {
-      const id = randomUUID()
-      const path = join(directory, id)
-      await writeFile(path, file.data, { mode: 0o600, flag: 'wx' })
-      attachments.push({ id, name: file.name, path })
-    }
-    await enqueueSettle(async () => {
-      if (derivedTitle)
-        await updateAgentConversation({
-          root: props.root,
-          id: args.conversationId,
-          input: { title: derivedTitle },
-        })
-      await appendAgentConversationMessages({
-        root: props.root,
-        id: args.conversationId,
-        activitySession: activity.session(),
-        messages: [
-          {
-            role: 'user',
-            text: message,
-            attachments: attachments.map(({ id, name }) => ({ id, name })),
-            ...(args.handoff ? { handoff: args.handoff } : {}),
-          },
-        ],
-      })
-    })
-  } catch (error) {
-    await Promise.all(attachments.map((file) => rm(file.path, { force: true })))
-    throw error
-  }
   // The first line is a placeholder until a model names the conversation.
   if (derivedTitle)
     void refineConversationTitle({

@@ -11,14 +11,6 @@ import type { RuntimeTurnEvent } from '../turnEngine/runtimeTurnHandlers/runtime
 import type { FeatureAgent } from '../../../schemas/state.schema'
 import type { AgentModelConfig } from '../../../schemas/agentModel.schema'
 
-export type RpcMessage = {
-  id?: number | string
-  method?: string
-  params?: Record<string, any>
-  result?: any
-  error?: { message?: string }
-}
-
 type PendingApproval = {
   id: string
   requestId: number | string

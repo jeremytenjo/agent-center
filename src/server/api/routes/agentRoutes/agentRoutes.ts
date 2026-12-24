@@ -1,9 +1,5 @@
 import { z } from 'zod'
-import {
-  AgentCenterError,
-  ERROR_CODES,
-  isAgentCenterError,
-} from '../../../../core/errors/AgentCenterError'
+import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCenterError'
 import { loadFeatureBundle } from '../../../../core/features/loadFeatureBundle/loadFeatureBundle'
 import {
   listFeatureEntries,
@@ -21,12 +17,14 @@ import {
 } from '../../../../core/agents/notifications/notifications'
 import { syncMergeReviews } from '../../../../core/agents/mergeReview/syncMergeReviews/syncMergeReviews'
 import { listAgentConversations } from '../../../../core/agents/agentConversations/agentConversations'
-import { groupAgentConversationSummaries } from '../../../../core/agents/agentConversations/agentConversationGroups/agentConversationGroups'
-import { listAgentTypes } from '../../../../core/agents/agentTypes/agentTypes'
-import { type AgentType } from '../../../../schemas/agentType.schema'
 import { readWorkspaceQueue } from '../../../agents/runtimeRecovery/utils/workspaceCoordination/utils/workspaceQueue/workspaceQueue'
 import { readBody, sendJson } from '../../http/http'
 import type { Route } from '../../routeContext/routeContext'
+import {
+  inboxConversations,
+  inboxFeature,
+  inboxRuns,
+} from './utils/agentInbox/agentInbox'
 
 const notificationArchiveBodySchema = z
   .object({
@@ -215,173 +213,17 @@ export const agentRoutes: Route[] = [
         feature: summary,
         bundle,
       }))
-      const runs = sidebar
-        ? undefined
-        : (
-            await Promise.all(
-              bundles.map(async ({ feature, bundle }) =>
-                Promise.all(
-                  (bundle.state.agentRuns ?? []).map(async (run) => ({
-                    // Only a transient run can change; reconciling settled history is pure cost on every poll.
-                    ...(['starting', 'running'].includes(run.status)
-                      ? await runner.reconcile({ featureId: feature.id, run })
-                      : run),
-                    featureId: feature.id,
-                    featureTitle: feature.title,
-                    taskTitle:
-                      bundle.feature.tasks.find((task) => task.id === run.taskId)
-                        ?.title ?? run.taskId,
-                  })),
-                ),
-              ),
-            )
-          )
-            .flat()
-            .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+      const runs = sidebar ? undefined : await inboxRuns({ bundles, runner })
       const features = await Promise.all(
-        bundles.map(async ({ feature, bundle }) => {
-          const featureGoal =
-            bundle.feature.discovery.desiredOutcome?.trim() ||
-            bundle.feature.description?.trim()
-          const agents = readFeatureAgents({
-            state: bundle.state,
-            legacyGoal: featureGoal
-              ? { name: bundle.feature.title, goal: featureGoal }
-              : undefined,
-          })
-          const active =
-            agents.agents.find((agent) => agent.id === agents.activeAgentId) ??
-            agents.agents[0]
-          const latestTimestamp = (
-            ...values: (string | undefined)[]
-          ): string | undefined =>
-            values
-              .filter((value): value is string => Boolean(value))
-              .sort()
-              .at(-1)
-          const inboxAgents = await Promise.all(
-            agents.agents.map(async (agent) => {
-              const latestRun = [...(bundle.state.agentRuns ?? [])]
-                .filter((run) => run.agentId === agent.id)
-                .sort((left, right) => right.startedAt.localeCompare(left.startedAt))[0]
-              const running = Boolean(
-                latestRun && ['starting', 'running'].includes(latestRun.status),
-              )
-              // Idle rows never need to start the runtime supervisor. Active
-              // rows still reconcile so a disconnected turn can settle.
-              const busy =
-                sidebar && !running && !agent.workingSince
-                  ? false
-                  : (await runner.featureAgentBusy({
-                      featureId: feature.id,
-                      agentId: agent.id,
-                    })) || running
-              const lastAgentMessage = [...(agent.messages ?? [])]
-                .reverse()
-                .find((message) => message.role !== 'user')
-              const lastAgentActivityAt = latestTimestamp(
-                agent.lastAgentActivityAt,
-                latestRun?.finishedAt,
-                lastAgentMessage?.createdAt,
-              )
-              const lastActivityAt =
-                latestTimestamp(
-                  agent.lastActivityAt,
-                  agent.messages?.at(-1)?.createdAt,
-                  latestRun?.startedAt,
-                  latestRun?.finishedAt,
-                ) ??
-                agent.startedAt ??
-                agent.createdAt
-              const failed =
-                Boolean(agent.lastError) ||
-                (latestRun?.status === 'failed' &&
-                  (!agent.lastAgentActivityAt ||
-                    (latestRun.finishedAt ?? latestRun.startedAt) >=
-                      agent.lastAgentActivityAt))
-              const unread = Boolean(
-                lastAgentActivityAt &&
-                (!agent.lastReadAt || lastAgentActivityAt > agent.lastReadAt),
-              )
-              return {
-                id: agent.id,
-                name: agent.name,
-                goal: agent.goal,
-                reasoningEffort: agent.reasoningEffort,
-                modelId: agent.modelId,
-                startedAt: agent.startedAt,
-                threadId: agent.threadId,
-                createdAt: agent.createdAt,
-                messageCount: agent.messages?.length ?? 0,
-                lastActivityAt,
-                lastAgentActivityAt,
-                lastReadAt: agent.lastReadAt,
-                pinnedAt: agent.pinnedAt,
-                archivedAt: agent.archivedAt,
-                workingSince: busy
-                  ? (agent.workingSince ?? latestRun?.startedAt ?? lastActivityAt)
-                  : undefined,
-                worktreeBranch: agent.worktreeBranch,
-                lastError: agent.lastError ?? latestRun?.error,
-                status: busy
-                  ? 'working'
-                  : failed
-                    ? 'failed'
-                    : lastAgentActivityAt
-                      ? 'finished'
-                      : 'idle',
-                unread,
-                busy,
-                active: agent.id === agents.activeAgentId,
-              }
-            }),
-          )
-          return {
-            id: feature.id,
-            title: feature.title,
-            description: feature.description,
-            status: feature.status,
-            tags: feature.tags,
-            taskProgress: {
-              total: feature.taskProgress.total,
-              verified: feature.taskProgress.verified,
-            },
-            blockerCount: feature.blockerCount,
-            pinnedAt: bundle.state.pinnedAt,
-            agentCount: inboxAgents.filter(
-              (candidate) =>
-                !(
-                  candidate.id === 'agent-1' &&
-                  (candidate.messageCount ?? 0) === 0 &&
-                  !candidate.lastAgentActivityAt
-                ),
-            ).length,
-            activeAgentName: active?.name ?? null,
-            activeAgentId: agents.activeAgentId,
-            agents: inboxAgents,
-            updatedAt: bundle.state.updatedAt,
-          }
-        }),
+        bundles.map(({ feature, bundle }) =>
+          inboxFeature({ feature, bundle, sidebar, runner }),
+        ),
       )
-      let agentTypes: AgentType[] = []
-      let typesError: string | null = null
-      try {
-        agentTypes = (await listAgentTypes({ root: options.root, includeArchived: true }))
-          .types
-      } catch (error) {
-        // A corrupt types file must not take down the sidebar. Conversations
-        // still group by their own prompt snapshot, and the error is surfaced.
-        typesError = isAgentCenterError(error)
-          ? error.message
-          : error instanceof Error
-            ? error.message
-            : 'Agent types are unavailable.'
-      }
-      const agentConversations = {
-        groups: groupAgentConversationSummaries({ types: agentTypes, summaries }),
+      const agentConversations = await inboxConversations({
+        root: options.root,
+        summaries,
         conversationErrors,
-        typesError,
-      }
+      })
       sendJson({
         response,
         status: 200,
