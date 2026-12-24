@@ -8,7 +8,7 @@ import {
   agentPlanFromItems,
   groupConversationItems,
 } from '../src/modules/conversations/ui/ConversationThread/ConversationThread'
-import { AgentQuestionCard } from '../src/modules/conversations/ui/AgentInteractionCards/AgentInteractionCards'
+import { AgentQuestionCard } from '../src/modules/conversations/ui/AgentQuestionCard/AgentQuestionCard'
 import { ConversationMessage } from '../src/modules/conversations/ui/ConversationMessage/ConversationMessage'
 import { ConversationFileChanges } from '../src/modules/conversations/ui/ConversationFileChanges/ConversationFileChanges'
 import {

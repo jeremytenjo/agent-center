@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
-import useSWR from 'swr'
+import { useState, type MouseEvent } from 'react'
 
 import { Alert, AlertDescription, AlertTitle } from '../../ui/alert'
 import { Button } from '../../ui/button'
@@ -23,8 +22,8 @@ import {
 import { Textarea } from '../../ui/textarea'
 import { oneLineDescription } from '../../../utils/features/featureNaming/featureNaming'
 import { agentCenterSettingsLink } from '../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
-import type { AgentModelSettingsView } from '../../../schemas/agentModel.schema'
-import { apiGet, apiPost } from '../../../utils/api/api/api'
+import { apiPost } from '../../../utils/api/api/api'
+import { usePlanningModel } from './usePlanningModel/usePlanningModel'
 
 type CreateFeatureResponse = {
   featureId: string
@@ -41,70 +40,12 @@ export function NewFeatureDialog(props: {
   onOpenChange: (open: boolean) => void
   onCreated: (featureId: string) => void
 }) {
-  const { data: modelSettings, mutate: mutateModelSettings } =
-    useSWR<AgentModelSettingsView>(
-      '/api/agent-models',
-      (path) => apiGet<AgentModelSettingsView>({ path }),
-      { revalidateOnFocus: true },
-    )
+  const planning = usePlanningModel({ open: props.open })
+  const { modelId, selectedModel, effectiveEffort } = planning
   const [brief, setBrief] = useState('')
-  const [modelId, setModelId] = useState('')
-  const [effort, setEffort] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [created, setCreated] = useState<CreateFeatureResponse | null>(null)
-  const opened = useRef(false)
-  const settingsLink = agentCenterSettingsLink()
-
-  useEffect(() => {
-    const refresh = (): void => {
-      void mutateModelSettings()
-    }
-    window.addEventListener('agent-models-changed', refresh)
-    return () => window.removeEventListener('agent-models-changed', refresh)
-  }, [mutateModelSettings])
-
-  useEffect(() => {
-    if (!props.open) {
-      opened.current = false
-      return
-    }
-    if (opened.current) return
-    opened.current = true
-    if (!modelSettings) return
-    setModelId(modelSettings.planningModelId)
-    setEffort(modelSettings.planningEffort)
-  }, [props.open, modelSettings])
-
-  useEffect(() => {
-    if (!modelSettings) return
-    setModelId((current) => current || modelSettings.planningModelId)
-    setEffort((current) => current || modelSettings.planningEffort)
-  }, [modelSettings])
-
-  const enabledModels = modelSettings?.models.filter((model) => model.enabled) ?? []
-  const selectedModel = enabledModels.find((model) => model.id === modelId)
-  const efforts = selectedModel?.efforts?.length
-    ? selectedModel.efforts
-    : ['low', 'medium', 'high']
-  const effectiveEffort = efforts.includes(effort)
-    ? effort
-    : selectedModel?.defaultEffort && efforts.includes(selectedModel.defaultEffort)
-      ? selectedModel.defaultEffort
-      : efforts[0]
-
-  const changeModel = (value: string): void => {
-    setModelId(value)
-    const model = enabledModels.find((candidate) => candidate.id === value)
-    const nextEfforts = model?.efforts?.length ? model.efforts : ['low', 'medium', 'high']
-    setEffort(
-      modelSettings && nextEfforts.includes(modelSettings.defaultEffort)
-        ? modelSettings.defaultEffort
-        : model?.defaultEffort && nextEfforts.includes(model.defaultEffort)
-          ? model.defaultEffort
-          : nextEfforts[0],
-    )
-  }
 
   const reset = (): void => {
     setBrief('')
@@ -117,6 +58,12 @@ export function NewFeatureDialog(props: {
     if (!open && busy) return
     if (!open) reset()
     props.onOpenChange(open)
+  }
+
+  const openCreated = (featureId: string): void => {
+    reset()
+    props.onOpenChange(false)
+    props.onCreated(featureId)
   }
 
   const openSettings = (event: MouseEvent<HTMLAnchorElement>): void => {
@@ -147,9 +94,7 @@ export function NewFeatureDialog(props: {
       })
       setCreated(result)
       if (!result.planning.started) return
-      reset()
-      props.onOpenChange(false)
-      props.onCreated(result.featureId)
+      openCreated(result.featureId)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause))
     } finally {
@@ -177,111 +122,13 @@ export function NewFeatureDialog(props: {
           }}
         >
           <FieldGroup className='gap-4'>
-            <Field>
-              <FieldLabel htmlFor='new-feature-brief'>
-                What should the agent plan?
-              </FieldLabel>
-              <Textarea
-                id='new-feature-brief'
-                value={brief}
-                onChange={(event) => setBrief(event.target.value)}
-                placeholder='Describe the problem, who it is for, what success looks like, and any constraints or services to use.'
-                className='min-h-40'
-                maxLength={8000}
-                autoFocus
-                disabled={busy}
-              />
-              {brief.trim() ? (
-                <FieldDescription>
-                  Listed as:{' '}
-                  <span className='text-foreground'>
-                    {oneLineDescription({ title: '', brief })}
-                  </span>
-                </FieldDescription>
-              ) : null}
-              <p className='text-xs text-muted-foreground'>
-                The agent names the feature from the finished plan; you can rename it
-                later from the feature page. It proposes decisions as drafts and never
-                approves the plan.
-              </p>
-            </Field>
+            <BriefField brief={brief} setBrief={setBrief} busy={busy} />
           </FieldGroup>
-
-          <FieldGroup className='grid gap-3 sm:grid-cols-[minmax(0,1fr)_120px]'>
-            <Field>
-              <FieldLabel htmlFor='new-feature-model'>Plan with</FieldLabel>
-              <Select
-                value={modelId}
-                onValueChange={changeModel}
-                disabled={busy || !modelSettings}
-              >
-                <SelectTrigger id='new-feature-model' aria-label='Planning model'>
-                  <SelectValue placeholder='Default model' />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {enabledModels.map((model) => (
-                      <SelectItem key={model.id} value={model.id}>
-                        {model.label} · {model.providerName}
-                        {model.ready ? '' : ' (needs setup)'}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-            <Field>
-              <FieldLabel htmlFor='new-feature-effort'>Effort</FieldLabel>
-              <Select
-                value={effectiveEffort}
-                onValueChange={setEffort}
-                disabled={busy || !selectedModel}
-              >
-                <SelectTrigger id='new-feature-effort' aria-label='Planning effort'>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {efforts.map((value) => (
-                      <SelectItem key={value} value={value}>
-                        {effortLabel(value)}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
-            </Field>
-          </FieldGroup>
-          {selectedModel && !selectedModel.ready ? (
-            <p className='text-xs text-warning'>
-              This model needs setup before it can run. Change the model here or finish
-              its configuration in{' '}
-              <a
-                className='underline underline-offset-2'
-                href={settingsLink.href}
-                target={settingsLink.target}
-                rel={settingsLink.target ? 'noreferrer' : undefined}
-                onClick={openSettings}
-              >
-                Agent Center settings
-              </a>
-              .
-            </p>
-          ) : (
-            <p className='text-xs text-muted-foreground'>
-              Defaults come from{' '}
-              <a
-                className='underline underline-offset-2'
-                href={settingsLink.href}
-                target={settingsLink.target}
-                rel={settingsLink.target ? 'noreferrer' : undefined}
-                onClick={openSettings}
-              >
-                Agent Center settings
-              </a>
-              . Change them there for every new feature.
-            </p>
-          )}
+          <PlanningModelFields planning={planning} busy={busy} />
+          <PlanningSettingsHint
+            needsSetup={Boolean(selectedModel && !selectedModel.ready)}
+            onOpenSettings={openSettings}
+          />
 
           {error ? (
             <Alert variant='destructive'>
@@ -291,34 +138,10 @@ export function NewFeatureDialog(props: {
           ) : null}
 
           {created && !created.planning.started ? (
-            <Alert variant='warning'>
-              <AlertTitle>Feature created, but planning did not start</AlertTitle>
-              <AlertDescription>
-                <div className='flex flex-col gap-2'>
-                  <span>
-                    {created.planning.error ?? 'The planning agent is not available.'}
-                  </span>
-                  <span>
-                    Open the feature and use the Agent Center composer to start the plan,
-                    or fix the agent model in settings and try again.
-                  </span>
-                  <Button
-                    type='button'
-                    size='sm'
-                    variant='outline'
-                    className='w-fit'
-                    onClick={() => {
-                      const featureId = created.featureId
-                      reset()
-                      props.onOpenChange(false)
-                      props.onCreated(featureId)
-                    }}
-                  >
-                    Open {created.feature.title}
-                  </Button>
-                </div>
-              </AlertDescription>
-            </Alert>
+            <PlanningNotStarted
+              created={created}
+              onOpen={() => openCreated(created.featureId)}
+            />
           ) : null}
 
           <DialogFooter>
@@ -337,5 +160,176 @@ export function NewFeatureDialog(props: {
         </form>
       </DialogContent>
     </Dialog>
+  )
+}
+
+function BriefField(props: {
+  brief: string
+  setBrief: (brief: string) => void
+  busy: boolean
+}) {
+  const { brief, setBrief, busy } = props
+  return (
+    <Field>
+      <FieldLabel htmlFor='new-feature-brief'>What should the agent plan?</FieldLabel>
+      <Textarea
+        id='new-feature-brief'
+        value={brief}
+        onChange={(event) => setBrief(event.target.value)}
+        placeholder='Describe the problem, who it is for, what success looks like, and any constraints or services to use.'
+        className='min-h-40'
+        maxLength={8000}
+        autoFocus
+        disabled={busy}
+      />
+      {brief.trim() ? (
+        <FieldDescription>
+          Listed as:{' '}
+          <span className='text-foreground'>
+            {oneLineDescription({ title: '', brief })}
+          </span>
+        </FieldDescription>
+      ) : null}
+      <p className='text-xs text-muted-foreground'>
+        The agent names the feature from the finished plan; you can rename it later from
+        the feature page. It proposes decisions as drafts and never approves the plan.
+      </p>
+    </Field>
+  )
+}
+
+function PlanningModelFields(props: {
+  planning: ReturnType<typeof usePlanningModel>
+  busy: boolean
+}) {
+  const { busy } = props
+  const {
+    modelSettings,
+    modelId,
+    changeModel,
+    setEffort,
+    enabledModels,
+    selectedModel,
+    efforts,
+    effectiveEffort,
+  } = props.planning
+  return (
+    <FieldGroup className='grid gap-3 sm:grid-cols-[minmax(0,1fr)_120px]'>
+      <Field>
+        <FieldLabel htmlFor='new-feature-model'>Plan with</FieldLabel>
+        <Select
+          value={modelId}
+          onValueChange={changeModel}
+          disabled={busy || !modelSettings}
+        >
+          <SelectTrigger id='new-feature-model' aria-label='Planning model'>
+            <SelectValue placeholder='Default model' />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              {enabledModels.map((model) => (
+                <SelectItem key={model.id} value={model.id}>
+                  {model.label} · {model.providerName}
+                  {model.ready ? '' : ' (needs setup)'}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </Field>
+      <Field>
+        <FieldLabel htmlFor='new-feature-effort'>Effort</FieldLabel>
+        <Select
+          value={effectiveEffort}
+          onValueChange={setEffort}
+          disabled={busy || !selectedModel}
+        >
+          <SelectTrigger id='new-feature-effort' aria-label='Planning effort'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectGroup>
+              {efforts.map((value) => (
+                <SelectItem key={value} value={value}>
+                  {effortLabel(value)}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </Field>
+    </FieldGroup>
+  )
+}
+
+function PlanningSettingsHint(props: {
+  needsSetup: boolean
+  onOpenSettings: (event: MouseEvent<HTMLAnchorElement>) => void
+}) {
+  const settingsLink = agentCenterSettingsLink()
+  const openSettings = props.onOpenSettings
+  return props.needsSetup ? (
+    <p className='text-xs text-warning'>
+      This model needs setup before it can run. Change the model here or finish its
+      configuration in{' '}
+      <a
+        className='underline underline-offset-2'
+        href={settingsLink.href}
+        target={settingsLink.target}
+        rel={settingsLink.target ? 'noreferrer' : undefined}
+        onClick={openSettings}
+      >
+        Agent Center settings
+      </a>
+      .
+    </p>
+  ) : (
+    <p className='text-xs text-muted-foreground'>
+      Defaults come from{' '}
+      <a
+        className='underline underline-offset-2'
+        href={settingsLink.href}
+        target={settingsLink.target}
+        rel={settingsLink.target ? 'noreferrer' : undefined}
+        onClick={openSettings}
+      >
+        Agent Center settings
+      </a>
+      . Change them there for every new feature.
+    </p>
+  )
+}
+
+function PlanningNotStarted(props: {
+  created: CreateFeatureResponse
+  onOpen: () => void
+}) {
+  const { created } = props
+  return (
+    <Alert variant='warning'>
+      <Alert variant='warning'>
+        <AlertTitle>Feature created, but planning did not start</AlertTitle>
+        <AlertDescription>
+          <div className='flex flex-col gap-2'>
+            <span>
+              {created.planning.error ?? 'The planning agent is not available.'}
+            </span>
+            <span>
+              Open the feature and use the Agent Center composer to start the plan, or fix
+              the agent model in settings and try again.
+            </span>
+            <Button
+              type='button'
+              size='sm'
+              variant='outline'
+              className='w-fit'
+              onClick={props.onOpen}
+            >
+              Open {created.feature.title}
+            </Button>
+          </div>
+        </AlertDescription>
+      </Alert>
+    </Alert>
   )
 }

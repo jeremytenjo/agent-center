@@ -1,26 +1,24 @@
-import { useRef, type ClipboardEvent, type MutableRefObject, type ReactNode } from 'react'
-import { ContextMenu as ContextMenuPrimitive } from 'radix-ui'
 import {
-  ArrowUpIcon,
-  GitBranchIcon,
-  Loader2Icon,
-  PlusIcon,
-  SettingsIcon,
-  SparklesIcon,
-  SquareIcon,
-} from 'lucide-react'
+  useRef,
+  type ClipboardEvent,
+  type KeyboardEvent,
+  type MutableRefObject,
+  type ReactNode,
+} from 'react'
+import { PlusIcon } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
 import { Field, FieldLabel } from '../../../../components/ui/field'
 import { AttachmentPreview } from '../AttachmentPreview/AttachmentPreview'
-import { AgentModelSelect } from '../../../providers/ui/AgentModelSelect/AgentModelSelect'
 import { ComposerInput, type ComposerCommand } from '../ComposerInput/ComposerInput'
 import type { AgentModelSettingsView } from '../../../../schemas/agentModel.schema'
 import { cn } from 'cn'
-import { withAgentCenterParams } from '../../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
-import { useHostCapability } from '../../../../utils/host/host/hostCapabilities'
-import { changedFilesLabel } from '../../../sourceControl/lib/sourceControl/sourceControl'
 import { useFileDrop } from './useFileDrop'
 import { QueuedMessages } from './QueuedMessages/QueuedMessages'
+import {
+  ComposerModelControl,
+  SendOrStopButton,
+  SourceControlButton,
+} from './ComposerControls/ComposerControls'
 import type { ComposerQueuedMessage } from '../../lib/useConversationQueue/useConversationQueue'
 import { normalizeChatImages } from '../../lib/normalizeChatImages/normalizeChatImages'
 
@@ -89,36 +87,8 @@ type AgentComposerProps = {
   maxLength?: number
 }
 
-export function AgentComposer(props: AgentComposerProps) {
-  const localFileInput = useRef<HTMLInputElement>(null)
-  const fileInput = props.fileInputRef ?? localFileInput
-  const canManageProviders = useHostCapability('providerAccounts')
-  const isFull = props.variant === 'full'
-  const input = (
-    <ComposerInput
-      id={isFull ? 'agent-message' : undefined}
-      value={props.value}
-      onChange={props.onChange}
-      onCommand={props.onCommand}
-      suggestionsDisabled={props.suggestionsDisabled}
-      availableCommands={props.availableCommands}
-      mentionedFiles={props.mentionedFiles}
-      onMentionFile={props.onMentionFile}
-      onRemoveMention={props.onRemoveMention}
-      ariaLabel={props.ariaLabel}
-      placeholder={props.placeholder}
-      maxLength={props.maxLength}
-      textareaRef={props.textareaRef}
-      autoFocus={props.autoFocus}
-      disabled={props.composerDisabled}
-      className={
-        isFull
-          ? undefined
-          : 'min-h-10 border-0 bg-transparent px-1 text-sm shadow-none focus-visible:ring-0'
-      }
-      wrapperClassName='w-full'
-    />
-  )
+/** Attachments from the file picker, a paste or a drop, normalized before they are added. */
+function useComposerFiles(props: AgentComposerProps) {
   const addFiles = (files: File[]): void => {
     void normalizeChatImages(files.filter(Boolean)).then((valid) => {
       if (valid.length > 0) props.onAddAttachments(valid)
@@ -143,6 +113,15 @@ export function AgentComposer(props: AgentComposerProps) {
     disabled: Boolean(props.composerDisabled || props.attachmentsDisabled),
     onFiles: addFiles,
   })
+  return { addFiles, pasteAttachments, drop }
+}
+
+export function AgentComposer(props: AgentComposerProps) {
+  const localFileInput = useRef<HTMLInputElement>(null)
+  const fileInput = props.fileInputRef ?? localFileInput
+  const isFull = props.variant === 'full'
+  const { addFiles, pasteAttachments, drop } = useComposerFiles(props)
+  const input = <ComposerTextInput composer={props} isFull={isFull} />
   const submit = (): void => {
     if (props.sendDisabled) return
     props.onSend()
@@ -162,17 +141,7 @@ export function AgentComposer(props: AgentComposerProps) {
         />
       ) : null}
       {props.attachments.length ? (
-        <ul className={isFull ? 'flex flex-col gap-1' : 'flex flex-wrap gap-1'}>
-          {props.attachments.map((file, index) => (
-            <li key={`${file.name}-${index}`}>
-              <AttachmentPreview
-                file={file}
-                onRemove={() => props.onRemoveAttachment(index)}
-                onReplace={(next) => props.onReplaceAttachment(index, next)}
-              />
-            </li>
-          ))}
-        </ul>
+        <ComposerAttachments composer={props} isFull={isFull} />
       ) : null}
       <form
         onSubmit={(event) => {
@@ -181,25 +150,7 @@ export function AgentComposer(props: AgentComposerProps) {
         }}
         onPaste={pasteAttachments}
         {...drop.handlers}
-        onKeyDownCapture={(event) => {
-          if (
-            event.key === 'Escape' &&
-            props.stopAvailable &&
-            props.onStop &&
-            !props.value.trim() &&
-            props.attachments.length === 0
-          ) {
-            event.preventDefault()
-            props.onStop()
-          } else if (
-            (event.metaKey || event.ctrlKey) &&
-            event.key === 'Enter' &&
-            props.queued
-          ) {
-            event.preventDefault()
-            props.queued.onSteer()
-          }
-        }}
+        onKeyDownCapture={(event) => composerKeyDown({ event, composer: props })}
         data-dragging={drop.dragging ? 'true' : undefined}
         className={cn(
           'flex flex-col gap-2 rounded-2xl border border-input bg-card p-2 transition-colors motion-reduce:transition-none',
@@ -251,136 +202,99 @@ export function AgentComposer(props: AgentComposerProps) {
             </Button>
           ) : null}
           {props.sourceControl?.visible ? (
-            <ContextMenuPrimitive.Root
-              onOpenChange={(open) => {
-                if (open) props.sourceControl?.onRefresh?.()
-              }}
-            >
-              <ContextMenuPrimitive.Trigger asChild>
-                <Button
-                  type='button'
-                  size={isFull ? 'sm' : 'icon'}
-                  variant='ghost'
-                  className={isFull ? 'gap-1' : 'rounded-full'}
-                  aria-label='Source control'
-                  title='Source control'
-                  aria-busy={props.sourceControl.busy ? 'true' : undefined}
-                  onClick={props.sourceControl.onOpen}
-                >
-                  {props.sourceControl.busy ? (
-                    <Loader2Icon
-                      className={isFull ? 'size-3.5 animate-spin' : 'animate-spin'}
-                    />
-                  ) : (
-                    <GitBranchIcon className={isFull ? 'size-3.5' : undefined} />
-                  )}
-                  {isFull ? 'Source control' : null}
-                </Button>
-              </ContextMenuPrimitive.Trigger>
-              <ContextMenuPrimitive.Portal>
-                <ContextMenuPrimitive.Content
-                  side='top'
-                  sideOffset={6}
-                  collisionPadding={8}
-                  className='z-50 min-w-[272px] rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl'
-                >
-                  <ContextMenuPrimitive.Item
-                    // An unknown count (before the first refresh) stays enabled.
-                    disabled={
-                      props.sourceControl.busy || props.sourceControl.changedFiles === 0
-                    }
-                    onSelect={props.sourceControl.onGeneratePush}
-                    className='flex cursor-default items-center gap-2 rounded-lg px-2 py-2 text-sm outline-none select-none focus:bg-muted data-[disabled]:opacity-50'
-                  >
-                    <SparklesIcon
-                      aria-hidden='true'
-                      className='size-3.5 shrink-0 text-muted-foreground'
-                    />
-                    <span>Generate + Push Commit</span>
-                    <span className='ml-auto pl-3 text-xs tabular-nums text-muted-foreground'>
-                      {changedFilesLabel(props.sourceControl.changedFiles)}
-                    </span>
-                  </ContextMenuPrimitive.Item>
-                </ContextMenuPrimitive.Content>
-              </ContextMenuPrimitive.Portal>
-            </ContextMenuPrimitive.Root>
+            <SourceControlButton sourceControl={props.sourceControl} isFull={isFull} />
           ) : null}
           {props.leadingControls}
           <div className='ml-auto flex min-w-0 items-center gap-1'>
-            {props.model &&
-            !props.model.settings.models.some((model) => model.enabled) ? (
-              canManageProviders ? (
-                <Button asChild size='sm' variant='outline' className='rounded-full'>
-                  <a href={withAgentCenterParams('#/agent-center/settings/general')}>
-                    <SettingsIcon data-icon='inline-start' />
-                    Set up AI provider
-                  </a>
-                </Button>
-              ) : (
-                <span className='px-2 text-xs text-muted-foreground'>
-                  Set up AI provider on Mac
-                </span>
-              )
-            ) : props.model ? (
-              <AgentModelSelect
-                className='shrink'
-                models={props.model.settings.models}
-                defaultModelId={props.model.settings.defaultModelId}
-                modelId={props.model.modelId}
-                providerDefaults={props.model.settings.providerDefaults}
-                disabled={props.model.disabled}
-                triggerRef={props.model.triggerRef}
-                effort={props.model.effort}
-                onEffortChange={props.model.onEffortChange}
-                onChange={props.model.onChange}
-              />
-            ) : null}
-            {props.stopAvailable &&
-            props.onStop &&
-            !props.value.trim() &&
-            props.attachments.length === 0 &&
-            !props.mentionedFiles?.length ? (
-              <Button
-                type='button'
-                size={isFull ? 'default' : 'icon'}
-                className={isFull ? undefined : 'rounded-full'}
-                aria-label='Stop agent'
-                title='Stop agent'
-                disabled={props.stopping}
-                onClick={props.onStop}
-              >
-                {isFull ? (
-                  props.stopping ? (
-                    'Stopping…'
-                  ) : (
-                    'Stop'
-                  )
-                ) : props.stopping ? (
-                  <Loader2Icon className='animate-spin' />
-                ) : (
-                  <SquareIcon className='size-3.5 fill-current' />
-                )}
-              </Button>
-            ) : (
-              <Button
-                type='submit'
-                size={isFull ? 'default' : 'icon'}
-                className={isFull ? undefined : 'rounded-full'}
-                aria-label={isFull ? undefined : 'Send message'}
-                disabled={props.sendDisabled}
-              >
-                {isFull ? (
-                  'Send'
-                ) : props.sending ? (
-                  <Loader2Icon className='animate-spin' />
-                ) : (
-                  <ArrowUpIcon />
-                )}
-              </Button>
-            )}
+            {props.model ? <ComposerModelControl model={props.model} /> : null}
+            <SendOrStopButton
+              isFull={isFull}
+              showStop={Boolean(
+                props.stopAvailable &&
+                props.onStop &&
+                !props.value.trim() &&
+                props.attachments.length === 0 &&
+                !props.mentionedFiles?.length,
+              )}
+              stopping={props.stopping}
+              sending={props.sending}
+              sendDisabled={props.sendDisabled}
+              onStop={props.onStop}
+            />
           </div>
         </div>
       </form>
     </div>
+  )
+}
+
+/** Escape stops an idle composer's agent; Cmd/Ctrl+Enter steers with the queue. */
+function composerKeyDown(props: {
+  event: KeyboardEvent<HTMLFormElement>
+  composer: AgentComposerProps
+}) {
+  const { event, composer } = props
+  if (
+    event.key === 'Escape' &&
+    composer.stopAvailable &&
+    composer.onStop &&
+    !composer.value.trim() &&
+    composer.attachments.length === 0
+  ) {
+    event.preventDefault()
+    composer.onStop()
+  } else if (
+    (event.metaKey || event.ctrlKey) &&
+    event.key === 'Enter' &&
+    composer.queued
+  ) {
+    event.preventDefault()
+    composer.queued.onSteer()
+  }
+}
+
+function ComposerTextInput(props: { composer: AgentComposerProps; isFull: boolean }) {
+  const { composer, isFull } = props
+  return (
+    <ComposerInput
+      id={isFull ? 'agent-message' : undefined}
+      value={composer.value}
+      onChange={composer.onChange}
+      onCommand={composer.onCommand}
+      suggestionsDisabled={composer.suggestionsDisabled}
+      availableCommands={composer.availableCommands}
+      mentionedFiles={composer.mentionedFiles}
+      onMentionFile={composer.onMentionFile}
+      onRemoveMention={composer.onRemoveMention}
+      ariaLabel={composer.ariaLabel}
+      placeholder={composer.placeholder}
+      maxLength={composer.maxLength}
+      textareaRef={composer.textareaRef}
+      autoFocus={composer.autoFocus}
+      disabled={composer.composerDisabled}
+      className={
+        isFull
+          ? undefined
+          : 'min-h-10 border-0 bg-transparent px-1 text-sm shadow-none focus-visible:ring-0'
+      }
+      wrapperClassName='w-full'
+    />
+  )
+}
+
+function ComposerAttachments(props: { composer: AgentComposerProps; isFull: boolean }) {
+  const { composer, isFull } = props
+  return (
+    <ul className={isFull ? 'flex flex-col gap-1' : 'flex flex-wrap gap-1'}>
+      {composer.attachments.map((file, index) => (
+        <li key={`${file.name}-${index}`}>
+          <AttachmentPreview
+            file={file}
+            onRemove={() => composer.onRemoveAttachment(index)}
+            onReplace={(next) => composer.onReplaceAttachment(index, next)}
+          />
+        </li>
+      ))}
+    </ul>
   )
 }

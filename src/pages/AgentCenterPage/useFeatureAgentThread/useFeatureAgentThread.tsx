@@ -6,7 +6,7 @@ import {
   groupConversationItems,
   type ConversationGroup,
 } from '../../../modules/conversations/ui/ConversationThread/ConversationThread'
-import { AgentQuestionCard } from '../../../modules/conversations/ui/AgentInteractionCards/AgentInteractionCards'
+import { AgentQuestionCard } from '../../../modules/conversations/ui/AgentQuestionCard/AgentQuestionCard'
 import {
   attachmentLimitError,
   attachmentsFit,

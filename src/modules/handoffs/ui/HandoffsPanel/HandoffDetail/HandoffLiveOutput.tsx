@@ -18,9 +18,9 @@ import { answerAgentRequest } from '../../../../conversations/lib/agentRequests/
 import type { HandoffView } from '../../../../../schemas/handoffView.schema'
 import {
   AgentApprovalCard,
-  AgentQuestionCard,
   AnsweredQuestionLines,
 } from '../../../../conversations/ui/AgentInteractionCards/AgentInteractionCards'
+import { AgentQuestionCard } from '../../../../conversations/ui/AgentQuestionCard/AgentQuestionCard'
 import {
   AgentPlanCard,
   type AgentPlanCardItem,

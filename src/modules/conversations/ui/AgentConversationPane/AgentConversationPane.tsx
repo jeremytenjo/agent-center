@@ -31,7 +31,7 @@ import {
   groupConversationItems,
 } from '../ConversationThread/ConversationThread'
 import { AgentComposer } from '../AgentComposer/AgentComposer'
-import { AgentQuestionCard } from '../AgentInteractionCards/AgentInteractionCards'
+import { AgentQuestionCard } from '../AgentQuestionCard/AgentQuestionCard'
 import { ConversationWaitingNotice } from './ConversationWaitingNotice/ConversationWaitingNotice'
 import { ScrollToBottomButton } from '../../../../components/ui/ScrollToBottomButton/ScrollToBottomButton'
 import { useStickToBottom } from '../../../../utils/lib/useStickToBottom/useStickToBottom'
