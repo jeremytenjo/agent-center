@@ -1,59 +1,29 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeftIcon, PlusIcon } from 'lucide-react'
-import useSWR from 'swr'
-
-import { AgentConversationPane } from '../AgentConversationPane/AgentConversationPane'
+import { useEffect, useState } from 'react'
 import { AgentSidebarResizeHandle } from '../AgentSidebarResizeHandle/AgentSidebarResizeHandle'
-import { ConversationRow } from '../ConversationRow/ConversationRow'
-import { ConversationSearchInput } from '../ConversationSearchInput/ConversationSearchInput'
 import { handleSearchNavigation } from '../../../../utils/navigation/searchNavigation/searchNavigation'
 import { usePhoneShareImport } from '../../../phoneAccess/ui/phoneShareImport/phoneShareImport'
 import { gatewayScope } from '../../../../utils/host/host/gatewayScope'
-import {
-  agentDraftKey,
-  readAgentDraft,
-  writeAgentDraft,
-} from '../../lib/agentDrafts/agentDrafts'
-import { saveDraftAttachments } from '../../lib/useDraftAttachments/useDraftAttachments'
-import {
-  postConversationInboxAction,
-  type ConversationInboxAction,
-} from '../../lib/conversationInboxAction/conversationInboxAction'
-import { agentConversationTimestamp } from '../../lib/sidebarConversations/sidebarConversations'
-import { useOptimisticSettle } from '../../lib/useOptimisticSettle/useOptimisticSettle'
-import { applyOptimisticArchivedAt } from '../../lib/optimisticSettle/optimisticSettle'
-import { NativeShareButton } from '../../../../components/ui/NativeShareButton/NativeShareButton'
-import { PinnedConversationSections } from '../ConversationSection/ConversationSection'
 import { DeleteConversationDialog } from '../DeleteConversationDialog/DeleteConversationDialog'
-import { SettleConversationButton } from '../SettleConversationButton/SettleConversationButton'
 import { SettleToast } from '../../../../pages/AgentCenterPage/SettleToast/SettleToast'
-import {
-  AgentTypeFilterMenu,
-  SettledConversationList,
-  type ConversationStatusFilter,
-} from '../../../../pages/AgentCenterPage/AgentSidebar/AgentTypeFilter/AgentTypeFilter'
-import { ConversationActionsMenu } from '../../../../pages/AgentCenterPage/AgentSidebar/ConversationActionsMenu/ConversationActionsMenu'
-import { Button } from '../../../../components/ui/button'
+import { type ConversationStatusFilter } from '../../../../pages/AgentCenterPage/AgentSidebar/AgentTypeFilter/AgentTypeFilter'
 import { cn } from 'cn'
 import { phoneListColumn } from '../../../../app/shells/PhoneLayout/phoneInsets'
-import {
-  API_EVENTS_RECONNECTED,
-  subscribeApiEvents,
-} from '../../../../utils/api/apiEvents/subscribeApiEvents/subscribeApiEvents'
 import type { ListedAgentConversation } from '../../../../pages/AgentCenterPage/agentCenterTypes'
 import { useAgentSidebarWidth } from '../../../../pages/AgentCenterPage/useAgentSidebarWidth/useAgentSidebarWidth'
-import { formatAgentRelative } from '../../../../pages/AgentCenterPage/utils/agentCenterFormat'
-import { PERSONAL_ASSISTANT_TYPE_ID } from '../../../../schemas/agentType.schema'
-import { apiDelete, apiGet, apiPost } from '../../../../utils/api/api/api'
 import { useHostCapability } from '../../../../utils/host/host/hostCapabilities'
 import { usePhoneLayout } from '../../../../utils/host/host/usePhoneLayout'
-import { isEmailConversationId } from '../../../../schemas/email.schema'
-
-type SidebarResponse = {
-  agentConversations?: {
-    groups: { conversations: ListedAgentConversation[] }[]
-  }
-}
+import {
+  filterAssistantConversations,
+  useDeleteConversation,
+  useNewAssistantChat,
+  usePersonalAssistantConversations,
+  useSettleToast,
+} from './usePersonalAssistantSidebar/usePersonalAssistantSidebar'
+import {
+  AssistantChatView,
+  AssistantConversationRow,
+  AssistantListView,
+} from './PersonalAssistantSidebarParts/PersonalAssistantSidebarParts'
 
 /**
  * Standardized Personal Assistant sidebar matching the project `Agents` rail:
@@ -71,265 +41,75 @@ export function PersonalAssistantSidebar(props: {
   const phoneLayout = usePhoneLayout()
   const phonePersonal = Boolean(props.embedded && gatewayScope()?.kind === 'personal')
   const shared = usePhoneShareImport({ enabled: phonePersonal })
-  const shareConversation = useRef<string | null>(null)
   const { sidebarWidth, startSidebarResize, resizeSidebarWithKeyboard } =
     useAgentSidebarWidth({ side: 'left' })
 
-  const { data, mutate } = useSWR<SidebarResponse>(
-    '/api/agents/sidebar?scope=global',
-    (path: string) => apiGet<SidebarResponse>({ path }),
-    { refreshInterval: 60_000, revalidateOnFocus: true },
-  )
-
-  useEffect(() => {
-    const subscription = subscribeApiEvents({
-      listener: (event) => {
-        if (
-          event.type === 'agent-conversations-changed' ||
-          event.type === API_EVENTS_RECONNECTED
-        )
-          void mutate()
-      },
-    })
-    return () => subscription.unsubscribe()
-  }, [mutate])
-
-  const { pending: settling, run: runOptimisticSettle } = useOptimisticSettle()
-
-  const allConversations = useMemo(() => {
-    const groups = data?.agentConversations?.groups ?? []
-    const base = groups
-      .flatMap((group) => group.conversations)
-      .filter((conversation) => conversation.typeId === PERSONAL_ASSISTANT_TYPE_ID)
-    return applyOptimisticArchivedAt({
-      items: base,
-      pending: settling,
-      keyOf: (conversation) => conversation.id,
-    }).items.sort((a, b) => {
-      if (Boolean(a.pinnedAt) !== Boolean(b.pinnedAt)) return a.pinnedAt ? -1 : 1
-      return (
-        new Date(agentConversationTimestamp(b)).getTime() -
-        new Date(agentConversationTimestamp(a)).getTime()
-      )
-    })
-  }, [data, settling])
+  const { mutate, settling, allConversations, actionError, setActionError, inboxAction } =
+    usePersonalAssistantConversations()
 
   const [selectedId, setSelectedId] = useState<string | null>(
     props.conversationId ?? null,
   )
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<ConversationStatusFilter>('active')
-  const [creating, setCreating] = useState(false)
-  const [pendingDelete, setPendingDelete] = useState<ListedAgentConversation | null>(null)
   const canDelete = useHostCapability('conversations.delete')
-  const [actionError, setActionError] = useState<string | null>(null)
 
   useEffect(() => {
     if (props.conversationId) setSelectedId(props.conversationId)
   }, [props.conversationId])
 
-  const query = search.trim().toLowerCase()
-  const matchesSearch = (conversation: ListedAgentConversation): boolean => {
-    if (!query) return true
-    return (
-      (conversation.title ?? '').toLowerCase().includes(query) ||
-      conversation.typeName.toLowerCase().includes(query)
-    )
-  }
-
-  const activeConversations = allConversations.filter(
-    (conversation) => !conversation.archivedAt && matchesSearch(conversation),
-  )
-  const settledConversations = allConversations.filter(
-    (conversation) => Boolean(conversation.archivedAt) && matchesSearch(conversation),
-  )
-  const hasSettled = allConversations.some((conversation) =>
-    Boolean(conversation.archivedAt),
-  )
-  const shownStatus: ConversationStatusFilter = hasSettled ? status : 'active'
+  const { activeConversations, settledConversations, hasSettled, shownStatus } =
+    filterAssistantConversations({ all: allConversations, search, status })
   const selectedConversation =
     allConversations.find((item) => item.id === selectedId) ?? null
-
-  const inboxAction = async (
-    conversationId: string,
-    action: ConversationInboxAction,
-  ): Promise<void> => {
-    setActionError(null)
-    const send = async (): Promise<{ ok: boolean }> => {
-      try {
-        await postConversationInboxAction({ conversationId, action, scope: 'global' })
-        await mutate()
-        return { ok: true }
-      } catch (failure) {
-        setActionError(failure instanceof Error ? failure.message : String(failure))
-        return { ok: false }
-      }
-    }
-    if (action === 'archive' || action === 'unarchive') {
-      await runOptimisticSettle({
-        key: conversationId,
-        settled: action === 'unarchive',
-        request: send,
-      })
-      return
-    }
-    await send()
-  }
 
   const backToList = (): void => {
     setSelectedId(null)
     props.onClearConversation?.()
   }
 
-  // The last settle, offered back for a few seconds as on the project rail.
-  const [settleToast, setSettleToast] = useState<{
-    id: string
-    title: string
-    reopen: boolean
-  } | null>(null)
-  useEffect(() => {
-    if (!settleToast) return
-    const timer = window.setTimeout(() => setSettleToast(null), 8000)
-    return () => window.clearTimeout(timer)
-  }, [settleToast])
-  const toggleSettled = (conversation: ListedAgentConversation, reopen = false): void => {
-    if (conversation.archivedAt) {
-      setSettleToast((toast) => (toast?.id === conversation.id ? null : toast))
-      void inboxAction(conversation.id, 'unarchive')
-      return
-    }
-    setSettleToast({
-      id: conversation.id,
-      title: conversation.title ?? 'Untitled conversation',
-      reopen,
-    })
-    void inboxAction(conversation.id, 'archive')
+  const select = (conversationId: string): void => {
+    setSelectedId(conversationId)
+    props.onSelectConversation?.(conversationId)
   }
-  const undoSettle = async (): Promise<void> => {
-    if (!settleToast) return
-    const { id, reopen } = settleToast
-    setSettleToast(null)
-    await inboxAction(id, 'unarchive')
-    if (reopen) {
-      setSelectedId(id)
-      props.onSelectConversation?.(id)
-    }
-  }
+  const { settleToast, setSettleToast, toggleSettled, undoSettle } = useSettleToast({
+    inboxAction,
+    reopen: select,
+  })
 
   const openChat = (conversation: ListedAgentConversation): void => {
-    setSelectedId(conversation.id)
-    props.onSelectConversation?.(conversation.id)
+    select(conversation.id)
     if (conversation.unread) void inboxAction(conversation.id, 'read')
   }
 
-  const startNewChat = async (): Promise<void> => {
-    if (creating || shared.loading) return
-    setCreating(true)
-    setActionError(null)
-    try {
-      const conversationId =
-        shareConversation.current ??
-        (
-          await apiPost<{ conversation: { id: string } }>({
-            path: '/api/agent-conversations?scope=global',
-            body: { typeId: PERSONAL_ASSISTANT_TYPE_ID },
-          })
-        ).conversation.id
-      if (shared.content) {
-        shareConversation.current = conversationId
-        writeAgentDraft('conversation', conversationId, shared.content.text)
-        if (readAgentDraft('conversation', conversationId) !== shared.content.text)
-          throw new Error('The shared text could not be saved to the draft.')
-        await saveDraftAttachments({
-          key: agentDraftKey('conversation', conversationId),
-          files: shared.content.files,
-        })
-        await shared.dismiss()
-        shareConversation.current = null
-      }
-      await mutate()
-      setSelectedId(conversationId)
-      props.onSelectConversation?.(conversationId)
-    } catch (failure) {
-      setActionError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setCreating(false)
-    }
-  }
+  const { creating, startNewChat, dismissShared } = useNewAssistantChat({
+    phonePersonal,
+    shared,
+    refresh: mutate,
+    setActionError,
+    onCreated: select,
+  })
+  const { pendingDelete, setPendingDelete, confirmDelete } = useDeleteConversation({
+    selectedId,
+    onDeletedSelected: backToList,
+    refresh: mutate,
+    setActionError,
+  })
+  const togglePin = (conversation: ListedAgentConversation) =>
+    void inboxAction(conversation.id, conversation.pinnedAt ? 'unpin' : 'pin')
 
-  useEffect(() => {
-    if (!phonePersonal || creating || shared.loading) return
-    const openShortcut = () => {
-      const [path, query] = window.location.hash.split('?')
-      const params = new URLSearchParams(query)
-      if (path !== '#/personal-assistant' || params.get('new') !== '1') return
-      params.delete('new')
-      window.history.replaceState(
-        null,
-        '',
-        `${window.location.pathname}${window.location.search}${path}${params.size ? `?${params}` : ''}`,
-      )
-      void startNewChat()
-    }
-    openShortcut()
-    window.addEventListener('hashchange', openShortcut)
-    return () => window.removeEventListener('hashchange', openShortcut)
-  }, [phonePersonal, creating, shared.loading])
-
-  const confirmDelete = async (): Promise<void> => {
-    if (!pendingDelete) return
-    const target = pendingDelete
-    setPendingDelete(null)
-    setActionError(null)
-    try {
-      await apiDelete({
-        path: `/api/agent-conversations/${encodeURIComponent(target.id)}?scope=global`,
-        body: {},
-      })
-      if (selectedId === target.id) {
-        setSelectedId(null)
-        props.onClearConversation?.()
-      }
-      await mutate()
-    } catch (failure) {
-      setActionError(failure instanceof Error ? failure.message : String(failure))
-    }
-  }
-
-  const renderRow = (conversation: ListedAgentConversation) => {
-    const status = conversation.workingSince
-      ? 'working'
-      : conversation.lastError
-        ? 'failed'
-        : 'idle'
-    return (
-      <ConversationRow
-        key={conversation.id}
-        title={conversation.title ?? 'Untitled conversation'}
-        status={status}
-        timestamp={formatAgentRelative(agentConversationTimestamp(conversation))}
-        detail={conversation.typeName}
-        meta={conversation.archivedAt ? <span>Settled</span> : undefined}
-        error={conversation.workingSince ? null : conversation.lastError}
-        pinned={Boolean(conversation.pinnedAt)}
-        unread={Boolean(conversation.unread)}
-        waiting={Boolean(conversation.queuedCount)}
-        settled={Boolean(conversation.archivedAt)}
-        settling={settling.has(conversation.id)}
-        onOpen={() => openChat(conversation)}
-        onTogglePin={() =>
-          void inboxAction(conversation.id, conversation.pinnedAt ? 'unpin' : 'pin')
-        }
-        onToggleSettled={
-          // A conversation attached to an email stays with its thread; it is never settled.
-          isEmailConversationId(conversation.id) && !conversation.archivedAt
-            ? undefined
-            : () => toggleSettled(conversation)
-        }
-        onDelete={canDelete ? () => setPendingDelete(conversation) : undefined}
-      />
-    )
-  }
+  const renderRow = (conversation: ListedAgentConversation) => (
+    <AssistantConversationRow
+      key={conversation.id}
+      conversation={conversation}
+      settling={settling.has(conversation.id)}
+      canDelete={canDelete}
+      onOpen={() => openChat(conversation)}
+      onTogglePin={() => togglePin(conversation)}
+      onToggleSettled={() => toggleSettled(conversation)}
+      onDelete={() => setPendingDelete(conversation)}
+    />
+  )
 
   const embedded = props.embedded === true
   const Container = embedded ? 'div' : 'aside'
@@ -350,212 +130,38 @@ export function PersonalAssistantSidebar(props: {
       )}
     >
       {selectedId ? (
-        <>
-          <div className='flex shrink-0 items-center justify-between gap-2'>
-            <Button
-              type='button'
-              variant='ghost'
-              size='sm'
-              className='-ml-2 min-w-0 flex-1 shrink justify-start gap-1.5 px-2 text-left'
-              title='Back to agents'
-              onClick={backToList}
-            >
-              <ArrowLeftIcon aria-hidden='true' className='size-4 shrink-0' />
-              <span className='sr-only'>Back to agents: </span>
-              <span className='truncate text-sm font-medium'>
-                {selectedConversation?.title ?? 'Personal Assistant'}
-              </span>
-            </Button>
-            <div className='flex shrink-0 items-center gap-1'>
-              {typeof window !== 'undefined' ? (
-                <NativeShareButton
-                  appearance='outline'
-                  label='Share conversation link'
-                  data={{ url: window.location.href }}
-                />
-              ) : null}
-              {selectedConversation && (
-                <>
-                  <ConversationActionsMenu
-                    canRename={false}
-                    canDelete={canDelete}
-                    onRename={() => undefined}
-                    onDelete={() => setPendingDelete(selectedConversation)}
-                    pinned={Boolean(selectedConversation.pinnedAt)}
-                    onTogglePin={() =>
-                      void inboxAction(
-                        selectedConversation.id,
-                        selectedConversation.pinnedAt ? 'unpin' : 'pin',
-                      )
-                    }
-                  />
-                  {/* An email conversation can't be settled; one settled earlier can still be un-settled. */}
-                  {(!isEmailConversationId(selectedConversation.id) ||
-                    Boolean(selectedConversation.archivedAt)) && (
-                    <SettleConversationButton
-                      settled={Boolean(selectedConversation.archivedAt)}
-                      settling={settling.has(selectedConversation.id)}
-                      onClick={() => {
-                        // Settling returns to the list, as it does in the project rail.
-                        const leave = !selectedConversation.archivedAt
-                        if (leave) backToList()
-                        toggleSettled(selectedConversation, leave)
-                      }}
-                    />
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-          <div className='flex min-h-0 flex-1 flex-col'>
-            <AgentConversationPane
-              key={selectedId}
-              conversationId={selectedId}
-              scope='global'
-              autoFocus
-              onSettled={() => void mutate()}
-            />
-          </div>
-        </>
+        <AssistantChatView
+          conversationId={selectedId}
+          conversation={selectedConversation}
+          settling={selectedConversation ? settling.has(selectedConversation.id) : false}
+          canDelete={canDelete}
+          onBack={backToList}
+          onDelete={setPendingDelete}
+          onTogglePin={togglePin}
+          onToggleSettled={toggleSettled}
+          onSettled={() => void mutate()}
+        />
       ) : (
         <>
-          <div className='flex shrink-0 items-center justify-between gap-2'>
-            <h2 className='text-base font-medium tracking-tight'>Agents</h2>
-            <div className='flex shrink-0 items-center gap-1'>
-              <AgentTypeFilterMenu
-                options={[]}
-                active={null}
-                onSelect={() => undefined}
-                status={shownStatus}
-                onStatusChange={setStatus}
-                hasSettled={hasSettled}
-              />
-              <Button
-                type='button'
-                variant='outline'
-                size='sm'
-                className={cn(
-                  'shrink-0 gap-1 px-2 text-xs',
-                  embedded ? 'h-9 px-3' : 'h-7',
-                )}
-                onClick={() => void startNewChat()}
-                disabled={creating}
-              >
-                <PlusIcon aria-hidden='true' className='size-3' />
-                New Agent
-              </Button>
-            </div>
-          </div>
-
-          <ConversationSearchInput value={search} onChange={setSearch} />
-
-          {shared.content || shared.error || shared.loading ? (
-            <div className='flex flex-col gap-2 rounded-xl border bg-card p-3'>
-              <h3 className='text-sm font-medium'>Shared content</h3>
-              {shared.loading ? (
-                <p className='text-xs text-muted-foreground'>Loading shared content…</p>
-              ) : null}
-              {shared.error ? (
-                <p role='alert' className='text-xs text-destructive'>
-                  {shared.error}
-                </p>
-              ) : null}
-              {shared.content ? (
-                <>
-                  <p className='line-clamp-4 whitespace-pre-wrap text-xs text-muted-foreground'>
-                    {shared.content.text}
-                  </p>
-                  {shared.content.files.map((file, index) => (
-                    <p key={`${file.name}-${index}`} className='truncate text-xs'>
-                      {file.name}
-                    </p>
-                  ))}
-                </>
-              ) : null}
-              <div className='flex gap-2'>
-                {shared.content ? (
-                  <Button
-                    size='sm'
-                    disabled={creating}
-                    onClick={() => void startNewChat()}
-                  >
-                    New agent with shared content
-                  </Button>
-                ) : null}
-                <Button
-                  size='sm'
-                  variant='ghost'
-                  disabled={creating}
-                  onClick={() => {
-                    shareConversation.current = null
-                    void shared
-                      .dismiss()
-                      .catch(() =>
-                        setActionError('Unable to discard the shared content.'),
-                      )
-                  }}
-                >
-                  Dismiss
-                </Button>
-              </div>
-            </div>
-          ) : null}
-
-          {actionError ? (
-            <p role='alert' className='text-xs text-destructive'>
-              {actionError}
-            </p>
-          ) : null}
-
-          <div className={cn('flex flex-col gap-3 pr-0.5', listScroll.list)}>
-            {shownStatus === 'settled' ? (
-              <SettledConversationList
-                filter={{
-                  active: null,
-                  settled: settledConversations,
-                  selectStatus: setStatus,
-                }}
-                search={search.trim()}
-                renderRow={renderRow}
-              />
-            ) : activeConversations.length === 0 ? (
-              search ? (
-                <div className='flex flex-1 flex-col items-center justify-center gap-2 py-8 text-center'>
-                  <p className='text-sm text-muted-foreground'>
-                    No conversations match “{search}”.
-                  </p>
-                  <Button variant='outline' size='sm' onClick={() => setSearch('')}>
-                    Clear search
-                  </Button>
-                </div>
-              ) : (
-                <div className='flex flex-1 flex-col items-center justify-center gap-2 py-8 text-center'>
-                  <p className='text-sm text-muted-foreground'>
-                    {props.emptyTitle ?? 'No active conversations.'}
-                  </p>
-                  <p className='max-w-xs text-xs text-muted-foreground'>
-                    {props.emptyBody ?? 'Start one with New Agent.'}
-                  </p>
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    onClick={() => void startNewChat()}
-                    disabled={creating}
-                  >
-                    <PlusIcon aria-hidden='true' />
-                    New Agent
-                  </Button>
-                </div>
-              )
-            ) : (
-              <PinnedConversationSections
-                items={activeConversations}
-                isPinned={(conversation) => Boolean(conversation.pinnedAt)}
-                label='Conversations'
-                renderItem={renderRow}
-              />
-            )}
-          </div>
+          <AssistantListView
+            embedded={embedded}
+            creating={creating}
+            status={shownStatus}
+            hasSettled={hasSettled}
+            setStatus={setStatus}
+            search={search}
+            setSearch={setSearch}
+            shared={shared}
+            actionError={actionError}
+            active={activeConversations}
+            settled={settledConversations}
+            emptyTitle={props.emptyTitle}
+            emptyBody={props.emptyBody}
+            listClassName={listScroll.list}
+            onNew={() => void startNewChat()}
+            onDismissShared={dismissShared}
+            renderRow={renderRow}
+          />
         </>
       )}
 
