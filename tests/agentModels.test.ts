@@ -438,15 +438,19 @@ test('sets the commit message effort', async () => {
   }
 })
 
-test('Ask Agent Center defaults to Haiku at medium and only takes a Claude model', async () => {
+test('Ask Agent Center defaults to Haiku at medium and takes any enabled model', async () => {
   const fixture = await createTempRepository()
   try {
     const listed = await listAgentModelSettings({ root: fixture.root })
     assert.equal(listed.guideModelId, 'claude-haiku-5-5')
     assert.equal(listed.guideEffort, 'medium')
+    assert.equal(
+      (await setGuideModel({ root: fixture.root, id: 'gpt-6.1-terra' })).guideModelId,
+      'gpt-6.1-terra',
+    )
     await assert.rejects(
-      setGuideModel({ root: fixture.root, id: 'gpt-6.1-terra' }),
-      /enabled Claude model/,
+      setGuideModel({ root: fixture.root, id: 'removed-model' }),
+      /enabled model/,
     )
     const view = await setGuideModel({ root: fixture.root, id: 'claude-sonnet-5-5' })
     assert.equal(view.guideModelId, 'claude-sonnet-5-5')

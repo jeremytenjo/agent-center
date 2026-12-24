@@ -1,0 +1,3 @@
+Agents in your projects can now ask Agent Center how its features work.
+
+A read-only agent reads the code of the Agent Center build you're running, answers the question and lists the files it used. Pick its model under AI Providers > Defaults.

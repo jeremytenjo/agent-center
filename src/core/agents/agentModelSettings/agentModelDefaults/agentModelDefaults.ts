@@ -188,11 +188,9 @@ export async function setGuideModel(props: {
 }): Promise<AgentModelSettingsView> {
   const { settings } = await readAgentModelSettings({ root: props.root })
   const model = settings.models.find(
-    (candidate) =>
-      candidate.id === props.id && candidate.enabled && candidate.runtime === 'claude',
+    (candidate) => candidate.id === props.id && candidate.enabled,
   )
-  if (!model)
-    throw new Error('Choose an enabled Claude model to answer Agent Center questions.')
+  if (!model) throw new Error('Choose an enabled model to answer Agent Center questions.')
   const next = normalizeSettings({ settings: { ...settings, guideModelId: props.id } })
   await writeAgentModelSettings({ root: props.root, settings: next })
   return settingsView({ settings: next })

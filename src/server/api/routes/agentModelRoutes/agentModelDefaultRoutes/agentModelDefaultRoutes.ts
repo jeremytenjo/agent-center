@@ -200,7 +200,7 @@ export const agentModelDefaultRoutes: Route[] = [
       if (!parsed.success)
         throw new AgentCenterError({
           code: ERROR_CODES.invalidArguments,
-          message: 'Choose an enabled Claude model to answer Agent Center questions.',
+          message: 'Choose an enabled model to answer Agent Center questions.',
         })
       try {
         sendJson({

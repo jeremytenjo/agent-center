@@ -7,6 +7,7 @@ export async function runAntigravityPrompt(props: {
   effort?: string
   connection: AgentModelConnection
   prompt: string
+  timeoutMs?: number
 }): Promise<{ text: string }> {
   let text = ''
   const client = startAntigravity({
@@ -34,7 +35,7 @@ export async function runAntigravityPrompt(props: {
     const { result } = await client.prompt({
       sessionId: session.sessionId,
       text: props.prompt,
-      timeout: 120_000,
+      timeout: props.timeoutMs ?? 120_000,
     })
     if (result.stopReason !== 'end_turn' || !text.trim())
       throw new Error(

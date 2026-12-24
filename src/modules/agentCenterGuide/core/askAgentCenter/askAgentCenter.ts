@@ -1,11 +1,7 @@
 import type { AgentModelSettings } from '../../../../schemas/agentModel.schema'
-import {
-  agentModelRuntimeError,
-  createAgentModelConnection,
-  readAgentModelSettings,
-} from '../../../../core/agents/agentModelSettings/agentModelSettings'
+import { readAgentModelSettings } from '../../../../core/agents/agentModelSettings/agentModelSettings'
 import { normalizeSettings } from '../../../../core/agents/agentModelSettings/agentModelSettingsStore/agentModelSettingsStore'
-import { runClaudePrompt } from '../../../../core/agents/runClaudePrompt/runClaudePrompt'
+import { runModelPrompt } from '../../../../core/agents/runModelPrompt/runModelPrompt'
 
 /** The tools the answering agent gets: it reads code and never changes it. */
 export const GUIDE_READ_ONLY_TOOLS = ['Read', 'Grep', 'Glob']
@@ -24,7 +20,7 @@ const GUIDE_SYSTEM_PROMPT = [
 
 /**
  * The model and effort chosen in AI Providers > Defaults (Haiku at medium
- * unless the person chose otherwise). Only a Claude model can answer.
+ * unless the person chose otherwise). Any enabled model can answer.
  */
 export function guideModel(props: { settings: AgentModelSettings }): {
   model: AgentModelSettings['models'][number] | null
@@ -32,10 +28,7 @@ export function guideModel(props: { settings: AgentModelSettings }): {
 } {
   const settings = normalizeSettings({ settings: props.settings })
   const model = settings.models.find(
-    (candidate) =>
-      candidate.id === settings.guideModelId &&
-      candidate.enabled &&
-      candidate.runtime === 'claude',
+    (candidate) => candidate.id === settings.guideModelId && candidate.enabled,
   )
   return { model: model ?? null, effort: settings.guideEffort ?? 'medium' }
 }
@@ -59,8 +52,6 @@ export function guideClaudeArgs(props: { projectRoot: string }): { args: string[
       '{"disableAllHooks":true,"autoMemoryEnabled":false}',
       '--add-dir',
       props.projectRoot,
-      '--append-system-prompt',
-      GUIDE_SYSTEM_PROMPT,
     ],
   }
 }
@@ -70,6 +61,8 @@ export function guidePrompt(props: { question: string; projectRoot: string }): {
 } {
   return {
     prompt: [
+      GUIDE_SYSTEM_PROMPT,
+      '',
       `Asking project root: ${props.projectRoot}`,
       '',
       'Question:',
@@ -79,37 +72,36 @@ export function guidePrompt(props: { question: string; projectRoot: string }): {
 }
 
 /**
- * Answers a question about Agent Center by running a read-only Claude Code
- * agent in the Agent Center source the person runs, so every answer comes
- * from the current code rather than separate documentation.
+ * Answers a question about Agent Center by running a read-only agent on the
+ * chosen model in the Agent Center source the person runs, so every answer
+ * comes from the current code rather than separate documentation.
  */
 export async function askAgentCenter(props: {
   question: string
   /** The Agent Center source checkout or host snapshot (`AGENT_CENTER_HOME`). */
   home: string
-  /** The project that asked; its model settings pick the account. */
+  /** The project that asked; its model settings pick the model and account. */
   projectRoot: string
-  run?: typeof runClaudePrompt
-}): Promise<{ answer: string; model: string }> {
+  run?: typeof runModelPrompt
+}): Promise<{ answer: string }> {
   const question = props.question.trim()
   if (!question) throw new Error('Ask a question about Agent Center.')
   const { settings } = await readAgentModelSettings({ root: props.projectRoot })
   const { model, effort } = guideModel({ settings })
-  if (!model)
-    throw new Error(
-      'Asking Agent Center needs a Claude Code model. Connect Claude in AI Providers.',
-    )
-  const readiness = agentModelRuntimeError({ model })
-  if (readiness) throw new Error(readiness)
-  const run = props.run ?? runClaudePrompt
+  const run = props.run ?? runModelPrompt
   const result = await run({
     root: props.home,
-    model: model.model,
+    settingsRoot: props.projectRoot,
+    ...(model ? { modelId: model.id } : {}),
     effort,
-    connection: createAgentModelConnection({ model }),
     prompt: guidePrompt({ question, projectRoot: props.projectRoot }).prompt,
-    args: guideClaudeArgs({ projectRoot: props.projectRoot }).args,
+    readOnly: {
+      addDirs: [props.projectRoot],
+      claudeArgs: guideClaudeArgs({ projectRoot: props.projectRoot }).args,
+    },
     timeoutMs: GUIDE_TIMEOUT_MS,
+    missingModelMessage:
+      'Asking Agent Center needs an enabled model. Connect a provider in AI Providers.',
   })
-  return { answer: result.text, model: model.model }
+  return { answer: result.text }
 }

@@ -15,21 +15,20 @@ export function normalizedEffort(props: {
 }
 
 /**
- * The model that answers Ask Agent Center questions. It runs Claude Code over
- * the Agent Center source, so only Claude models qualify; without a choice it
- * is Haiku, the fastest. With no Claude model it keeps the default, and asking
- * explains that Claude must be connected.
+ * The model that answers Ask Agent Center questions: any enabled model the
+ * person chose. Without a choice it is Haiku, the fastest, when Claude is
+ * connected, and otherwise the default model.
  */
 export function guideModelChoice(props: {
   requested: string | undefined
   selectable: AgentModelConfig[]
   fallbackModelId: string
 }): { modelId: string } {
-  const claude = props.selectable.filter((model) => model.runtime === 'claude')
   const chosen =
-    claude.find((model) => model.id === props.requested) ??
-    claude.find((model) => /haiku/i.test(model.model)) ??
-    claude[0]
+    props.selectable.find((model) => model.id === props.requested) ??
+    props.selectable.find(
+      (model) => model.runtime === 'claude' && /haiku/i.test(model.model),
+    )
   return { modelId: chosen?.id ?? props.fallbackModelId }
 }
 

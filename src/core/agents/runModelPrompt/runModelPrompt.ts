@@ -14,6 +14,13 @@ import {
 } from '../agentModelSettings/agentModelSettings'
 import { runAntigravityPrompt } from '../runAntigravityPrompt/runAntigravityPrompt'
 import { runClaudePrompt } from '../runClaudePrompt/runClaudePrompt'
+import { codexSandboxMode } from '../codexSandboxMode/codexSandboxMode'
+
+/**
+ * Lets the model read files, never change them: the run root plus `addDirs`.
+ * Claude Code takes its read-only tool set as `claudeArgs`.
+ */
+export type ReadOnlyAccess = { addDirs: string[]; claudeArgs: string[] }
 
 const runCodex = async (props: {
   root: string
@@ -21,6 +28,8 @@ const runCodex = async (props: {
   effort?: string
   connection: AgentModelConnection
   prompt: string
+  readOnly?: ReadOnlyAccess
+  timeoutMs?: number
 }): Promise<string> => {
   const child = spawn(props.connection.command, ['app-server', '--listen', 'stdio://'], {
     cwd: props.root,
@@ -120,7 +129,7 @@ const runCodex = async (props: {
   })
   const timeout = setTimeout(
     () => finish(new Error('Codex took too long to answer.')),
-    90_000,
+    props.timeoutMs ?? 90_000,
   )
   try {
     await call('initialize', {
@@ -131,7 +140,13 @@ const runCodex = async (props: {
     const account = await call('account/read', { refreshToken: false })
     if (account?.requiresOpenaiAuth && !account.account)
       throw new Error(codexSignInRequiredMessage)
-    const thread = await call('thread/start', { cwd: props.root, model: props.model })
+    const thread = await call('thread/start', {
+      cwd: props.root,
+      model: props.model,
+      ...(props.readOnly
+        ? { approvalPolicy: 'never', ...codexSandboxMode({ readOnly: true }) }
+        : {}),
+    })
     const threadId = thread?.thread?.id
     if (typeof threadId !== 'string' || !threadId)
       throw new Error('Codex did not return a thread.')
@@ -155,6 +170,8 @@ const runDsh = async (props: {
   effort?: string
   connection: AgentModelConnection
   prompt: string
+  readOnly?: ReadOnlyAccess
+  timeoutMs?: number
 }): Promise<string> => {
   const directory = await mkdtemp(join(tmpdir(), 'ac-model-prompt-'))
   const patch = join(directory, 'model.yml')
@@ -175,9 +192,10 @@ const runDsh = async (props: {
       patch,
       '--json',
       '--permission-mode',
-      'workspace-write',
+      props.readOnly ? 'read-only' : 'workspace-write',
       '--approval-policy',
       'never',
+      ...(props.readOnly?.addDirs ?? []).flatMap((directory) => ['--add-dir', directory]),
       '-',
     ],
     { cwd: props.root, env: props.connection.env, stdio: ['pipe', 'pipe', 'pipe'] },
@@ -192,7 +210,7 @@ const runDsh = async (props: {
         child.kill()
         reject(new Error('DeepSeek took too long to answer.'))
       }
-    }, 90_000)
+    }, props.timeoutMs ?? 90_000)
     const complete = (error?: Error): void => {
       if (done) return
       done = true
@@ -256,6 +274,9 @@ export async function runModelPrompt(props: {
   prompt: string | (() => Promise<string>)
   /** The error when no enabled model is configured. */
   missingModelMessage?: string
+  /** Lets the model read code instead of answering from the prompt alone. */
+  readOnly?: ReadOnlyAccess
+  timeoutMs?: number
 }): Promise<{ text: string }> {
   const { settings } = await readAgentModelSettings({
     root: props.settingsRoot ?? props.root,
@@ -278,13 +299,31 @@ export async function runModelPrompt(props: {
   const effort = choice.effort || model.defaultEffort
   const prompt = typeof props.prompt === 'string' ? props.prompt : await props.prompt()
   const run = { root: props.root, model: model.model, connection, prompt }
+  const limits = props.timeoutMs ? { timeoutMs: props.timeoutMs } : {}
+  const access = props.readOnly ? { readOnly: props.readOnly } : {}
   if (model.runtime === 'codex')
-    return { text: await runCodex({ ...run, ...(effort ? { effort } : {}) }) }
+    return {
+      text: await runCodex({
+        ...run,
+        ...limits,
+        ...access,
+        ...(effort ? { effort } : {}),
+      }),
+    }
   if (model.runtime === 'claude')
     return {
-      text: (await runClaudePrompt({ ...run, ...(effort ? { effort } : {}) })).text,
+      text: (
+        await runClaudePrompt({
+          ...run,
+          ...limits,
+          ...(props.readOnly ? { args: props.readOnly.claudeArgs } : {}),
+          ...(effort ? { effort } : {}),
+        })
+      ).text,
     }
   if (model.runtime === 'antigravity')
-    return { text: (await runAntigravityPrompt({ ...run, effort })).text }
-  return { text: await runDsh({ ...run, ...(effort ? { effort } : {}) }) }
+    return { text: (await runAntigravityPrompt({ ...run, ...limits, effort })).text }
+  return {
+    text: await runDsh({ ...run, ...limits, ...access, ...(effort ? { effort } : {}) }),
+  }
 }

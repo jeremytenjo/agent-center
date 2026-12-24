@@ -34,7 +34,7 @@ function model(props: Partial<AgentModelConfig> & { id: string }): AgentModelCon
   } as AgentModelConfig
 }
 
-test('without a choice the guide answers with Haiku; it only ever picks an enabled Claude model', () => {
+test('without a choice the guide answers with Haiku; the person can choose any enabled model', () => {
   const selectable = [
     model({ id: 'gpt', runtime: 'codex' }),
     model({ id: 'opus', model: 'claude-opus-5-5' }),
@@ -44,7 +44,7 @@ test('without a choice the guide answers with Haiku; it only ever picks an enabl
     guideModelChoice({ requested, selectable, fallbackModelId: 'gpt' }).modelId
   assert.equal(choose(), 'haiku')
   assert.equal(choose('opus'), 'opus')
-  assert.equal(choose('gpt'), 'haiku')
+  assert.equal(choose('gpt'), 'gpt')
   assert.equal(choose('removed'), 'haiku')
   assert.equal(
     guideModelChoice({
@@ -52,7 +52,7 @@ test('without a choice the guide answers with Haiku; it only ever picks an enabl
       selectable: [selectable[1]!],
       fallbackModelId: 'gpt',
     }).modelId,
-    'opus',
+    'gpt',
   )
   assert.equal(
     guideModelChoice({
@@ -77,10 +77,10 @@ test('without a choice the guide answers with Haiku; it only ever picks an enabl
   assert.equal(chosen.effort, 'medium')
   assert.equal(
     guideModel({ settings: { ...settings, guideModelId: 'gpt' } }).model?.id,
-    'haiku',
+    'gpt',
   )
   const onlyCodex = { ...settings, models: [settings.models[0]!] }
-  assert.equal(guideModel({ settings: onlyCodex }).model, null)
+  assert.equal(guideModel({ settings: onlyCodex }).model?.id, 'gpt')
 })
 
 test('the answering agent only reads code: no shell, edits, MCP servers or hooks', () => {
