@@ -6,13 +6,11 @@ import type {
 } from '../../../schemas/knowledge.schema'
 import { loadFeatureBundle } from '../../features/loadFeatureBundle/loadFeatureBundle'
 import { readMergeReviewStore } from '../../agents/mergeReview/mergeReviewStore/mergeReviewStore'
-import { hashContent } from '../../version/computePlanVersion/computePlanVersion'
 import { resolveDecisions } from '../../decisions/resolveDecisions/resolveDecisions'
 import {
   projectGitFeatureEvidence,
   projectGitMergeEvidence,
 } from '../../activity/gitActivity/gitEvidence/gitEvidence'
-import { gitObjectId } from '../../activity/gitActivity/contract'
 import {
   activityKey,
   type ActivityProject,
@@ -20,8 +18,9 @@ import {
 import { getDatabase } from '../../database/databaseConnection/databaseConnection'
 import { runTransaction } from '../../database/runTransaction/runTransaction'
 import { writeKnowledgeRecord } from '../writeKnowledgeRecord/writeKnowledgeRecord'
+import { decisionClaim, evidenceClaim } from './utils/featureClaims/featureClaims'
 
-type FeatureClaim = KnowledgeClaim & {
+export type FeatureClaim = KnowledgeClaim & {
   key: string
   sources: KnowledgeSource[]
   provenance: KnowledgeRecord['provenance']
@@ -107,56 +106,9 @@ export async function projectFeatureKnowledge(props: {
         description: constraint,
       }),
     ),
-    ...decisions.decisions.map((item): FeatureClaim => {
-      const approval =
-        (item.approval?.actor === 'human' ? item.approval : undefined) ??
-        (item.effectiveStatus === 'superseded'
-          ? item.approvalHistory.find(
-              (candidate) =>
-                candidate.actor === 'human' &&
-                (['proposed', 'approved'] as const).some(
-                  (status) =>
-                    candidate.contentHash ===
-                    hashContent({
-                      value: { ...item.decision, status, supersededBy: undefined },
-                    }),
-                ),
-            )
-          : undefined)
-      return {
-        key: item.decision.id,
-        type: 'decision',
-        title: item.decision.title,
-        description: [item.decision.decision, item.decision.rationale]
-          .filter(Boolean)
-          .join('\n\n'),
-        provenance: approval
-          ? 'approved'
-          : item.effectiveStatus === 'superseded'
-            ? 'recorded'
-            : 'proposed',
-        status: item.effectiveStatus === 'superseded' ? 'superseded' : 'active',
-        supersededBy: item.decision.supersededBy && idFor(item.decision.supersededBy),
-        sources: [
-          featureSource(item.decision.id),
-          ...(approval
-            ? [
-                {
-                  kind: 'approval' as const,
-                  completeness: 'recorded' as const,
-                  occurredAt: approval.approvedAt,
-                  reference:
-                    statePath +
-                    '#decision:' +
-                    item.decision.id +
-                    ':' +
-                    approval.contentHash,
-                },
-              ]
-            : []),
-        ],
-      }
-    }),
+    ...decisions.decisions.map((item) =>
+      decisionClaim({ item, statePath, featureSource, idFor }),
+    ),
     ...decisions.openDrafts.map((draft): FeatureClaim => ({
       key: 'draft:' + draft.id,
       type: 'decision',
@@ -196,130 +148,78 @@ export async function projectFeatureKnowledge(props: {
       .evidence,
   ]
   evidence.forEach((entry) => {
-    const revision = entry.oid && gitObjectId.test(entry.oid) ? entry.oid : undefined
-    const verification = entry.kind === 'task-verified' && Boolean(revision)
-    const task = feature.tasks.find((item) => item.id === entry.taskId)
-    const evaluation =
-      entry.kind === 'evaluation'
-        ? state.evaluationRuns.find((run) =>
-            entry.sourceRef.endsWith('#evaluation:' + run.runId),
-          )
-        : undefined
-    const kind: KnowledgeSource['kind'] = verification
-      ? 'verification'
-      : entry.kind === 'evaluation'
-        ? 'evaluation'
-        : entry.kind.startsWith('merge')
-          ? 'merge'
-          : entry.kind.endsWith('approved')
-            ? 'approval'
-            : entry.kind === 'feature-archived'
-              ? 'archive'
-              : 'feature'
-    if (kind === 'feature' || kind === 'archive' || entry.kind === 'decision-approved')
-      return
-    const description = verification
-      ? `Agent Center recorded verification of ${entry.taskId} at ${revision} for plan ${entry.planVersion ?? 'unknown'}.`
-      : evaluation
-        ? `Evaluation ${evaluation.runId} recorded result ${evaluation.result} for plan ${evaluation.planVersion}.`
-        : entry.kind === 'merged'
-          ? `Agent Center recorded a local merge into ${entry.targetBranch ?? 'the target branch'}${revision ? ' at ' + revision : ''}.`
-          : `Agent Center recorded ${entry.kind.replaceAll('-', ' ')}${entry.planVersion ? ' for plan ' + entry.planVersion : ''}.`
-    claims.push({
-      key: [entry.kind, entry.sourceRef, entry.occurredAt, revision ?? ''].join(':'),
-      type: verification ? 'implementation-outcome' : 'milestone',
-      title: verification
-        ? 'Verified ' + (task?.title ?? entry.taskId)
-        : entry.kind.replaceAll('-', ' '),
-      description,
-      provenance: verification
-        ? 'verified'
-        : (kind === 'approval' || entry.kind === 'merge-approved') &&
-            entry.actorKind === 'human'
-          ? 'approved'
-          : 'recorded',
-      sources: [
-        {
-          kind,
-          reference: entry.sourceRef,
-          completeness: 'recorded',
-          revision,
-          occurredAt: entry.occurredAt,
-        },
-        ...(verification && task ? [featureSource(task.id)] : []),
-        ...(entry.approvalRef
-          ? [
-              {
-                kind: 'approval' as const,
-                reference: entry.approvalRef,
-                completeness: 'recorded' as const,
-              },
-            ]
-          : []),
-      ],
-    })
+    const claim = evidenceClaim({ entry, feature, state, featureSource })
+    if (claim) claims.push(claim)
   })
   const { database } = getDatabase({ repositoryRoot: props.project.repositoryRoot })
   return runTransaction({
     database,
-    run: () => {
-      const live = database
-        .prepare(
-          'SELECT feature_id FROM knowledge_contexts WHERE project_id = ? AND id = ?',
-        )
-        .get(props.project.projectId, props.contextId)
-      if (live?.feature_id !== props.featureId)
-        throw new Error('Context ownership changed during refresh.')
-      const fingerprint = activityKey({
-        parts: ['feature-projection-v1', planVersion, JSON.stringify(claims)],
-      })
-      const checkpoint = database
-        .prepare(`
-        SELECT fingerprint FROM knowledge_checkpoints
-        WHERE project_id = ? AND context_id = ? AND source = 'knowledge:feature-projection' AND source_id = ?
-      `)
-        .get(props.project.projectId, props.contextId, props.featureId)
-      if (checkpoint?.fingerprint === fingerprint)
-        return { projected: 0, stale: 0, planVersion }
-      const ids = new Set<string>()
-      let changed = 0
-      claims
-        .filter((claim) => claim.title.trim() && claim.description.trim())
-        .forEach((claim) => {
-          const id = idFor(claim.key)
-          ids.add(id)
-          changed += writeKnowledgeRecord({
-            database,
-            projectId: props.project.projectId,
-            contextId: props.contextId,
-            id,
-            type: claim.type,
-            title: claim.title,
-            description: claim.description,
-            sources: claim.sources,
-            confidence: claim.provenance === 'proposed' ? 'medium' : 'high',
-            provenance: claim.provenance,
-            status: claim.status ?? 'active',
-            supersededBy: claim.supersededBy,
-            processing: { operation: 'projection', version: 1 },
-            replaceSources: true,
-          }).changed
-        })
-      const stale = database
-        .prepare(`
-      DELETE FROM knowledge_records WHERE project_id = ? AND context_id = ?
-        AND json_extract(processing_json, '$.operation') = 'projection'
-        AND EXISTS (SELECT 1 FROM knowledge_sources WHERE record_key = row_key AND kind <> 'git')
-        AND id NOT IN (SELECT value FROM json_each(?))
-    `)
-        .run(props.project.projectId, props.contextId, JSON.stringify([...ids]))
-      database
-        .prepare(`
-        INSERT INTO knowledge_checkpoints VALUES (?, ?, 'knowledge:feature-projection', ?, ?)
-        ON CONFLICT(project_id, context_id, source, source_id) DO UPDATE SET fingerprint = excluded.fingerprint
-      `)
-        .run(props.project.projectId, props.contextId, props.featureId, fingerprint)
-      return { projected: changed, stale: Number(stale.changes), planVersion }
-    },
+    run: () => writeFeatureClaims({ database, props, claims, planVersion, idFor }),
   }).result
+}
+
+function writeFeatureClaims(props: {
+  database: ReturnType<typeof getDatabase>['database']
+  props: { project: ActivityProject; featureId: string; contextId: string }
+  claims: FeatureClaim[]
+  planVersion: string
+  idFor: (key: string) => string
+}) {
+  const { database, claims, planVersion, idFor } = props
+  const request = props.props
+  const live = database
+    .prepare('SELECT feature_id FROM knowledge_contexts WHERE project_id = ? AND id = ?')
+    .get(request.project.projectId, request.contextId)
+  if (live?.feature_id !== request.featureId)
+    throw new Error('Context ownership changed during refresh.')
+  const fingerprint = activityKey({
+    parts: ['feature-projection-v1', planVersion, JSON.stringify(claims)],
+  })
+  const checkpoint = database
+    .prepare(`
+    SELECT fingerprint FROM knowledge_checkpoints
+    WHERE project_id = ? AND context_id = ? AND source = 'knowledge:feature-projection' AND source_id = ?
+  `)
+    .get(request.project.projectId, request.contextId, request.featureId)
+  if (checkpoint?.fingerprint === fingerprint)
+    return { projected: 0, stale: 0, planVersion }
+  const ids = new Set<string>()
+  let changed = 0
+  claims
+    .filter((claim) => claim.title.trim() && claim.description.trim())
+    .forEach((claim) => {
+      const id = idFor(claim.key)
+      ids.add(id)
+      changed += writeKnowledgeRecord({
+        database,
+        projectId: request.project.projectId,
+        contextId: request.contextId,
+        id,
+        type: claim.type,
+        title: claim.title,
+        description: claim.description,
+        sources: claim.sources,
+        confidence: claim.provenance === 'proposed' ? 'medium' : 'high',
+        provenance: claim.provenance,
+        status: claim.status ?? 'active',
+        supersededBy: claim.supersededBy,
+        processing: { operation: 'projection', version: 1 },
+        replaceSources: true,
+      }).changed
+    })
+  const stale = database
+    .prepare(`
+  DELETE FROM knowledge_records WHERE project_id = ? AND context_id = ?
+    AND json_extract(processing_json, '$.operation') = 'projection'
+    AND EXISTS (SELECT 1 FROM knowledge_sources WHERE record_key = row_key AND kind <> 'git')
+    AND id NOT IN (SELECT value FROM json_each(?))
+`)
+    .run(request.project.projectId, request.contextId, JSON.stringify([...ids]))
+  database
+    .prepare(`
+    INSERT INTO knowledge_checkpoints VALUES (?, ?, 'knowledge:feature-projection', ?, ?)
+    ON CONFLICT(project_id, context_id, source, source_id) DO UPDATE SET fingerprint = excluded.fingerprint
+  `)
+    .run(request.project.projectId, request.contextId, request.featureId, fingerprint)
+  return { projected: changed, stale: Number(stale.changes), planVersion }
 }

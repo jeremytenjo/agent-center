@@ -9,6 +9,7 @@ import { reviewContext } from './reviewContext/reviewContext'
 import {
   readMergeReviewStore,
   targetBranch,
+  type MergeReview,
   type MergeReviewActionResult,
 } from './mergeReviewStore/mergeReviewStore'
 
@@ -70,63 +71,22 @@ export async function mergeApprovedReview(props: {
         reviewId: props.reviewId,
       })
       if (review.status === 'merged') return { status: 'merged', review }
-      if (review.status === 'superseded')
-        return blockedUnlocked({
-          root: props.root,
-          review,
-          reason: 'This review was superseded by a newer verified state.',
-        })
-      if (!review.approval)
-        return blockedUnlocked({
-          root: props.root,
-          review,
-          reason:
-            'This merge has not been explicitly approved. Approve the identified revisions first.',
-        })
-      if (review.approval.approvedBy !== approvedBy)
-        return blockedUnlocked({
-          root: props.root,
-          review,
-          reason: `This merge was approved by ${review.approval.approvedBy}, not ${approvedBy}. The approval must come from the same person.`,
-        })
+      const ownerProblem = approverBlock({ review, approvedBy }).blocked
+      if (ownerProblem)
+        return blockedUnlocked({ root: props.root, review, ...ownerProblem })
       const context = await reviewContext({
         root: props.root,
         featureId: props.featureId,
       })
-      if (
-        props.expectedPlanVersion &&
-        props.expectedPlanVersion !== context.bundle.planVersion
-      ) {
-        return blockedUnlocked({
-          root: props.root,
-          review,
-          reason: 'The plan changed since this merge was approved.',
-          clearApproval: true,
-        })
-      }
-      if (props.expectedRevisionKey && props.expectedRevisionKey !== review.revisionKey) {
-        return blockedUnlocked({
-          root: props.root,
-          review,
-          reason: 'The verified revisions changed since this merge was approved.',
-          clearApproval: true,
-        })
-      }
-      if (
-        !context.revisionKey ||
-        context.revisionKey !== review.revisionKey ||
-        context.bundle.planVersion !== review.planVersion ||
-        review.approval.planVersion !== review.planVersion ||
-        review.approval.revisionKey !== review.revisionKey
-      ) {
-        return blockedUnlocked({
-          root: props.root,
-          review,
-          reason:
-            'The approval no longer matches the current verified revisions. Review and approve the current revisions again.',
-          clearApproval: true,
-        })
-      }
+      const approvalProblem = approvalBlock({
+        review,
+        planVersion: context.bundle.planVersion,
+        revisionKey: context.revisionKey,
+        expectedPlanVersion: props.expectedPlanVersion,
+        expectedRevisionKey: props.expectedRevisionKey,
+      }).blocked
+      if (approvalProblem)
+        return blockedUnlocked({ root: props.root, review, ...approvalProblem })
       if (context.gate.status !== 'unmerged') {
         if (context.gate.status === 'merged')
           return markedMergedUnlocked({
@@ -136,71 +96,13 @@ export async function mergeApprovedReview(props: {
           })
         return blockedUnlocked({ root: props.root, review, reason: context.gate.reason })
       }
-      const revisions = review.revisions.map((revision) => revision.revision)
-      const tip = mergeTipFor({ root: props.root, revisions })
-      if (!tip)
-        return blockedUnlocked({
-          root: props.root,
-          review,
-          reason:
-            'The verified revisions do not share a safe fast-forward target. Nothing was merged; inspect the revisions before approving again.',
-        })
-      const main = git({
+      const forward = fastForwardTarget({
         root: props.root,
-        args: ['rev-parse', '--verify', `refs/heads/${targetBranch}^{commit}`],
+        revisions: review.revisions.map((revision) => revision.revision),
       })
-      if (!main.ok)
-        return blockedUnlocked({
-          root: props.root,
-          review,
-          reason: `Local ${targetBranch} is unavailable. Create or update local ${targetBranch} and retry.`,
-        })
-      if (
-        !git({
-          root: props.root,
-          args: ['merge-base', '--is-ancestor', main.stdout, tip],
-        }).ok
-      ) {
-        return blockedUnlocked({
-          root: props.root,
-          review,
-          reason: `Local ${targetBranch} has diverged from the approved verified revisions. Nothing was merged.`,
-        })
-      }
-      const changedPathsResult = git({
-        root: props.root,
-        args: ['diff', '--name-only', main.stdout, tip],
-      })
-      if (!changedPathsResult.ok)
-        return blockedUnlocked({
-          root: props.root,
-          review,
-          reason:
-            'The merge could not inspect the files it would update. Nothing was merged.',
-        })
-      const changedPaths = changedPathsResult.stdout
-        .split('\n')
-        .map((value) => value.trim())
-        .filter(Boolean)
-      if (changedPaths.length > 0) {
-        const dirty = git({
-          root: props.root,
-          args: ['status', '--porcelain', '--untracked-files=all', '--', ...changedPaths],
-        })
-        if (!dirty.ok)
-          return blockedUnlocked({
-            root: props.root,
-            review,
-            reason: 'The merge could not inspect the working tree. Nothing was merged.',
-          })
-        if (dirty.stdout)
-          return blockedUnlocked({
-            root: props.root,
-            review,
-            reason:
-              'The working tree has uncommitted changes for the files this merge would update. Commit or discard them before merging.',
-          })
-      }
+      if ('reason' in forward)
+        return blockedUnlocked({ root: props.root, review, reason: forward.reason })
+      const { tip, main } = forward
       const branch = git({
         root: props.root,
         args: ['symbolic-ref', '--short', '-q', 'HEAD'],
@@ -210,7 +112,7 @@ export async function mergeApprovedReview(props: {
           ? git({ root: props.root, args: ['merge', '--ff-only', tip] })
           : git({
               root: props.root,
-              args: ['update-ref', `refs/heads/${targetBranch}`, tip, main.stdout],
+              args: ['update-ref', `refs/heads/${targetBranch}`, tip, main],
             })
       if (!merged.ok) {
         const detail = merged.stderr || merged.stdout || 'git refused the merge'
@@ -244,8 +146,133 @@ export async function mergeApprovedReview(props: {
         root: props.root,
         review,
         revision: tip,
-        operation: { previousTargetRevision: main.stdout, strategy: 'fast-forward' },
+        operation: { previousTargetRevision: main, strategy: 'fast-forward' },
       })
     },
   })
+}
+
+type Blocked = { reason: string; clearApproval?: boolean }
+
+/** Why this person cannot merge the review, before its revisions are inspected. */
+function approverBlock(props: { review: MergeReview; approvedBy: string }): {
+  blocked?: Blocked
+} {
+  const { review, approvedBy } = props
+  if (review.status === 'superseded')
+    return {
+      blocked: { reason: 'This review was superseded by a newer verified state.' },
+    }
+  if (!review.approval)
+    return {
+      blocked: {
+        reason:
+          'This merge has not been explicitly approved. Approve the identified revisions first.',
+      },
+    }
+  if (review.approval.approvedBy !== approvedBy)
+    return {
+      blocked: {
+        reason: `This merge was approved by ${review.approval.approvedBy}, not ${approvedBy}. The approval must come from the same person.`,
+      },
+    }
+  return {}
+}
+
+/** Why the approval no longer matches the current plan and verified revisions, if it does not. */
+function approvalBlock(props: {
+  review: MergeReview
+  planVersion: string
+  revisionKey?: string
+  expectedPlanVersion?: string
+  expectedRevisionKey?: string
+}): { blocked?: Blocked } {
+  const { review } = props
+  if (props.expectedPlanVersion && props.expectedPlanVersion !== props.planVersion)
+    return {
+      blocked: {
+        reason: 'The plan changed since this merge was approved.',
+        clearApproval: true,
+      },
+    }
+  if (props.expectedRevisionKey && props.expectedRevisionKey !== review.revisionKey)
+    return {
+      blocked: {
+        reason: 'The verified revisions changed since this merge was approved.',
+        clearApproval: true,
+      },
+    }
+  if (
+    !props.revisionKey ||
+    props.revisionKey !== review.revisionKey ||
+    props.planVersion !== review.planVersion ||
+    review.approval?.planVersion !== review.planVersion ||
+    review.approval?.revisionKey !== review.revisionKey
+  )
+    return {
+      blocked: {
+        reason:
+          'The approval no longer matches the current verified revisions. Review and approve the current revisions again.',
+        clearApproval: true,
+      },
+    }
+  return {}
+}
+
+/**
+ * The tip local main can fast-forward to, checked against divergence and
+ * uncommitted changes to the files the merge would update.
+ */
+function fastForwardTarget(props: {
+  root: string
+  revisions: string[]
+}): { tip: string; main: string } | { reason: string } {
+  const { root } = props
+  const tip = mergeTipFor({ root, revisions: props.revisions })
+  if (!tip)
+    return {
+      reason:
+        'The verified revisions do not share a safe fast-forward target. Nothing was merged; inspect the revisions before approving again.',
+    }
+  const main = git({
+    root,
+    args: ['rev-parse', '--verify', `refs/heads/${targetBranch}^{commit}`],
+  })
+  if (!main.ok)
+    return {
+      reason: `Local ${targetBranch} is unavailable. Create or update local ${targetBranch} and retry.`,
+    }
+  if (!git({ root, args: ['merge-base', '--is-ancestor', main.stdout, tip] }).ok)
+    return {
+      reason: `Local ${targetBranch} has diverged from the approved verified revisions. Nothing was merged.`,
+    }
+  const changedPathsResult = git({
+    root,
+    args: ['diff', '--name-only', main.stdout, tip],
+  })
+  if (!changedPathsResult.ok)
+    return {
+      reason:
+        'The merge could not inspect the files it would update. Nothing was merged.',
+    }
+  const changedPaths = changedPathsResult.stdout
+    .split('\n')
+    .map((value) => value.trim())
+    .filter(Boolean)
+  if (changedPaths.length > 0) {
+    const dirty = git({
+      root,
+      args: ['status', '--porcelain', '--untracked-files=all', '--', ...changedPaths],
+    })
+    if (!dirty.ok)
+      return {
+        reason: 'The merge could not inspect the working tree. Nothing was merged.',
+      }
+    if (dirty.stdout)
+      return {
+        reason:
+          'The working tree has uncommitted changes for the files this merge would update. Commit or discard them before merging.',
+      }
+  }
+  return { tip, main: main.stdout }
 }

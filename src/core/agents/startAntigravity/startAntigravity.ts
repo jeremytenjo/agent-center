@@ -4,27 +4,18 @@ import { createInterface } from 'node:readline'
 import { z } from 'zod'
 
 import { antigravityEnvironment } from './utils/antigravityEnvironment/antigravityEnvironment'
-
-const wireObject = z.record(z.string(), z.unknown())
-const rpcId = z.union([z.number(), z.string()])
-const configOptions = z.array(
-  z.object({
-    id: z.string(),
-    category: z.string().optional(),
-    currentValue: z.string(),
-    options: z.array(z.object({ value: z.string(), name: z.string() })),
-  }),
-)
-const sessionSchema = z.object({
-  sessionId: z.string().min(1),
-  configOptions: z.array(z.unknown()).optional(),
-  models: z
-    .object({
-      currentModelId: z.string(),
-      availableModels: z.array(z.object({ modelId: z.string(), name: z.string() })),
-    })
-    .optional(),
-})
+import {
+  configureAntigravitySession,
+  openAntigravitySession,
+  type SessionOptions,
+} from './utils/antigravitySession/antigravitySession'
+import {
+  configOptions,
+  type permissionOptions,
+  type AntigravityCall,
+  type AntigravitySession,
+} from './utils/antigravityWire/antigravityWire'
+import { handleAntigravityLine } from './utils/handleAntigravityLine/handleAntigravityLine'
 
 export type AntigravityPermission = {
   id: string
@@ -38,15 +29,10 @@ export type AntigravityPermission = {
 
 export type AntigravityDecision = 'accept' | 'acceptForSession' | 'decline'
 
-type SessionOptions = {
-  sessionId?: string
-  systemPrompt?: string
-  mcpServers?: {
-    name: string
-    command: string
-    args: string[]
-    env: Record<string, string>
-  }[]
+export type AntigravityState = {
+  activeSessionId: string | undefined
+  closed: Error | undefined
+  stopping: boolean
 }
 
 export function startAntigravity(props: {
@@ -86,9 +72,11 @@ export function startAntigravity(props: {
   const processId = randomUUID()
   let nextId = 0
   let stderr = ''
-  let activeSessionId: string | undefined
-  let closed: Error | undefined
-  let stopping = false
+  const state: AntigravityState = {
+    activeSessionId: undefined,
+    closed: undefined,
+    stopping: false,
+  }
   let killTimer: ReturnType<typeof setTimeout> | undefined
   let terminating = false
   const exited = new Promise<void>((resolve) => child.once('close', () => resolve()))
@@ -99,131 +87,36 @@ export function startAntigravity(props: {
       reject: (error: Error) => void
     }
   >()
-  const permissionOptions = z.array(z.object({ kind: z.string(), optionId: z.string() }))
-  const permissions = new Map<
-    string,
-    {
-      approval: AntigravityPermission
-      options: z.infer<typeof permissionOptions>
-    }
-  >()
+  const permissions: Permissions = new Map()
 
   const send = (message: Record<string, unknown>): void => {
-    if (!closed && child.stdin.writable)
+    if (!state.closed && child.stdin.writable)
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...message }) + '\n')
   }
   const fail = (error: Error): void => {
-    closed ??= error
+    state.closed ??= error
     permissions.clear()
-    pending.forEach((entry) => entry.reject(closed!))
+    pending.forEach((entry) => entry.reject(state.closed!))
     pending.clear()
   }
 
-  const respondToApproval = (answer: {
-    id: string
-    decision: AntigravityDecision
-  }): { answered: boolean } => {
-    const request = permissions.get(answer.id)
-    if (!request) return { answered: false }
-    const kinds =
-      answer.decision === 'decline'
-        ? ['reject_once']
-        : answer.decision === 'acceptForSession'
-          ? ['allow_always', 'allow_once']
-          : ['allow_once']
-    const option = kinds
-      .map((kind) => request.options.find((candidate) => candidate.kind === kind))
-      .find(Boolean)
-    permissions.delete(answer.id)
-    send({
-      id: request.approval.requestId,
-      result: {
-        outcome: option
-          ? { outcome: 'selected', optionId: option.optionId }
-          : { outcome: 'cancelled' },
-      },
-    })
-    return { answered: true }
-  }
+  const respondToApproval = (answer: { id: string; decision: AntigravityDecision }) =>
+    answerPermission({ permissions, send, answer })
 
-  createInterface({ input: child.stdout }).on('line', (line) => {
-    let message: Record<string, unknown>
-    try {
-      message = wireObject.parse(JSON.parse(line))
-    } catch {
-      return
-    }
-    if (message.jsonrpc !== '2.0') return
-    const params = wireObject.safeParse(message.params).data
-    if (message.method === 'session/update') {
-      const update = wireObject.safeParse(params?.update).data
-      if (update && activeSessionId && params?.sessionId === activeSessionId)
-        props.onUpdate?.(update)
-      return
-    }
-    if (typeof message.method === 'string') {
-      const id = rpcId.safeParse(message.id).data
-      if (id === undefined) return
-      if (message.method !== 'session/request_permission') {
-        send({ id, error: { code: -32601, message: 'Client method not supported.' } })
-        return
-      }
-      const tool = wireObject.safeParse(params?.toolCall).data
-      const options = permissionOptions.safeParse(params?.options).data
-      if (
-        !props.onPermission ||
-        stopping ||
-        !activeSessionId ||
-        params?.sessionId !== activeSessionId ||
-        !tool ||
-        !options
-      ) {
-        send({ id, result: { outcome: { outcome: 'cancelled' } } })
-        return
-      }
-      const input = wireObject.safeParse(tool.rawInput).data
-      const approval: AntigravityPermission = {
-        requestId: id,
-        id: `antigravity:${processId}:${String(id)}`,
-        method: 'session/request_permission',
-        ...(typeof input?.command === 'string' ? { command: input.command } : {}),
-        ...(typeof input?.cwd === 'string' ? { cwd: input.cwd } : {}),
-        title:
-          typeof tool.title === 'string'
-            ? tool.title
-            : 'Antigravity requested permission',
-        kind:
-          tool.kind === 'execute'
-            ? 'command'
-            : ['edit', 'delete', 'move'].includes(String(tool.kind))
-              ? 'file'
-              : 'other',
-      }
-      permissions.set(approval.id, { approval, options })
-      if (props.autoApprove?.(approval)) {
-        respondToApproval({ id: approval.id, decision: 'accept' })
-        return
-      }
-      props.onPermission(approval)
-      return
-    }
-    if (typeof message.id !== 'number') return
-    const entry = pending.get(message.id)
-    if (!entry) return
-    pending.delete(message.id)
-    const error = wireObject.safeParse(message.error).data
-    if (error) {
-      entry.reject(
-        new Error(
-          error.code === -32000
-            ? 'Sign in to Antigravity with agy acp --login, then try again.'
-            : typeof error.message === 'string'
-              ? error.message
-              : 'Antigravity ACP request failed.',
-        ),
-      )
-    } else entry.resolve(message.result)
-  })
+  createInterface({ input: child.stdout }).on('line', (line) =>
+    handleAntigravityLine({
+      line,
+      state,
+      processId,
+      pending,
+      permissions,
+      send,
+      respondToApproval,
+      onUpdate: props.onUpdate,
+      onPermission: props.onPermission,
+      autoApprove: props.autoApprove,
+    }),
+  )
   child.stderr.on('data', (chunk: Buffer) => {
     stderr = (stderr + String(chunk)).slice(-4000)
   })
@@ -234,29 +127,8 @@ export function startAntigravity(props: {
     fail(new Error(stderr.trim() || `Antigravity exited (${signal ?? String(code)}).`))
   })
 
-  const call = async (request: {
-    method: string
-    params: unknown
-    timeout?: number
-  }): Promise<unknown> => {
-    if (closed) throw closed
-    const id = ++nextId
-    let timer: ReturnType<typeof setTimeout> | undefined
-    try {
-      return await new Promise((resolve, reject) => {
-        pending.set(id, { resolve, reject })
-        if (request.timeout)
-          timer = setTimeout(
-            () => reject(new Error(`Antigravity timed out during ${request.method}.`)),
-            request.timeout,
-          )
-        send({ id, method: request.method, params: request.params })
-      })
-    } finally {
-      clearTimeout(timer)
-      pending.delete(id)
-    }
-  }
+  const call: AntigravityCall = (request) =>
+    callAcp({ state, pending, send, id: ++nextId, request })
 
   const terminate = () => {
     if (terminating || child.exitCode !== null || child.signalCode !== null) return
@@ -272,13 +144,13 @@ export function startAntigravity(props: {
     approval: () => ({ approval: permissions.values().next().value?.approval ?? null }),
     respondToApproval,
     stop: () => {
-      if (stopping || closed) return
-      stopping = true
-      if (!activeSessionId) {
+      if (state.stopping || state.closed) return
+      state.stopping = true
+      if (!state.activeSessionId) {
         terminate()
         return
       }
-      send({ method: 'session/cancel', params: { sessionId: activeSessionId } })
+      send({ method: 'session/cancel', params: { sessionId: state.activeSessionId } })
       permissions.forEach(({ approval }) => {
         send({ id: approval.requestId, result: { outcome: { outcome: 'cancelled' } } })
       })
@@ -287,114 +159,16 @@ export function startAntigravity(props: {
       killTimer.unref()
     },
     openSession: async (options: SessionOptions) => {
-      const initialized = z
-        .object({
-          protocolVersion: z.literal(1),
-          agentCapabilities: z
-            .object({
-              sessionCapabilities: z.object({ resume: wireObject.optional() }).optional(),
-            })
-            .optional(),
-        })
-        .parse(
-          await call({
-            method: 'initialize',
-            params: {
-              protocolVersion: 1,
-              clientCapabilities: {},
-              clientInfo: {
-                name: 'agent-center',
-                title: 'Agent Center',
-                version: '0.1.0',
-              },
-            },
-            timeout: 30_000,
-          }),
-        )
-      const resume =
-        options.sessionId && initialized.agentCapabilities?.sessionCapabilities?.resume
-      const raw = await call({
-        method: resume
-          ? 'session/resume'
-          : options.sessionId
-            ? 'session/load'
-            : 'session/new',
-        params: {
-          cwd: props.cwd,
-          mcpServers:
-            options.mcpServers?.map((server) => ({
-              name: server.name,
-              command: server.command,
-              args: server.args,
-              env: Object.entries(server.env).map(([name, value]) => ({ name, value })),
-            })) ?? [],
-          ...(options.sessionId ? { sessionId: options.sessionId } : {}),
-          ...(options.systemPrompt
-            ? {
-                _meta: {
-                  antigravity: { systemPrompt: { append: options.systemPrompt } },
-                },
-              }
-            : {}),
-        },
-        timeout: 30_000,
-      })
-      const session = sessionSchema.parse(
-        options.sessionId
-          ? { sessionId: options.sessionId, ...wireObject.parse(raw) }
-          : raw,
-      )
-      activeSessionId = session.sessionId
+      const { session } = await openAntigravitySession({ call, cwd: props.cwd, options })
+      state.activeSessionId = session.sessionId
       return { session }
     },
-    configure: async (options: {
-      session: z.infer<typeof sessionSchema>
+    configure: (options: {
+      session: AntigravitySession
       model: string
       effort?: string
       readOnly?: boolean
-    }) => {
-      let config = configOptions.safeParse(options.session.configOptions).data ?? []
-      const setConfig = async (option: { id: string; value: string }) => {
-        const response = await call({
-          method: 'session/set_config_option',
-          params: {
-            sessionId: options.session.sessionId,
-            configId: option.id,
-            value: option.value,
-          },
-          timeout: 30_000,
-        })
-        config =
-          configOptions.safeParse(wireObject.safeParse(response).data?.configOptions)
-            .data ?? config
-      }
-      const modelOption = config.find((option) => option.category === 'model')
-      if (modelOption?.options.some((option) => option.value === options.model)) {
-        if (modelOption.currentValue !== options.model)
-          await setConfig({ id: modelOption.id, value: options.model })
-        const effort = config.find((option) => option.category === 'thought_level')
-        if (
-          effort &&
-          options.effort &&
-          effort.currentValue !== options.effort &&
-          effort.options.some((option) => option.value === options.effort)
-        )
-          await setConfig({ id: effort.id, value: options.effort })
-      } else if (options.model !== options.session.models?.currentModelId) {
-        await call({
-          method: 'session/set_model',
-          params: { sessionId: options.session.sessionId, modelId: options.model },
-          timeout: 30_000,
-        })
-      }
-      if (options.readOnly) {
-        await call({
-          method: 'session/set_mode',
-          params: { sessionId: options.session.sessionId, modeId: 'plan' },
-          timeout: 30_000,
-        })
-      }
-    },
+    }) => configureAntigravitySession({ call, ...options }),
     prompt: async (options: { sessionId: string; text: string; timeout?: number }) => ({
       result: z.object({ stopReason: z.string() }).parse(
         await call({
@@ -414,9 +188,7 @@ export function startAntigravity(props: {
   }
 }
 
-export function antigravitySessionModels(props: {
-  session: z.infer<typeof sessionSchema>
-}) {
+export function antigravitySessionModels(props: { session: AntigravitySession }) {
   const config = configOptions.safeParse(props.session.configOptions).data ?? []
   const catalog = props.session.models?.availableModels ?? []
   const model = config.find((option) => option.category === 'model')
@@ -444,4 +216,68 @@ export function antigravitySessionModels(props: {
     }
   })
   return { models, defaultModel: model.currentValue }
+}
+
+type Permissions = Map<
+  string,
+  { approval: AntigravityPermission; options: z.infer<typeof permissionOptions> }
+>
+
+/** Answers a pending permission request with the closest option the agent offered. */
+function answerPermission(props: {
+  permissions: Permissions
+  send: (message: Record<string, unknown>) => void
+  answer: { id: string; decision: AntigravityDecision }
+}): { answered: boolean } {
+  const { answer } = props
+  const request = props.permissions.get(answer.id)
+  if (!request) return { answered: false }
+  const kinds =
+    answer.decision === 'decline'
+      ? ['reject_once']
+      : answer.decision === 'acceptForSession'
+        ? ['allow_always', 'allow_once']
+        : ['allow_once']
+  const option = kinds
+    .map((kind) => request.options.find((candidate) => candidate.kind === kind))
+    .find(Boolean)
+  props.permissions.delete(answer.id)
+  props.send({
+    id: request.approval.requestId,
+    result: {
+      outcome: option
+        ? { outcome: 'selected', optionId: option.optionId }
+        : { outcome: 'cancelled' },
+    },
+  })
+  return { answered: true }
+}
+
+async function callAcp(props: {
+  state: AntigravityState
+  pending: Map<
+    number,
+    { resolve: (value: unknown) => void; reject: (error: Error) => void }
+  >
+  send: (message: Record<string, unknown>) => void
+  id: number
+  request: Parameters<AntigravityCall>[0]
+}): Promise<unknown> {
+  const { request, id } = props
+  if (props.state.closed) throw props.state.closed
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await new Promise((resolve, reject) => {
+      props.pending.set(id, { resolve, reject })
+      if (request.timeout)
+        timer = setTimeout(
+          () => reject(new Error(`Antigravity timed out during ${request.method}.`)),
+          request.timeout,
+        )
+      props.send({ id, method: request.method, params: request.params })
+    })
+  } finally {
+    clearTimeout(timer)
+    props.pending.delete(id)
+  }
 }

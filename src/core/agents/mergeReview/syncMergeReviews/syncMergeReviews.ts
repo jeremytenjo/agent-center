@@ -62,6 +62,25 @@ export async function syncMergeReviews(props: {
   return { created, reviews: await listMergeReviews({ root: props.root }) }
 }
 
+type Context = Awaited<ReturnType<typeof reviewContext>>
+type Store = Awaited<ReturnType<typeof readMergeReviewStore>>
+type Sync = {
+  root: string
+  featureId: string
+  context: Context
+  store: Store
+  now: string
+}
+
+const writeReviews = (props: { root: string; reviews: MergeReview[] }) =>
+  writeReviewStore({
+    root: props.root,
+    store: { schemaVersion: storeSchemaVersion, reviews: props.reviews },
+  })
+
+const replaceReview = (props: { reviews: MergeReview[]; review: MergeReview }) =>
+  props.reviews.map((review) => (review.id === props.review.id ? props.review : review))
+
 const syncFeatureReview = async (props: {
   root: string
   featureId: string
@@ -72,207 +91,213 @@ const syncFeatureReview = async (props: {
     name: reviewLockName,
     run: async () => {
       const store = await readMergeReviewStore({ root: props.root })
-      const now = nowIso()
+      const sync: Sync = { ...props, context, store, now: nowIso() }
       if (!context.revisionKey) {
-        // The feature is no longer fully verified for the current plan. Retire
-        // open reviews so the inbox never points at stale merge approval.
-        if (context.gate.status !== 'merged') {
-          const { reviews, superseded } = supersedeOthers({
-            reviews: store.reviews,
-            featureId: props.featureId,
-            keepId: '',
-            now,
-          })
-          if (superseded.length > 0) {
-            await writeReviewStore({
-              root: props.root,
-              store: { schemaVersion: storeSchemaVersion, reviews },
-            })
-            await archiveReviewNotifications({ root: props.root, reviews: superseded })
-          }
-        }
+        await retireOpenReviews({ sync })
         return []
       }
       const revisionKey = context.revisionKey
       const planVersion = context.bundle.planVersion
-      const notificationKey = notificationKeyFor({
-        featureId: props.featureId,
-        planVersion,
-        revisionKey,
-      })
-      const notificationId = notificationIdForKey({ dedupeKey: notificationKey })
       const existing = store.reviews.find(
         (review) =>
           review.featureId === props.featureId &&
           review.planVersion === planVersion &&
           review.revisionKey === revisionKey,
       )
-      if (context.gate.status === 'merged') {
-        const open = store.reviews.filter(
-          (review) =>
-            review.featureId === props.featureId &&
-            review.status !== 'superseded' &&
-            review.status !== 'merged',
-        )
-        if (existing && !existing.mergedAt) {
-          const merged: MergeReview = {
-            ...existing,
-            status: 'merged',
-            mergedAt: now,
-            updatedAt: now,
-            blockedReason: undefined,
-          }
-          const reviews = store.reviews.map((review) =>
-            review.id === merged.id ? merged : review,
-          )
-          await writeReviewStore({
-            root: props.root,
-            store: { schemaVersion: storeSchemaVersion, reviews },
-          })
-          await archiveReviewNotifications({ root: props.root, reviews: [merged] })
-          return [merged]
-        }
-        if (open.length > 0) {
-          let reviews = store.reviews
-          open.forEach((review) => {
-            const merged: MergeReview = {
-              ...review,
-              status: 'merged',
-              mergedAt: now,
-              updatedAt: now,
-              blockedReason: undefined,
-            }
-            reviews = reviews.map((candidate) =>
-              candidate.id === merged.id ? merged : candidate,
-            )
-          })
-          await writeReviewStore({
-            root: props.root,
-            store: { schemaVersion: storeSchemaVersion, reviews },
-          })
-          await archiveReviewNotifications({
-            root: props.root,
-            reviews: open.map((review) => ({ ...review, status: 'merged' as const })),
-          })
-        }
-        return []
-      }
+      if (context.gate.status === 'merged') return settleMergedReviews({ sync, existing })
       if (existing) {
-        if (existing.status === 'superseded') return []
-        if (context.gate.status === 'unknown' && existing.status !== 'blocked') {
-          const blocked: MergeReview = {
-            ...existing,
-            status: 'blocked',
-            blockedReason: context.gate.reason,
-            updatedAt: now,
-          }
-          const reviews = store.reviews.map((review) =>
-            review.id === blocked.id ? blocked : review,
-          )
-          await writeReviewStore({
-            root: props.root,
-            store: { schemaVersion: storeSchemaVersion, reviews },
-          })
-          return []
-        }
-        if (context.gate.status === 'unmerged' && existing.status === 'blocked') {
-          // The condition that blocked the review (for example a dirty file) is
-          // gone; restore the current approval state instead of leaving a stale
-          // blocked label in the inbox and review panel.
-          const healed: MergeReview = {
-            ...existing,
-            status: existing.approval ? 'approved' : 'awaiting-approval',
-            blockedReason: undefined,
-            updatedAt: now,
-          }
-          const reviews = store.reviews.map((review) =>
-            review.id === healed.id ? healed : review,
-          )
-          await writeReviewStore({
-            root: props.root,
-            store: { schemaVersion: storeSchemaVersion, reviews },
-          })
-          return []
-        }
-        await upsertNotifications({
-          root: props.root,
-          notifications: [
-            {
-              id: existing.notificationId,
-              kind: 'merge-review',
-              featureId: props.featureId,
-              agentId: existing.agentId,
-              title: `${context.bundle.feature.title} is ready to merge`,
-              body: 'Its verified work is waiting for your approval. Approve the merge to put it on main.',
-              dedupeKey: notificationKey,
-              reviewId: existing.id,
-            },
-          ],
-        })
+        await refreshReview({ sync, existing })
         return []
       }
-      const summary = summaryFor({
-        feature: context.bundle.feature,
-        state: context.bundle.state,
-        planVersion,
-        revisions: context.revisions,
-        gateReason: context.gate.reason,
-      })
-      const marker = mergeReviewMarker({ planVersion, revisionKey })
-      const agentId = await ensureReviewAgent({
-        root: props.root,
-        bundle: context.bundle,
-        marker,
-        summary,
-      })
-      const review: MergeReview = {
-        id: reviewIdFor({ featureId: props.featureId, planVersion, revisionKey }),
-        featureId: props.featureId,
-        featureTitle: context.bundle.feature.title,
-        targetBranch,
-        planVersion,
-        revisionKey,
-        revisions: context.revisions,
-        agentId,
-        notificationId,
-        status: context.gate.status === 'unmerged' ? 'awaiting-approval' : 'blocked',
-        summary,
-        createdAt: now,
-        updatedAt: now,
-        ...(context.gate.status === 'unmerged'
-          ? {}
-          : { blockedReason: context.gate.reason }),
-      }
-      const { reviews, superseded } = supersedeOthers({
-        reviews: store.reviews,
-        featureId: props.featureId,
-        keepId: review.id,
-        now,
-      })
-      await writeReviewStore({
-        root: props.root,
-        store: { schemaVersion: storeSchemaVersion, reviews: [...reviews, review] },
-      })
-      await archiveReviewNotifications({ root: props.root, reviews: superseded })
-      await upsertNotifications({
-        root: props.root,
-        notifications: [
-          {
-            id: notificationId,
-            kind: 'merge-review',
-            featureId: props.featureId,
-            agentId,
-            title: `${context.bundle.feature.title} is ready to merge`,
-            body:
-              review.status === 'awaiting-approval'
-                ? 'Its verified work is waiting for your approval. Approve the merge to put it on main.'
-                : `Its verified work could not be prepared for merge. ${review.blockedReason ?? context.gate.reason}`,
-            dedupeKey: notificationKey,
-            reviewId: review.id,
-          },
-        ],
-      })
-      return [review]
+      return [await createReview({ sync, context })]
     },
   })
+}
+
+/**
+ * The feature is no longer fully verified for the current plan. Retire open
+ * reviews so the inbox never points at stale merge approval.
+ */
+async function retireOpenReviews(props: { sync: Sync }) {
+  const { sync } = props
+  if (sync.context.gate.status === 'merged') return
+  const { reviews, superseded } = supersedeOthers({
+    reviews: sync.store.reviews,
+    featureId: sync.featureId,
+    keepId: '',
+    now: sync.now,
+  })
+  if (superseded.length === 0) return
+  await writeReviews({ root: sync.root, reviews })
+  await archiveReviewNotifications({ root: sync.root, reviews: superseded })
+}
+
+/** Marks the current review, or else every open review, merged once the work is on main. */
+async function settleMergedReviews(props: {
+  sync: Sync
+  existing?: MergeReview
+}): Promise<MergeReview[]> {
+  const { sync, existing } = props
+  const mergedCopy = (review: MergeReview): MergeReview => ({
+    ...review,
+    status: 'merged',
+    mergedAt: sync.now,
+    updatedAt: sync.now,
+    blockedReason: undefined,
+  })
+  if (existing && !existing.mergedAt) {
+    const merged = mergedCopy(existing)
+    await writeReviews({
+      root: sync.root,
+      reviews: replaceReview({ reviews: sync.store.reviews, review: merged }),
+    })
+    await archiveReviewNotifications({ root: sync.root, reviews: [merged] })
+    return [merged]
+  }
+  const open = sync.store.reviews.filter(
+    (review) =>
+      review.featureId === sync.featureId &&
+      review.status !== 'superseded' &&
+      review.status !== 'merged',
+  )
+  if (open.length > 0) {
+    let reviews = sync.store.reviews
+    open.forEach((review) => {
+      reviews = replaceReview({ reviews, review: mergedCopy(review) })
+    })
+    await writeReviews({ root: sync.root, reviews })
+    await archiveReviewNotifications({
+      root: sync.root,
+      reviews: open.map((review) => ({ ...review, status: 'merged' as const })),
+    })
+  }
+  return []
+}
+
+/** Blocks or unblocks an existing review as the merge gate changes, or renews its notification. */
+async function refreshReview(props: { sync: Sync; existing: MergeReview }) {
+  const { sync, existing } = props
+  const { gate } = sync.context
+  if (existing.status === 'superseded') return
+  if (gate.status === 'unknown' && existing.status !== 'blocked') {
+    const blocked: MergeReview = {
+      ...existing,
+      status: 'blocked',
+      blockedReason: gate.reason,
+      updatedAt: sync.now,
+    }
+    await writeReviews({
+      root: sync.root,
+      reviews: replaceReview({ reviews: sync.store.reviews, review: blocked }),
+    })
+    return
+  }
+  if (gate.status === 'unmerged' && existing.status === 'blocked') {
+    // The condition that blocked the review (for example a dirty file) is
+    // gone; restore the current approval state instead of leaving a stale
+    // blocked label in the inbox and review panel.
+    const healed: MergeReview = {
+      ...existing,
+      status: existing.approval ? 'approved' : 'awaiting-approval',
+      blockedReason: undefined,
+      updatedAt: sync.now,
+    }
+    await writeReviews({
+      root: sync.root,
+      reviews: replaceReview({ reviews: sync.store.reviews, review: healed }),
+    })
+    return
+  }
+  await upsertNotifications({
+    root: sync.root,
+    notifications: [
+      {
+        id: existing.notificationId,
+        kind: 'merge-review',
+        featureId: sync.featureId,
+        agentId: existing.agentId,
+        title: `${sync.context.bundle.feature.title} is ready to merge`,
+        body: 'Its verified work is waiting for your approval. Approve the merge to put it on main.',
+        dedupeKey: notificationKeyFor({
+          featureId: sync.featureId,
+          planVersion: sync.context.bundle.planVersion,
+          revisionKey: existing.revisionKey,
+        }),
+        reviewId: existing.id,
+      },
+    ],
+  })
+}
+
+/** Opens a review with its agent and notification, superseding the feature's older reviews. */
+async function createReview(props: {
+  sync: Sync
+  context: Extract<Context, { revisionKey: string }>
+}) {
+  const { sync, context } = props
+  const { revisionKey } = context
+  const { now } = sync
+  const planVersion = context.bundle.planVersion
+  const notificationKey = notificationKeyFor({
+    featureId: sync.featureId,
+    planVersion,
+    revisionKey,
+  })
+  const notificationId = notificationIdForKey({ dedupeKey: notificationKey })
+  const summary = summaryFor({
+    feature: context.bundle.feature,
+    state: context.bundle.state,
+    planVersion,
+    revisions: context.revisions,
+    gateReason: context.gate.reason,
+  })
+  const agentId = await ensureReviewAgent({
+    root: sync.root,
+    bundle: context.bundle,
+    marker: mergeReviewMarker({ planVersion, revisionKey }),
+    summary,
+  })
+  const review: MergeReview = {
+    id: reviewIdFor({ featureId: sync.featureId, planVersion, revisionKey }),
+    featureId: sync.featureId,
+    featureTitle: context.bundle.feature.title,
+    targetBranch,
+    planVersion,
+    revisionKey,
+    revisions: context.revisions,
+    agentId,
+    notificationId,
+    status: context.gate.status === 'unmerged' ? 'awaiting-approval' : 'blocked',
+    summary,
+    createdAt: now,
+    updatedAt: now,
+    ...(context.gate.status === 'unmerged' ? {} : { blockedReason: context.gate.reason }),
+  }
+  const { reviews, superseded } = supersedeOthers({
+    reviews: sync.store.reviews,
+    featureId: sync.featureId,
+    keepId: review.id,
+    now,
+  })
+  await writeReviews({ root: sync.root, reviews: [...reviews, review] })
+  await archiveReviewNotifications({ root: sync.root, reviews: superseded })
+  await upsertNotifications({
+    root: sync.root,
+    notifications: [
+      {
+        id: notificationId,
+        kind: 'merge-review',
+        featureId: sync.featureId,
+        agentId,
+        title: `${context.bundle.feature.title} is ready to merge`,
+        body:
+          review.status === 'awaiting-approval'
+            ? 'Its verified work is waiting for your approval. Approve the merge to put it on main.'
+            : `Its verified work could not be prepared for merge. ${review.blockedReason ?? context.gate.reason}`,
+        dedupeKey: notificationKey,
+        reviewId: review.id,
+      },
+    ],
+  })
+  return review
 }
