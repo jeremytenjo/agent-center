@@ -18,7 +18,7 @@ export function buildTitleBarMenu(
     state: {
       agentsOpen: props.agentsOpen,
       pinned: props.pinned,
-      composerView: props.composerView,
+      chatView: props.chatView,
       panelTabs: props.panelTabs,
       phoneQr: props.phoneQr,
     },

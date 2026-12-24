@@ -23,6 +23,7 @@ import {
   deleteHqPage,
   HQ_EVENTS,
   orderHqPages,
+  setHqPageImportant,
   type HqAnalyticsResponse,
   type HqPagesResponse,
 } from '../utils/hqApi/hqApi'
@@ -201,6 +202,12 @@ export function HqPanel() {
           }
           onDelete={setDeleting}
           onAsk={ask}
+          onSetImportant={(input) =>
+            void act(async () => {
+              await setHqPageImportant({ id: input.pageId, important: input.important })
+              refresh()
+            })
+          }
           onReorder={(order) =>
             void act(async () => {
               await orderHqPages({ order })

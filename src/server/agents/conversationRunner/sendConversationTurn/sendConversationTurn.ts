@@ -7,7 +7,10 @@ import { isSetupConversation } from '../utils/isSetupConversation/isSetupConvers
 import { appendAgentConversationMessages } from '../../../../core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
 import { providerSetupMessage } from '../../../../modules/projectSetup/core/providerSetupSteps/providerSetupSteps'
 import { deriveConversationTitle } from '../../../../modules/conversations/core/conversationTitle/conversationTitle'
-import { createRuntimeActivity } from '../../runtimeActivity/runtimeActivity'
+import {
+  createRuntimeActivity,
+  type RuntimeActivity,
+} from '../../runtimeActivity/runtimeActivity'
 import { refineConversationTitle } from '../utils/refineConversationTitle'
 import { SETUP_ASSISTANT_AGENT_TYPE_PROMPT } from '../../../../schemas/agentType.schema'
 import { createAgentModelConnection } from '../../../../core/agents/agentModelSettings/agentModelSettings'
@@ -31,8 +34,6 @@ export async function sendConversationTurn(
     enqueueSettle,
     dshJobs,
     codexClients,
-    sendDsh,
-    sendCodex,
   } = state
 
   const message = args.message.trim()
@@ -119,6 +120,37 @@ export async function sendConversationTurn(
     .filter(Boolean)
     .join('\n')
   try {
+    return await dispatchConversationTurn(state, {
+      activity,
+      resolved,
+      message: agentMessage,
+      attachmentDirectory: attachments.length ? directory : undefined,
+    })
+  } catch (error) {
+    if (setupConversation && error instanceof CodexSignInRequiredError)
+      return replyWithProviderSteps()
+    throw error
+  }
+}
+
+/**
+ * Runs one turn on the conversation's model: Codex through its app server,
+ * every other runtime per turn. A turn that cannot start is recorded in the
+ * thread as an error, except a setup conversation's Codex sign-in, which the
+ * caller answers with the provider steps.
+ */
+export async function dispatchConversationTurn(
+  state: ConversationRunnerState,
+  args: {
+    activity: RuntimeActivity
+    resolved: Awaited<ReturnType<ConversationRunnerState['resolveConversation']>>
+    message: string
+    attachmentDirectory?: string
+  },
+): Promise<{ delivered: boolean }> {
+  const { props, enqueueSettle, sendDsh, sendCodex } = state
+  const { activity, resolved } = args
+  try {
     const connection = createAgentModelConnection({
       model: resolved.model,
       commandOverride: props.command,
@@ -129,26 +161,29 @@ export async function sendConversationTurn(
         activity,
         conversation: resolved.conversation,
         model: resolved.model,
-        message: agentMessage,
+        message: args.message,
         connection,
-        attachmentDirectory: attachments.length ? directory : undefined,
+        attachmentDirectory: args.attachmentDirectory,
       })
     }
     return await sendCodex({
       activity,
       conversation: resolved.conversation,
       model: resolved.model,
-      message: agentMessage,
+      message: args.message,
       connection,
     })
   } catch (error) {
     activity.finish({ status: 'failed' })
-    if (setupConversation && error instanceof CodexSignInRequiredError)
-      return replyWithProviderSteps()
+    if (
+      error instanceof CodexSignInRequiredError &&
+      isSetupConversation(resolved.conversation)
+    )
+      throw error
     await enqueueSettle(() =>
       appendAgentConversationMessages({
         root: props.root,
-        id: args.conversationId,
+        id: resolved.conversation.id,
         messages: [{ role: 'error', text: errorMessage(error) }],
       }),
     ).catch(() => undefined)

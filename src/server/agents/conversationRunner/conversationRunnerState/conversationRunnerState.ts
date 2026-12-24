@@ -25,6 +25,10 @@ import { createPerTurnConversation } from '../createPerTurnConversation/createPe
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sendCodexTurn } from '../utils/sendCodexTurn/sendCodexTurn'
+import {
+  retryOnCheaperModel,
+  type FallbackAttempts,
+} from '../retryOnCheaperModel/retryOnCheaperModel'
 
 /** After a turn, its file changes and its plan (collapsed in the UI) stay on screen. */
 export const keepsAfterTurn = (activity: ProviderActivity): boolean =>
@@ -145,6 +149,15 @@ export function createConversationRunnerState(props: ConversationRunnerProps) {
     (await resolveConversationCapabilities({ root: props.root, conversation }))
       .capabilities
 
+  // A turn whose model ran out of credits moves to a cheaper model. It runs
+  // after the failed turn settled, so it never waits inside the settle queue.
+  const fallbackAttempts: FallbackAttempts = new Map()
+  const onTurnFailed = (input: { conversationId: string; failure: string }): void => {
+    setImmediate(() => {
+      void retryOnCheaperModel(state, input).catch(() => undefined)
+    })
+  }
+
   const { sendDsh } = createPerTurnConversation({
     root: props.root,
     dshJobs,
@@ -152,10 +165,13 @@ export function createConversationRunnerState(props: ConversationRunnerProps) {
     enqueueSettle,
     capabilitiesFor,
     promptFor,
+    onTurnFailed,
   })
 
-  const state = {
+  const base = {
     props,
+    fallbackAttempts,
+    onTurnFailed,
     dshJobs,
     claudePool,
     codexClients,
@@ -168,8 +184,9 @@ export function createConversationRunnerState(props: ConversationRunnerProps) {
     readQuestion,
   }
   const sendCodex = (args: Omit<Parameters<typeof sendCodexTurn>[0], 'state'>) =>
-    sendCodexTurn({ state, ...args })
-  return { ...state, sendCodex }
+    sendCodexTurn({ state: base, ...args })
+  const state = { ...base, sendCodex }
+  return state
 }
 
 export type ConversationRunnerState = ReturnType<typeof createConversationRunnerState>

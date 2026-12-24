@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { BrowserWindow, Rectangle } from 'electron'
-import { setComposerViewWindow } from '../desktop/windowControls/composerViewWindow'
+import { setChatViewWindow } from '../desktop/windowControls/chatViewWindow'
 
 function fakeWindow(start: Rectangle, maximized = false) {
   const calls: string[] = []
@@ -26,38 +26,38 @@ function fakeWindow(start: Rectangle, maximized = false) {
   return { window: window as unknown as BrowserWindow, current: () => bounds, calls }
 }
 
-test('Composer View narrows the window to the rail and restores its frame', () => {
+test('Chat View narrows the window to the rail and restores its frame', () => {
   const start = { x: 40, y: 60, width: 1440, height: 900 }
   const fake = fakeWindow(start)
-  setComposerViewWindow(fake.window, { enabled: true, width: 384.4 })
+  setChatViewWindow(fake.window, { enabled: true, width: 384.4 })
   assert.deepEqual(fake.current(), { ...start, width: 384 })
 
   // Turning it on again keeps the original frame as the one to restore.
-  setComposerViewWindow(fake.window, { enabled: true, width: 420 })
+  setChatViewWindow(fake.window, { enabled: true, width: 420 })
   assert.equal(fake.current().width, 420)
 
-  setComposerViewWindow(fake.window, { enabled: false })
+  setChatViewWindow(fake.window, { enabled: false })
   assert.deepEqual(fake.current(), start)
 
   // Turning it off when it is not on does nothing.
   fake.calls.length = 0
-  setComposerViewWindow(fake.window, { enabled: false })
+  setChatViewWindow(fake.window, { enabled: false })
   assert.deepEqual(fake.calls, [])
 })
 
-test('Composer View keeps the rail width at its minimum and restores maximized windows', () => {
+test('Chat View keeps the rail width at its minimum and restores maximized windows', () => {
   const fake = fakeWindow({ x: 0, y: 0, width: 1440, height: 900 }, true)
-  setComposerViewWindow(fake.window, { enabled: true, width: 120 })
+  setChatViewWindow(fake.window, { enabled: true, width: 120 })
   assert.equal(fake.current().width, 300)
   assert.equal(fake.current().height, 900)
-  setComposerViewWindow(fake.window, { enabled: false })
+  setChatViewWindow(fake.window, { enabled: false })
   assert.equal(fake.current().width, 1440)
   assert.ok(fake.calls.includes('maximize'))
 })
 
-test('Composer View rejects a width that is not a number', () => {
+test('Chat View rejects a width that is not a number', () => {
   const fake = fakeWindow({ x: 0, y: 0, width: 1440, height: 900 })
   assert.throws(() =>
-    setComposerViewWindow(fake.window, { enabled: true, width: Number.NaN }),
+    setChatViewWindow(fake.window, { enabled: true, width: Number.NaN }),
   )
 })

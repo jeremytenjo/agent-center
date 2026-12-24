@@ -1,6 +1,6 @@
 import { lazy, Suspense, useContext, useEffect, useState } from 'react'
 import { type IDockviewPanelHeaderProps, type IDockviewPanelProps } from 'dockview-react'
-import { FileIcon, XIcon } from 'lucide-react'
+import { EyeIcon, FileIcon, XIcon } from 'lucide-react'
 import { FileBreadcrumbs } from '../../../modules/workspace/ui/FileEdit/FileBreadcrumbs'
 import { Button } from '../../../components/ui/button'
 import { PinStateIcon } from '../../../components/ui/PinStateIcon'
@@ -9,6 +9,8 @@ import { getProjectMedia } from '../../../utils/project/projectMedia/projectMedi
 import { Skeleton } from '../../../components/ui/skeleton'
 import { WorkspaceIdentityContext, closePanel } from '../workspaceDockContext'
 import { useFileRevision } from './utils/useFileRevision/useFileRevision'
+import { MarkdownFilePreview } from './MarkdownFilePreview/MarkdownFilePreview'
+import { isMarkdownPath } from './utils/isMarkdownPath/isMarkdownPath'
 
 export const FileEdit = lazy(() =>
   import('../../../modules/workspace/ui/FileEdit/FileEdit').then((module) => ({
@@ -22,6 +24,8 @@ export type FileParams = {
   column?: number
   dirty?: boolean
   pinned?: boolean
+  /** A Markdown file shown rendered instead of as source. */
+  preview?: boolean
 }
 export function FilePanel(props: IDockviewPanelProps<FileParams>) {
   const workspaceId = useContext(WorkspaceIdentityContext)
@@ -84,6 +88,20 @@ export function FilePanel(props: IDockviewPanelProps<FileParams>) {
       </div>
     )
   }
+  const { preview, dirty } = useFileTabParams(props)
+  const previewing = preview && isMarkdownPath(props.params.path)
+  // The editor stays mounted under the preview, so unsaved edits survive it.
+  return (
+    <>
+      {previewing ? (
+        <MarkdownFilePreview path={props.params.path} unsaved={dirty} />
+      ) : null}
+      <div className={previewing ? 'hidden' : 'contents'}>{editor(props)}</div>
+    </>
+  )
+}
+
+function editor(props: IDockviewPanelProps<FileParams>) {
   return (
     <Suspense
       fallback={
@@ -119,18 +137,32 @@ export function FilePanel(props: IDockviewPanelProps<FileParams>) {
     </Suspense>
   )
 }
-export function FileTab(props: IDockviewPanelHeaderProps<FileParams>) {
-  const [dirty, setDirty] = useState(false)
-  const [pinned, setPinned] = useState(props.params.pinned === true)
+/** The tab's live dirty, pinned and preview state, which the tab menu and editor change. */
+function useFileTabParams(props: {
+  api: IDockviewPanelProps<FileParams>['api']
+  params: FileParams
+}) {
+  const read = (params: FileParams) => ({
+    dirty: params.dirty === true,
+    pinned: params.pinned === true,
+    preview: params.preview === true,
+  })
+  const [state, setState] = useState(() => read(props.params))
   useEffect(() => {
-    setDirty(props.params.dirty === true)
-    setPinned(props.params.pinned === true)
-    const subscription = props.api.onDidParametersChange((params) => {
-      setDirty((params as FileParams).dirty === true)
-      setPinned((params as FileParams).pinned === true)
-    })
+    setState(read(props.params))
+    const subscription = props.api.onDidParametersChange((params) =>
+      setState(read(params as FileParams)),
+    )
     return () => subscription.dispose()
-  }, [props.api, props.params.dirty, props.params.pinned])
+    // read is pure; the params it reads are the dependencies.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.api, props.params.dirty, props.params.pinned, props.params.preview])
+  return state
+}
+
+export function FileTab(props: IDockviewPanelHeaderProps<FileParams>) {
+  const { dirty, pinned, preview } = useFileTabParams(props)
+  const previewing = preview && isMarkdownPath(props.params.path)
   return (
     <div className='flex h-full items-center gap-1 pr-0.5 pl-2'>
       {pinned ? (
@@ -140,7 +172,11 @@ export function FileTab(props: IDockviewPanelHeaderProps<FileParams>) {
           className='size-3 shrink-0 text-muted-foreground'
         />
       ) : null}
-      <FileIcon className='size-3.5 text-muted-foreground' />
+      {previewing ? (
+        <EyeIcon aria-label='Preview' className='size-3.5 text-muted-foreground' />
+      ) : (
+        <FileIcon className='size-3.5 text-muted-foreground' />
+      )}
       <span className='max-w-48 truncate text-sm' title={props.params.path}>
         {props.api.title}
         {dirty ? ' •' : ''}

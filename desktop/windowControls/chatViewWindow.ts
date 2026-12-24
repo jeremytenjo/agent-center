@@ -1,30 +1,27 @@
 import type { BrowserWindow, Rectangle } from 'electron'
 
-/** The narrowest window Composer View leaves, matching the agents rail. */
-export const composerViewMinWidth = 300
+/** The narrowest window Chat View leaves, matching the agents rail. */
+export const chatViewMinWidth = 300
 
 type SavedFrame = { bounds: Rectangle; maximized: boolean }
 
-/** The frame each window had before Composer View narrowed it. */
+/** The frame each window had before Chat View narrowed it. */
 const savedFrames = new WeakMap<BrowserWindow, SavedFrame>()
 
-export type ComposerViewRequest = { enabled: false } | { enabled: true; width: number }
+export type ChatViewRequest = { enabled: false } | { enabled: true; width: number }
 
-/** Whether Composer View is currently narrowing `window`. */
-export function isComposerViewWindow(props: { window: BrowserWindow }): {
+/** Whether Chat View is currently narrowing `window`. */
+export function isChatViewWindow(props: { window: BrowserWindow }): {
   active: boolean
 } {
   return { active: savedFrames.has(props.window) }
 }
 
 /**
- * Narrows the window to the agents rail's width while Composer View is on, and
+ * Narrows the window to the agents rail's width while Chat View is on, and
  * restores the frame it had before when turned off. Height and position stay.
  */
-export function setComposerViewWindow(
-  window: BrowserWindow,
-  request: ComposerViewRequest,
-): void {
+export function setChatViewWindow(window: BrowserWindow, request: ChatViewRequest): void {
   if (!request.enabled) {
     const saved = savedFrames.get(window)
     if (!saved) return
@@ -34,7 +31,7 @@ export function setComposerViewWindow(
     if (saved.maximized) window.maximize()
     return
   }
-  if (!Number.isFinite(request.width)) throw new Error('Invalid composer view width')
+  if (!Number.isFinite(request.width)) throw new Error('Invalid chat view width')
   if (!savedFrames.has(window)) {
     savedFrames.set(window, {
       bounds: window.getBounds(),
@@ -45,6 +42,6 @@ export function setComposerViewWindow(
   const bounds = window.getBounds()
   window.setBounds({
     ...bounds,
-    width: Math.round(Math.max(composerViewMinWidth, request.width)),
+    width: Math.round(Math.max(chatViewMinWidth, request.width)),
   })
 }

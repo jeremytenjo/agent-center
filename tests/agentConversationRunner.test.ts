@@ -27,6 +27,11 @@ import {
   updateAgentConversationRuntime,
 } from '../src/core/agents/agentConversations/agentConversations'
 import { createAgentType } from '../src/core/agents/agentTypes/agentTypeMutations/agentTypeMutations'
+import { appendAgentConversationMessages } from '../src/core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
+import {
+  readAgentModelSettings,
+  writeAgentModelSettings,
+} from '../src/core/agents/agentModelSettings/agentModelSettingsStore/agentModelSettingsStore'
 import { createConversationRunner } from '../src/server/agents/conversationRunner/conversationRunner'
 import { decodeAttachments } from '../src/server/agents/attachments/attachments'
 
@@ -576,6 +581,12 @@ test('records the Codex failure reason instead of a generic turn status', async 
   const runner = createConversationRunner({ root: fixture.root, command: codex })
   process.env.FAKE_CODEX_ERROR = '1'
   try {
+    // Only OpenAI is connected, so the spent account has no model to move to.
+    const { settings } = await readAgentModelSettings({ root: fixture.root })
+    await writeAgentModelSettings({
+      root: fixture.root,
+      settings: { ...settings, configuredProviders: ['OpenAI'] },
+    })
     const { conversation } = await createConversationFixture({
       root: fixture.root,
       modelId: 'gpt-6.1-terra',
@@ -589,6 +600,8 @@ test('records the Codex failure reason instead of a generic turn status', async 
         ).messages.some((message) => message.role === 'error'),
       label: 'the recorded Codex failure',
     })
+    // Give a fallback the chance to run, which it must not.
+    await new Promise((resolve) => setTimeout(resolve, 300))
 
     const current = await getAgentConversation({
       root: fixture.root,
@@ -605,6 +618,81 @@ test('records the Codex failure reason instead of a generic turn status', async 
   } finally {
     runner.close()
     delete process.env.FAKE_CODEX_ERROR
+    await fixture.cleanup()
+  }
+})
+
+test('a conversation whose model ran out of credits moves to the cheapest other model and retries', async () => {
+  const fixture = await createTempRoot()
+  const recordPath = join(fixture.root, 'dsh-record.json')
+  process.env.FAKE_DSH_RECORD = recordPath
+  const codex = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-codex',
+    source: fakeCodex,
+  })
+  const dsh = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-dsh',
+    source: fakeDsh,
+  })
+  const runner = createConversationRunner({
+    root: fixture.root,
+    command: codex,
+    dshCommand: dsh,
+  })
+  process.env.FAKE_CODEX_ERROR = '1'
+  try {
+    const { conversation } = await createConversationFixture({
+      root: fixture.root,
+      modelId: 'gpt-6.1-terra',
+      effort: 'medium',
+    })
+    await appendAgentConversationMessages({
+      root: fixture.root,
+      id: conversation.id,
+      messages: [
+        { role: 'user', text: 'We ship v1 on Friday.' },
+        { role: 'agent', text: 'Noted: v1 ships Friday.' },
+      ],
+    })
+    await runner.send({ conversationId: conversation.id, message: 'Write the notes.' })
+    await waitFor({
+      check: async () =>
+        (
+          await getAgentConversation({ root: fixture.root, id: conversation.id })
+        ).messages.some((message) => message.text === 'Fake agent reply.'),
+      label: 'the reply from the fallback model',
+    })
+
+    const current = await getAgentConversation({
+      root: fixture.root,
+      id: conversation.id,
+    })
+    assert.equal(current.modelId, 'deepseek-flash')
+    assert.deepEqual(
+      current.messages.map((message) => message.role),
+      ['user', 'agent', 'user', 'agent', 'error', 'agent', 'agent'],
+    )
+    // The person's message is not repeated; a notice says which model took over.
+    assert.equal(current.messages.filter((message) => message.role === 'user').length, 2)
+    assert.match(
+      String(current.messages[5]?.text),
+      /ran out of credits, so this conversation moved to .*DeepSeek/i,
+    )
+    assert.equal(current.lastError, undefined)
+    // DeepSeek cannot resume the Codex thread, so it gets the message with context.
+    const record = await readJson(recordPath)
+    assert.match(record.stdin, /moved to you from/)
+    assert.match(
+      record.stdin,
+      /Person: We ship v1 on Friday\.\nAgent: Noted: v1 ships Friday\./,
+    )
+    assert.match(record.stdin, /Write the notes\.\n$/)
+  } finally {
+    runner.close()
+    delete process.env.FAKE_CODEX_ERROR
+    delete process.env.FAKE_DSH_RECORD
     await fixture.cleanup()
   }
 })
@@ -881,6 +969,73 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     assert.equal(request?.reference?.id, resolution?.reference?.id)
     assert.equal(request?.sessionId, resolution?.sessionId)
     assert.doesNotMatch(JSON.stringify([request, resolution]), /pwd|Run pwd/)
+  } finally {
+    runner.close()
+    await fixture.cleanup()
+  }
+})
+
+test('an MCP server asking for confirmation shows as an approval the person answers', async () => {
+  const fixture = await createTempRoot()
+  const executable = await writeExecutable({
+    root: fixture.root,
+    name: 'fake-elicitation-codex',
+    source: `#!/usr/bin/env node
+const readline = require('node:readline')
+readline.createInterface({ input: process.stdin }).on('line', (line) => {
+  const message = JSON.parse(line)
+  if (message.id === 999 && (message.result || message.error)) {
+    console.log(JSON.stringify({method:'item/agentMessage/delta',params:{delta:'Elicitation: ' + JSON.stringify(message.result ?? message.error)}}))
+    console.log(JSON.stringify({method:'turn/completed',params:{turn:{status:'completed'}}}))
+    return
+  }
+  if (!message.id) return
+  const reply = (result) => console.log(JSON.stringify({id:message.id,result}))
+  if (message.method === 'initialize') reply({})
+  else if (message.method === 'account/read') reply({account:{type:'test'}})
+  else if (message.method === 'thread/start') reply({thread:{id:'elicitation-thread'}})
+  else if (message.method === 'turn/start') { reply({turn:{id:'turn-1'}}); console.log(JSON.stringify({id:999,method:'mcpServer/elicitation/request',params:{serverName:'Roblox Studio',threadId:'elicitation-thread',turnId:'turn-1',mode:'form',message:'Allow the assistant to edit Storm Battle?',requestedSchema:{type:'object',properties:{allow:{type:'boolean'},preset:{type:'string',enum:['balanced','permissive']}}}}})) }
+  else reply({})
+})
+`,
+  })
+  const runner = createConversationRunner({ root: fixture.root, command: executable })
+  try {
+    const { conversation } = await createConversationFixture({
+      root: fixture.root,
+      modelId: 'gpt-6.1-terra',
+    })
+    await runner.send({ conversationId: conversation.id, message: 'Rename the game.' })
+    await waitFor({
+      check: async () =>
+        Boolean((await runner.inspect({ conversationId: conversation.id })).approval),
+      label: 'the MCP confirmation',
+    })
+    const approval = (await runner.inspect({ conversationId: conversation.id })).approval
+    assert.equal(approval?.kind, 'mcp')
+    assert.equal(approval?.server, 'Roblox Studio')
+    assert.equal(approval?.reason, 'Allow the assistant to edit Storm Battle?')
+    await runner.respondToApproval({
+      conversationId: conversation.id,
+      approvalId: approval!.id,
+      decision: 'accept',
+    })
+    await waitFor({
+      check: async () =>
+        (
+          await runner.inspect({ conversationId: conversation.id })
+        ).conversation.messages.some((message) =>
+          message.text.startsWith('Elicitation: '),
+        ),
+      label: 'the elicitation result',
+    })
+    const reply = (
+      await runner.inspect({ conversationId: conversation.id })
+    ).conversation.messages.find((message) => message.text.startsWith('Elicitation: '))
+    assert.deepEqual(JSON.parse(reply!.text.slice('Elicitation: '.length)), {
+      action: 'accept',
+      content: { allow: true, preset: 'balanced' },
+    })
   } finally {
     runner.close()
     await fixture.cleanup()

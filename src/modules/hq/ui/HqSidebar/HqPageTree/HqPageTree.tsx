@@ -10,6 +10,8 @@ import {
   FolderPlusIcon,
   MessageCircleMoreIcon,
   PlusIcon,
+  StarIcon,
+  StarOffIcon,
   Trash2Icon,
 } from 'lucide-react'
 
@@ -40,6 +42,7 @@ export type HqTree = {
   onCreateFolder: (parentId?: string) => void
   onDelete: (id: string) => void
   onAsk: (props: { pageId: string; pageTitle: string }) => void
+  onSetImportant: (props: { pageId: string; important: boolean }) => void
 }
 
 function SortableHqPage(props: {
@@ -137,6 +140,12 @@ function HqPageRow(props: {
       >
         <HqPageIcon page={page} open={open} />
         <span className='truncate'>{page.title}</span>
+        {page.important ? (
+          <StarIcon
+            aria-label='Important'
+            className='size-3 shrink-0 fill-warning text-warning'
+          />
+        ) : null}
       </button>
       <button
         type='button'
@@ -202,6 +211,26 @@ function HqPageMenu(props: { page: HqPageSummary; tree: HqTree }) {
           <span>New folder</span>
         </ContextMenuItem>
       )}
+      {!isFolder && tree.canManage ? (
+        <ContextMenuItem
+          onSelect={() =>
+            tree.onSetImportant({ pageId: page.id, important: !page.important })
+          }
+        >
+          {page.important ? (
+            <StarOffIcon
+              aria-hidden='true'
+              className='size-3.5 shrink-0 text-muted-foreground'
+            />
+          ) : (
+            <StarIcon
+              aria-hidden='true'
+              className='size-3.5 shrink-0 text-muted-foreground'
+            />
+          )}
+          <span>{page.important ? 'Remove important' : 'Mark as important'}</span>
+        </ContextMenuItem>
+      ) : null}
       {tree.canManage ? (
         <>
           <ContextMenuSeparator />

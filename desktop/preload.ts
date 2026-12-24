@@ -3,11 +3,10 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
   isMac: process.platform === 'darwin',
   isAlwaysOnTop: () => ipcRenderer.invoke('window:is-always-on-top'),
   toggleAlwaysOnTop: () => ipcRenderer.invoke('window:toggle-always-on-top'),
-  setComposerView: (request: unknown) =>
-    ipcRenderer.invoke('window:composer-view', request),
-  savedComposerView: (): boolean => ipcRenderer.sendSync('window:read-composer-view'),
-  saveComposerView: (enabled: boolean) =>
-    ipcRenderer.invoke('window:save-composer-view', enabled),
+  setChatView: (request: unknown) => ipcRenderer.invoke('window:chat-view', request),
+  savedChatView: (): boolean => ipcRenderer.sendSync('window:read-chat-view'),
+  saveChatView: (enabled: boolean) =>
+    ipcRenderer.invoke('window:save-chat-view', enabled),
   savedHiddenPanels: (): string[] => ipcRenderer.sendSync('window:read-hidden-panels'),
   saveHiddenPanels: (hiddenPanels: string[]) =>
     ipcRenderer.invoke('window:save-hidden-panels', hiddenPanels),

@@ -4,6 +4,7 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { appendFeatureAgentMessages } from '../../../../../../core/agents/featureAgents/featureAgentActivity/featureAgentActivity'
 import { agentRunId } from '../../../utils/agentRunIds/agentRunIds'
+import { elicitationResult } from '../../../../codexAppServer/mcpElicitation/mcpElicitation'
 
 export function createFeatureAgentInteractions(context: AgentRunnerServices) {
   const { resolveAgent, props, dshJobs, dshKey, readDshQuestion, clients, key } = context
@@ -35,14 +36,16 @@ export function createFeatureAgentInteractions(context: AgentRunnerServices) {
     )
     if (!approval) throw new Error('This approval is no longer pending.')
     const result =
-      approval.kind === 'permissions'
-        ? args.decision === 'decline'
-          ? { permissions: {}, scope: 'turn' }
-          : {
-              permissions: approval.permissions ?? {},
-              scope: args.decision === 'acceptForSession' ? 'session' : 'turn',
-            }
-        : { decision: args.decision }
+      approval.kind === 'mcp'
+        ? elicitationResult({ decision: args.decision, content: approval.content })
+        : approval.kind === 'permissions'
+          ? args.decision === 'decline'
+            ? { permissions: {}, scope: 'turn' }
+            : {
+                permissions: approval.permissions ?? {},
+                scope: args.decision === 'acceptForSession' ? 'session' : 'turn',
+              }
+          : { decision: args.decision }
     client.child.stdin.write(`${JSON.stringify({ id: approval.requestId, result })}\n`)
     client.approvals = client.approvals.filter(
       (candidate) => candidate.id !== approval.id,

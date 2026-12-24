@@ -7,6 +7,8 @@ import {
   PhoneProjectShell,
   type PhoneProjectSection,
 } from '../PhoneLayout/PhoneProjectShell'
+import { useAgentCenterBrowserLinks } from '../../../utils/navigation/useAgentCenterBrowserLinks/useAgentCenterBrowserLinks'
+import { openWorkspaceBrowser } from '../../../modules/workspace/lib/workspaceBrowser/workspaceBrowser'
 
 export function AppShell(props: {
   children: ReactNode
@@ -25,6 +27,7 @@ export function AppShell(props: {
   /** On a phone: the project section the route belongs to (`phoneProjectSection`). */
   phone?: { section: PhoneProjectSection | null }
 }) {
+  useAgentCenterBrowserLinks({ open: openWorkspaceBrowser })
   if (props.phone)
     return (
       <PhoneProjectShell section={props.phone.section} rail={props.sidebar}>

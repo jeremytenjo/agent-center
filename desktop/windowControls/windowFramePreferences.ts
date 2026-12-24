@@ -8,7 +8,7 @@ import {
   type SavedMacSpace,
   type SavedWindowBounds,
 } from '../windowPreferences/windowPreferences'
-import { isComposerViewWindow } from './composerViewWindow'
+import { isChatViewWindow } from './chatViewWindow'
 import {
   moveWindowToMacSpace,
   readWindowMacSpace,
@@ -30,7 +30,7 @@ export function initialProjectWindowBounds(props: {
   userDataDirectory: string
 }): {
   bounds: ResolvedInitialWindowBounds
-  composerView: boolean
+  chatView: boolean
   macSpace?: SavedMacSpace
 } {
   const { key } = windowPreferencesKey({
@@ -48,7 +48,7 @@ export function initialProjectWindowBounds(props: {
   })
   return {
     bounds,
-    composerView: props.projectsScreen ? false : prefs.composerView,
+    chatView: props.projectsScreen ? false : prefs.chatView,
     ...(prefs.macSpace ? { macSpace: prefs.macSpace } : {}),
   }
 }
@@ -84,7 +84,7 @@ export function attachWindowFramePersistence(props: {
   target: ControlledWindow
   userDataDirectory: string
   initialMaximized: boolean
-  initialComposerView: boolean
+  initialChatView: boolean
   initialMacSpace?: SavedMacSpace
 }): void {
   const { target } = props
@@ -93,7 +93,7 @@ export function attachWindowFramePersistence(props: {
     userDataDirectory: props.userDataDirectory,
   })
 
-  if (props.initialMaximized && !props.initialComposerView) {
+  if (props.initialMaximized && !props.initialChatView) {
     window.maximize()
   }
 
@@ -112,13 +112,13 @@ export function attachWindowFramePersistence(props: {
       project: key,
     }).bounds
     const { bounds: current } = captureCurrentBounds({ window })
-    const { active: composerViewActive } = target.projectsScreen
+    const { active: chatViewActive } = target.projectsScreen
       ? { active: false }
-      : isComposerViewWindow({ window })
+      : isChatViewWindow({ window })
     const { bounds } = nextSavedWindowBounds({
       current,
       previous,
-      composerViewActive,
+      chatViewActive,
     })
     try {
       writeProjectWindowPreferences({
@@ -230,10 +230,10 @@ export function createProjectBrowserWindow(props: {
 }): {
   window: BrowserWindow
   initialMaximized: boolean
-  initialComposerView: boolean
+  initialChatView: boolean
   initialMacSpace?: SavedMacSpace
 } {
-  const { bounds, composerView, macSpace } = initialProjectWindowBounds({
+  const { bounds, chatView, macSpace } = initialProjectWindowBounds({
     directory: props.directory,
     projectsScreen: props.projectsScreen,
     userDataDirectory: props.userDataDirectory,
@@ -264,7 +264,7 @@ export function createProjectBrowserWindow(props: {
   return {
     window,
     initialMaximized: bounds.maximized,
-    initialComposerView: composerView,
+    initialChatView: chatView,
     ...(macSpace ? { initialMacSpace: macSpace } : {}),
   }
 }

@@ -18,6 +18,8 @@ import {
   openAgentRail,
   useAgentRailOpen,
 } from '../../../modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
+import { useAgentCenterBrowserLinks } from '../../../utils/navigation/useAgentCenterBrowserLinks/useAgentCenterBrowserLinks'
+import { openGlobalBrowser } from '../../../modules/workspace/lib/workspaceBrowser/workspaceBrowser'
 
 const GlobalHeaderActionsContext = createContext<HTMLDivElement | null>(null)
 
@@ -196,6 +198,7 @@ export function GlobalShell(props: {
   children: ReactNode
 }) {
   const agentsRail = useAgentRailOpen()
+  useAgentCenterBrowserLinks({ open: openGlobalBrowser })
   const [headerActionsTarget, setHeaderActionsTarget] = useState<HTMLDivElement | null>(
     null,
   )

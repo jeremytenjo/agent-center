@@ -9,6 +9,7 @@ import {
   hqFolderCreateSchema,
   hqPageCreateSchema,
   hqPageIdSchema,
+  hqPageImportantSchema,
   hqPageMoveSchema,
   hqPageWriteSchema,
 } from '../../../../schemas/hq.schema'
@@ -20,6 +21,7 @@ import {
   orderHqPages,
   readHqPage,
   saveHqPage,
+  setHqPageImportant,
 } from '../../core/hqPages/hqPages'
 import {
   deleteHqChart,
@@ -164,6 +166,20 @@ export const hqRoutes: Route[] = [
         maxBytes: LARGE_BODY,
       })
       const result = await saveHqPage({ root: props.options.root, id, ...input })
+      changed(props)
+      send(props, result)
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/hq/page/important',
+    handle: async (props) => {
+      const input = await parse({ schema: hqPageImportantSchema, request: props.request })
+      const result = await setHqPageImportant({
+        root: props.options.root,
+        id: pageId(props),
+        important: input.important,
+      })
       changed(props)
       send(props, result)
     },

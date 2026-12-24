@@ -71,6 +71,17 @@ export async function deleteHqPage(props: { id: string }): Promise<void> {
   await apiDelete({ path: hqPagePath(props.id), body: {} })
 }
 
+/** Marks a page important, which the HQ tab counts, or clears the mark. */
+export async function setHqPageImportant(props: {
+  id: string
+  important: boolean
+}): Promise<void> {
+  await apiPost({
+    path: `/api/hq/page/important?${new URLSearchParams({ id: props.id })}`,
+    body: { important: props.important },
+  })
+}
+
 export async function orderHqPages(props: { order: string[] }): Promise<void> {
   await apiPost({ path: '/api/hq/pages/order', body: { order: props.order } })
 }

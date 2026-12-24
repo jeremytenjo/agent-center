@@ -5,14 +5,16 @@ import { AgentSidebar } from '../../../pages/AgentCenterPage/AgentSidebar/AgentS
 import { ProjectRightSidebar } from '../ProjectRightSidebar/ProjectRightSidebar'
 import { useAgentRailOpen } from '../../../modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
 import {
-  composerViewWindowWidth,
-  useComposerView,
-} from '../../../utils/host/useComposerView/useComposerView'
+  chatViewWindowWidth,
+  useChatView,
+} from '../../../utils/host/useChatView/useChatView'
 import { useSetupConversationBootstrap } from '../../../modules/projectSetup/lib/useSetupConversationBootstrap/useSetupConversationBootstrap'
 import { useActiveWorkspaceId } from '../../../modules/workspace/lib/workspaceScope/workspaceScope'
 import { useWorkspaces } from '../../../modules/workspace/lib/workspaceServers/workspaceServers'
 import { cn } from 'cn'
 import { desktopBridge } from '../../../utils/host/host/host'
+import { useAgentCenterBrowserLinks } from '../../../utils/navigation/useAgentCenterBrowserLinks/useAgentCenterBrowserLinks'
+import { openWorkspaceBrowser } from '../../../modules/workspace/lib/workspaceBrowser/workspaceBrowser'
 
 const SetupConversation = createContext<string | null>(null)
 
@@ -24,7 +26,7 @@ export function useProjectSetupConversation() {
  * The project-wide shell: the agents rail (including the built-in setup
  * assistant conversation) on the left, full height, and the page content to its
  * right. Every desktop project page uses it so agents stay reachable without
- * opening the workspace. In Composer View the rail fills the window and the
+ * opening the workspace. In Chat View the rail fills the window and the
  * header and page content stay mounted but hidden.
  */
 export function ProjectShell(props: {
@@ -34,19 +36,20 @@ export function ProjectShell(props: {
   onCreateFeature?: () => void
 }) {
   const agents = useAgentRailOpen()
-  const composerView = useComposerView()
+  const chatView = useChatView()
+  useAgentCenterBrowserLinks({ open: openWorkspaceBrowser })
   useEffect(() => {
     // The window narrows to the rail's width, so the rail fills it. Leaving the
     // view restores the window's previous frame.
     const bridge = desktopBridge()
     void bridge
-      ?.setComposerView?.(
-        composerView.enabled
-          ? { enabled: true, width: composerViewWindowWidth() }
+      ?.setChatView?.(
+        chatView.enabled
+          ? { enabled: true, width: chatViewWindowWidth() }
           : { enabled: false },
       )
       .catch(() => undefined)
-  }, [composerView.enabled])
+  }, [chatView.enabled])
   const setup = useSetupConversationBootstrap()
   const workspaceId = useActiveWorkspaceId()
   const { data: workspaces } = useWorkspaces()
@@ -62,9 +65,9 @@ export function ProjectShell(props: {
       : null
   return (
     <div className='flex h-screen min-h-0 overflow-hidden bg-background text-foreground'>
-      {agents.open || composerView.enabled ? (
+      {agents.open || chatView.enabled ? (
         <AgentSidebar
-          docked={composerView.enabled}
+          docked={chatView.enabled}
           autoOpenConversationId={autoOpenConversationId}
           hideSetupBanner
           onCreateFeature={props.onCreateFeature}
@@ -91,8 +94,8 @@ export function ProjectShell(props: {
       )}
       <div
         // The hidden attribute keeps the workspace mounted, so its panels and
-        // previews survive while Composer View is on.
-        hidden={composerView.enabled}
+        // previews survive while Chat View is on.
+        hidden={chatView.enabled}
         className='flex min-h-0 min-w-0 flex-1 flex-col'
       >
         {props.header}
@@ -109,7 +112,7 @@ export function ProjectShell(props: {
           </SetupConversation.Provider>
         </main>
       </div>
-      {composerView.enabled ? null : <ProjectRightSidebar />}
+      {chatView.enabled ? null : <ProjectRightSidebar />}
     </div>
   )
 }

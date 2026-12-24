@@ -26,6 +26,7 @@ test('right-clicking the HQ sidebar background shows New folder and invokes onCr
         onCreateFolder={onCreateFolder}
         onDelete={() => undefined}
         onAsk={() => undefined}
+        onSetImportant={() => undefined}
         onReorder={() => undefined}
       />
     </div>,
@@ -52,6 +53,7 @@ test('right-clicking a page row opens the row context menu instead of the sideba
         onCreateFolder={() => undefined}
         onDelete={() => undefined}
         onAsk={() => undefined}
+        onSetImportant={() => undefined}
         onReorder={() => undefined}
       />
     </div>,
@@ -93,6 +95,7 @@ test('HQ pages can be dragged within their sibling list by pointer', async () =>
         onCreateFolder={() => undefined}
         onDelete={() => undefined}
         onAsk={() => undefined}
+        onSetImportant={() => undefined}
         onReorder={onReorder}
       />
     </div>,
@@ -123,6 +126,7 @@ test('HQ page drag handles reorder siblings with the keyboard', async () => {
         onCreateFolder={() => undefined}
         onDelete={() => undefined}
         onAsk={() => undefined}
+        onSetImportant={() => undefined}
         onReorder={onReorder}
       />
     </div>,

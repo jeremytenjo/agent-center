@@ -7,7 +7,6 @@ import {
   LayersIcon,
   SettingsIcon,
   PenLineIcon,
-  LayoutDashboardIcon,
   MailIcon,
 } from 'lucide-react'
 import { TerminalDock } from '../../../modules/workspace/ui/WorkspaceTerminal/TerminalDock'
@@ -39,6 +38,7 @@ import type {
   useWorkspaceFeatureRoute,
   WorkspaceFeatureRoute,
 } from '../useWorkspaceFeatureRoute/useWorkspaceFeatureRoute'
+import { HqTabTitle } from '../../../modules/hq/ui/HqTabTitle/HqTabTitle'
 
 const ContentStudio = lazy(() =>
   import('../../../modules/content/ui/ContentStudio/ContentStudio').then((module) => ({
@@ -232,7 +232,7 @@ export function workspacePanels(props: {
     },
     {
       id: 'hq',
-      title: <PanelTitle icon={LayoutDashboardIcon} label='HQ' />,
+      title: <HqTabTitle />,
       label: 'HQ',
       mountOnFirstShow: true,
       scrollable: false,

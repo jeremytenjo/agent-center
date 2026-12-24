@@ -8,14 +8,14 @@ import { Breadcrumbs } from '../../../components/ui/Breadcrumbs/Breadcrumbs'
 import { useAgentRailOpen } from '../../../modules/conversations/lib/useAgentRailOpen/useAgentRailOpen'
 import { usePendingConversation } from '../../../modules/conversations/lib/usePendingConversation/usePendingConversation'
 import { usePendingPersonalAssistant } from '../../../modules/conversations/lib/usePendingPersonalAssistant/usePendingPersonalAssistant'
-import { useComposerView } from '../../../utils/host/useComposerView/useComposerView'
+import { useChatView } from '../../../utils/host/useChatView/useChatView'
 import { NotificationPopover } from '../NotificationPopover/NotificationPopover'
 import type { TitleBarMenuState } from '../../../utils/host/titleBarMenuActions/titleBarMenuActions'
 import { desktopBridge } from '../../../utils/host/host/host'
 import {
   BreadcrumbMenu,
   CompactProjectMenu,
-  ExitComposerViewButton,
+  ExitChatViewButton,
   MoreActionsButton,
   NewFeatureButton,
   ProjectCrumb,
@@ -46,13 +46,13 @@ export function DesktopTitleBar() {
   const agentsRail = useAgentRailOpen()
   const toggleAgentsRef = useRef(agentsRail.toggle)
   toggleAgentsRef.current = agentsRail.toggle
-  const composerView = useComposerView()
+  const chatView = useChatView()
   usePendingConversation()
   usePendingPersonalAssistant()
   useTitleBarHostEvents({
     togglePinRef,
     toggleAgentsRef,
-    toggleComposerView: composerView.toggle,
+    toggleChatView: chatView.toggle,
     setPanelTabsOpen,
     setPhoneQrOpen,
   })
@@ -102,7 +102,7 @@ export function DesktopTitleBar() {
   const titleBarMenuState: TitleBarMenuState = {
     pinned,
     phoneApp,
-    composerView: composerView.enabled,
+    chatView: chatView.enabled,
     agentsOpen: agentsRail.open,
     ...(outsideProject
       ? {}
@@ -163,9 +163,7 @@ export function DesktopTitleBar() {
           }
           placement='titlebar'
         />
-        {composerView.enabled ? (
-          <ExitComposerViewButton onClick={composerView.toggle} />
-        ) : null}
+        {chatView.enabled ? <ExitChatViewButton onClick={chatView.toggle} /> : null}
         {pinned ? (
           <UnpinButton
             disabled={pending}

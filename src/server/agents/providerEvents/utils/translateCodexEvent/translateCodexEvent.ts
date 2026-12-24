@@ -4,6 +4,8 @@ import {
   type ProviderEvent,
 } from '../../../../../schemas/providerEvent.schema'
 
+import { MCP_ELICITATION_METHOD } from '../../../codexAppServer/mcpElicitation/mcpElicitation'
+
 type Input = Record<string, any>
 
 /** Translates a Codex app-server notification or request. */
@@ -22,6 +24,8 @@ export function translateCodexEvent(props: { input: Input }): {
   ) {
     return codexApproval({ method, params, id: input.id })
   }
+  if (method === MCP_ELICITATION_METHOD && input.id != null)
+    return mcpElicitationApproval({ params, id: input.id })
   if (method === 'turn/plan/updated' && Array.isArray(params.plan))
     return {
       events: [
@@ -104,6 +108,33 @@ function codexApproval(props: { method: string; params: Input; id: unknown }): {
         ...(typeof params.command === 'string' ? { command: params.command } : {}),
         ...(typeof params.cwd === 'string' ? { cwd: params.cwd } : {}),
         ...(reason ? { reason } : {}),
+      },
+    ],
+  }
+}
+
+/** An MCP server's request for the person's confirmation, as an approval. */
+function mcpElicitationApproval(props: { params: Input; id: unknown }): {
+  events: ProviderEvent[]
+} {
+  const { params } = props
+  const server =
+    typeof params.serverName === 'string' && params.serverName.trim()
+      ? params.serverName.trim()
+      : undefined
+  const message = typeof params.message === 'string' ? params.message.trim() : ''
+  return {
+    events: [
+      {
+        kind: 'approval',
+        id: String(props.id),
+        approvalKind: 'mcp',
+        title: server ? `${server} needs your confirmation` : 'Confirmation needed',
+        ...(message ? { reason: message } : {}),
+        ...(server ? { server } : {}),
+        ...(params.mode === 'url' && typeof params.url === 'string'
+          ? { url: params.url }
+          : {}),
       },
     ],
   }

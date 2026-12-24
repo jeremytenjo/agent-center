@@ -36,6 +36,7 @@ import {
   ConversationErrorText,
   ChatAttachment,
 } from './ConversationMessageParts/ConversationMessageParts'
+import { ErrorFixLinks } from '../../../../components/ui/ErrorFixLinks/ErrorFixLinks'
 
 export const conversationItemText = (item: ConversationItem): string =>
   typeof item.text === 'string'
@@ -129,6 +130,12 @@ export function ConversationMessage(props: {
               attachments={props.attachments}
               attachmentNames={attachmentNames}
               featureId={props.featureId}
+            />
+          ) : null}
+          {isError ? (
+            <ErrorFixLinks
+              message={parsedError?.message ?? displayText}
+              className='mt-2'
             />
           ) : null}
           {!isUser && props.item.ctas?.length ? (

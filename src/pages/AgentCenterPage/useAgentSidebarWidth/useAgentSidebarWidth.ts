@@ -23,7 +23,7 @@ export function useAgentSidebarWidth(props: { side?: 'left' | 'right' }): {
   resizeSidebarWithKeyboard: (event: ReactKeyboardEvent<HTMLDivElement>) => void
 } {
   // The width the person chose. Only their resizes change it, so a window
-  // that is briefly narrow (a reload, the composer view) never overwrites it.
+  // that is briefly narrow (a reload, the chat view) never overwrites it.
   const [preferredWidth, setPreferredWidth] = useState(() => {
     if (typeof window === 'undefined') return 384
     try {

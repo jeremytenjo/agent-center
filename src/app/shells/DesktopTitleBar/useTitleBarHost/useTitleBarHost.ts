@@ -13,7 +13,7 @@ import { desktopBridge } from '../../../../utils/host/host/host'
 export function useTitleBarHostEvents(props: {
   togglePinRef: MutableRefObject<() => Promise<void>>
   toggleAgentsRef: MutableRefObject<() => void>
-  toggleComposerView: () => void
+  toggleChatView: () => void
   setPanelTabsOpen: (open: boolean) => void
   setPhoneQrOpen: (open: boolean) => void
 }) {
@@ -34,7 +34,7 @@ export function useTitleBarHostEvents(props: {
     const handleAction = (action: string): void => {
       if (action === 'toggle-pin') void togglePinRef.current()
       if (action === 'toggle-agents') toggleAgentsRef.current()
-      if (action === 'toggle-composer-view') props.toggleComposerView()
+      if (action === 'toggle-chat-view') props.toggleChatView()
       if (action === 'open-panel-tabs')
         window.requestAnimationFrame(() => setPanelTabsOpen(true))
       if (action === 'open-phone-qr') setPhoneQrOpen(true)
@@ -89,7 +89,7 @@ export function useTitleBarMenuSync(props: { state: TitleBarMenuState }) {
     setTitleBarMenuState({ state })
   }, [
     state.pinned,
-    state.composerView,
+    state.chatView,
     state.panelTabs,
     state.agentsOpen,
     state.phoneQr,

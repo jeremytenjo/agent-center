@@ -1,3 +1,4 @@
+import { elicitationResult } from '../../codexAppServer/mcpElicitation/mcpElicitation'
 import type { ConversationRunnerState } from '../conversationRunnerState/conversationRunnerState'
 
 /** Answers a pending provider approval of a conversation's Antigravity or Codex turn. */
@@ -25,14 +26,16 @@ export async function respondToConversationApproval(
   const approval = client?.approvals.find((item) => item.id === args.approvalId)
   if (!client || !approval) throw new Error('This approval is no longer pending.')
   const result =
-    approval.kind === 'permissions'
-      ? args.decision === 'decline'
-        ? { permissions: {}, scope: 'turn' }
-        : {
-            permissions: approval.permissions ?? {},
-            scope: args.decision === 'acceptForSession' ? 'session' : 'turn',
-          }
-      : { decision: args.decision }
+    approval.kind === 'mcp'
+      ? elicitationResult({ decision: args.decision, content: approval.content })
+      : approval.kind === 'permissions'
+        ? args.decision === 'decline'
+          ? { permissions: {}, scope: 'turn' }
+          : {
+              permissions: approval.permissions ?? {},
+              scope: args.decision === 'acceptForSession' ? 'session' : 'turn',
+            }
+        : { decision: args.decision }
   client.child.stdin.write(`${JSON.stringify({ id: approval.requestId, result })}\n`)
   client.approvals = client.approvals.filter((item) => item.id !== args.approvalId)
   client.activity?.resolveApproval({ id: approval.id, decision: args.decision })

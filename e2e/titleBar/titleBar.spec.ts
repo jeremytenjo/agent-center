@@ -29,7 +29,7 @@ test('the title bar menu opens Agent Center Settings from a project', async () =
   }
 })
 
-test('pinned Composer View keeps the title bar usable down to 300 pixels', async () => {
+test('pinned Chat View keeps the title bar usable down to 300 pixels', async () => {
   test.skip(process.platform !== 'darwin', 'The desktop title bar is shown on macOS.')
   const { launched } = await launchApp()
   try {
@@ -41,9 +41,9 @@ test('pinned Composer View keeps the title bar usable down to 300 pixels', async
     const window = await launched.app.browserWindow(page)
     await window.evaluate((win) => {
       win.webContents.send('window:title-menu-action', 'toggle-pin')
-      win.webContents.send('window:title-menu-action', 'toggle-composer-view')
+      win.webContents.send('window:title-menu-action', 'toggle-chat-view')
     })
-    await expect(bar.getByRole('button', { name: 'Exit Composer View' })).toBeVisible()
+    await expect(bar.getByRole('button', { name: 'Exit Chat View' })).toBeVisible()
     await expect(bar.getByRole('button', { name: 'Unpin from Top' })).toBeVisible()
     for (const width of [1024, 768, 640, 555, 430, 384, 320, 300]) {
       await window.evaluate((win, width) => win.setSize(width, 740), width)
@@ -76,8 +76,8 @@ test('pinned Composer View keeps the title bar usable down to 300 pixels', async
       ratio: 1,
     })
     await page.keyboard.press('Escape')
-    await bar.getByRole('button', { name: 'Exit Composer View' }).click()
-    await expect(bar.getByRole('button', { name: 'Exit Composer View' })).toHaveCount(0)
+    await bar.getByRole('button', { name: 'Exit Chat View' }).click()
+    await expect(bar.getByRole('button', { name: 'Exit Chat View' })).toHaveCount(0)
   } finally {
     await launched.close()
   }

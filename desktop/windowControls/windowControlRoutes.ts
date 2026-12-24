@@ -9,7 +9,7 @@ import {
   readProjectWindowPreferences,
   writeProjectWindowPreferences,
 } from '../windowPreferences/windowPreferences'
-import { setComposerViewWindow, type ComposerViewRequest } from './composerViewWindow'
+import { setChatViewWindow, type ChatViewRequest } from './chatViewWindow'
 import { shareFile } from './shareFile/shareFile'
 
 export type ControlledWindow = {
@@ -26,7 +26,7 @@ const projectOf = (target: ControlledWindow): string | undefined =>
   target.projectsScreen ? undefined : target.project
 
 /**
- * The window renderer IPC: Pin to Top, Composer View and hidden panel tabs. All
+ * The window renderer IPC: Pin to Top, Chat View and hidden panel tabs. All
  * are saved per project, so a reload or a later window of the project restores
  * them.
  */
@@ -137,29 +137,29 @@ function composerPreferenceRoutes({ directory }: { directory: string }) {
 
   return [
     route({
-      channel: 'window:composer-view',
+      channel: 'window:chat-view',
       mode: 'invoke',
       sender: 'window',
       denied: INVALID_WINDOW,
       args: [z.unknown()],
       handle: ({ target, args: [request] }) => {
-        setComposerViewWindow(target.window, request as ComposerViewRequest)
+        setChatViewWindow(target.window, request as ChatViewRequest)
       },
     }),
     // Read synchronously so the page starts in the saved view, without a flash.
     route({
-      channel: 'window:read-composer-view',
+      channel: 'window:read-chat-view',
       mode: 'sync',
       sender: 'window',
       refused: { value: false },
-      handle: ({ target }) => preferencesOf(target)?.composerView ?? false,
+      handle: ({ target }) => preferencesOf(target)?.chatView ?? false,
     }),
     route({
-      channel: 'window:save-composer-view',
+      channel: 'window:save-chat-view',
       mode: 'invoke',
       sender: 'window',
       denied: INVALID_WINDOW,
-      invalid: 'Invalid composer view',
+      invalid: 'Invalid chat view',
       args: [z.boolean()],
       handle: ({ target, args: [enabled] }) => {
         const project = projectOf(target)
@@ -167,7 +167,7 @@ function composerPreferenceRoutes({ directory }: { directory: string }) {
         writeProjectWindowPreferences({
           directory,
           project,
-          preferences: { composerView: enabled },
+          preferences: { chatView: enabled },
         })
       },
     }),

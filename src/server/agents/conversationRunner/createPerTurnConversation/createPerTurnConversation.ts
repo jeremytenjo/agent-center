@@ -68,6 +68,8 @@ export function createPerTurnConversation(props: {
     conversation: ResolvedConversation['conversation'],
     capabilities: ConversationCapabilities,
   ) => ReturnType<typeof conversationInstructions>
+  /** Called once a failed turn settled, with the failure it recorded. */
+  onTurnFailed?: (input: { conversationId: string; failure: string }) => void
 }) {
   const { dshJobs, claudePool, enqueueSettle, capabilitiesFor, promptFor } = props
 
@@ -83,6 +85,8 @@ export function createPerTurnConversation(props: {
     if (job.finished) return
     job.finished = true
     job.progress = ''
+    // Set when the turn recorded a failure another model might not have.
+    let failure: string | undefined
     void enqueueSettle(async () => {
       try {
         // A general conversation may change the repository, never its features.
@@ -141,6 +145,7 @@ export function createPerTurnConversation(props: {
           const signInRequired =
             job.runtime === 'claude' && isClaudeSignInFailure(props2.error)
           const setupSignIn = signInRequired && job.setupConversation
+          if (!signInRequired) failure = props2.error
           await appendAgentConversationMessages({
             root: props.root,
             id: props2.conversationId,
@@ -189,6 +194,8 @@ export function createPerTurnConversation(props: {
         // idle while the final message is still being persisted.
         job.busy = false
       }
+      if (failure)
+        props.onTurnFailed?.({ conversationId: props2.conversationId, failure })
     })
   }
 

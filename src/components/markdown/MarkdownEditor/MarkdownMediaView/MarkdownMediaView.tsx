@@ -17,6 +17,7 @@ import {
 
 import { cn } from 'cn'
 import { markdownMediaKind } from '../utils/markdownMediaKind/markdownMediaKind'
+import { MediaCopyMenu } from './MediaCopyMenu/MediaCopyMenu'
 
 type MarkdownMediaContextValue = {
   resolveImageUrl?: (src: string) => string | undefined
@@ -175,14 +176,16 @@ export function MarkdownMediaView(props: NodeViewProps) {
           <span className='shrink-0'>Image unavailable</span>
         </div>
       ) : (
-        <img
-          src={resolvedSrc}
-          alt={alt}
-          title={title || undefined}
-          loading='lazy'
-          onError={() => setFailed(true)}
-          className={cn('max-h-80 max-w-full rounded-lg object-contain', selectedRing)}
-        />
+        <MediaCopyMenu url={resolvedSrc} label={label}>
+          <img
+            src={resolvedSrc}
+            alt={alt}
+            title={title || undefined}
+            loading='lazy'
+            onError={() => setFailed(true)}
+            className={cn('max-h-80 max-w-full rounded-lg object-contain', selectedRing)}
+          />
+        </MediaCopyMenu>
       )}
     </NodeViewWrapper>
   )

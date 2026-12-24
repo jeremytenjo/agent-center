@@ -3,7 +3,7 @@ import type { KeyboardShortcutActionId } from '../../../schemas/keyboardShortcut
 export type TitleBarAction =
   | 'toggle-agents'
   | 'toggle-pin'
-  | 'toggle-composer-view'
+  | 'toggle-chat-view'
   | 'open-panel-tabs'
   | 'open-phone-qr'
   | 'open-phone-app-on-mac'
@@ -13,7 +13,7 @@ export type TitleBarAction =
 export type TitleBarMenuState = {
   agentsOpen?: boolean
   pinned?: boolean
-  composerView?: boolean
+  chatView?: boolean
   /** The project page offers the Panel Tabs checklist. */
   panelTabs?: boolean
   /** Project pages in the desktop app offer a QR code to open the project on a phone. */
@@ -80,14 +80,13 @@ export const TITLE_BAR_MENU_ACTIONS: TitleBarMenuActionDefinition[] = [
     inCommandPalette: () => true,
   },
   {
-    id: 'toggle-composer-view',
-    label: (state) => (state.composerView ? 'Exit Composer View' : 'Composer View'),
+    id: 'toggle-chat-view',
+    label: (state) => (state.chatView ? 'Exit Chat View' : 'Chat View'),
     keywords: ['composer', 'view', 'focus', 'narrow', 'rail', 'exit'],
     icon: 'message-circle-more',
-    // Composer View is a project-page mode, like the agents rail. In the title
+    // Chat View is a project-page mode, like the agents rail. In the title
     // bar it leaves the window through the title bar icon, as Pin to Top does.
-    inTitleBarMenu: (state) =>
-      typeof state.agentsOpen === 'boolean' && !state.composerView,
+    inTitleBarMenu: (state) => typeof state.agentsOpen === 'boolean' && !state.chatView,
     inCommandPalette: (state) => typeof state.agentsOpen === 'boolean',
   },
   {
@@ -99,7 +98,7 @@ export const TITLE_BAR_MENU_ACTIONS: TitleBarMenuActionDefinition[] = [
     // page, where it stays open while tabs are toggled.
     inTitleBarMenu: (state) =>
       typeof state.agentsOpen === 'boolean' &&
-      !state.composerView &&
+      !state.chatView &&
       Boolean(state.panelTabs),
   },
   {

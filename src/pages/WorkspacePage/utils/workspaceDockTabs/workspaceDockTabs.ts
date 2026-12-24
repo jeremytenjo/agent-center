@@ -10,6 +10,7 @@ import { pendingWorkspaceBrowserUrlKey } from '../../../../modules/workspace/lib
 import { desktopBridge } from '../../../../utils/host/host/host'
 import { closePanel } from '../../workspaceDockContext'
 import type { ClosedTab } from '../workspaceDockTypes/workspaceDockTypes'
+import { isMarkdownPath } from '../../FilePanel/utils/isMarkdownPath/isMarkdownPath'
 
 /** Opens a file tab, or brings an open one forward and reveals the line. */
 export function openFilePanel(props: {
@@ -185,13 +186,39 @@ export function togglePinned(panel: IDockviewPanel): void {
   })
 }
 
+/** Switches a Markdown file tab between its rendered preview and its source. */
+export function togglePreview(panel: IDockviewPanel): void {
+  const params = (panel.params ?? {}) as { preview?: boolean }
+  panel.api.updateParameters({
+    ...params,
+    preview: params.preview === true ? undefined : true,
+  })
+}
+
 export function tabMenuItems(props: {
   panel: IDockviewPanel
   workspaceId: string
   togglePin: (props: { panel: IDockviewPanel }) => void
 }): (BuiltInContextMenuItem | ReactContextMenuItemConfig)[] {
-  const pinned = ((props.panel.params ?? {}) as { pinned?: boolean }).pinned === true
+  const params = (props.panel.params ?? {}) as {
+    pinned?: boolean
+    path?: string
+    preview?: boolean
+  }
+  const pinned = params.pinned === true
+  const markdown =
+    props.panel.id.startsWith('file:') &&
+    typeof params.path === 'string' &&
+    isMarkdownPath(params.path)
   return [
+    ...(markdown
+      ? [
+          {
+            label: params.preview === true ? 'Show source' : 'Show preview',
+            action: () => togglePreview(props.panel),
+          },
+        ]
+      : []),
     {
       label: pinned ? 'Unpin tab' : 'Pin tab',
       action: () => props.togglePin({ panel: props.panel }),

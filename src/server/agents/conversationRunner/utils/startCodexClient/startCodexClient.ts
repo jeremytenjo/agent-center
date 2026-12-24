@@ -22,6 +22,7 @@ import {
   refuseCodexRequest,
 } from '../../../codexAppServer/codexAppServer'
 import { finishConversationCodexTurn } from './utils/finishConversationCodexTurn/finishConversationCodexTurn'
+import { isPersonRequest } from '../../../codexAppServer/mcpElicitation/mcpElicitation'
 
 /** The project's Codex account is signed out; setup answers with steps instead. */
 export class CodexSignInRequiredError extends Error {
@@ -46,6 +47,8 @@ export async function startCodexClient(args: {
   additionalServers?: AgentMcpServerSpec[]
   codexClients: Map<string, CodexClient>
   enqueueSettle: <T>(operation: () => Promise<T>) => Promise<T>
+  /** Called once a failed turn settled, with the failure it recorded. */
+  onTurnFailed?: (input: { conversationId: string; failure: string }) => void
 }): Promise<CodexClient> {
   const runtimeRoot = args.runtimeRoot
   const child = await spawnConversationCodex(args)
@@ -123,7 +126,7 @@ export async function startCodexClient(args: {
       }).activities
       if (rpc.settleResponse(message)) return
       if (message.id !== undefined && message.method) {
-        if (!message.method.endsWith('/requestApproval'))
+        if (!isPersonRequest({ method: message.method }))
           return refuseCodexRequest({ child, id: message.id })
         const approval = codexApproval({
           message: { ...message, id: message.id },
@@ -144,32 +147,7 @@ export async function startCodexClient(args: {
         ).slice(-30_000)
         return
       }
-      if (message.method === 'turn/completed') {
-        const { status, failure } = codexTurnOutcome(message)
-        client.approvals = []
-        const generatedImages = client.generatedImages
-        client.generatedImages = []
-        const stopped = Boolean(client.stopped)
-        const activity = client.activity
-        client.stopped = false
-        // Keep busy true until the turn's writes settle, then go idle.
-        void args.enqueueSettle(async () => {
-          try {
-            await finishConversationCodexTurn({
-              root: args.root,
-              conversationId: args.conversationId,
-              client,
-              activity,
-              stopped,
-              status,
-              failure,
-              generatedImages,
-            })
-          } finally {
-            client.busy = false
-          }
-        })
-      }
+      if (message.method === 'turn/completed') settleCodexTurn({ args, client, message })
     },
   })
   try {
@@ -186,6 +164,43 @@ export async function startCodexClient(args: {
     child.kill()
     throw error
   }
+}
+
+/**
+ * Records a completed Codex turn. The client stays busy until the turn's writes
+ * settle; a failed turn then reports its failure, for a cheaper-model retry.
+ */
+function settleCodexTurn(props: {
+  args: Parameters<typeof startCodexClient>[0]
+  client: CodexClient
+  message: Parameters<typeof codexTurnOutcome>[0]
+}): void {
+  const { args, client } = props
+  const { status, failure } = codexTurnOutcome(props.message)
+  client.approvals = []
+  const generatedImages = client.generatedImages
+  client.generatedImages = []
+  const stopped = Boolean(client.stopped)
+  const activity = client.activity
+  client.stopped = false
+  void args.enqueueSettle(async () => {
+    try {
+      await finishConversationCodexTurn({
+        root: args.root,
+        conversationId: args.conversationId,
+        client,
+        activity,
+        stopped,
+        status,
+        failure,
+        generatedImages,
+      })
+    } finally {
+      client.busy = false
+    }
+    if (!stopped && status !== 'completed' && status !== 'interrupted' && failure)
+      args.onTurnFailed?.({ conversationId: args.conversationId, failure })
+  })
 }
 
 /** Starts a conversation's Codex app server with full file system access. */

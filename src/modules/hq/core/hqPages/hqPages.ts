@@ -96,6 +96,7 @@ async function listFolder(props: {
         title: hqPageTitle({ frontMatter, body, id }).title,
         ...(frontMatter.icon ? { icon: frontMatter.icon } : {}),
         ...(isFolder ? { isFolder: true } : {}),
+        ...(frontMatter.important === true ? { important: true } : {}),
         children: await listFolder({ ...props, folder: id, depth: props.depth + 1 }),
       }
     }),
@@ -296,6 +297,29 @@ export async function createHqFolder(props: {
       children: [],
     },
   }
+}
+
+/**
+ * Marks a page important, or clears the mark, keeping its title, body and other
+ * front matter. Only a page file can be marked, not a folder.
+ */
+export async function setHqPageImportant(props: {
+  root: string
+  id: string
+  important: boolean
+}): Promise<{ page: HqPage }> {
+  const hq = await openHq(props)
+  const { absolute } = await pageFile({ hqDirectory: hq.absolute, id: props.id })
+  const source = await readFile(absolute, 'utf8').catch(() =>
+    hqNotFound({ what: `The page ${props.id}` }),
+  )
+  const { frontMatter, body } = parseHqPage({ source })
+  const { source: next } = serializeHqPage({
+    frontMatter: { ...frontMatter, important: props.important || undefined },
+    body,
+  })
+  if (next !== source) await writeFileAtomically({ file: absolute, content: next })
+  return readHqPage({ root: props.root, id: props.id })
 }
 
 /** Deletes a page with all its sub-pages. */

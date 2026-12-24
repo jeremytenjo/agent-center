@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FileTextIcon, PlayIcon } from 'lucide-react'
+import { DownloadIcon, FileTextIcon, PlayIcon } from 'lucide-react'
 
 import {
   Dialog,
@@ -9,6 +9,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '../../../../components/ui/dialog'
+import { Button } from '../../../../components/ui/button'
 import { ZoomableImage } from '../../../../components/ui/ZoomableImage/ZoomableImage'
 
 /** Text files show up to this many characters in the preview. */
@@ -106,13 +107,12 @@ function AttachmentView(props: { file: File }) {
         <span className='min-w-0 truncate text-foreground'>{props.file.name}</span>
         <span className='shrink-0'>{formatSize(props.file.size)}</span>
         {url ? (
-          <a
-            href={url}
-            download={props.file.name}
-            className='ml-auto shrink-0 underline underline-offset-2 hover:text-foreground'
-          >
-            Download
-          </a>
+          <Button asChild size='sm' variant='outline' className='ml-auto shrink-0'>
+            <a href={url} download={props.file.name}>
+              <DownloadIcon data-icon='inline-start' />
+              Download
+            </a>
+          </Button>
         ) : null}
       </div>
       {url && kind === 'image' ? (

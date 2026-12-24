@@ -51,12 +51,16 @@ export type ConversationItem = {
 
 export type ConversationApproval = {
   id: string
-  kind: 'command' | 'file' | 'permissions' | 'other'
+  kind: 'command' | 'file' | 'permissions' | 'mcp' | 'other'
   title: string
   createdAt?: string
   command?: string
   cwd?: string
   reason?: string
+  /** The MCP server that asks, for an `mcp` approval. */
+  server?: string
+  /** A page the MCP server asks the person to open. */
+  url?: string
 }
 
 export type ConversationQuestionItem = {

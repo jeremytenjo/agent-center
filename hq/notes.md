@@ -2,33 +2,15 @@
 title: Todo
 ---
 
-add way for llms to show ui for me to click to avoid this in the future 
-
-![image](./assets/image-20261224-111545.png)
-
-
+rename Composer View to Chat View also update files that say composer view
 
 ---
 
+add MD preview view that is toggled from the md file's tab
 
-
-Look at all the error messages and find places where we can add helpful links to the message. For example this one should include a link to the general settings page in the Claude options to be able to fix it 
-
-![file-c36bfefbf9b78cd0e48c909f96be24cc](./assets/file-c36bfefbf9b78cd0e48c909f96be24cc-20261223-155416.png)
+![image](./assets/image-20261224-114632.png)
 
 ---
-
-Fix notes. The cursor is unfocused from the note after a few seconds 
-
----
-
-In a conversation when a model runs out of credits, it should automatically go to the next cheapest available model 
-
-
-
----
-
-
 
 Add the ability to mark a note as important. Important notes are added as a badge in the HQ tab 
 

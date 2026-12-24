@@ -16,12 +16,12 @@ export type SavedMacSpace = {
 }
 
 /**
- * A project window's saved state: Pin to Top, Composer View, hidden panel tabs,
+ * A project window's saved state: Pin to Top, Chat View, hidden panel tabs,
  * screen position/size, and macOS desktop (Space).
  */
 export type ProjectWindowPreferences = {
   alwaysOnTop: boolean
-  composerView: boolean
+  chatView: boolean
   hiddenPanels: string[]
   bounds?: SavedWindowBounds
   macSpace?: SavedMacSpace
@@ -113,6 +113,8 @@ function readStored(props: { directory: string }): StoredPreferences {
         if (!entry || typeof entry !== 'object') return
         const flags = entry as {
           alwaysOnTop?: unknown
+          chatView?: unknown
+          /** Chat View's name in files saved before it was renamed. */
           composerView?: unknown
           hiddenPanels?: unknown
           bounds?: unknown
@@ -124,9 +126,11 @@ function readStored(props: { directory: string }): StoredPreferences {
           ...(typeof flags.alwaysOnTop === 'boolean'
             ? { alwaysOnTop: flags.alwaysOnTop }
             : {}),
-          ...(typeof flags.composerView === 'boolean'
-            ? { composerView: flags.composerView }
-            : {}),
+          ...(typeof flags.chatView === 'boolean'
+            ? { chatView: flags.chatView }
+            : typeof flags.composerView === 'boolean'
+              ? { chatView: flags.composerView }
+              : {}),
           ...(Array.isArray(flags.hiddenPanels)
             ? {
                 hiddenPanels: flags.hiddenPanels.filter(
@@ -154,7 +158,7 @@ export function readProjectWindowPreferences(props: {
   const entry = stored.projects[props.project] ?? {}
   return {
     alwaysOnTop: entry.alwaysOnTop ?? stored.alwaysOnTop,
-    composerView: entry.composerView ?? false,
+    chatView: entry.chatView ?? false,
     hiddenPanels: entry.hiddenPanels ?? [],
     ...(entry.bounds ? { bounds: entry.bounds } : {}),
     ...(entry.macSpace ? { macSpace: entry.macSpace } : {}),

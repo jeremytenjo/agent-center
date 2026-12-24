@@ -16,7 +16,12 @@ import type { ConversationRunnerState } from '../../conversationRunnerState/conv
 export async function sendCodexTurn(props: {
   state: Pick<
     ConversationRunnerState,
-    'props' | 'codexClients' | 'enqueueSettle' | 'capabilitiesFor' | 'promptFor'
+    | 'props'
+    | 'codexClients'
+    | 'enqueueSettle'
+    | 'capabilitiesFor'
+    | 'promptFor'
+    | 'onTurnFailed'
   >
   activity: RuntimeActivity
   conversation: ResolvedConversation['conversation']
@@ -57,6 +62,7 @@ export async function sendCodexTurn(props: {
       additionalServers: capabilities.servers,
       codexClients,
       enqueueSettle,
+      onTurnFailed: props.state.onTurnFailed,
     }))
   client.capabilityKey = capabilityKey
   try {

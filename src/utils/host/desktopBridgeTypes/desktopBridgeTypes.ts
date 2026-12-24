@@ -118,14 +118,14 @@ declare global {
       controlInitiative?: (input: unknown) => Promise<unknown>
       isAlwaysOnTop: () => Promise<boolean>
       toggleAlwaysOnTop: () => Promise<boolean>
-      /** Narrows the window to the agents rail while Composer View is on. */
-      setComposerView?: (
+      /** Narrows the window to the agents rail while Chat View is on. */
+      setChatView?: (
         request: { enabled: false } | { enabled: true; width: number },
       ) => Promise<void>
-      /** This project's saved Composer View, read once when the page loads. */
-      savedComposerView?: () => boolean
-      /** Saves Composer View for this project. */
-      saveComposerView?: (enabled: boolean) => Promise<void>
+      /** This project's saved Chat View, read once when the page loads. */
+      savedChatView?: () => boolean
+      /** Saves Chat View for this project. */
+      saveChatView?: (enabled: boolean) => Promise<void>
       /** The panel tabs this project hides. */
       savedHiddenPanels?: () => string[]
       /** Saves the panel tabs this project hides. */
@@ -141,7 +141,7 @@ declare global {
       shareFile?: (file: { filename: string; bytes: ArrayBuffer }) => Promise<void>
       showTitleBarMenu?: (props: {
         pinned?: boolean
-        composerView?: boolean
+        chatView?: boolean
         agentsOpen?: boolean
         panelTabs?: boolean
         phoneQr?: boolean

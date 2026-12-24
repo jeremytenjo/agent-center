@@ -1,11 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { cn } from 'cn'
-import {
-  focusIsHeldElsewhere,
-  menuHeader,
-  triggerFor,
-  type ComposerTrigger,
-} from './composerMenu/composerMenu'
+import { menuHeader, triggerFor, type ComposerTrigger } from './composerMenu/composerMenu'
+import { focusIsHeldElsewhere } from '../../../../utils/lib/focusIsHeldElsewhere/focusIsHeldElsewhere'
 import { useComposerSelection } from './useComposerSelection/useComposerSelection'
 import { useComposerSuggestions } from './useComposerSuggestions/useComposerSuggestions'
 import {
@@ -63,7 +59,7 @@ export function ComposerInput(props: {
     if (!props.autoFocus || props.disabled) return
     // The composer re-enables as chat state loads; taking focus then would close
     // an open popover or menu and pull the caret out of another field.
-    if (focusIsHeldElsewhere({ input: inputRef.current })) return
+    if (focusIsHeldElsewhere({ within: inputRef.current })) return
     inputRef.current?.focus()
   }, [props.autoFocus, props.disabled])
 

@@ -45,6 +45,8 @@ export const hqPageFrontMatterSchema = z
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .optional(),
     job: z.string().max(64).optional(),
+    /** Set on a page the person marked important; the HQ tab counts them. */
+    important: z.boolean().optional(),
   })
   .passthrough()
 export type HqPageFrontMatter = z.infer<typeof hqPageFrontMatterSchema>
@@ -54,6 +56,7 @@ export type HqPageSummary = {
   title: string
   icon?: string
   isFolder?: boolean
+  important?: boolean
   children: HqPageSummary[]
 }
 
@@ -88,6 +91,8 @@ export const hqPageWriteSchema = z
     revision: z.string().max(80).optional(),
   })
   .strict()
+
+export const hqPageImportantSchema = z.object({ important: z.boolean() }).strict()
 
 export const hqPageCreateSchema = z
   .object({

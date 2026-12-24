@@ -36,6 +36,7 @@ import {
   EmptyTitle,
 } from './empty'
 import { Progress } from './progress'
+import { ErrorFixLinks } from './ErrorFixLinks/ErrorFixLinks'
 
 type BadgeVariant =
   | 'default'
@@ -385,6 +386,7 @@ export function ErrorState(props: {
       <AlertDescription>
         <div className='flex flex-col gap-3'>
           <p className='text-pretty'>{description.body}</p>
+          <ErrorFixLinks message={props.message} />
           {props.onRetry ? (
             <Button
               variant='outline'

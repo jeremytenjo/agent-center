@@ -289,9 +289,9 @@ function TitleBarToggle(props: {
   )
 }
 
-export function ExitComposerViewButton(props: { onClick: () => void }) {
+export function ExitChatViewButton(props: { onClick: () => void }) {
   return (
-    <TitleBarToggle label='Exit Composer View' onClick={props.onClick}>
+    <TitleBarToggle label='Exit Chat View' onClick={props.onClick}>
       <MessageCircleMoreIcon className='size-3.5' />
     </TitleBarToggle>
   )

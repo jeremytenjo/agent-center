@@ -1,4 +1,5 @@
 import {
+  ArrowUpRightIcon,
   CheckIcon,
   ChevronRightIcon,
   CornerDownLeftIcon,
@@ -7,6 +8,7 @@ import {
   XIcon,
 } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
+import { openWorkspaceBrowser } from '../../../workspace/lib/workspaceBrowser/workspaceBrowser'
 import type {
   ConversationApproval,
   ConversationQuestion,
@@ -89,6 +91,7 @@ export function AgentApprovalCard(props: {
   onRespond: (decision: 'accept' | 'acceptForSession' | 'decline') => void
 }) {
   const { approval, busy } = props
+  const mcp = approval.kind === 'mcp'
   return (
     <div className='flex flex-col gap-2'>
       <div className='flex items-center gap-1.5 px-1 text-xs text-muted-foreground'>
@@ -102,8 +105,39 @@ export function AgentApprovalCard(props: {
             ? 'Run this command?'
             : approval.kind === 'file'
               ? 'Approve these changes?'
-              : 'Approve this request?'}
+              : mcp
+                ? `Confirm what ${approval.server ?? 'this tool'} asks?`
+                : 'Approve this request?'}
         </p>
+        {mcp && approval.reason ? (
+          <p className='text-xs leading-relaxed text-pretty whitespace-pre-wrap text-muted-foreground'>
+            {approval.reason}
+          </p>
+        ) : null}
+        {mcp && approval.url ? (
+          <Button asChild size='sm' variant='outline' className='w-fit'>
+            <a
+              href={approval.url}
+              target='_blank'
+              rel='noreferrer'
+              onClick={(event) => {
+                // Open the page in the Agent Center browser; modified clicks keep the default.
+                if (
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey ||
+                  event.button !== 0
+                )
+                  return
+                if (openWorkspaceBrowser({ url: approval.url! }).handled)
+                  event.preventDefault()
+              }}
+            >
+              Open page
+              <ArrowUpRightIcon data-icon='inline-end' />
+            </a>
+          </Button>
+        ) : null}
         {approval.command ? (
           <pre className='max-h-48 overflow-auto rounded-lg bg-muted/60 px-3 py-2 font-mono text-xs leading-relaxed whitespace-pre-wrap break-words'>
             {approval.command}
@@ -121,18 +155,29 @@ export function AgentApprovalCard(props: {
             disabled={Boolean(busy)}
             onClick={() => props.onRespond('accept')}
           >
-            {busy === 'accept' ? 'Allowing…' : 'Allow'}
+            {busy === 'accept'
+              ? mcp
+                ? 'Accepting…'
+                : 'Allowing…'
+              : mcp
+                ? approval.url
+                  ? 'Done'
+                  : 'Accept'
+                : 'Allow'}
             <CornerDownLeftIcon data-icon='inline-end' />
           </Button>
-          <Button
-            type='button'
-            size='sm'
-            variant='outline'
-            disabled={Boolean(busy)}
-            onClick={() => props.onRespond('acceptForSession')}
-          >
-            {busy === 'acceptForSession' ? 'Allowing…' : 'Always allow'}
-          </Button>
+          {/* An MCP confirmation is one answer; the server asks again next time. */}
+          {mcp ? null : (
+            <Button
+              type='button'
+              size='sm'
+              variant='outline'
+              disabled={Boolean(busy)}
+              onClick={() => props.onRespond('acceptForSession')}
+            >
+              {busy === 'acceptForSession' ? 'Allowing…' : 'Always allow'}
+            </Button>
+          )}
           <Button
             type='button'
             size='sm'
@@ -140,7 +185,13 @@ export function AgentApprovalCard(props: {
             disabled={Boolean(busy)}
             onClick={() => props.onRespond('decline')}
           >
-            {busy === 'decline' ? 'Denying…' : 'Deny'}
+            {busy === 'decline'
+              ? mcp
+                ? 'Declining…'
+                : 'Denying…'
+              : mcp
+                ? 'Decline'
+                : 'Deny'}
           </Button>
         </div>
         {props.error ? (

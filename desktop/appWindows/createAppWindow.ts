@@ -92,7 +92,7 @@ export function createAppWindow(props: {
     target,
     userDataDirectory,
     initialMaximized: created.initialMaximized,
-    initialComposerView: created.initialComposerView,
+    initialChatView: created.initialChatView,
     initialMacSpace: created.initialMacSpace,
   })
   target.launchProgressStartedAt = Date.now()

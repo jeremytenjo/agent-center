@@ -42,12 +42,16 @@ export type DshJob = {
 export type PendingApproval = {
   id: string
   requestId: number | string
-  kind: 'command' | 'file' | 'permissions' | 'other'
+  kind: 'command' | 'file' | 'permissions' | 'mcp' | 'other'
   title: string
   command?: string
   cwd?: string
   reason?: string
   permissions?: Record<string, unknown>
+  server?: string
+  url?: string
+  /** What an accepted MCP elicitation sends back. */
+  content?: Record<string, unknown>
 }
 export type PendingQuestion = { id: string; questions: unknown[]; createdAt?: string }
 

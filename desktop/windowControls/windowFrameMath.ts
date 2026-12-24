@@ -119,16 +119,16 @@ export function resolveInitialWindowBounds(props: {
 }
 
 /**
- * Computes the next persisted bounds for a window. While Composer View is
+ * Computes the next persisted bounds for a window. While Chat View is
  * narrowing the window, position and height still update while the normal
  * (non-composer) width and maximized flag are preserved.
  */
 export function nextSavedWindowBounds(props: {
   current: SavedWindowBounds
   previous?: SavedWindowBounds
-  composerViewActive: boolean
+  chatViewActive: boolean
 }): { bounds: SavedWindowBounds } {
-  if (!props.composerViewActive) return { bounds: props.current }
+  if (!props.chatViewActive) return { bounds: props.current }
   return {
     bounds: {
       x: props.current.x,

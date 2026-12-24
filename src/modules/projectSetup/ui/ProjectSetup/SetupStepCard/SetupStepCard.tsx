@@ -13,6 +13,7 @@ import {
 } from '../../../lib/projectSetup/matchSetupOption'
 import { Badge } from '../../../../../components/ui/badge'
 import { Button } from '../../../../../components/ui/button'
+import { focusIsHeldElsewhere } from '../../../../../utils/lib/focusIsHeldElsewhere/focusIsHeldElsewhere'
 
 export type { SetupStepOption }
 
@@ -57,6 +58,8 @@ export function SetupStepCard(props: {
 
   useEffect(() => {
     if (!props.autoFocus) return
+    // A card that appears while the person types elsewhere must not take the caret.
+    if (focusIsHeldElsewhere({ within: optionsRef.current })) return
     optionsRef.current
       ?.querySelector<HTMLElement>('[data-setup-option]')
       ?.focus({ preventScroll: true })

@@ -16,33 +16,33 @@ function labels(items: ReturnType<typeof buildTitleBarMenu>['items']): string[] 
   return items.flatMap((item) => (item.label ? [item.label] : []))
 }
 
-test('Composer View is offered on project pages until it is enabled', () => {
+test('Chat View is offered on project pages until it is enabled', () => {
   const actions: string[] = []
   const onAction = (action: string) => actions.push(action)
   const onReload = () => undefined
 
   const off = buildTitleBarMenu({ agentsOpen: true, onAction, onReload })
-  assert.ok(labels(off.items).includes('Composer View'))
+  assert.ok(labels(off.items).includes('Chat View'))
   off.items
-    .find((item) => item.label === 'Composer View')
+    .find((item) => item.label === 'Chat View')
     ?.click?.({} as never, undefined as never, undefined as never)
-  assert.deepEqual(actions, ['toggle-composer-view'])
+  assert.deepEqual(actions, ['toggle-chat-view'])
 
   const on = buildTitleBarMenu({
     agentsOpen: true,
-    composerView: true,
+    chatView: true,
     onAction,
     onReload,
   })
-  assert.ok(!labels(on.items).includes('Composer View'))
+  assert.ok(!labels(on.items).includes('Chat View'))
 })
 
-test('Composer View is not offered outside a project page', () => {
+test('Chat View is not offered outside a project page', () => {
   const menu = buildTitleBarMenu({
     onAction: () => undefined,
     onReload: () => undefined,
   })
-  assert.ok(!labels(menu.items).includes('Composer View'))
+  assert.ok(!labels(menu.items).includes('Chat View'))
 })
 
 test('Panel Tabs… opens the in-page checklist on project pages', () => {
@@ -59,13 +59,13 @@ test('Panel Tabs… opens the in-page checklist on project pages', () => {
   assert.deepEqual(actions, ['open-panel-tabs'])
 })
 
-test('Panel Tabs… is not offered in Composer View or outside a project', () => {
+test('Panel Tabs… is not offered in Chat View or outside a project', () => {
   const run = (state: Parameters<typeof buildTitleBarMenu>[0]) =>
     labels(buildTitleBarMenu(state).items)
   const noop = { onAction: () => undefined, onReload: () => undefined }
   assert.ok(!run({ panelTabs: true, ...noop }).includes('Panel Tabs…'))
   assert.ok(
-    !run({ agentsOpen: true, composerView: true, panelTabs: true, ...noop }).includes(
+    !run({ agentsOpen: true, chatView: true, panelTabs: true, ...noop }).includes(
       'Panel Tabs…',
     ),
   )
@@ -75,7 +75,7 @@ test('Open on Phone… is offered when phoneQr is enabled and triggers open-phon
   const actions: string[] = []
   const menu = buildTitleBarMenu({
     agentsOpen: true,
-    composerView: true,
+    chatView: true,
     phoneQr: true,
     onAction: (action) => actions.push(action),
     onReload: () => undefined,
@@ -109,7 +109,7 @@ test('command palette mirrors every title bar menu option from the shared catalo
   const fullProjectState = {
     agentsOpen: true,
     pinned: false,
-    composerView: false,
+    chatView: false,
     panelTabs: true,
     phoneQr: true,
   }
@@ -136,7 +136,7 @@ test('command palette mirrors every title bar menu option from the shared catalo
     [
       'Hide Agents Sidebar',
       'Pin to Top',
-      'Composer View',
+      'Chat View',
       'Panel Tabs…',
       'Open on Phone…',
       'Agent Center Settings',
@@ -145,12 +145,12 @@ test('command palette mirrors every title bar menu option from the shared catalo
   )
 })
 
-test('command palette reflects live toggle labels when pinned, collapsed, or in Composer View', () => {
+test('command palette reflects live toggle labels when pinned, collapsed, or in Chat View', () => {
   const { actions } = resolveTitleBarMenuActions({
     state: {
       agentsOpen: false,
       pinned: true,
-      composerView: true,
+      chatView: true,
       panelTabs: true,
       phoneQr: false,
     },
@@ -161,7 +161,7 @@ test('command palette reflects live toggle labels when pinned, collapsed, or in 
     [
       { id: 'toggle-agents', label: 'Show Agents Sidebar' },
       { id: 'toggle-pin', label: 'Unpin from Top' },
-      { id: 'toggle-composer-view', label: 'Exit Composer View' },
+      { id: 'toggle-chat-view', label: 'Exit Chat View' },
       { id: 'open-app-settings', label: 'Agent Center Settings' },
       { id: 'reload', label: 'Reload' },
     ],

@@ -1,4 +1,8 @@
 import { Button } from '../../../../../components/ui/button'
+import {
+  ErrorFixLinks,
+  ErrorWithFix,
+} from '../../../../../components/ui/ErrorFixLinks/ErrorFixLinks'
 
 export type ConversationAlertsProps = {
   /** The run's last error, unless the thread already shows it as a message. */
@@ -15,12 +19,10 @@ export function ConversationAlerts(props: ConversationAlertsProps) {
   return (
     <>
       {props.lastError ? (
-        <p
-          role='alert'
+        <ErrorWithFix
+          message={props.lastError}
           className='shrink-0 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive'
-        >
-          {props.lastError}
-        </p>
+        />
       ) : null}
       {props.runtimeError ? (
         <div
@@ -28,21 +30,29 @@ export function ConversationAlerts(props: ConversationAlertsProps) {
           className='flex shrink-0 flex-col items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive'
         >
           <p>{props.runtimeError}</p>
-          <Button
-            type='button'
-            size='sm'
-            variant='outline'
-            onClick={props.onOpenSettings}
-          >
-            Open model settings
-          </Button>
+          <div className='flex flex-wrap gap-2'>
+            <Button
+              type='button'
+              size='sm'
+              variant='outline'
+              onClick={props.onOpenSettings}
+            >
+              Open model settings
+            </Button>
+            {/* The model settings button covers General settings already. */}
+            <ErrorFixLinks
+              message={props.runtimeError.replace(/General settings/g, '')}
+            />
+          </div>
         </div>
       ) : null}
       {props.errors.map((error, index) =>
         error ? (
-          <p key={index} role='alert' className='shrink-0 text-xs text-destructive'>
-            {error}
-          </p>
+          <ErrorWithFix
+            key={index}
+            message={error}
+            className='shrink-0 text-xs text-destructive'
+          />
         ) : null,
       )}
     </>

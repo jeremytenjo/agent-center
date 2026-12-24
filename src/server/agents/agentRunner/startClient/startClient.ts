@@ -17,6 +17,7 @@ import {
   finishFeatureCodexTurn,
   interruptFeatureRun,
 } from './utils/finishFeatureCodexTurn/finishFeatureCodexTurn'
+import { isPersonRequest } from '../../codexAppServer/mcpElicitation/mcpElicitation'
 
 export function createStartClient(context: AgentRunnerContext) {
   const { props, clients, key } = context
@@ -84,7 +85,7 @@ export function createStartClient(context: AgentRunnerContext) {
         })
         if (rpc.settleResponse(message)) return
         if (message.id !== undefined && message.method) {
-          if (!message.method.endsWith('/requestApproval'))
+          if (!isPersonRequest({ method: message.method }))
             return refuseCodexRequest({ child, id: message.id })
           const approval = codexApproval({
             message: { ...message, id: message.id },

@@ -47,11 +47,15 @@ export const providerEventSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('approval'),
     id: z.string(),
-    approvalKind: z.enum(['command', 'file', 'permissions', 'other']),
+    approvalKind: z.enum(['command', 'file', 'permissions', 'mcp', 'other']),
     title: z.string(),
     command: z.string().optional(),
     cwd: z.string().optional(),
     reason: z.string().optional(),
+    /** The MCP server that asks, for an `mcp` approval. */
+    server: z.string().optional(),
+    /** A page the MCP server asks the person to open, such as a sign-in. */
+    url: z.string().optional(),
   }),
   z.object({
     kind: z.literal('turn'),

@@ -27,12 +27,12 @@ function withDirectory(run: (directory: string) => void): void {
   }
 }
 
-test('pin and composer view are saved per project and survive reload', () => {
+test('pin and chat view are saved per project and survive reload', () => {
   withDirectory((directory) => {
     const read = (project: string) => readProjectWindowPreferences({ directory, project })
     assert.deepEqual(read('/a'), {
       alwaysOnTop: false,
-      composerView: false,
+      chatView: false,
       hiddenPanels: [],
     })
     writeProjectWindowPreferences({
@@ -43,21 +43,21 @@ test('pin and composer view are saved per project and survive reload', () => {
     writeProjectWindowPreferences({
       directory,
       project: '/a',
-      preferences: { composerView: true },
+      preferences: { chatView: true },
     })
     writeProjectWindowPreferences({
       directory,
       project: '/b',
-      preferences: { composerView: false },
+      preferences: { chatView: false },
     })
     assert.deepEqual(read('/a'), {
       alwaysOnTop: true,
-      composerView: true,
+      chatView: true,
       hiddenPanels: [],
     })
     assert.deepEqual(read('/b'), {
       alwaysOnTop: false,
-      composerView: false,
+      chatView: false,
       hiddenPanels: [],
     })
     writeProjectWindowPreferences({
@@ -67,7 +67,7 @@ test('pin and composer view are saved per project and survive reload', () => {
     })
     assert.deepEqual(read('/a'), {
       alwaysOnTop: false,
-      composerView: true,
+      chatView: true,
       hiddenPanels: [],
     })
   })
@@ -94,18 +94,31 @@ test('invalid preference files fall back safely', () => {
     writeFileSync(join(directory, 'window-preferences.json'), '{invalid')
     assert.deepEqual(read(), {
       alwaysOnTop: false,
-      composerView: false,
+      chatView: false,
       hiddenPanels: [],
     })
     writeFileSync(
       join(directory, 'window-preferences.json'),
-      '{"alwaysOnTop":"true","projects":{"/a":{"composerView":"yes"}}}',
+      '{"alwaysOnTop":"true","projects":{"/a":{"chatView":"yes"}}}',
     )
     assert.deepEqual(read(), {
       alwaysOnTop: false,
-      composerView: false,
+      chatView: false,
       hiddenPanels: [],
     })
+  })
+})
+
+test('a file saved while Chat View was called Composer View keeps it on', () => {
+  withDirectory((directory) => {
+    writeFileSync(
+      join(directory, 'window-preferences.json'),
+      '{"alwaysOnTop":false,"projects":{"/a":{"composerView":true}}}',
+    )
+    assert.equal(
+      readProjectWindowPreferences({ directory, project: '/a' }).chatView,
+      true,
+    )
   })
 })
 
@@ -120,7 +133,7 @@ test('hidden panel tabs are saved per project', () => {
     writeProjectWindowPreferences({
       directory,
       project: '/a',
-      preferences: { composerView: true },
+      preferences: { chatView: true },
     })
     assert.deepEqual(read('/a').hiddenPanels, ['notes', 'handoffs'])
     assert.deepEqual(read('/b').hiddenPanels, [])
@@ -257,14 +270,14 @@ test('resolveInitialWindowBounds restores reachable frames and clamps disconnect
   })
 })
 
-test('nextSavedWindowBounds preserves normal width while Composer View narrows the window', () => {
+test('nextSavedWindowBounds preserves normal width while Chat View narrows the window', () => {
   const previous = { x: 100, y: 100, width: 1440, height: 900, maximized: true }
   const narrowed = { x: 320, y: 140, width: 340, height: 860, maximized: false }
   assert.deepEqual(
     nextSavedWindowBounds({
       current: narrowed,
       previous,
-      composerViewActive: true,
+      chatViewActive: true,
     }).bounds,
     { x: 320, y: 140, width: 1440, height: 860, maximized: true },
   )
@@ -272,7 +285,7 @@ test('nextSavedWindowBounds preserves normal width while Composer View narrows t
     nextSavedWindowBounds({
       current: narrowed,
       previous,
-      composerViewActive: false,
+      chatViewActive: false,
     }).bounds,
     narrowed,
   )

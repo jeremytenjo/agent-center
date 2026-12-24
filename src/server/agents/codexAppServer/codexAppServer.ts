@@ -3,6 +3,7 @@ import { createInterface } from 'node:readline'
 
 import type { ProviderEvent } from '../../../schemas/providerEvent.schema'
 import { describeCodexTurnFailure } from '../runtimeFailures/runtimeFailures'
+import { elicitationAcceptContent } from './mcpElicitation/mcpElicitation'
 
 export type CodexRpcMessage = {
   id?: number | string
@@ -15,12 +16,16 @@ export type CodexRpcMessage = {
 export type CodexApproval = {
   id: string
   requestId: number | string
-  kind: 'command' | 'file' | 'permissions' | 'other'
+  kind: 'command' | 'file' | 'permissions' | 'mcp' | 'other'
   title: string
   command?: string
   cwd?: string
   reason?: string
   permissions?: Record<string, unknown>
+  server?: string
+  url?: string
+  /** What an accepted MCP elicitation sends back. */
+  content?: Record<string, unknown>
 }
 
 type PendingCall = {
@@ -123,6 +128,13 @@ export function codexApproval(props: {
     ...(approval.reason ? { reason: approval.reason } : {}),
     ...(params.permissions && typeof params.permissions === 'object'
       ? { permissions: params.permissions as Record<string, unknown> }
+      : {}),
+    ...(approval.server ? { server: approval.server } : {}),
+    ...(approval.url ? { url: approval.url } : {}),
+    ...(approval.approvalKind === 'mcp'
+      ? {
+          content: elicitationAcceptContent({ requestedSchema: params.requestedSchema }),
+        }
       : {}),
   }
 }

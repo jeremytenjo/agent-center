@@ -14,6 +14,7 @@ import { RadioGroup, RadioGroupItem } from '../../../../components/ui/radio-grou
 import { cn } from 'cn'
 import type { ConversationQuestion } from '../../lib/useConversation/useConversation'
 import { questionLabel } from '../AgentInteractionCards/AgentInteractionCards'
+import { focusIsHeldElsewhere } from '../../../../utils/lib/focusIsHeldElsewhere/focusIsHeldElsewhere'
 
 type QuestionItem = ConversationQuestion['questions'][number]
 type AnswerValues = { selected: Record<string, string[]>; custom: Record<string, string> }
@@ -53,6 +54,8 @@ export function AgentQuestionCard(props: {
   })
   useEffect(() => {
     if (!props.autoFocus) return
+    // A card that appears while the person types elsewhere must not take the caret.
+    if (focusIsHeldElsewhere({ within: optionsRef.current })) return
     optionsRef.current
       ?.querySelector<HTMLElement>('[data-question-option]')
       ?.focus({ preventScroll: true })

@@ -30,6 +30,7 @@ export function HqSidebar(props: {
   onCreateFolder: (parentId?: string) => void
   onDelete: (id: string) => void
   onAsk: (props: { pageId: string; pageTitle: string }) => void
+  onSetImportant: (props: { pageId: string; important: boolean }) => void
   onReorder: (order: string[]) => void
 }) {
   const canManage = props.canManage !== false
@@ -57,6 +58,7 @@ export function HqSidebar(props: {
     onCreateFolder: props.onCreateFolder,
     onDelete: props.onDelete,
     onAsk: props.onAsk,
+    onSetImportant: props.onSetImportant,
   }
 
   const section = (view: HqView, label: string, Icon: typeof BookOpenIcon) => (

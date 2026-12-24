@@ -28,6 +28,7 @@ import {
   orderHqPages,
   readHqPage,
   saveHqPage,
+  setHqPageImportant,
 } from '../src/modules/hq/core/hqPages/hqPages'
 import { hqAssetSource } from '../src/modules/hq/core/hqImages/hqImages'
 import {
@@ -440,4 +441,28 @@ test('the / menu filters commands by label, id and keyword', () => {
   )
   assert.equal(filterSlashCommands({ commands, query: '' }).commands.length, 2)
   assert.equal(filterSlashCommands({ commands, query: 'zzz' }).commands.length, 0)
+})
+
+test('marks a page important and lists the flag until it is removed', async () => {
+  await withRoot(async (root) => {
+    await createHqPage({ root, title: 'Roadmap' })
+    await createHqPage({ root, parentId: 'roadmap', title: 'Q1 goals' })
+    const { page } = await setHqPageImportant({
+      root,
+      id: 'roadmap/q1-goals',
+      important: true,
+    })
+    assert.equal(page.id, 'roadmap/q1-goals')
+    const source = await readFile(join(root, 'hq/roadmap/q1-goals.md'), 'utf8')
+    assert.match(source, /important: true/)
+    const listed = await listHqPages({ root })
+    const roadmap = listed.pages.find((item) => item.id === 'roadmap')
+    assert.equal(roadmap?.important, undefined)
+    assert.equal(roadmap?.children[0]?.important, true)
+
+    await setHqPageImportant({ root, id: 'roadmap/q1-goals', important: false })
+    const cleared = await readFile(join(root, 'hq/roadmap/q1-goals.md'), 'utf8')
+    assert.doesNotMatch(cleared, /important/)
+    await assert.rejects(setHqPageImportant({ root, id: 'missing', important: true }))
+  })
 })
