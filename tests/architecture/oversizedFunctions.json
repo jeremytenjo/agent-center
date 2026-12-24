@@ -1,7 +1,5 @@
 {
   "src/modules/content/ui/ContentStudio/Publishing/PublishingInspector.tsx::PublishingInspector": 512,
-  "src/modules/handoffs/ui/HandoffsPanel/HandoffDetail/HandoffArtifacts.tsx::HandoffArtifacts": 473,
-  "src/modules/handoffs/ui/HandoffsPanel/HandoffDetail/HandoffLiveOutput.tsx::HandoffLiveOutput": 502,
   "src/pages/AgentCenterPage/AgentSidebar/useAgentSidebarModel/useAgentSidebarActions/useAgentSidebarActions.tsx::useAgentSidebarActions": 521,
   "src/pages/FeatureDetailPage/tabs/EvalsTab/EvalsTab.tsx::EvalsTab": 490,
   "src/pages/GlobalBrowserPage/GlobalBrowserPage.tsx::GlobalBrowserPage": 498,
