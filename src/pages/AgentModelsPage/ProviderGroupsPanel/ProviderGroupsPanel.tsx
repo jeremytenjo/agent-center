@@ -23,301 +23,345 @@ import { ProviderModelsList } from '../ProviderModelsList/ProviderModelsList'
 import type { AgentModelsView } from '../deriveAgentModelsView/deriveAgentModelsView'
 
 export function ProviderGroupsPanel({ model }: { model: AgentModelsView }) {
+  return (
+    <ProviderTabs
+      groups={model.groups}
+      renderGroup={(group) => (
+        <ProviderGroupCard key={group.label} model={model} group={group} />
+      )}
+    />
+  )
+}
+
+type ProviderGroup = AgentModelsView['groups'][number]
+type ProviderGroupState = ReturnType<typeof providerGroupState>
+type SectionProps = {
+  model: AgentModelsView
+  group: ProviderGroup
+  state: ProviderGroupState
+}
+
+/** The provider's default model and effort, the model missing a key, and whether it is busy. */
+function providerGroupState(props: { model: AgentModelsView; group: ProviderGroup }) {
+  const { group } = props
   const {
-    groups,
     settings,
     availableErrors,
     savingProviderDefault,
     savingModelOrder,
-    reorderModels,
     importingModelKey,
-    openEdit,
-    load,
-    setProviderDefault,
-    setProviderEffort,
     savingProviderEffort,
+    savingProviderKey,
+  } = props.model
+  const visible = group.models.filter((model) => model.enabled)
+  const defaultModel =
+    group.models.find((model) => model.id === settings.providerDefaults[group.label]) ??
+    visible[0]
+  const missingKeyModel = group.models.find(
+    (model) => model.auth.type === 'api-key' && !model.hasApiKey,
+  )
+  const keyModel =
+    missingKeyModel ??
+    (availableErrors[group.label] && defaultModel?.auth.type === 'api-key'
+      ? defaultModel
+      : undefined)
+  const statusModel = missingKeyModel ?? defaultModel
+  const defaultOptions = group.models.filter((model) => model.enabled)
+  const defaultValue = defaultModel ? `model:${defaultModel.id}` : ''
+  const providerEfforts = defaultModel?.efforts?.length
+    ? defaultModel.efforts
+    : ['low', 'medium', 'high']
+  const providerEffort =
+    defaultModel?.defaultEffort && providerEfforts.includes(defaultModel.defaultEffort)
+      ? defaultModel.defaultEffort
+      : providerEfforts[0]
+  const busyProvider =
+    savingModelOrder ||
+    savingProviderDefault === group.label ||
+    Boolean(savingProviderEffort) ||
+    Boolean(savingProviderKey) ||
+    Boolean(importingModelKey?.startsWith(`${group.label}:`))
+  return {
+    defaultModel,
+    keyModel,
+    statusModel,
+    defaultOptions,
+    defaultValue,
+    providerEfforts,
+    providerEffort,
+    busyProvider,
+  }
+}
+
+function ProviderGroupCard(props: { model: AgentModelsView; group: ProviderGroup }) {
+  const state = providerGroupState(props)
+  const { availableErrors } = props.model
+  const { group } = props
+  const sectionProps = { ...props, state }
+  return (
+    <Card className='gap-0 overflow-hidden py-0'>
+      <ProviderCardHeader {...sectionProps} />
+      <div className='px-5 pt-0 pb-5'>
+        <div className='flex flex-col gap-4'>
+          <ProviderDefaults {...sectionProps} />
+          {state.defaultModel ? (
+            <ProviderUsageDisplay model={state.defaultModel} />
+          ) : null}
+          {state.keyModel ? <ProviderKeyForm {...sectionProps} /> : null}
+          {availableErrors[group.label] ? (
+            <p className='text-xs text-foreground/70'>
+              Could not load all provider models: {availableErrors[group.label]}
+            </p>
+          ) : null}
+          <ProviderModelsSection {...sectionProps} />
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+function ProviderCardHeader(props: SectionProps) {
+  const { group } = props
+  const { openEdit, load } = props.model
+  const { defaultModel, statusModel, busyProvider } = props.state
+  return (
+    <div className='flex flex-col gap-3 px-5 py-4'>
+      <div className='flex flex-wrap items-center justify-between gap-3'>
+        <span className='flex min-w-0 flex-wrap items-center gap-2.5'>
+          <ProviderLogo provider={group.provider} className='size-5 text-foreground/85' />
+          <span className='text-base font-semibold text-foreground'>{group.label}</span>
+          <span className='text-xs font-normal text-foreground/65'>
+            {group.models.length} {group.models.length === 1 ? 'model' : 'models'}
+          </span>
+          {statusModel ? <ModelStatus model={statusModel} /> : null}
+        </span>
+        {defaultModel ? (
+          <Button
+            type='button'
+            variant='ghost'
+            size='sm'
+            className='text-foreground/75 hover:text-foreground'
+            aria-label={`Configure ${group.label}`}
+            title={`Configure ${group.label}`}
+            disabled={busyProvider}
+            onClick={() => openEdit(defaultModel, 'provider')}
+          >
+            <SettingsIcon data-icon='inline-start' />
+            Settings
+          </Button>
+        ) : null}
+      </div>
+      {group.provider === 'openai' ? (
+        <CodexAccountsCard
+          onChanged={() => {
+            revalidateProviderUsage()
+            void load()
+          }}
+        />
+      ) : null}
+      {group.provider === 'anthropic' ? (
+        <ClaudeAccountCard
+          onChanged={() => {
+            revalidateProviderUsage()
+            void load()
+          }}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+/** The provider's default model and its effort. */
+function ProviderDefaults(props: SectionProps) {
+  const { group } = props
+  const { setProviderDefault, setProviderEffort, savingProviderEffort } = props.model
+  const {
+    defaultModel,
+    defaultOptions,
+    defaultValue,
+    providerEfforts,
+    providerEffort,
+    busyProvider,
+  } = props.state
+  return (
+    <div className='rounded-xl bg-secondary/50 px-4 py-3.5'>
+      <h3 className='text-xs font-medium text-foreground/75'>Default configuration</h3>
+      <div className='mt-2.5 flex flex-wrap items-end gap-4'>
+        <div className='flex min-w-0 flex-col gap-1.5'>
+          <span className='text-xs font-medium text-foreground/70'>Default model</span>
+          <Select
+            value={defaultValue}
+            onValueChange={(value) => {
+              if (value.startsWith('model:'))
+                void setProviderDefault(group.label, value.slice('model:'.length))
+            }}
+            disabled={defaultOptions.length === 0 || busyProvider}
+          >
+            <SelectTrigger
+              size='sm'
+              className='w-fit min-w-52 max-w-72 bg-background/80'
+              aria-label={`Default model for ${group.label}`}
+            >
+              <SelectValue
+                placeholder={defaultOptions.length ? 'Choose a model' : 'No models'}
+              />
+            </SelectTrigger>
+            <SelectContent>
+              {defaultOptions.map((model) => (
+                <SelectItem key={`model:${model.id}`} value={`model:${model.id}`}>
+                  {model.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {defaultModel ? (
+          <div className='flex flex-col gap-1.5'>
+            <span className='text-xs font-medium text-foreground/70'>Effort</span>
+            <Select
+              value={providerEffort}
+              onValueChange={(value) => void setProviderEffort(defaultModel.id, value)}
+              disabled={busyProvider || savingProviderEffort === defaultModel.id}
+            >
+              <SelectTrigger
+                size='sm'
+                className='w-32 bg-background/80'
+                aria-label={`Default effort for ${group.label}`}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {providerEfforts.map((effort) => (
+                  <SelectItem key={effort} value={effort}>
+                    {effortDisplay(effort)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
+function ProviderKeyForm(props: SectionProps) {
+  const { group } = props
+  const {
     saveProviderKey,
     providerKeyDrafts,
     setProviderKeyDrafts,
     savingProviderKey,
     owner,
+  } = props.model
+  const { busyProvider } = props.state
+  return (
+    <form
+      className='flex flex-col gap-3 rounded-xl bg-secondary/50 p-4 @[560px]:flex-row @[560px]:items-end'
+      onSubmit={(event) => {
+        event.preventDefault()
+        void saveProviderKey(group.label)
+      }}
+    >
+      <Field className='min-w-0 flex-1'>
+        <FieldLabel htmlFor={`provider-api-key-${group.provider}`}>API key</FieldLabel>
+        <Input
+          id={`provider-api-key-${group.provider}`}
+          className='border-input bg-background'
+          type='password'
+          autoComplete='off'
+          placeholder={`Paste your ${group.label} API key`}
+          value={providerKeyDrafts[group.label] ?? ''}
+          onChange={(event) =>
+            setProviderKeyDrafts({
+              ...providerKeyDrafts,
+              [group.label]: event.target.value,
+            })
+          }
+          disabled={savingProviderKey === group.label}
+        />
+        <span className='text-xs text-foreground/70'>
+          Saved locally for {owner} and never returned to the browser.
+        </span>
+      </Field>
+      <Button
+        type='submit'
+        size='sm'
+        disabled={busyProvider || !(providerKeyDrafts[group.label] ?? '').trim()}
+      >
+        {savingProviderKey === group.label ? 'Saving…' : 'Save key'}
+      </Button>
+    </form>
+  )
+}
+
+function ProviderModelsSection(props: SectionProps) {
+  const { group } = props
+  const {
+    settings,
+    availableErrors,
+    reorderModels,
+    importingModelKey,
+    openEdit,
     availableModels,
     importModel,
     openCreate,
     setDeleteTarget,
-  } = model
+  } = props.model
+  const { defaultModel, busyProvider } = props.state
   return (
-    <ProviderTabs
-      groups={groups}
-      renderGroup={(group) => {
-        const visible = group.models.filter((model) => model.enabled)
-        const defaultModel =
-          group.models.find(
-            (model) => model.id === settings.providerDefaults[group.label],
-          ) ?? visible[0]
-        const missingKeyModel = group.models.find(
-          (model) => model.auth.type === 'api-key' && !model.hasApiKey,
-        )
-        const keyModel =
-          missingKeyModel ??
-          (availableErrors[group.label] && defaultModel?.auth.type === 'api-key'
-            ? defaultModel
-            : undefined)
-        const statusModel = missingKeyModel ?? defaultModel
-        const defaultOptions = group.models.filter((model) => model.enabled)
-        const defaultValue = defaultModel ? `model:${defaultModel.id}` : ''
-        const providerEfforts = defaultModel?.efforts?.length
-          ? defaultModel.efforts
-          : ['low', 'medium', 'high']
-        const providerEffort =
-          defaultModel?.defaultEffort &&
-          providerEfforts.includes(defaultModel.defaultEffort)
-            ? defaultModel.defaultEffort
-            : providerEfforts[0]
-        const busyProvider =
-          savingModelOrder ||
-          savingProviderDefault === group.label ||
-          Boolean(savingProviderEffort) ||
-          Boolean(savingProviderKey) ||
-          Boolean(importingModelKey?.startsWith(`${group.label}:`))
-        return (
-          <Card key={group.label} className='gap-0 overflow-hidden py-0'>
-            <div className='flex flex-col gap-3 px-5 py-4'>
-              <div className='flex flex-wrap items-center justify-between gap-3'>
-                <span className='flex min-w-0 flex-wrap items-center gap-2.5'>
-                  <ProviderLogo
-                    provider={group.provider}
-                    className='size-5 text-foreground/85'
-                  />
-                  <span className='text-base font-semibold text-foreground'>
-                    {group.label}
-                  </span>
-                  <span className='text-xs font-normal text-foreground/65'>
-                    {group.models.length} {group.models.length === 1 ? 'model' : 'models'}
-                  </span>
-                  {statusModel ? <ModelStatus model={statusModel} /> : null}
-                </span>
-                {defaultModel ? (
-                  <Button
-                    type='button'
-                    variant='ghost'
-                    size='sm'
-                    className='text-foreground/75 hover:text-foreground'
-                    aria-label={`Configure ${group.label}`}
-                    title={`Configure ${group.label}`}
-                    disabled={busyProvider}
-                    onClick={() => openEdit(defaultModel, 'provider')}
-                  >
-                    <SettingsIcon data-icon='inline-start' />
-                    Settings
-                  </Button>
-                ) : null}
-              </div>
-              {group.provider === 'openai' ? (
-                <CodexAccountsCard
-                  onChanged={() => {
-                    revalidateProviderUsage()
-                    void load()
-                  }}
-                />
-              ) : null}
-              {group.provider === 'anthropic' ? (
-                <ClaudeAccountCard
-                  onChanged={() => {
-                    revalidateProviderUsage()
-                    void load()
-                  }}
-                />
-              ) : null}
-            </div>
-            <div className='px-5 pt-0 pb-5'>
-              <div className='flex flex-col gap-4'>
-                <div className='rounded-xl bg-secondary/50 px-4 py-3.5'>
-                  <h3 className='text-xs font-medium text-foreground/75'>
-                    Default configuration
-                  </h3>
-                  <div className='mt-2.5 flex flex-wrap items-end gap-4'>
-                    <div className='flex min-w-0 flex-col gap-1.5'>
-                      <span className='text-xs font-medium text-foreground/70'>
-                        Default model
-                      </span>
-                      <Select
-                        value={defaultValue}
-                        onValueChange={(value) => {
-                          if (value.startsWith('model:'))
-                            void setProviderDefault(
-                              group.label,
-                              value.slice('model:'.length),
-                            )
-                        }}
-                        disabled={defaultOptions.length === 0 || busyProvider}
-                      >
-                        <SelectTrigger
-                          size='sm'
-                          className='w-fit min-w-52 max-w-72 bg-background/80'
-                          aria-label={`Default model for ${group.label}`}
-                        >
-                          <SelectValue
-                            placeholder={
-                              defaultOptions.length ? 'Choose a model' : 'No models'
-                            }
-                          />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {defaultOptions.map((model) => (
-                            <SelectItem
-                              key={`model:${model.id}`}
-                              value={`model:${model.id}`}
-                            >
-                              {model.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    {defaultModel ? (
-                      <div className='flex flex-col gap-1.5'>
-                        <span className='text-xs font-medium text-foreground/70'>
-                          Effort
-                        </span>
-                        <Select
-                          value={providerEffort}
-                          onValueChange={(value) =>
-                            void setProviderEffort(defaultModel.id, value)
-                          }
-                          disabled={
-                            busyProvider || savingProviderEffort === defaultModel.id
-                          }
-                        >
-                          <SelectTrigger
-                            size='sm'
-                            className='w-32 bg-background/80'
-                            aria-label={`Default effort for ${group.label}`}
-                          >
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {providerEfforts.map((effort) => (
-                              <SelectItem key={effort} value={effort}>
-                                {effortDisplay(effort)}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-                {defaultModel ? <ProviderUsageDisplay model={defaultModel} /> : null}
-                {keyModel ? (
-                  <form
-                    className='flex flex-col gap-3 rounded-xl bg-secondary/50 p-4 @[560px]:flex-row @[560px]:items-end'
-                    onSubmit={(event) => {
-                      event.preventDefault()
-                      void saveProviderKey(group.label)
-                    }}
-                  >
-                    <Field className='min-w-0 flex-1'>
-                      <FieldLabel htmlFor={`provider-api-key-${group.provider}`}>
-                        API key
-                      </FieldLabel>
-                      <Input
-                        id={`provider-api-key-${group.provider}`}
-                        className='border-input bg-background'
-                        type='password'
-                        autoComplete='off'
-                        placeholder={`Paste your ${group.label} API key`}
-                        value={providerKeyDrafts[group.label] ?? ''}
-                        onChange={(event) =>
-                          setProviderKeyDrafts({
-                            ...providerKeyDrafts,
-                            [group.label]: event.target.value,
-                          })
-                        }
-                        disabled={savingProviderKey === group.label}
-                      />
-                      <span className='text-xs text-foreground/70'>
-                        Saved locally for {owner} and never returned to the browser.
-                      </span>
-                    </Field>
-                    <Button
-                      type='submit'
-                      size='sm'
-                      disabled={
-                        busyProvider || !(providerKeyDrafts[group.label] ?? '').trim()
-                      }
-                    >
-                      {savingProviderKey === group.label ? 'Saving…' : 'Save key'}
-                    </Button>
-                  </form>
-                ) : null}
-                {availableErrors[group.label] ? (
-                  <p className='text-xs text-foreground/70'>
-                    Could not load all provider models: {availableErrors[group.label]}
-                  </p>
-                ) : null}
-                <div className='flex flex-col gap-2.5'>
-                  <div className='flex items-center justify-between gap-3'>
-                    <h3 className='text-sm font-semibold text-foreground'>Models</h3>
-                    <PopoverPrimitive.Root>
-                      <PopoverPrimitive.Trigger asChild>
-                        <Button variant='outline' size='sm' disabled={busyProvider}>
-                          <PlusIcon data-icon='inline-start' />
-                          Add model
-                        </Button>
-                      </PopoverPrimitive.Trigger>
-                      <PopoverPrimitive.Portal>
-                        <PopoverPrimitive.Content
-                          align='end'
-                          sideOffset={6}
-                          className='z-50 rounded-xl border border-border bg-popover p-0 text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none'
-                        >
-                          <AddModelDropdown
-                            groups={[group]}
-                            available={availableModels}
-                            errors={availableErrors}
-                            configuredModels={settings.models}
-                            importingKey={importingModelKey}
-                            onAdd={(providerName, model) =>
-                              void importModel({
-                                providerName,
-                                modelId: model.id,
-                                label: model.name,
-                                description: model.description,
-                                efforts: model.efforts,
-                                defaultEffort: model.defaultEffort,
-                                makeDefault: false,
-                              })
-                            }
-                            onCustom={() =>
-                              openCreate(
-                                group.provider,
-                                group.label,
-                                defaultModel?.runtime,
-                              )
-                            }
-                          />
-                        </PopoverPrimitive.Content>
-                      </PopoverPrimitive.Portal>
-                    </PopoverPrimitive.Root>
-                  </div>
-                  <ProviderModelsList
-                    models={group.models}
-                    defaultId={defaultModel?.id}
-                    busy={busyProvider}
-                    canDelete={settings.models.length > 1}
-                    onEdit={openEdit}
-                    onDelete={setDeleteTarget}
-                    onReorder={(modelIds) =>
-                      void reorderModels({ providerName: group.label, modelIds })
-                    }
-                  />
-                </div>
-              </div>
-            </div>
-          </Card>
-        )
-      }}
-    />
+    <div className='flex flex-col gap-2.5'>
+      <div className='flex items-center justify-between gap-3'>
+        <h3 className='text-sm font-semibold text-foreground'>Models</h3>
+        <PopoverPrimitive.Root>
+          <PopoverPrimitive.Trigger asChild>
+            <Button variant='outline' size='sm' disabled={busyProvider}>
+              <PlusIcon data-icon='inline-start' />
+              Add model
+            </Button>
+          </PopoverPrimitive.Trigger>
+          <PopoverPrimitive.Portal>
+            <PopoverPrimitive.Content
+              align='end'
+              sideOffset={6}
+              className='z-50 rounded-xl border border-border bg-popover p-0 text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none'
+            >
+              <AddModelDropdown
+                groups={[group]}
+                available={availableModels}
+                errors={availableErrors}
+                configuredModels={settings.models}
+                importingKey={importingModelKey}
+                onAdd={(providerName, model) =>
+                  void importModel({
+                    providerName,
+                    modelId: model.id,
+                    label: model.name,
+                    description: model.description,
+                    efforts: model.efforts,
+                    defaultEffort: model.defaultEffort,
+                    makeDefault: false,
+                  })
+                }
+                onCustom={() =>
+                  openCreate(group.provider, group.label, defaultModel?.runtime)
+                }
+              />
+            </PopoverPrimitive.Content>
+          </PopoverPrimitive.Portal>
+        </PopoverPrimitive.Root>
+      </div>
+      <ProviderModelsList
+        models={group.models}
+        defaultId={defaultModel?.id}
+        busy={busyProvider}
+        canDelete={settings.models.length > 1}
+        onEdit={openEdit}
+        onDelete={setDeleteTarget}
+        onReorder={(modelIds) =>
+          void reorderModels({ providerName: group.label, modelIds })
+        }
+      />
+    </div>
   )
 }
