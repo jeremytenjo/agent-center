@@ -7,6 +7,47 @@ import { handleSearchNavigation } from '../../../utils/navigation/searchNavigati
 import type { AgentModelSummary } from '../../../schemas/agentModel.schema'
 import { type DiscoveredModel, type ModelGroup } from '../agentModelsForm'
 
+/** A discovered model to add, showing a spinner while it imports. */
+function ModelOption(props: {
+  model: DiscoveredModel
+  importing: boolean
+  disabled: boolean
+  onAdd: () => void
+}) {
+  const { model } = props
+  return (
+    <PopoverPrimitive.Close asChild>
+      <button
+        data-search-result
+        type='button'
+        onClick={props.onAdd}
+        disabled={props.disabled}
+        className='flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50'
+      >
+        <span className='flex min-w-0 flex-1 flex-col'>
+          <span className='truncate text-xs font-medium'>{model.name}</span>
+          {model.description ? (
+            <span className='truncate text-[11px] text-muted-foreground'>
+              {model.description}
+            </span>
+          ) : null}
+        </span>
+        {props.importing ? (
+          <Loader2Icon
+            aria-hidden='true'
+            className='size-3.5 shrink-0 animate-spin text-muted-foreground'
+          />
+        ) : (
+          <PlusIcon
+            aria-hidden='true'
+            className='size-3.5 shrink-0 text-muted-foreground'
+          />
+        )}
+      </button>
+    </PopoverPrimitive.Close>
+  )
+}
+
 export function AddModelDropdown(props: {
   groups: ModelGroup[]
   available: Record<string, DiscoveredModel[]>
@@ -103,42 +144,15 @@ export function AddModelDropdown(props: {
                 ) : null}
               </div>
               {available.length > 0 ? (
-                available.map((model) => {
-                  const importing = props.importingKey === `${group.label}:${model.id}`
-                  return (
-                    <PopoverPrimitive.Close asChild key={model.id}>
-                      <button
-                        data-search-result
-                        type='button'
-                        onClick={() => props.onAdd(group.label, model)}
-                        disabled={Boolean(props.importingKey)}
-                        className='flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50'
-                      >
-                        <span className='flex min-w-0 flex-1 flex-col'>
-                          <span className='truncate text-xs font-medium'>
-                            {model.name}
-                          </span>
-                          {model.description ? (
-                            <span className='truncate text-[11px] text-muted-foreground'>
-                              {model.description}
-                            </span>
-                          ) : null}
-                        </span>
-                        {importing ? (
-                          <Loader2Icon
-                            aria-hidden='true'
-                            className='size-3.5 shrink-0 animate-spin text-muted-foreground'
-                          />
-                        ) : (
-                          <PlusIcon
-                            aria-hidden='true'
-                            className='size-3.5 shrink-0 text-muted-foreground'
-                          />
-                        )}
-                      </button>
-                    </PopoverPrimitive.Close>
-                  )
-                })
+                available.map((model) => (
+                  <ModelOption
+                    key={model.id}
+                    model={model}
+                    importing={props.importingKey === `${group.label}:${model.id}`}
+                    disabled={Boolean(props.importingKey)}
+                    onAdd={() => props.onAdd(group.label, model)}
+                  />
+                ))
               ) : (
                 <p className='px-2 pb-1.5 text-[11px] text-muted-foreground'>
                   {props.errors[group.label] ?? 'All offered models are added.'}

@@ -8,12 +8,8 @@ import {
   DialogTitle,
 } from '../../../../../../components/ui/dialog'
 import { StudioConfirm, StudioError } from '../../StudioControls'
-import {
-  ExampleForm,
-  PreferenceForm,
-  ProfileForm,
-  StrategyForm,
-} from '../../WritingForms'
+import { PreferenceForm, ProfileForm, StrategyForm } from '../../WritingForms'
+import { ExampleForm } from '../../ExampleForm/ExampleForm'
 import type { WritingStudioProps } from '../../WritingStudio'
 import type { useWritingStudio } from '../useWritingStudio/useWritingStudio'
 
