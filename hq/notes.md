@@ -2,6 +2,16 @@
 title: Todo
 ---
 
+add way for llms to show ui for me to click to avoid this in the future 
+
+![image](./assets/image-20261224-111545.png)
+
+
+
+---
+
+
+
 Look at all the error messages and find places where we can add helpful links to the message. For example this one should include a link to the general settings page in the Claude options to be able to fix it 
 
 ![file-c36bfefbf9b78cd0e48c909f96be24cc](./assets/file-c36bfefbf9b78cd0e48c909f96be24cc-20261223-155416.png)
