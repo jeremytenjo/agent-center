@@ -1,15 +1,15 @@
 import { getDatabase } from '../../../database/databaseConnection/databaseConnection'
 import { activityDirectoryWitness } from '../../projectActivity/projectActivity'
 import { listConversationContext } from '../../conversationContext/conversationContext'
+import { gitObjectId } from '../contract'
 import {
-  gitObjectId,
-  type GitCommit,
-  type GitCorrelationConfidence,
-  type GitCorrelationEvidence,
-  type GitObservation,
-} from '../contract'
-import { visibleGitSession } from '../gitCorrelation/gitCorrelation'
-import type { GitFeatureEvidence } from '../gitEvidence/gitEvidence'
+  queryGitCommits,
+  queryGitEvents,
+  queryGitFeatureEvidence,
+  queryGitLinks,
+  type GitActivityLink,
+  type GitActivityScope,
+} from './utils/gitActivityQueries/gitActivityQueries'
 import type { AuthorizedGitRepository } from '../reconcileGitActivity/reconcileGitActivity'
 import { readGit } from '../readGitRepository/readGitRepository'
 
@@ -66,245 +66,56 @@ export async function readGitActivity(props: {
         reflogGap: boolean
       })
     : undefined
-  const feature = props.featureId ?? null
-  const revision = props.oid ?? null
-  const reference = props.ref ?? null
   const branchTip = props.ref ? snapshot?.refs[props.ref]?.commit : undefined
-  const branchHistory =
-    branchTip && !historicalRepository
-      ? await readGit({
-          root: props.repository.root,
-          args: [
-            'rev-list',
-            '--max-count=' + (limit + 1),
-            '--missing=print',
-            branchTip,
-            '--',
-          ],
-        }).then(
-          ({ stdout }) => stdout.trim().split('\n'),
-          () => [],
-        )
-      : undefined
+  const { branchHistory } = await readBranchHistory({
+    root: props.repository.root,
+    tip: historicalRepository ? undefined : branchTip,
+    limit,
+  })
   const branchRevisions = JSON.stringify(
     branchHistory?.filter((oid) => gitObjectId.test(oid)).slice(0, limit) ?? [],
   )
-  const conversation = props.conversationId ?? null
-  const sessionId = props.sessionId ?? null
-  const suggestions = props.suggestionsOnly
-    ? "AND link.decision IS NULL AND link.confidence = 'suggested'"
-    : ''
-  const projectRevisionScope = [project.projectId, repositoryId] as const
-
-  const matchedLinks = database
-    .prepare(`
-    SELECT link.oid, link.session_id, link.confidence, link.decision, link.decided_at, link.evidence_json,
-      json_extract(session.identity_json, '$.conversationId') AS conversation_id,
-      json_extract(session.identity_json, '$.featureId') AS feature_id
-    FROM activity_git_links AS link
-    JOIN activity_sessions AS session ON (session.project_id, session.id) = (link.project_id, link.session_id)
-    JOIN activity_git_commits AS commit_row ON
-      (commit_row.project_id, commit_row.repository_id, commit_row.oid) = (link.project_id, link.repository_id, link.oid)
-    WHERE link.project_id = ? AND link.repository_id = ?
-      AND (? IS NULL OR link.oid = ?) AND (? IS NULL OR link.session_id = ?)
-      AND (? IS NULL OR json_extract(session.identity_json, '$.conversationId') = ?)
-      AND (? IS NULL OR json_extract(session.identity_json, '$.featureId') = ?)
-      AND commit_row.committed_at >= ? AND commit_row.committed_at < ?
-      AND (? IS NULL OR link.oid IN (SELECT value FROM json_each(?)) OR EXISTS (
-        SELECT 1 FROM activity_git_events AS event WHERE event.project_id = link.project_id
-        AND event.repository_id = link.repository_id AND event.oid = link.oid AND event.ref = ?
-      ))
-      ${props.implementationOnly ? "AND commit_row.classification IN ('implementation', 'mixed')" : ''}
-      AND ${visibleGitSession} ${suggestions}
-    ORDER BY commit_row.committed_at DESC, link.oid, link.session_id LIMIT ?
-  `)
-    .all(
-      ...projectRevisionScope,
-      revision,
-      revision,
-      sessionId,
-      sessionId,
-      conversation,
-      conversation,
-      feature,
-      feature,
-      since,
-      until,
-      reference,
-      branchRevisions,
-      reference,
-      limit,
-    )
-  const links = matchedLinks.map((row) => {
-    const evidence = JSON.parse(String(row.evidence_json)) as GitCorrelationEvidence[]
-    if (row.decision)
-      evidence.push({
-        source: 'user',
-        reference: String(row.decided_at),
-        detail: String(row.decision),
-      })
-    return {
-      oid: String(row.oid),
-      sessionId: String(row.session_id),
-      conversationId: row.conversation_id ? String(row.conversation_id) : undefined,
-      featureId: row.feature_id ? String(row.feature_id) : undefined,
-      confidence: (row.decision ??
-        row.confidence ??
-        'unresolved') as GitCorrelationConfidence,
-      evidence,
-      activities: [
-        ...new Set(evidence.flatMap((item) => (item.activity ? [item.activity] : []))),
-      ],
-    }
-  })
-
+  const scope: GitActivityScope = {
+    database,
+    projectId: project.projectId,
+    repositoryId,
+    since,
+    until,
+    revision: props.oid ?? null,
+    reference: props.ref ?? null,
+    branchRevisions,
+    feature: props.featureId ?? null,
+    conversation: props.conversationId ?? null,
+    sessionId: props.sessionId ?? null,
+    limit,
+    implementationOnly: props.implementationOnly,
+    suggestionsOnly: props.suggestionsOnly,
+  }
+  const { links } = queryGitLinks({ scope })
+  const linkedRevisions = links
+    .filter((link) => link.confidence !== 'rejected')
+    .map((link) => link.oid)
   const linkFilter =
-    conversation || sessionId || props.suggestionsOnly
-      ? JSON.stringify([
-          ...new Set(
-            links
-              .filter((link) => link.confidence !== 'rejected')
-              .map((link) => link.oid),
-          ),
-        ])
+    scope.conversation || scope.sessionId || props.suggestionsOnly
+      ? JSON.stringify([...new Set(linkedRevisions)])
       : null
-  const commits = database
-    .prepare(`
-    SELECT * FROM activity_git_commits AS commit_row
-    WHERE project_id = ? AND repository_id = ?
-      AND committed_at >= ? AND committed_at < ?
-      AND (? IS NULL OR oid = ?)
-      AND (? IS NULL OR oid IN (SELECT value FROM json_each(?)))
-      AND (? IS NULL OR oid IN (SELECT value FROM json_each(?)) OR oid IN (SELECT oid FROM activity_git_events WHERE project_id = commit_row.project_id AND repository_id = commit_row.repository_id AND ref = ?))
-      AND (? IS NULL OR
-        oid IN (SELECT oid FROM activity_git_feature_evidence WHERE project_id = commit_row.project_id AND feature_id = ?)
-        OR oid IN (
-          SELECT event.oid FROM activity_git_events AS event
-          JOIN activity_git_feature_evidence AS association
-            ON association.project_id = event.project_id AND association.kind = 'feature-agent'
-            AND event.ref = 'refs/heads/' || json_extract(association.evidence_json, '$.workspace')
-          WHERE event.project_id = commit_row.project_id AND event.repository_id = commit_row.repository_id
-            AND association.feature_id = ? AND event.kind = 'commit'
-        )
-        OR oid IN (SELECT value FROM json_each(?))
-      )
-      ${props.implementationOnly ? "AND classification IN ('implementation', 'mixed')" : ''}
-    ORDER BY committed_at DESC, oid LIMIT ?
-  `)
-    .all(
-      ...projectRevisionScope,
-      since,
-      until,
-      revision,
-      revision,
-      linkFilter,
-      linkFilter,
-      reference,
-      branchRevisions,
-      reference,
-      feature,
-      feature,
-      feature,
-      JSON.stringify(
-        links.filter((link) => link.confidence !== 'rejected').map((link) => link.oid),
-      ),
-      limit,
-    )
-    .map(
-      (
-        row,
-      ): GitCommit & { source: 'git-object' } & ReturnType<
-          typeof readDeclaredGitSources
-        > => ({
-        oid: String(row.oid),
-        source: 'git-object',
-        authoredAt: String(row.authored_at),
-        committedAt: String(row.committed_at),
-        subject: String(row.subject),
-        message: String(row.message),
-        parents: JSON.parse(String(row.parents_json)),
-        paths: JSON.parse(String(row.paths_json)),
-        classification: row.classification as GitCommit['classification'],
-        complete: Boolean(row.complete),
-        ...readDeclaredGitSources({ message: String(row.message) }),
-      }),
-    )
-  const featureEvidence = database
-    .prepare(`
-    SELECT id, evidence_json FROM activity_git_feature_evidence
-    WHERE project_id = ? AND (? IS NULL OR feature_id = ?)
-      AND (? IS NULL OR oid IN (SELECT value FROM json_each(?)))
-      AND (? IS NULL OR oid = ? OR EXISTS (
-      SELECT 1 FROM json_each(evidence_json, '$.revisions') AS revision WHERE json_extract(revision.value, '$.revision') = ?
-    ))
-      AND occurred_at >= ? AND occurred_at < ? ORDER BY occurred_at DESC, id LIMIT ?
-  `)
-    .all(
-      project.projectId,
-      feature,
-      feature,
-      linkFilter,
-      linkFilter,
-      revision,
-      revision,
-      revision,
-      since,
-      until,
-      limit,
-    )
-    .map((row) => ({
-      ...(JSON.parse(String(row.evidence_json)) as GitFeatureEvidence),
-      id: String(row.id),
-    }))
+  const { commits } = queryGitCommits({
+    scope,
+    linkFilter,
+    linkedRevisions: JSON.stringify(linkedRevisions),
+  })
+  const { featureEvidence } = queryGitFeatureEvidence({ scope, linkFilter })
   const eventFilter =
-    feature ||
-    conversation ||
-    sessionId ||
+    scope.feature ||
+    scope.conversation ||
+    scope.sessionId ||
     props.suggestionsOnly ||
     props.implementationOnly
       ? JSON.stringify(commits.map((commit) => commit.oid))
       : null
-  const events = database
-    .prepare(`
-    SELECT id, evidence_json FROM activity_git_events
-    WHERE project_id = ? AND repository_id = ? AND occurred_at >= ? AND occurred_at < ?
-      AND (? IS NULL OR ref = ?) AND (? IS NULL OR oid = ? OR previous_oid = ?)
-      AND (? IS NULL OR oid IN (SELECT value FROM json_each(?)))
-    ORDER BY occurred_at DESC, id LIMIT ?
-  `)
-    .all(
-      ...projectRevisionScope,
-      since,
-      until,
-      reference,
-      reference,
-      revision,
-      revision,
-      revision,
-      eventFilter,
-      eventFilter,
-      limit,
-    )
-    .map((row) => ({
-      ...(JSON.parse(String(row.evidence_json)) as GitObservation),
-      id: String(row.id),
-    }))
-  const contextScopes = new Map(
-    links
-      .filter((link) => link.conversationId && link.confidence !== 'rejected')
-      .map((link) => [JSON.stringify([link.featureId, link.conversationId]), link]),
-  )
+  const { events } = queryGitEvents({ scope, eventFilter })
   const contexts = props.includeContext
-    ? [...contextScopes.values()].slice(0, 20).map((link) => ({
-        conversationId: link.conversationId!,
-        featureId: link.featureId,
-        ...listConversationContext({
-          project,
-          conversationId: link.conversationId!,
-          featureId: link.featureId,
-          limit: Math.min(limit, 100),
-        }),
-      }))
+    ? linkedContexts({ project, links, limit }).contexts
     : undefined
   return {
     repositoryId,
@@ -422,29 +233,6 @@ export async function readGitRevisionReachability(props: {
   }
 }
 
-function readDeclaredGitSources(props: { message: string }) {
-  const declarations: {
-    oid: string
-    operation: 'revert' | 'cherry-pick' | 'squash'
-    source: 'commit-message'
-  }[] = []
-  const squashMessage = /^Squashed commit of the following:$/m.test(props.message)
-  props.message.split('\n').forEach((line) => {
-    if (declarations.length >= 100) return
-    const revert = /^This reverts commit ([0-9a-f]+)[.,]?$/.exec(line)
-    const picked = /^\(cherry picked from commit ([0-9a-f]+)\)$/.exec(line)
-    const squash = squashMessage ? /^commit ([0-9a-f]+)$/.exec(line) : undefined
-    const oid = (revert ?? picked ?? squash)?.[1]
-    if (oid && gitObjectId.test(oid))
-      declarations.push({
-        oid,
-        operation: revert ? 'revert' : picked ? 'cherry-pick' : 'squash',
-        source: 'commit-message',
-      })
-  })
-  return { declarations }
-}
-
 export async function readGitRevisionDiff(props: {
   repository: AuthorizedGitRepository
   from: string
@@ -465,4 +253,52 @@ export async function readGitRevisionDiff(props: {
     ],
   })
   return { diff: stdout }
+}
+
+async function readBranchHistory(props: {
+  root: string
+  tip?: string
+  limit: number
+}): Promise<{ branchHistory?: string[] }> {
+  if (!props.tip) return {}
+  return {
+    branchHistory: await readGit({
+      root: props.root,
+      args: [
+        'rev-list',
+        '--max-count=' + (props.limit + 1),
+        '--missing=print',
+        props.tip,
+        '--',
+      ],
+    }).then(
+      ({ stdout }) => stdout.trim().split('\n'),
+      () => [],
+    ),
+  }
+}
+
+/** Conversation context for up to 20 conversations the links connect to commits. */
+function linkedContexts(props: {
+  project: AuthorizedGitRepository['project']
+  links: GitActivityLink[]
+  limit: number
+}) {
+  const scopes = new Map(
+    props.links
+      .filter((link) => link.conversationId && link.confidence !== 'rejected')
+      .map((link) => [JSON.stringify([link.featureId, link.conversationId]), link]),
+  )
+  return {
+    contexts: [...scopes.values()].slice(0, 20).map((link) => ({
+      conversationId: link.conversationId!,
+      featureId: link.featureId,
+      ...listConversationContext({
+        project: props.project,
+        conversationId: link.conversationId!,
+        featureId: link.featureId,
+        limit: Math.min(props.limit, 100),
+      }),
+    })),
+  }
 }

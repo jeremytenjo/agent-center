@@ -1,7 +1,4 @@
-import { type ActivityBatch } from '../../activitySpool/spoolStore/spoolStore'
-import { readActivityCheckpoint } from '../../activityStorage/activityStorage'
 import {
-  activityKey,
   type ActivityProject,
   type ProjectLocation,
 } from '../../projectActivity/projectActivity'
@@ -19,16 +16,30 @@ import type {
 import type { findExternalCheckout } from '../externalProjects/externalProjects'
 import {
   openTranscript,
-  transcriptCursorSchema,
   transcriptReader,
+  type TranscriptCursor,
 } from '../utils/readTranscript'
-import { captureExternalBatch, permitExternalCwd } from '../utils/externalCapture'
-import { normalizeExternalRecords } from '../utils/normalizeExternalRecords'
+import { permitExternalCwd } from '../utils/externalCapture'
+import {
+  cachedResult,
+  recordRejection,
+  transcriptCheckpoint,
+} from './utils/transcriptCheckpoint/transcriptCheckpoint'
+import {
+  capturePage,
+  finishPage,
+  observeLines,
+  startingScan,
+} from './utils/transcriptPages/transcriptPages'
 
 type Checkout = NonNullable<Awaited<ReturnType<typeof findExternalCheckout>>['location']>
 type Preferences = ExternalSettings['integrations'][string]
+export type Observed = { record: NativeRecord; ordinal: number; identity: NativeIdentity }
+export type TranscriptLines = Awaited<
+  ReturnType<Awaited<ReturnType<typeof transcriptReader>>['page']>
+>['lines']
 
-type TranscriptResult = {
+export type TranscriptResult = {
   status: 'processed' | 'unchanged' | 'unresolved' | 'missing'
   messages: number
   malformed: number
@@ -36,7 +47,7 @@ type TranscriptResult = {
   pending: boolean
   incomplete: boolean
 }
-const untouched = {
+export const untouched = {
   messages: 0,
   malformed: 0,
   records: 0,
@@ -44,7 +55,7 @@ const untouched = {
   incomplete: false,
 } as const
 
-export async function collectExternalTranscript(props: {
+export type TranscriptProps = {
   adapter: ExternalActivityAdapter
   source: TranscriptSource
   path: string
@@ -60,7 +71,11 @@ export async function collectExternalTranscript(props: {
   checkpoints?: Map<string, string>
   internalSessionIds?: Set<string>
   checkoutCache: Map<string, Promise<Awaited<ReturnType<typeof findExternalCheckout>>>>
-}): Promise<TranscriptResult> {
+}
+
+export async function collectExternalTranscript(
+  props: TranscriptProps,
+): Promise<TranscriptResult> {
   const open = await openTranscript({ source: props.source, path: props.path })
   if (!open.handle) return { ...untouched, status: 'missing' }
   let priorCheckoutRoot: string | undefined
@@ -73,87 +88,22 @@ export async function collectExternalTranscript(props: {
       priorCheckoutRoot,
     })
   try {
-    const nativePathId = props.adapter.sourceSessionId?.({ path: props.path }).id
-    const bound = nativePathId
-      ? props.preferences.sessions?.[activityKey({ parts: [nativePathId] })]
-      : undefined
-    const sourceKey = activityKey({
-      parts: [
-        props.checkout.checkoutWitness ?? '',
-        open.path,
-        props.range?.since ?? '',
-        props.range?.until ?? '',
-        bound?.cwd ?? '',
-      ],
-    })
-    const processor = `external:${props.adapter.id}:v${props.adapter.version}`
-    let stored: string | undefined
-    if (props.checkpoints) stored = props.checkpoints.get(sourceKey)
-    else if (props.project) {
-      try {
-        stored = readActivityCheckpoint({
-          project: props.project,
-          sourceKey,
-          processor,
-        }).cursor
-      } catch (error) {
-        if (!props.delivery) throw error
-      }
-    }
-    const parsed = stored
-      ? transcriptCursorSchema.safeParse(JSON.parse(stored))
-      : undefined
-    const previous = parsed?.success ? parsed.data : undefined
-    if (
-      previous?.rejectedRoot === props.checkout.root &&
-      previous.stamp === open.stamp &&
-      !props.delivery
-    ) {
-      return { ...untouched, status: 'unresolved' }
-    }
-    if (
-      previous &&
-      !previous.rejectedRoot &&
-      previous.stamp === open.stamp &&
-      (!props.delivery || !props.delivery.outcome)
-    ) {
-      return {
-        ...untouched,
-        status: 'unchanged',
-        incomplete: previous.truncated || Boolean(previous.partialTail),
-      }
-    }
+    const checkpoint = transcriptCheckpoint({ transcript: props, openPath: open.path })
+    const { nativePathId, bound, sourceKey, processor, previous } = checkpoint
+    let { stored } = checkpoint
+    const cached = cachedResult({
+      previous,
+      stamp: open.stamp,
+      root: props.checkout.root,
+      delivery: props.delivery,
+    }).result
+    if (cached) return cached
     priorCheckoutRoot = previous?.checkoutRoot
     let records = 0
     let malformed = 0
     const unresolved = async () => {
-      // A rejected checkpoint stores a file fingerprint and the authorized
-      // checkout root. It contains no information extracted from the transcript.
-      if (props.project && !props.delivery && !previous?.path) {
-        captureExternalBatch({
-          destination: props.destination,
-          project: props.project,
-          batch: {
-            events: [],
-            origin: 'historical',
-            checkpoint: {
-              sourceKey,
-              processor,
-              previousCursor: stored ?? null,
-              cursor: JSON.stringify({
-                stamp: open.stamp,
-                fingerprint: open.fingerprint,
-                marker: '',
-                offset: 0,
-                discarding: false,
-                truncated: false,
-                identity: {},
-                rejectedRoot: props.checkout.root,
-              }),
-            },
-          },
-        })
-      }
+      if (props.project && !props.delivery && !previous?.path)
+        recordRejection({ transcript: props, sourceKey, processor, stored, open })
       return { ...untouched, status: 'unresolved' as const, records, malformed }
     }
     if (
@@ -164,34 +114,18 @@ export async function collectExternalTranscript(props: {
     ) {
       return unresolved()
     }
-    const reader = await transcriptReader({
-      handle: open.handle,
-      size: open.size,
+    const start = await startingScan({
+      previous,
+      open: { ...open, handle: open.handle },
       compression: props.source.compression,
+      binding:
+        props.delivery ??
+        (bound ? { cwd: bound.cwd, identity: { client: bound.client } } : undefined),
+      requiresBinding: props.adapter.requiresBinding,
+      sessionId: props.delivery?.sessionId ?? nativePathId,
     })
-    const resume =
-      previous &&
-      !previous.rejectedRoot &&
-      previous.fingerprint === open.fingerprint &&
-      reader.size >= previous.offset &&
-      (await reader.boundary({ offset: previous.offset })).hash === previous.marker
-    let offset = resume ? previous.offset : 0
-    let discarding = resume ? previous.discarding : false
-    let truncated = Boolean(
-      previous?.truncated || (previous && !previous.rejectedRoot && !resume),
-    )
-    let identity: NativeIdentity = resume ? { ...previous.identity } : {}
-    const binding =
-      props.delivery ??
-      (bound ? { cwd: bound.cwd, identity: { client: bound.client } } : undefined)
-    if (props.adapter.requiresBinding && binding) {
-      identity = {
-        ...identity,
-        ...binding.identity,
-        cwd: binding.cwd,
-        id: props.delivery?.sessionId ?? nativePathId,
-      }
-    }
+    let { offset, discarding, truncated } = start
+    const { identity, reader } = start
     const { parse } = props.adapter
     if (!parse) return { ...untouched, status: 'unresolved' }
     let messages = 0
@@ -204,74 +138,32 @@ export async function collectExternalTranscript(props: {
         break
       }
       const page = await reader.page({ offset, discarding })
-      const observed: {
-        record: NativeRecord
-        ordinal: number
-        identity: NativeIdentity
-      }[] = []
+      const observed: Observed[] = []
       if (page.offset !== offset) {
-        for (const line of page.lines) {
-          records += 1
-          if (line.malformed) {
-            malformed += 1
-            truncated = true
-            continue
-          }
-          const native = parse({ record: line.value })
-          if (
-            native.identity?.excluded ||
-            (native.identity?.id && props.internalSessionIds?.has(native.identity.id))
-          ) {
-            return unresolved()
-          }
-          if (
-            native.identity?.id &&
-            ((identity.id && identity.id !== native.identity.id) ||
-              (props.delivery && native.identity.id !== props.delivery.sessionId))
-          )
-            return unresolved()
-          if (native.identity?.cwd && identity.cwd !== native.identity.cwd) {
-            if (!(await permitCwd({ cwd: native.identity.cwd })).permitted)
-              return { ...untouched, status: 'unresolved' }
-            identity.cwd = native.identity.cwd
-          }
-          if (native.identity) {
-            if (native.identity.id) identity.id = native.identity.id
-            if (native.identity.startedAt)
-              identity.startedAt ??= native.identity.startedAt
-            if (native.identity.provider) identity.provider = native.identity.provider
-            if (native.identity.model) identity.model = native.identity.model
-            if (native.identity.client) identity.client ??= native.identity.client
-            if (
-              native.identity.title &&
-              (native.identity.customTitle || !identity.customTitle)
-            ) {
-              identity.title = native.identity.title
-              identity.customTitle = native.identity.customTitle
-            }
-          }
-          if (native.truncated) truncated = true
-          if (identity.id && identity.cwd)
-            native.records?.forEach((record) => {
-              identity.startedAt ??= record.at
-              observed.push({ record, ordinal: line.ordinal, identity: { ...identity } })
-            })
-        }
-      }
-      const partialTail = page.offset === offset && page.offset < reader.size
-      const lastPage = partialTail || page.offset === reader.size
-      pendingTail = partialTail || page.discarding
-      if (lastPage && props.delivery?.outcome && identity.id && identity.cwd) {
-        identity.startedAt ??= props.delivery.outcome.at
-        observed.push({
-          record: {
-            ...props.delivery.outcome,
-            id: `${props.delivery.outcome.id ?? 'hook'}-${page.offset}`,
-          },
-          ordinal: page.offset,
+        const lines = await observeLines({
+          lines: page.lines,
           identity,
+          parse,
+          internalSessionIds: props.internalSessionIds,
+          delivery: props.delivery,
+          permitCwd,
         })
+        records += lines.records
+        malformed += lines.malformed
+        truncated ||= lines.truncated
+        if (lines.outcome === 'rejected') return unresolved()
+        if (lines.outcome === 'unpermitted') return { ...untouched, status: 'unresolved' }
+        observed.push(...lines.observed)
       }
+      const { lastPage, pendingTail: tail } = finishPage({
+        page,
+        offset,
+        size: reader.size,
+        delivery: props.delivery,
+        identity,
+        observed,
+      })
+      pendingTail = tail
       if (
         !identity.id ||
         !identity.cwd ||
@@ -282,75 +174,33 @@ export async function collectExternalTranscript(props: {
         discarding = page.discarding
         continue
       }
-      const normalized = normalizeExternalRecords({
-        adapter: props.adapter,
+      const captured = capturePage({
+        transcript: props,
         identity: { ...identity, id: identity.id },
-        checkout: props.checkout,
-        permission: props.permission,
-        records: observed,
-        range: props.range,
-      })
-      const cursor = JSON.stringify({
-        stamp: lastPage ? open.stamp : '',
-        fingerprint: open.fingerprint,
-        marker: (await reader.boundary({ offset: page.offset })).hash,
-        offset: page.offset,
-        discarding: page.discarding,
+        observed,
+        sourceKey,
+        processor,
+        cursor: JSON.stringify({
+          stamp: lastPage ? open.stamp : '',
+          fingerprint: open.fingerprint,
+          marker: (await reader.boundary({ offset: page.offset })).hash,
+          offset: page.offset,
+          discarding: page.discarding,
+          truncated,
+          identity,
+          path: open.path,
+          workspace: props.checkout.checkoutWitness,
+          checkoutRoot: props.checkout.root,
+          partialTail: pendingTail,
+        }),
+        stored,
         truncated,
-        identity,
-        path: open.path,
-        workspace: props.checkout.checkoutWitness,
-        checkoutRoot: props.checkout.root,
-        partialTail: pendingTail,
+        pendingTail,
+        continuing: Boolean(previous?.path || messages > 0),
       })
-      const batch: ActivityBatch = {
-        origin: props.delivery ? 'live' : 'historical',
-        events: normalized.events,
-        messages: normalized.messages,
-        sessions:
-          normalized.events.length && identity.startedAt
-            ? [
-                {
-                  ...normalized.identity,
-                  id: normalized.sessionId,
-                  startedAt: identity.startedAt,
-                },
-              ]
-            : undefined,
-        coverage:
-          normalized.events.length ||
-          (identity.startedAt && !props.range && (previous?.path || messages > 0))
-            ? [
-                {
-                  featureId: props.permission.featureId,
-                  conversationId: normalized.conversationId,
-                  sourceKey,
-                  sourceStatus: truncated ? 'truncated' : 'available',
-                  reason: truncated
-                    ? 'source-limit'
-                    : pendingTail
-                      ? 'source-incomplete'
-                      : props.range
-                        ? 'legacy-window'
-                        : undefined,
-                  observedStart:
-                    !props.range &&
-                    !truncated &&
-                    observed.some((item) => item.record.type === 'conversation_started'),
-                  ...(identity.title ? { title: identity.title } : {}),
-                },
-              ]
-            : undefined,
-        checkpoint: { sourceKey, processor, cursor, previousCursor: stored ?? null },
-      }
-      const result = captureExternalBatch({
-        destination: props.destination,
-        batch,
-        project: props.project,
-      })
-      messages += normalized.messages.length
-      pending ||= result.pending
-      stored = cursor
+      messages += captured.messages
+      pending ||= captured.pending
+      stored = captured.cursor
       offset = page.offset
       discarding = page.discarding
       if (lastPage) break
@@ -367,3 +217,5 @@ export async function collectExternalTranscript(props: {
     await open.handle.close()
   }
 }
+
+export type Previous = TranscriptCursor | undefined

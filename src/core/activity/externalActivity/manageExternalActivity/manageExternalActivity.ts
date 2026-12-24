@@ -87,7 +87,7 @@ export async function describeExternalIntegration(props: {
   }
 }
 
-export async function manageExternalIntegration(props: {
+type ManageProps = {
   adapter: ExternalActivityAdapter
   action:
     | 'enable'
@@ -109,7 +109,16 @@ export async function manageExternalIntegration(props: {
   inheritWorktrees?: boolean
   hookAuthorized?: boolean
   hookCommand?: string
-}) {
+}
+
+type Settings = Awaited<ReturnType<typeof readExternalSettings>>['settings']
+type Selection = NonNullable<Settings['integrations'][string]>
+type Checkout = NonNullable<Awaited<ReturnType<typeof findExternalCheckout>>['location']>
+
+const selectionOf = (props: { settings: Settings; adapterId: string }): Selection =>
+  props.settings.integrations[props.adapterId] ?? { enabled: false, projects: {} }
+
+export async function manageExternalIntegration(props: ManageProps) {
   const { location, common } = props.root
     ? await findExternalCheckout({ cwd: props.root, explicit: true })
     : {}
@@ -120,7 +129,6 @@ export async function manageExternalIntegration(props: {
   const boundary =
     location ??
     (props.cwd ? (await findExternalCheckout({ cwd: props.cwd })).location : undefined)
-  const { userDataDirectory } = resolveUserDataDirectory({})
   if (props.action === 'install' || props.action === 'remove') {
     return configureExternalHook({
       adapter: props.adapter,
@@ -129,45 +137,12 @@ export async function manageExternalIntegration(props: {
       command: props.action === 'install' ? props.hookCommand : undefined,
     })
   }
-  if (props.action === 'policy') {
-    const trustedDirectories = await Promise.all(
-      (props.trustedDirectories ?? []).map(async (directory) => {
-        if (!isAbsolute(directory)) throw new Error('Pass an absolute trusted directory.')
-        const root = await realpath(directory)
-        const { fingerprint } = await activityDirectoryWitness({ path: root })
-        if (!fingerprint) throw new Error(`Trusted directory is not a directory: ${root}`)
-        return { root, witness: fingerprint }
-      }),
-    )
-    const policy = externalPolicySchema.parse({
-      scope: props.scope,
-      trustedDirectories,
-      inheritWorktrees: props.inheritWorktrees === true,
-    })
-    if ((policy.scope === 'trusted') !== Boolean(trustedDirectories.length))
-      throw new Error(
-        'Trusted scope requires --directory. Other scopes take no directories.',
-      )
-    return updateExternalSettings({
-      root: boundary?.root,
-      update: ({ settings }) => {
-        const selection = settings.integrations[props.adapter.id] ?? {
-          enabled: false,
-          projects: {},
-        }
-        selection.policy = policy
-        settings.integrations[props.adapter.id] = selection
-      },
-    })
-  }
+  if (props.action === 'policy') return updatePolicy({ props, root: boundary?.root })
   if (props.action === 'enable' || props.action === 'disable') {
     return updateExternalSettings({
       root: boundary?.root,
       update: ({ settings }) => {
-        const selection = settings.integrations[props.adapter.id] ?? {
-          enabled: false,
-          projects: {},
-        }
+        const selection = selectionOf({ settings, adapterId: props.adapter.id })
         selection.enabled = props.action === 'enable'
         settings.integrations[props.adapter.id] = selection
       },
@@ -176,11 +151,52 @@ export async function manageExternalIntegration(props: {
   const witness = location?.checkoutWitness
   if (!location || !witness)
     throw new Error('Pass --root with the workspace to authorize or revoke.')
-  const { location: owner, common: ownerCommon } = props.owner
-    ? await findExternalCheckout({ cwd: props.owner, explicit: true })
+  return updateProjectAccess({ props, location, witness, common })
+}
+
+async function updatePolicy(props: { props: ManageProps; root?: string }) {
+  const { props: request } = props
+  const trustedDirectories = await Promise.all(
+    (request.trustedDirectories ?? []).map(async (directory) => {
+      if (!isAbsolute(directory)) throw new Error('Pass an absolute trusted directory.')
+      const root = await realpath(directory)
+      const { fingerprint } = await activityDirectoryWitness({ path: root })
+      if (!fingerprint) throw new Error(`Trusted directory is not a directory: ${root}`)
+      return { root, witness: fingerprint }
+    }),
+  )
+  const policy = externalPolicySchema.parse({
+    scope: request.scope,
+    trustedDirectories,
+    inheritWorktrees: request.inheritWorktrees === true,
+  })
+  if ((policy.scope === 'trusted') !== Boolean(trustedDirectories.length))
+    throw new Error(
+      'Trusted scope requires --directory. Other scopes take no directories.',
+    )
+  return updateExternalSettings({
+    root: props.root,
+    update: ({ settings }) => {
+      const selection = selectionOf({ settings, adapterId: request.adapter.id })
+      selection.policy = policy
+      settings.integrations[request.adapter.id] = selection
+    },
+  })
+}
+
+/** Authorizes or revokes a workspace, or binds a native session to it. */
+async function updateProjectAccess(props: {
+  props: ManageProps
+  location: Checkout
+  witness: string
+  common?: string
+}) {
+  const { props: request, location, witness, common } = props
+  const { location: owner, common: ownerCommon } = request.owner
+    ? await findExternalCheckout({ cwd: request.owner, explicit: true })
     : {}
   if (
-    props.owner &&
+    request.owner &&
     (!owner || owner.root === location.root || !common || common !== ownerCommon)
   ) {
     throw new Error(
@@ -188,39 +204,28 @@ export async function manageExternalIntegration(props: {
     )
   }
   const root = owner?.root ?? location.root
+  const { userDataDirectory } = resolveUserDataDirectory({})
   assertOutsideRepository({
     target: join(userDataDirectory, 'external-activity.json'),
     repositoryRoot: root,
   })
   const repositoryWitness =
-    props.adapter.id === gitActivityPolicyId && common
+    request.adapter.id === gitActivityPolicyId && common
       ? (await activityDirectoryWitness({ path: common })).fingerprint
       : undefined
   if (
-    props.adapter.id === gitActivityPolicyId &&
-    props.action === 'authorize' &&
+    request.adapter.id === gitActivityPolicyId &&
+    request.action === 'authorize' &&
     !repositoryWitness
   )
     throw new Error('Git activity requires a Git checkout with a stable identity.')
-  let selectedFeature = props.featureId
-  if (props.action === 'authorize') {
-    if (owner && !selectedFeature) {
-      const { verifyExternalWorktree } =
-        await import('../verifyExternalWorktree/verifyExternalWorktree')
-      selectedFeature = (
-        await verifyExternalWorktree({ root: owner.root, worktree: location.root })
-      ).featureId
-    }
-    if (selectedFeature) {
-      const featureId = featureIdSchema.parse(selectedFeature)
-      await loadFeatureBundle({ root, featureId })
-    }
-    await resolveActivityProject({ root })
-  }
-  const nativeSession = props.nativeSession
+  const selectedFeature =
+    request.action === 'authorize'
+      ? (await prepareAuthorization({ request, owner, location, root })).featureId
+      : request.featureId
   const { settings } =
-    props.action === 'bind' ? await readExternalSettings() : { settings: undefined }
-  const bindingPreferences = settings?.integrations[props.adapter.id]
+    request.action === 'bind' ? await readExternalSettings() : { settings: undefined }
+  const bindingPreferences = settings?.integrations[request.adapter.id]
   const bindPermission =
     bindingPreferences &&
     (
@@ -233,11 +238,8 @@ export async function manageExternalIntegration(props: {
   return updateExternalSettings({
     root: location.root,
     update: ({ settings }) => {
-      const selection = settings.integrations[props.adapter.id] ?? {
-        enabled: false,
-        projects: {},
-      }
-      if (props.action === 'authorize') {
+      const selection = selectionOf({ settings, adapterId: request.adapter.id })
+      if (request.action === 'authorize') {
         if (selection.exclusions)
           selection.exclusions = selection.exclusions.filter(
             (entry) => entry.root !== location.root && entry.witness !== witness,
@@ -249,53 +251,95 @@ export async function manageExternalIntegration(props: {
           repositoryWitness,
           featureId: selectedFeature,
         }
-      } else if (props.action === 'revoke') {
-        delete selection.projects[witness]
-        selection.exclusions = [
-          ...(selection.exclusions ?? []).filter(
-            (entry) => entry.root !== location.root && entry.witness !== witness,
-          ),
-          { root: location.root, witness },
-        ]
-        if (selection.sessions) {
-          selection.sessions = Object.fromEntries(
-            Object.entries(selection.sessions).filter(
-              ([, binding]) => binding.cwd !== location.root,
-            ),
-          )
-        }
-      } else {
-        if (
-          !props.adapter.requiresBinding ||
-          !nativeSession ||
-          !/^[\w-]{1,128}$/.test(nativeSession)
-        ) {
-          throw new Error(
-            'This command requires an integration with explicit session binding and a valid native session ID.',
-          )
-        }
-        if (
-          !bindPermission ||
-          JSON.stringify(selection) !== JSON.stringify(bindingPreferences)
-        )
-          throw new Error(
-            'Authorize collection for this checkout before binding a session.',
-          )
-        if (
-          props.client &&
-          !props.adapter.clients.some((client) => client.id === props.client)
-        )
-          throw new Error('Unknown integration client.')
-        const key = activityKey({ parts: [nativeSession] })
-        const sessions = selection.sessions ?? {}
-        if (sessions[key] && sessions[key].cwd !== location.root)
-          throw new Error('This native session is already bound to another checkout.')
-        sessions[key] = { cwd: location.root, client: props.client }
-        selection.sessions = sessions
-      }
-      settings.integrations[props.adapter.id] = selection
+      } else if (request.action === 'revoke')
+        revokeProject({ selection, root: location.root, witness })
+      else
+        bindSession({
+          request,
+          selection,
+          root: location.root,
+          allowed:
+            Boolean(bindPermission) &&
+            JSON.stringify(selection) === JSON.stringify(bindingPreferences),
+        })
+      settings.integrations[request.adapter.id] = selection
     },
   })
+}
+
+/** Checks the feature a workspace will report to, resolving a linked worktree's own feature. */
+async function prepareAuthorization(props: {
+  request: ManageProps
+  owner?: Checkout
+  location: Checkout
+  root: string
+}): Promise<{ featureId?: string }> {
+  let featureId = props.request.featureId
+  if (props.owner && !featureId) {
+    const { verifyExternalWorktree } =
+      await import('../verifyExternalWorktree/verifyExternalWorktree')
+    featureId = (
+      await verifyExternalWorktree({
+        root: props.owner.root,
+        worktree: props.location.root,
+      })
+    ).featureId
+  }
+  if (featureId)
+    await loadFeatureBundle({
+      root: props.root,
+      featureId: featureIdSchema.parse(featureId),
+    })
+  await resolveActivityProject({ root: props.root })
+  return { featureId }
+}
+
+function revokeProject(props: { selection: Selection; root: string; witness: string }) {
+  const { selection } = props
+  delete selection.projects[props.witness]
+  selection.exclusions = [
+    ...(selection.exclusions ?? []).filter(
+      (entry) => entry.root !== props.root && entry.witness !== props.witness,
+    ),
+    { root: props.root, witness: props.witness },
+  ]
+  if (selection.sessions)
+    selection.sessions = Object.fromEntries(
+      Object.entries(selection.sessions).filter(
+        ([, binding]) => binding.cwd !== props.root,
+      ),
+    )
+}
+
+function bindSession(props: {
+  request: ManageProps
+  selection: Selection
+  root: string
+  allowed: boolean
+}) {
+  const { request, selection } = props
+  const nativeSession = request.nativeSession
+  if (
+    !request.adapter.requiresBinding ||
+    !nativeSession ||
+    !/^[\w-]{1,128}$/.test(nativeSession)
+  )
+    throw new Error(
+      'This command requires an integration with explicit session binding and a valid native session ID.',
+    )
+  if (!props.allowed)
+    throw new Error('Authorize collection for this checkout before binding a session.')
+  if (
+    request.client &&
+    !request.adapter.clients.some((client) => client.id === request.client)
+  )
+    throw new Error('Unknown integration client.')
+  const key = activityKey({ parts: [nativeSession] })
+  const sessions = selection.sessions ?? {}
+  if (sessions[key] && sessions[key].cwd !== props.root)
+    throw new Error('This native session is already bound to another checkout.')
+  sessions[key] = { cwd: props.root, client: request.client }
+  selection.sessions = sessions
 }
 
 export async function pollExternalIntegrations(props: {

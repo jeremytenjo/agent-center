@@ -3,7 +3,6 @@ import {
   type GitFeatureEvidence,
 } from '../gitActivity/gitEvidence/gitEvidence'
 import type { SQLInputValue } from 'node:sqlite'
-
 import {
   activityEventSchema,
   developmentSessionSchema,
@@ -19,11 +18,15 @@ import {
 import { getDatabase } from '../../database/databaseConnection/databaseConnection'
 import { runTransaction } from '../../database/runTransaction/runTransaction'
 import {
-  activityScopeKey,
   readConversationCompleteness,
   writeActivityContext,
 } from '../conversationContext/conversationContext'
-import { activityKey, type ActivityProject } from '../projectActivity/projectActivity'
+import { type ActivityProject } from '../projectActivity/projectActivity'
+import {
+  deletedConversationFilter,
+  writeEvents,
+  writeSessions,
+} from './utils/writeActivityRows/writeActivityRows'
 
 export type ActivityCheckpoint = {
   processor: string
@@ -68,88 +71,23 @@ export function ingestActivity(props: {
       INSERT INTO activity_projects (id, repository_root) VALUES (?, ?) ON CONFLICT(id) DO NOTHING
     `)
         .run(props.project.projectId, props.project.repositoryRoot)
-      const deleted = new Set(
-        database
-          .prepare(
-            'SELECT feature_scope, conversation_id FROM activity_conversation_deletions WHERE project_id = ?',
-          )
-          .all(props.project.projectId)
-          .map((row) =>
-            activityScopeKey({
-              featureId: String(row.feature_scope),
-              conversationId: String(row.conversation_id),
-            }),
-          ),
-      )
-      const deletedExternal = new Set(
-        [...deleted]
-          .map((scope) => (JSON.parse(scope) as string[])[1])
-          .filter((id) => id.startsWith('external:')),
-      )
-      const exists = (item: { featureId?: string; conversationId?: string }) =>
-        !item.conversationId ||
-        (!deletedExternal.has(item.conversationId) &&
-          !deleted.has(
-            activityScopeKey({
-              featureId: item.featureId,
-              conversationId: item.conversationId,
-            }),
-          ))
-      if (sessions?.length) {
-        const insert = database.prepare(`
-        INSERT INTO activity_sessions (project_id, id, started_at, identity_json)
-        VALUES (?, ?, ?, ?) ON CONFLICT(project_id, id) DO UPDATE SET
-          identity_json = json_patch(excluded.identity_json, activity_sessions.identity_json)
-        WHERE activity_sessions.identity_json <> excluded.identity_json
-      `)
-        sessions.forEach((session) =>
-          insert.run(
-            props.project.projectId,
-            session.id,
-            new Date(session.startedAt).toISOString(),
-            JSON.stringify(session),
-          ),
-        )
-      }
-      const insert = database.prepare(`
-      INSERT INTO activity_events
-        (project_id, id, session_id, feature_id, agent_id, event_type, occurred_at, source, source_id, origin, event_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(project_id, source, source_id) DO UPDATE SET
-        session_id = excluded.session_id, feature_id = excluded.feature_id, agent_id = excluded.agent_id,
-        event_type = excluded.event_type, occurred_at = excluded.occurred_at,
-        origin = excluded.origin, event_json = excluded.event_json
-      WHERE activity_events.origin = 'historical' AND excluded.origin = 'live'
-    `)
-      let inserted = 0
-      events
-        .filter(
+      const { exists } = deletedConversationFilter({
+        database,
+        projectId: props.project.projectId,
+      })
+      if (sessions?.length)
+        writeSessions({ database, projectId: props.project.projectId, sessions })
+      const { inserted } = writeEvents({
+        database,
+        projectId: props.project.projectId,
+        origin: props.origin,
+        events: events.filter(
           (event) =>
             exists(event) ||
             event.type === 'approval_requested' ||
             event.type === 'approval_resolved',
-        )
-        .forEach((event) => {
-          const occurredAt = new Date(event.occurredAt).toISOString()
-          const id = activityKey({
-            parts: [props.project.projectId, event.source, event.sourceId],
-          })
-          inserted += Number(
-            insert.run(
-              props.project.projectId,
-              id,
-              event.sessionId ?? null,
-              event.featureId ?? null,
-              event.agentId ?? null,
-              event.type,
-              occurredAt,
-              event.source,
-              event.sourceId,
-              props.origin,
-              JSON.stringify(event),
-            ).changes,
-          )
-        })
+        ),
+      })
       if (props.gitEvidence?.length)
         writeGitFeatureEvidence({
           database,
@@ -163,30 +101,46 @@ export function ingestActivity(props: {
         messages: messages?.filter(exists),
         coverage: coverage?.filter(exists),
       })
-      if (
-        props.checkpoint &&
-        (props.checkpoint.previousCursor === undefined ||
-          (readActivityCheckpoint({
-            project: props.project,
-            processor: props.checkpoint.processor,
-            sourceKey: props.checkpoint.sourceKey,
-          }).cursor ?? null) === props.checkpoint.previousCursor)
-      ) {
-        database
-          .prepare(`
-        INSERT INTO activity_checkpoints (project_id, processor, source_key, cursor) VALUES (?, ?, ?, ?)
-        ON CONFLICT(project_id, processor, source_key) DO UPDATE SET cursor = excluded.cursor
-      `)
-          .run(
-            props.project.projectId,
-            props.checkpoint.processor,
-            props.checkpoint.sourceKey,
-            props.checkpoint.cursor,
-          )
-      }
+      if (props.checkpoint)
+        writeCheckpoint({
+          database,
+          project: props.project,
+          checkpoint: props.checkpoint,
+        })
       return { inserted }
     },
   }).result
+}
+
+export type Database = ReturnType<typeof getDatabase>['database']
+
+/** Moves a processor's cursor, unless another writer moved it since `previousCursor`. */
+function writeCheckpoint(props: {
+  database: Database
+  project: ActivityProject
+  checkpoint: ActivityCheckpoint
+}): void {
+  const { checkpoint } = props
+  if (
+    checkpoint.previousCursor !== undefined &&
+    (readActivityCheckpoint({
+      project: props.project,
+      processor: checkpoint.processor,
+      sourceKey: checkpoint.sourceKey,
+    }).cursor ?? null) !== checkpoint.previousCursor
+  )
+    return
+  props.database
+    .prepare(`
+        INSERT INTO activity_checkpoints (project_id, processor, source_key, cursor) VALUES (?, ?, ?, ?)
+        ON CONFLICT(project_id, processor, source_key) DO UPDATE SET cursor = excluded.cursor
+      `)
+    .run(
+      props.project.projectId,
+      checkpoint.processor,
+      checkpoint.sourceKey,
+      checkpoint.cursor,
+    )
 }
 
 export function readActivityCheckpoint(props: {

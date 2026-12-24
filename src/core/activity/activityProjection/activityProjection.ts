@@ -4,17 +4,16 @@ import {
   type ActivityEventInput,
   type ActivityCoverage,
   type PreservedActivityMessage,
-  type ActivityIdentity,
   type DevelopmentSession,
 } from '../../../schemas/activity.schema'
-import {
-  FEATURE_AGENT_TYPE_ID,
-  type AgentConversation,
-} from '../../../schemas/agentType.schema'
+import { type AgentConversation } from '../../../schemas/agentType.schema'
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import type { FeatureAgentMessage, FeatureState } from '../../../schemas/state.schema'
 import { normalizeActivityMessage } from '../conversationContext/conversationContext'
 import { activityKey } from '../projectActivity/projectActivity'
+import { approvalEvents } from './utils/approvalEvents/approvalEvents'
+import { projectFeatureAgentActivity } from './utils/projectFeatureAgentActivity/projectFeatureAgentActivity'
+import { projectFeatureLifecycleActivity } from './utils/projectFeatureLifecycleActivity/projectFeatureLifecycleActivity'
 
 type Projection = {
   events: ActivityEventInput[]
@@ -142,14 +141,6 @@ export function conversationMessageKey(props: {
   return activityKey({ parts: [props.conversationId, props.messageId] })
 }
 
-function featureMessageKey(props: {
-  featureId: string
-  agentId: string
-  messageId: string
-}): string {
-  return activityKey({ parts: [props.featureId, props.agentId, props.messageId] })
-}
-
 export function projectFeatureCreation(props: {
   feature: FeatureDefinition
 }): Projection {
@@ -178,280 +169,34 @@ export function projectFeatureActivity(props: {
   sourceKey?: string
   extraMessages?: { agentId: string; messages: FeatureAgentMessage[] }
 }): Projection {
-  const featureId = props.state.featureId
-  const events: ActivityEventInput[] = []
-  const sessions: DevelopmentSession[] = []
-  const preserved: PreservedActivityMessage[] = []
-  const coverage: ActivityCoverage[] = []
-  const base = {
-    version: 1 as const,
-    featureId,
-    source: 'feature-state',
-    client: 'agent-center',
-  }
-  const previousAgents = new Map(
-    props.previous?.featureAgents?.map((agent) => [agent.id, agent]),
-  )
-  const agents =
-    props.state.featureAgents ??
-    (props.state.featureAgentMessages?.length
-      ? [{ id: 'agent-1', messages: props.state.featureAgentMessages }]
-      : [])
-  agents.forEach((agent) => {
-    const identity = {
-      agentId: agent.id,
-      conversationId: agent.id,
-      agentTypeId: FEATURE_AGENT_TYPE_ID,
-      workspaceId: 'worktreeBranch' in agent ? agent.worktreeBranch : undefined,
-    }
-    const before = previousAgents.get(agent.id)
-    if ('startedAt' in agent && agent.startedAt && before?.startedAt !== agent.startedAt)
-      events.push({
-        ...base,
-        ...identity,
-        sourceId: activityKey({ parts: [featureId, agent.id, 'started'] }),
-        type: 'conversation_started',
-        occurredAt: agent.startedAt,
-        reference: { kind: 'feature_agent', id: agent.id },
-      })
-    const previousMessages = new Set(
-      [
-        ...(before?.messages ??
-          (agent.id === 'agent-1' ? props.previous?.featureAgentMessages : undefined) ??
-          []),
-        ...(before?.searchMessages ?? []),
-      ].map((message) => message.id),
-    )
-    const seen = new Set<string>()
-    const stored = [
-      ...(agent.messages ?? []),
-      ...('searchMessages' in agent ? (agent.searchMessages ?? []) : []),
-    ]
-    const extra =
-      props.extraMessages?.agentId === agent.id ? props.extraMessages.messages : []
-    const addedIds = new Set(extra.map((message) => message.id))
-    const messages = extra.length
-      ? [...stored.filter((message) => !addedIds.has(message.id)), ...extra]
-      : stored
-    const currentIds = new Set(messages.map((message) => message.id))
-    const truncated =
-      [...previousMessages].some((id) => !currentIds.has(id)) ||
-      (agent.messages?.length ?? 0) >= 200 ||
-      ('searchMessages' in agent && (agent.searchMessages?.length ?? 0) >= 200)
-    if (
-      (props.sourceKey && !props.previous) ||
-      [...previousMessages].some((id) => !currentIds.has(id)) ||
-      messages.some((message) => !previousMessages.has(message.id)) ||
-      ('startedAt' in agent && agent.startedAt && before?.startedAt !== agent.startedAt)
-    )
-      coverage.push({
-        featureId,
-        conversationId: agent.id,
-        sourceKey: props.sourceKey,
-        sourceStatus: truncated ? 'truncated' : 'available',
-        reason: truncated ? 'source-limit' : undefined,
-      })
-    messages.forEach((message, ordinal) => {
-      if (
-        previousMessages.has(message.id) ||
-        seen.has(message.id) ||
-        message.role === 'error'
-      )
-        return
-      seen.add(message.id)
-      if (message.providerItem) return
-      const sourceId = featureMessageKey({
-        featureId,
-        agentId: agent.id,
-        messageId: message.id,
-      })
-      const normalized = normalizeActivityMessage({
-        featureId,
-        conversationId: agent.id,
-        source: base.source,
-        sourceId,
-        messageId: message.id,
-        occurredAt: message.createdAt,
-        ordinal,
-        role: message.role,
-        text: message.text,
-      })
-      if (normalized.message) preserved.push(normalized.message)
-      events.push({
-        ...base,
-        ...identity,
-        sourceId,
-        type: message.role === 'agent' ? 'agent_response' : 'user_message',
-        occurredAt: message.createdAt,
-        reference: { kind: 'feature_message', id: message.id },
-      })
-    })
+  const agentActivity = projectFeatureAgentActivity({
+    state: props.state,
+    previous: props.previous,
+    sourceKey: props.sourceKey,
+    extraMessages: props.extraMessages,
   })
-  const previousRuns = new Map(props.previous?.agentRuns?.map((run) => [run.id, run]))
-  props.state.agentRuns?.forEach((run) => {
-    const previous = previousRuns.get(run.id)
-    if (previous && previous.status === run.status && previous.threadId === run.threadId)
-      return
-    if (!activityEventSchema.shape.occurredAt.safeParse(run.startedAt).success) return
-    const identity: ActivityIdentity = {
-      featureId,
-      taskId: run.taskId,
-      runId: run.id,
-      planVersion: run.planVersion,
-      agentId: run.agentId,
-      conversationId: run.agentId,
-      agentTypeId: FEATURE_AGENT_TYPE_ID,
-      nativeSessionId: run.threadId,
-      workspaceId: props.state.featureAgents?.find((agent) => agent.id === run.agentId)
-        ?.worktreeBranch,
-      client: 'agent-center',
-    }
-    const sessionId = activityKey({ parts: [featureId, run.id, 'run'] })
-    sessions.push({ ...identity, id: sessionId, startedAt: run.startedAt })
-    if (
-      run.finishedAt &&
-      (run.status === 'completed' ||
-        run.status === 'interrupted' ||
-        run.status === 'failed')
-    ) {
-      events.push({
-        ...base,
-        ...identity,
-        sessionId,
-        sourceId: activityKey({ parts: [featureId, run.id, run.status, run.finishedAt] }),
-        type: `session_${run.status}`,
-        occurredAt: run.finishedAt,
-        reference: { kind: 'agent_run', id: run.id },
-      })
-    }
-  })
-  Object.entries(props.state.tasks).forEach(([taskId, task]) => {
-    const previousLength = props.previous?.tasks[taskId]?.history.length ?? 0
-    task.history.slice(previousLength).forEach((change, index) => {
-      const id = activityKey({
-        parts: [
-          featureId,
-          taskId,
-          previousLength + index,
-          change.at,
-          change.from,
-          change.to,
-        ],
-      })
-      events.push({
-        ...base,
-        taskId,
-        sourceId: id,
-        type: 'task_lifecycle_changed',
-        occurredAt: change.at,
-        reference: { kind: 'task_history', id: String(previousLength + index) },
-        metadata: { previousStatus: change.from, status: change.to },
-      })
-    })
-  })
-  const archiveLength = props.previous?.archive?.events.length ?? 0
-  props.state.archive?.events.slice(archiveLength).forEach((change, index) => {
-    events.push({
-      ...base,
-      sourceId: activityKey({
-        parts: [featureId, archiveLength + index, change.at, change.action],
-      }),
-      type: 'feature_lifecycle_changed',
-      occurredAt: change.at,
-      reference: { kind: 'feature_history', id: String(archiveLength + index) },
-      metadata: { status: change.action },
-    })
+  const lifecycle = projectFeatureLifecycleActivity({
+    state: props.state,
+    previous: props.previous,
   })
   const previousApprovals = new Set(
     props.previous
-      ? approvalEvents({ state: props.previous }).map((event) => event.sourceId)
+      ? approvalEvents({ state: props.previous }).events.map((event) => event.sourceId)
       : [],
   )
-  events.push(
-    ...approvalEvents({ state: props.state }).filter(
+  const events = [
+    ...agentActivity.events,
+    ...lifecycle.events,
+    ...approvalEvents({ state: props.state }).events.filter(
       (event) => !previousApprovals.has(event.sourceId),
     ),
-  )
-  return { events, sessions, messages: preserved, coverage }
-}
-
-function approvalEvents(props: { state: FeatureState }): ActivityEventInput[] {
-  const featureId = props.state.featureId
-  const approvals = [
-    ...props.state.plan.approvals.map((approval) => ({
-      kind: 'plan',
-      scope: approval.planVersion,
-      at: approval.approvedAt,
-      planVersion: approval.planVersion,
-    })),
-    ...props.state.sectionApprovals.map((approval) => ({
-      kind: 'section',
-      scope: approval.section,
-      at: approval.approvedAt,
-      planVersion: approval.planVersion,
-    })),
-    ...props.state.rubrics.approvals.map((approval) => ({
-      kind: 'rubric',
-      scope: approval.rubricId,
-      at: approval.approvedAt,
-      planVersion: approval.planVersion,
-    })),
-    ...props.state.decisions.approvals.map((approval) => ({
-      kind: 'decision',
-      scope: approval.decisionId,
-      at: approval.approvedAt,
-      planVersion: undefined,
-    })),
   ]
-  const events = approvals.map((approval): ActivityEventInput => ({
-    version: 1,
-    source: 'feature-state',
-    featureId,
-    planVersion: approval.planVersion,
-    sourceId: activityKey({
-      parts: [
-        featureId,
-        approval.kind,
-        approval.scope,
-        approval.at,
-        approval.planVersion ?? '',
-      ],
-    }),
-    type: 'approval_resolved',
-    occurredAt: approval.at,
-    reference: { kind: 'feature_approval', id: approval.scope },
-    metadata: { kind: approval.kind, status: 'approved' },
-  }))
-  props.state.decisions.drafts.forEach((draft) => {
-    const common = {
-      version: 1 as const,
-      source: 'feature-state',
-      featureId,
-      planVersion: draft.basedOnPlanVersion,
-      reference: { kind: 'feature_approval' as const, id: draft.id },
-    }
-    events.push({
-      ...common,
-      agentId: draft.author.agentId,
-      sourceId: activityKey({
-        parts: [featureId, draft.id, draft.createdAt, 'decision-request'],
-      }),
-      type: 'approval_requested',
-      occurredAt: draft.createdAt,
-      metadata: { kind: 'decision' },
-    })
-    if (draft.status === 'rejected' && draft.reviewedAt)
-      events.push({
-        ...common,
-        sourceId: activityKey({
-          parts: [featureId, draft.id, draft.reviewedAt, 'decision-rejected'],
-        }),
-        type: 'approval_resolved',
-        occurredAt: draft.reviewedAt,
-        metadata: { kind: 'decision', status: 'rejected' },
-      })
-  })
-  return events
+  return {
+    events,
+    sessions: lifecycle.sessions,
+    messages: agentActivity.messages,
+    coverage: agentActivity.coverage,
+  }
 }
 
 // Old state schemas permit free-form dates. Skip malformed records individually.
