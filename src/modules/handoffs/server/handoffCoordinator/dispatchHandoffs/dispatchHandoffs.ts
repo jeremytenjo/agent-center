@@ -5,13 +5,9 @@ import {
   readRunContext,
   readInstructionDelivery,
   listRuns,
-  initiativeExecutable,
   markDeliverySubmission,
 } from '../../../core/handoffWork/handoffWork'
-import {
-  requireManagerConversation,
-  requireDestinationConversation,
-} from '../../../core/handoffConversations/handoffConversations'
+import { requireManagerConversation } from '../../../core/handoffConversations/handoffConversations'
 import { readProjectConfig } from '../../../../../core/repositories/projectConfig/projectConfig'
 import { planHandoffAssignment } from '../../../core/handoffAssignment/handoffAssignment'
 import { noteHandoffWaiting } from '../../../core/handoffWaiting/handoffWaiting'
@@ -19,9 +15,8 @@ import { flagHandoffAttention } from '../../../core/handoffDispatch/handoffDispa
 import { createAgentConversation } from '../../../../../core/agents/agentConversations/agentConversations'
 import { assignHandoffDestination } from '../../../core/handoffs/handoffs'
 import {
-  reserveHandoffRun,
   releaseHandoffRun,
-  startHandoffRun,
+  reserveHandoffRun,
 } from '../../../core/handoffRuns/handoffRuns'
 import { isAgentCenterError } from '../../../../../core/errors/AgentCenterError'
 import type { HandoffRun } from '../../../../../schemas/handoff.schema'
@@ -29,6 +24,8 @@ import {
   recordHandoffDelivery,
   recordHandoffDeliveryOutcome,
 } from '../../../core/handoffDeliveries/handoffDeliveries'
+import { checkDeliveryReady } from './utils/checkDeliveryReady/checkDeliveryReady'
+import { recordRunStart } from './utils/recordRunStart/recordRunStart'
 import { readHeadCommitSha } from '../utils/runCorrelation'
 import { findDeliveredMessage } from '../utils/threadEvidence'
 import { buildInstructionMessage } from '../../../core/handoffMessages/handoffMessages'
@@ -167,82 +164,29 @@ export async function deliverInstructions(
     if (!current) return
     const release = (reason: string, requeue: boolean) =>
       releaseHandoffRun({ root, runId: run.id, reason, requeue })
-    try {
-      await requireManagerConversation({
-        root,
-        conversationId: context.handoff.managerConversationId,
-      })
-      await requireDestinationConversation({
-        root,
-        conversationId,
-        managerConversationId: context.handoff.managerConversationId,
-      })
-    } catch (error) {
-      await release(messageOf(error), true)
-      return
-    }
-    if (!initiativeExecutable({ store, initiativeId: run.initiativeId }).executable) {
-      await release('The initiative cannot start new work right now.', true)
-      return
-    }
-    const state = await runtime.inspect(conversationId)
-    if (state.busy || state.ownershipUncertain) return
-    const destConversation = await readConversation({ root, conversationId })
-    const workspaceCheck = await runtime.checkWorkspace?.({
-      conversationId,
-      usesWorktree: destConversation?.agentWorktree !== false,
-      excludeHandoffId: run.handoffId,
+    const ready = await checkDeliveryReady({
+      coordinator,
+      run,
+      managerConversationId: context.handoff.managerConversationId,
+      store,
+      release,
     })
-    if (workspaceCheck?.busy) {
-      await noteHandoffWaiting({
-        root,
-        handoffId: run.handoffId,
-        reason:
-          workspaceCheck.reason ??
-          'Another agent conversation is using the shared project checkout.',
-      })
-      return
-    }
-    if (state.runtimeError) {
-      await release(state.runtimeError, true)
-      await flagHandoffAttention({
-        root,
-        handoffId: run.handoffId,
-        reason: `The implementation conversation cannot run: ${state.runtimeError}`,
-      })
-      return
-    }
+    if (!ready.ready) return
+    const { state, destConversation } = ready
     const { sha: baseCommitSha } = await readHeadCommitSha({
       root,
       conversation: destConversation,
     })
-    const started = async (messageId: string) => {
-      const conversation = await readConversation({ root, conversationId })
-      await startHandoffRun({
+    const started = (messageId: string) =>
+      recordRunStart({
         root,
         runId: run.id,
-        references: {
-          ...(conversation?.workspaceId ? { workspaceId: conversation.workspaceId } : {}),
-          ...(conversation?.workspaceBranch
-            ? { workspaceBranch: conversation.workspaceBranch }
-            : {}),
-          ...(conversation?.threadId || conversation?.dshSessionId
-            ? { providerSessionId: conversation.threadId ?? conversation.dshSessionId }
-            : {}),
-          ...(baseCommitSha ? { baseCommitSha } : {}),
-          instructionMessageId: messageId,
-          ...(conversation?.modelId || state.model
-            ? { modelId: state.model ?? conversation?.modelId }
-            : {}),
-          ...(state.runtime ? { runtimeKind: state.runtime } : {}),
-        },
-      })
-      await recordHandoffDeliveryOutcome({
-        root,
+        conversationId,
         deliveryId: delivery.id,
-        outcome: { status: 'delivered', messageId },
+        baseCommitSha,
+        state,
+        messageId,
       })
-    }
     const delivered = async () => {
       const conversation = await readConversation({ root, conversationId })
       return conversation

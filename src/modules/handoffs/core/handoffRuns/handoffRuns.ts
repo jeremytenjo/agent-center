@@ -1,6 +1,5 @@
 import { cancelRunClarifications } from '../handoffClarifications/clarificationRecords'
 import { z } from 'zod'
-
 import { runTransaction } from '../../../../core/database/runTransaction/runTransaction'
 import type { HandoffActor, HandoffRun } from '../../../../schemas/handoff.schema'
 import {
@@ -28,6 +27,8 @@ import {
   type HandoffStore,
   type Row,
 } from '../utils/handoffStore'
+import { exceededRunLimit } from './utils/exceededRunLimit/exceededRunLimit'
+import { insertReservedRun } from './utils/insertReservedRun/insertReservedRun'
 
 /**
  * Execution attempts. Phase 1 records them and enforces their invariants; it
@@ -71,12 +72,6 @@ function readRunRow(props: { store: HandoffStore; runId: string }): HandoffRun {
   if (!row) throw notFound('This handoff run does not exist in this project.')
   return toRun(row)
 }
-
-const count = (props: { store: HandoffStore; sql: string; values: string[] }): number =>
-  Number(
-    (props.store.database.prepare(props.sql).get(...props.values) as { total: number })
-      .total,
-  )
 
 /**
  * Reserves the handoff's destination for one attempt at its current revision.
@@ -148,36 +143,12 @@ export async function reserveHandoffRun(props: {
           'The destination conversation is already reserved by another handoff run.',
           { wait: true },
         )
-      const { limits } = authorization
-      const exceeded = [
-        {
-          limit: 'maxConcurrentRuns',
-          value: limits.maxConcurrentRuns,
-          used: count({
-            store,
-            sql: `SELECT COUNT(*) AS total FROM handoff_runs WHERE initiative_id = ? AND status IN (${activeStatusList})`,
-            values: [initiative.id],
-          }),
-        },
-        {
-          limit: 'maxAttemptsPerHandoff',
-          value: limits.maxAttemptsPerHandoff,
-          used: count({
-            store,
-            sql: "SELECT COUNT(*) AS total FROM handoff_runs WHERE handoff_id = ? AND status <> 'cancelled'",
-            values: [handoff.id],
-          }),
-        },
-        {
-          limit: 'maxTotalAttempts',
-          value: limits.maxTotalAttempts,
-          used: count({
-            store,
-            sql: "SELECT COUNT(*) AS total FROM handoff_runs WHERE initiative_id = ? AND status <> 'cancelled'",
-            values: [initiative.id],
-          }),
-        },
-      ].find((check) => check.used >= check.value)
+      const { exceeded } = exceededRunLimit({
+        store,
+        limits: authorization.limits,
+        initiativeId: initiative.id,
+        handoffId: handoff.id,
+      })
       // Concurrency frees itself when a run ends, so it is a wait, not a reached limit.
       if (exceeded?.limit === 'maxConcurrentRuns') return { limit: exceeded.limit }
       if (exceeded) {
@@ -199,57 +170,7 @@ export async function reserveHandoffRun(props: {
         })
         return { limit: exceeded.limit }
       }
-      const assignment = store.database
-        .prepare(
-          'SELECT id FROM handoff_assignments WHERE handoff_id = ? AND ended_at IS NULL',
-        )
-        .get(handoff.id) as { id: string }
-      store.database
-        .prepare(
-          `INSERT INTO handoff_runs (id, project_id, initiative_id, handoff_id, revision, authorization_id, scope_version, assignment_id, destination_conversation_id, status, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'reserved', ?)`,
-        )
-        .run(
-          id,
-          store.projectId,
-          initiative.id,
-          handoff.id,
-          handoff.currentRevision,
-          authorization.id,
-          authorization.scopeVersion,
-          assignment.id,
-          handoff.destinationConversationId,
-          at,
-        )
-      store.database
-        .prepare(
-          'UPDATE handoff_revisions SET committed_at = ? WHERE handoff_id = ? AND revision = ? AND committed_at IS NULL',
-        )
-        .run(at, handoff.id, handoff.currentRevision)
-      store.database
-        .prepare(
-          "UPDATE handoffs SET status = 'queued', attention_reason = NULL, updated_at = ? WHERE id = ?",
-        )
-        .run(at, handoff.id)
-      if (initiative.status === 'authorized')
-        store.database
-          .prepare(
-            "UPDATE initiatives SET status = 'active', updated_at = ? WHERE id = ?",
-          )
-          .run(at, initiative.id)
-      recordEvent({
-        store,
-        initiativeId: initiative.id,
-        handoffId: handoff.id,
-        runId: id,
-        type: 'dispatch_requested',
-        actor: { kind: 'conversation', conversationId: handoff.managerConversationId },
-        occurredAt: at,
-        revision: handoff.currentRevision,
-        scopeVersion: authorization.scopeVersion,
-        authorizationId: authorization.id,
-        details: { destinationConversationId: handoff.destinationConversationId },
-      })
+      insertReservedRun({ store, handoff, initiative, authorization, id, at })
       return { limit: null }
     },
   })
