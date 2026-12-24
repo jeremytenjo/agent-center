@@ -8,17 +8,16 @@ import { contentRequest } from '../../content/contentRequest/contentRequest'
 import { plannedSends } from '../plannedSends/plannedSends'
 import { repositoryRootOf } from '../portfolioSchedule/portfolioSchedule'
 import { publishingRequest } from '../publishingRequest/publishingRequest'
+import type { publishingCatalog } from '../publishingRequest/utils/publishingCatalog/publishingCatalog'
+import type { publishingSelectionRequest } from '../publishingRequest/utils/publishingSelection/publishingSelection'
 import {
   publishingPreferencesRoot,
   readPublishingPreferences,
 } from '../publishingPreferences/publishingPreferences'
 
-type Catalog = Extract<
-  Awaited<ReturnType<typeof publishingRequest>>,
-  { destinations: unknown }
->
+type Catalog = Awaited<ReturnType<typeof publishingCatalog>>
 type Preview = Extract<
-  Awaited<ReturnType<typeof publishingRequest>>,
+  Awaited<ReturnType<typeof publishingSelectionRequest>>,
   { preview: unknown }
 >['preview']
 type Posts = {

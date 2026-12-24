@@ -1,11 +1,14 @@
-import type { publishingRequest } from '../../../core/publishing/publishingRequest/publishingRequest'
+import type { publishingCatalog } from '../../../core/publishing/publishingRequest/utils/publishingCatalog/publishingCatalog'
+import type { publishingSelectionRequest } from '../../../core/publishing/publishingRequest/utils/publishingSelection/publishingSelection'
 import type { PublishingRequest } from '../../../../../schemas/publishing.schema'
 import { apiPost } from '../../../../../utils/api/api/api'
 import { desktopBridge } from '../../../../../utils/host/host/host'
 
-type Result = Awaited<ReturnType<typeof publishingRequest>>
-export type PublishingCatalog = Extract<Result, { destinations: unknown }>
-export type PublicationPreview = Extract<Result, { preview: unknown }>['preview']
+export type PublishingCatalog = Awaited<ReturnType<typeof publishingCatalog>>
+export type PublicationPreview = Extract<
+  Awaited<ReturnType<typeof publishingSelectionRequest>>,
+  { preview: unknown }
+>['preview']
 export type PublishingJob = PublishingCatalog['jobs'][number]
 export type Destination = PublishingCatalog['destinations'][number]
 
