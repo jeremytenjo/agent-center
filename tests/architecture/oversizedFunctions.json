@@ -1,6 +1,5 @@
 {
   "src/modules/content/ui/ContentStudio/Publishing/PublishingInspector.tsx::PublishingInspector": 512,
-  "src/modules/conversations/ui/AgentConversationPane/AgentConversationPane.tsx::AgentConversationPane": 472,
   "src/modules/conversations/ui/PersonalAssistantSidebar/PersonalAssistantSidebar.tsx::PersonalAssistantSidebar": 508,
   "src/modules/handoffs/ui/HandoffsPanel/HandoffDetail/HandoffArtifacts.tsx::HandoffArtifacts": 473,
   "src/modules/handoffs/ui/HandoffsPanel/HandoffDetail/HandoffLiveOutput.tsx::HandoffLiveOutput": 502,
