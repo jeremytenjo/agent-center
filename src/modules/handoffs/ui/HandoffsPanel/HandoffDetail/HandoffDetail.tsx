@@ -1,8 +1,6 @@
-import { ArrowLeftIcon } from 'lucide-react'
 import { useEffect } from 'react'
 import { useHandoffHistory, useHandoffView } from '../../../lib/useHandoffs/useHandoffs'
 import { type HandoffsPanelTab } from '../../../lib/handoffsPanel/handoffsPanel'
-import { Button } from '../../../../../components/ui/button'
 import {
   PanelTabList,
   PanelTabTrigger,
@@ -15,6 +13,7 @@ import { HandoffArtifacts } from './HandoffArtifacts'
 import { HandoffExchange } from './HandoffExchange'
 import { HandoffLiveOutput } from './HandoffLiveOutput'
 import {
+  BackToHandoffs,
   ExecutionSelectors,
   HandoffAttention,
   HandoffDetailSkeleton,
@@ -51,18 +50,7 @@ export function HandoffDetail(props: {
     if (missing) onMissing()
   }, [missing, onMissing])
 
-  const back = (
-    <Button
-      type='button'
-      variant='ghost'
-      size='sm'
-      className='-ml-2 w-fit'
-      onClick={props.onBack}
-    >
-      <ArrowLeftIcon data-icon='inline-start' aria-hidden />
-      All handoffs
-    </Button>
-  )
+  const back = <BackToHandoffs onBack={props.onBack} />
   if (!view) {
     if (resource.error)
       return (

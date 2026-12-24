@@ -1,4 +1,9 @@
-import { ChevronRightIcon, CircleAlertIcon, RotateCcwIcon } from 'lucide-react'
+import {
+  ArrowLeftIcon,
+  ChevronRightIcon,
+  CircleAlertIcon,
+  RotateCcwIcon,
+} from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import type {
   useHandoffHistory,
@@ -31,6 +36,21 @@ import { HandoffTimeline } from '../HandoffTimeline'
 type HandoffView = NonNullable<ReturnType<typeof useHandoffView>['data']>
 type Selection = ReturnType<typeof resolveExecutionSelection>['selection']
 type Conversation = HandoffView['conversations'][string]
+
+export function BackToHandoffs(props: { onBack: () => void }) {
+  return (
+    <Button
+      type='button'
+      variant='ghost'
+      size='sm'
+      className='-ml-2 w-fit'
+      onClick={props.onBack}
+    >
+      <ArrowLeftIcon data-icon='inline-start' aria-hidden />
+      All handoffs
+    </Button>
+  )
+}
 
 export function HandoffDetailSkeleton(props: { back: ReactNode }) {
   const { back } = props
