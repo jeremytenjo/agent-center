@@ -144,7 +144,7 @@ export const BROWSER_TOOLS: BrowserToolDefinition[] = [
     }),
     title: 'Browser panel tabs',
     description:
-      'list: tabs you can use, yours ("own") and the user\'s ("shared"); "current" is the default for calls without tabId. open: a new tab of your own at url, which becomes current; prefer this to taking over a user tab. close: a tab you opened.',
+      'list: tabs you can use, yours ("own") and the user\'s ("shared"); "current" is the default for calls without tabId. Call list first: when a tab already shows the site you need, use it by tabId instead of opening a duplicate. open: a new tab of your own at url, which becomes current; only when no listed tab fits. close: a tab you opened.',
     inputSchema: {
       action: z.enum(['list', 'open', 'close']).optional().describe('Default list.'),
       url: z.string().optional().describe('http(s) URL, for open.'),
