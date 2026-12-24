@@ -15,6 +15,51 @@ import type { EmailCliKind } from '../../../../schemas/email.schema'
 import { connectEmailCli, type DetectedEmailCli } from '../utils/emailApi/emailApi'
 import { desktopBridge } from '../../../../utils/host/host/host'
 
+/** Gmail CLIs already signed in on this Mac, each connectable as an account. */
+function DetectedClis(props: {
+  clis: DetectedEmailCli[]
+  accountEmail: string
+  busy: boolean
+  onAccountEmail: (value: string) => void
+  onConnect: (cli: EmailCliKind) => void
+}) {
+  return (
+    <div className='flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-3'>
+      <div className='flex items-center gap-2 text-xs font-medium text-muted-foreground'>
+        <TerminalIcon className='size-3.5' />
+        <span>Detected local Gmail CLIs</span>
+      </div>
+      <Input
+        value={props.accountEmail}
+        onChange={(event) => props.onAccountEmail(event.target.value)}
+        placeholder='Email address or label (optional, e.g. you@gmail.com)'
+        disabled={props.busy}
+        aria-label='Account email or label'
+      />
+      <div className='flex flex-col gap-2'>
+        {props.clis.map((item) => (
+          <div
+            key={item.cli}
+            className='flex items-center justify-between gap-3 rounded-md border border-border bg-background px-3 py-2'
+          >
+            <div className='min-w-0'>
+              <p className='text-sm font-medium'>{item.label}</p>
+              <p className='truncate text-xs text-muted-foreground'>{item.note}</p>
+            </div>
+            <Button
+              size='sm'
+              disabled={props.busy}
+              onClick={() => props.onConnect(item.cli)}
+            >
+              {props.busy ? <Loader2Icon className='size-3.5 animate-spin' /> : 'Connect'}
+            </Button>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 /** Dialog to connect an email account via a local Gmail CLI or Google OAuth. */
 export function ConnectEmailDialog(props: {
   open: boolean
@@ -84,45 +129,13 @@ export function ConnectEmailDialog(props: {
         </DialogHeader>
         <div className='flex flex-col gap-4'>
           {interactiveClis.length > 0 && (
-            <div className='flex flex-col gap-3 rounded-lg border border-border bg-muted/30 p-3'>
-              <div className='flex items-center gap-2 text-xs font-medium text-muted-foreground'>
-                <TerminalIcon className='size-3.5' />
-                <span>Detected local Gmail CLIs</span>
-              </div>
-              <Input
-                value={accountEmail}
-                onChange={(event) => setAccountEmail(event.target.value)}
-                placeholder='Email address or label (optional, e.g. you@gmail.com)'
-                disabled={busy}
-                aria-label='Account email or label'
-              />
-              <div className='flex flex-col gap-2'>
-                {interactiveClis.map((item) => (
-                  <div
-                    key={item.cli}
-                    className='flex items-center justify-between gap-3 rounded-md border border-border bg-background px-3 py-2'
-                  >
-                    <div className='min-w-0'>
-                      <p className='text-sm font-medium'>{item.label}</p>
-                      <p className='truncate text-xs text-muted-foreground'>
-                        {item.note}
-                      </p>
-                    </div>
-                    <Button
-                      size='sm'
-                      disabled={busy}
-                      onClick={() => void connectCli(item.cli)}
-                    >
-                      {busy ? (
-                        <Loader2Icon className='size-3.5 animate-spin' />
-                      ) : (
-                        'Connect'
-                      )}
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <DetectedClis
+              clis={interactiveClis}
+              accountEmail={accountEmail}
+              busy={busy}
+              onAccountEmail={setAccountEmail}
+              onConnect={(cli) => void connectCli(cli)}
+            />
           )}
 
           {desktop?.connectGmail && (

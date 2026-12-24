@@ -45,6 +45,34 @@ const summaryOf = (props: {
   }
 }
 
+/** The thread with a label change applied to every message, for an optimistic update. */
+function applyLabelChange(props: {
+  current?: EmailThreadResponse
+  change: EmailLabelChange
+}): EmailThreadResponse | undefined {
+  const { current, change } = props
+  return (
+    current && {
+      ...current,
+      messages: current.messages.map((message) => {
+        let labelIds = message.labelIds
+        for (const [label, on] of [
+          ['UNREAD', change.unread],
+          ['STARRED', change.starred],
+        ] as const) {
+          if (on === undefined) continue
+          labelIds = on
+            ? labelIds.includes(label)
+              ? labelIds
+              : [...labelIds, label]
+            : labelIds.filter((item) => item !== label)
+        }
+        return { ...message, labelIds }
+      }),
+    }
+  )
+}
+
 /**
  * One email thread with every action the shells offer on it: read, reply,
  * star, mark unread, archive, trash, and open its agent conversation. Given
@@ -81,25 +109,8 @@ export function useEmailThread(props: {
         else await props.inbox.toggleUnread(summary, change.unread)
         return
       }
-      const apply = (current?: EmailThreadResponse): EmailThreadResponse | undefined =>
-        current && {
-          ...current,
-          messages: current.messages.map((message) => {
-            let labelIds = message.labelIds
-            for (const [label, on] of [
-              ['UNREAD', change.unread],
-              ['STARRED', change.starred],
-            ] as const) {
-              if (on === undefined) continue
-              labelIds = on
-                ? labelIds.includes(label)
-                  ? labelIds
-                  : [...labelIds, label]
-                : labelIds.filter((item) => item !== label)
-            }
-            return { ...message, labelIds }
-          }),
-        }
+      const apply = (current?: EmailThreadResponse) =>
+        applyLabelChange({ current, change })
       try {
         await resource.mutate(
           async (current) => {

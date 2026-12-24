@@ -6,24 +6,115 @@ import { TabsContent } from '../../../../../components/ui/tabs'
 import { StudioError, StudioSelect } from '../StudioControls'
 import type { WritingStudioModel } from '../WritingStudioModel/useWritingStudio/useWritingStudio'
 
+/** The selected preference: its profile assignment, edit and archive actions. */
+function PreferenceAssignment(props: { writingStudio: WritingStudioModel }) {
+  const {
+    busy,
+    change,
+    open,
+    profileOptions,
+    exampleProfiles,
+    assignment,
+    setAssignProfile,
+    assignProfile,
+  } = props.writingStudio
+  if (!assignment.data) return null
+  return (
+    <div className='flex flex-col gap-3 border-t pt-3'>
+      <h3 className='font-medium'>
+        {assignment.data.preference.config.rule.instruction}
+      </h3>
+      <StudioSelect
+        label='Assign to profile'
+        value={assignProfile}
+        options={profileOptions}
+        onChange={setAssignProfile}
+      />
+      <p className='text-xs text-muted-foreground'>
+        Assigned profiles ·{' '}
+        {assignment.data.preference.profileIds
+          .map(
+            (id) =>
+              exampleProfiles.data?.profiles.find((item) => item.id === id)?.name ?? id,
+          )
+          .join(', ') || 'None'}
+      </p>
+      <div className='flex flex-wrap gap-2'>
+        <Button
+          size='sm'
+          variant='outline'
+          disabled={busy || assignProfile === 'none'}
+          onClick={() => {
+            const item = assignment.data?.preference
+            if (item)
+              change(
+                'preference.assign',
+                {
+                  id: item.id,
+                  profileId: assignProfile,
+                  assigned: !item.profileIds.includes(assignProfile),
+                },
+                'Profile assignment updated.',
+              )
+          }}
+        >
+          {assignment.data.preference.profileIds.includes(assignProfile)
+            ? 'Remove assignment'
+            : 'Assign preference'}
+        </Button>
+        <Button
+          size='sm'
+          variant='outline'
+          onClick={() => {
+            const item = assignment.data?.preference
+            if (item)
+              open({
+                kind: 'preference',
+                id: item.id,
+                scope: item.projectId ? 'project-brand' : 'personal',
+                value: item.config,
+              })
+          }}
+        >
+          Edit preference
+        </Button>
+        <Button
+          size='sm'
+          variant='outline'
+          disabled={busy}
+          onClick={() => {
+            const item = assignment.data?.preference
+            if (item)
+              change(
+                item.archived ? 'preference.restore' : 'preference.archive',
+                { id: item.id },
+                'Preference lifecycle updated.',
+              )
+          }}
+        >
+          {assignment.data.preference.archived
+            ? 'Restore preference'
+            : 'Archive preference'}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 /** Learned writing preferences and the profile assignment for this project. */
 export function WritingPreferencesTab(props: {
   writingStudio: WritingStudioModel
   projectId?: string
 }) {
   const {
-    busy,
     selected,
     choose,
     pageNavigation,
-    change,
     open,
-    profileOptions,
     exampleProfiles,
     preferences,
     assignment,
     setAssignProfile,
-    assignProfile,
   } = props.writingStudio
   return (
     <TabsContent value='preferences' className='flex flex-col gap-3'>
@@ -81,87 +172,7 @@ export function WritingPreferencesTab(props: {
         </div>
       ))}
       {pageNavigation(preferences.data?.preferences.length ?? 0)}
-      {assignment.data && (
-        <div className='flex flex-col gap-3 border-t pt-3'>
-          <h3 className='font-medium'>
-            {assignment.data.preference.config.rule.instruction}
-          </h3>
-          <StudioSelect
-            label='Assign to profile'
-            value={assignProfile}
-            options={profileOptions}
-            onChange={setAssignProfile}
-          />
-          <p className='text-xs text-muted-foreground'>
-            Assigned profiles ·{' '}
-            {assignment.data.preference.profileIds
-              .map(
-                (id) =>
-                  exampleProfiles.data?.profiles.find((item) => item.id === id)?.name ??
-                  id,
-              )
-              .join(', ') || 'None'}
-          </p>
-          <div className='flex flex-wrap gap-2'>
-            <Button
-              size='sm'
-              variant='outline'
-              disabled={busy || assignProfile === 'none'}
-              onClick={() => {
-                const item = assignment.data?.preference
-                if (item)
-                  change(
-                    'preference.assign',
-                    {
-                      id: item.id,
-                      profileId: assignProfile,
-                      assigned: !item.profileIds.includes(assignProfile),
-                    },
-                    'Profile assignment updated.',
-                  )
-              }}
-            >
-              {assignment.data.preference.profileIds.includes(assignProfile)
-                ? 'Remove assignment'
-                : 'Assign preference'}
-            </Button>
-            <Button
-              size='sm'
-              variant='outline'
-              onClick={() => {
-                const item = assignment.data?.preference
-                if (item)
-                  open({
-                    kind: 'preference',
-                    id: item.id,
-                    scope: item.projectId ? 'project-brand' : 'personal',
-                    value: item.config,
-                  })
-              }}
-            >
-              Edit preference
-            </Button>
-            <Button
-              size='sm'
-              variant='outline'
-              disabled={busy}
-              onClick={() => {
-                const item = assignment.data?.preference
-                if (item)
-                  change(
-                    item.archived ? 'preference.restore' : 'preference.archive',
-                    { id: item.id },
-                    'Preference lifecycle updated.',
-                  )
-              }}
-            >
-              {assignment.data.preference.archived
-                ? 'Restore preference'
-                : 'Archive preference'}
-            </Button>
-          </div>
-        </div>
-      )}
+      {assignment.data && <PreferenceAssignment writingStudio={props.writingStudio} />}
     </TabsContent>
   )
 }

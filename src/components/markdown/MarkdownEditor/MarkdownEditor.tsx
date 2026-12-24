@@ -1,37 +1,14 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import {
   EditorContent,
   ReactNodeViewRenderer,
   useEditor,
-  useEditorState,
   type Editor,
 } from '@tiptap/react'
-import {
-  BoldIcon,
-  CodeIcon,
-  Heading1Icon,
-  Heading2Icon,
-  Heading3Icon,
-  ImageIcon,
-  ItalicIcon,
-  LinkIcon,
-  ListChecksIcon,
-  ListIcon,
-  ListOrderedIcon,
-  QuoteIcon,
-  Redo2Icon,
-  SquareCodeIcon,
-  StrikethroughIcon,
-  TableIcon,
-  Undo2Icon,
-  type LucideIcon,
-} from 'lucide-react'
-
-import { Button } from '../../ui/button'
-import { Input } from '../../ui/input'
-import { Separator } from '../../ui/separator'
 import { cn } from 'cn'
 import { markdownExtensions } from './utils/markdownExtensions'
+import { MarkdownToolbar } from './MarkdownToolbar/MarkdownToolbar'
+import { useMediaInsert } from './useMediaInsert/useMediaInsert'
 import { markdownDocumentClass } from '../../../utils/lib/markdownDocumentClass/markdownDocumentClass'
 import {
   defaultSlashCommands,
@@ -39,10 +16,7 @@ import {
 } from './utils/slashCommands/slashCommands'
 import { FencedBlockContext, FencedBlockView } from './FencedBlockView/FencedBlockView'
 import type { FencedBlockRenderers } from '../MarkdownView/MarkdownView'
-import {
-  DEFAULT_ACCEPTED_MEDIA_TYPES,
-  matchesAcceptedMedia,
-} from './utils/markdownMediaKind/markdownMediaKind'
+import { DEFAULT_ACCEPTED_MEDIA_TYPES } from './utils/markdownMediaKind/markdownMediaKind'
 import {
   MarkdownMediaContext,
   MarkdownMediaView,
@@ -91,42 +65,10 @@ export function MarkdownEditor(props: {
   const emitted = useRef(props.value)
   const callbacks = useRef(props)
   callbacks.current = props
-  const [uploading, setUploading] = useState(false)
   const accept = props.acceptedMediaTypes ?? DEFAULT_ACCEPTED_MEDIA_TYPES
   const fileInput = useRef<HTMLInputElement>(null)
 
-  const insertMedia = (editor: Editor, files: File[], position?: number): boolean => {
-    const mediaFiles = files.filter(
-      (file) => matchesAcceptedMedia({ file, accept }).accepted,
-    )
-    if (!mediaFiles.length) return false
-    const upload = callbacks.current.uploadImage
-    if (!upload) {
-      callbacks.current.onUploadError?.('Media uploads are not supported here.')
-      return true
-    }
-    setUploading(true)
-    void mediaFiles
-      .reduce<Promise<void>>(
-        (previous, file) =>
-          previous.then(async () => {
-            const result = await upload({ file })
-            if (!result) return
-            const chain = editor.chain().focus()
-            ;(position === undefined ? chain : chain.setTextSelection(position))
-              .setImage({ src: result.src, alt: file.name.replace(/\.[^.]+$/, '') })
-              .run()
-          }),
-        Promise.resolve(),
-      )
-      .catch((error: unknown) =>
-        callbacks.current.onUploadError?.(
-          error instanceof Error ? error.message : 'Could not upload the media file.',
-        ),
-      )
-      .finally(() => setUploading(false))
-    return true
-  }
+  const { uploading, insertMedia } = useMediaInsert({ accept, callbacks })
 
   const editor = useEditor({
     extensions: markdownExtensions({
@@ -241,243 +183,5 @@ export function MarkdownEditor(props: {
         </div>
       </MarkdownMediaContext.Provider>
     </FencedBlockContext.Provider>
-  )
-}
-
-function MarkdownToolbar(props: {
-  editor: Editor
-  disabled: boolean
-  accept: string
-  onPickImages?: () => void
-}) {
-  const [linkOpen, setLinkOpen] = useState(false)
-  const [linkUrl, setLinkUrl] = useState('')
-  const state = useEditorState({
-    editor: props.editor,
-    selector: ({ editor }) => ({
-      bold: editor.isActive('bold'),
-      italic: editor.isActive('italic'),
-      strike: editor.isActive('strike'),
-      code: editor.isActive('code'),
-      h1: editor.isActive('heading', { level: 1 }),
-      h2: editor.isActive('heading', { level: 2 }),
-      h3: editor.isActive('heading', { level: 3 }),
-      bulletList: editor.isActive('bulletList'),
-      orderedList: editor.isActive('orderedList'),
-      taskList: editor.isActive('taskList'),
-      blockquote: editor.isActive('blockquote'),
-      codeBlock: editor.isActive('codeBlock'),
-      link: editor.isActive('link'),
-      table: editor.isActive('table'),
-      canUndo: editor.can().undo(),
-      canRedo: editor.can().redo(),
-    }),
-  })
-  const chain = () => props.editor.chain().focus()
-
-  const applyLink = () => {
-    const href = linkUrl.trim()
-    if (href) chain().extendMarkRange('link').setLink({ href }).run()
-    else chain().extendMarkRange('link').unsetLink().run()
-    setLinkOpen(false)
-    setLinkUrl('')
-  }
-
-  const groups: ToolProps[][] = [
-    [
-      {
-        label: 'Bold',
-        icon: BoldIcon,
-        active: state.bold,
-        onClick: () => chain().toggleBold().run(),
-      },
-      {
-        label: 'Italic',
-        icon: ItalicIcon,
-        active: state.italic,
-        onClick: () => chain().toggleItalic().run(),
-      },
-      {
-        label: 'Strikethrough',
-        icon: StrikethroughIcon,
-        active: state.strike,
-        onClick: () => chain().toggleStrike().run(),
-      },
-      {
-        label: 'Inline code',
-        icon: CodeIcon,
-        active: state.code,
-        onClick: () => chain().toggleCode().run(),
-      },
-    ],
-    [
-      {
-        label: 'Heading 1',
-        icon: Heading1Icon,
-        active: state.h1,
-        onClick: () => chain().toggleHeading({ level: 1 }).run(),
-      },
-      {
-        label: 'Heading 2',
-        icon: Heading2Icon,
-        active: state.h2,
-        onClick: () => chain().toggleHeading({ level: 2 }).run(),
-      },
-      {
-        label: 'Heading 3',
-        icon: Heading3Icon,
-        active: state.h3,
-        onClick: () => chain().toggleHeading({ level: 3 }).run(),
-      },
-    ],
-    [
-      {
-        label: 'Bulleted list',
-        icon: ListIcon,
-        active: state.bulletList,
-        onClick: () => chain().toggleBulletList().run(),
-      },
-      {
-        label: 'Numbered list',
-        icon: ListOrderedIcon,
-        active: state.orderedList,
-        onClick: () => chain().toggleOrderedList().run(),
-      },
-      {
-        label: 'Task list',
-        icon: ListChecksIcon,
-        active: state.taskList,
-        onClick: () => chain().toggleTaskList().run(),
-      },
-      {
-        label: 'Quote',
-        icon: QuoteIcon,
-        active: state.blockquote,
-        onClick: () => chain().toggleBlockquote().run(),
-      },
-      {
-        label: 'Code block',
-        icon: SquareCodeIcon,
-        active: state.codeBlock,
-        onClick: () => chain().toggleCodeBlock().run(),
-      },
-    ],
-    [
-      {
-        label: state.link ? 'Edit link' : 'Add link',
-        icon: LinkIcon,
-        active: state.link || linkOpen,
-        onClick: () => {
-          setLinkUrl(props.editor.getAttributes('link').href ?? '')
-          setLinkOpen((open) => !open)
-        },
-      },
-      ...(props.onPickImages
-        ? [
-            {
-              label: props.accept.includes('video/') ? 'Insert media' : 'Insert image',
-              icon: ImageIcon,
-              onClick: () => props.onPickImages?.(),
-            },
-          ]
-        : []),
-      {
-        label: 'Insert table',
-        icon: TableIcon,
-        active: state.table,
-        disabled: state.table,
-        onClick: () =>
-          chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
-      },
-    ],
-    [
-      {
-        label: 'Undo',
-        icon: Undo2Icon,
-        disabled: !state.canUndo,
-        onClick: () => chain().undo().run(),
-      },
-      {
-        label: 'Redo',
-        icon: Redo2Icon,
-        disabled: !state.canRedo,
-        onClick: () => chain().redo().run(),
-      },
-    ],
-  ]
-
-  return (
-    <div className='flex flex-col border-b'>
-      <div
-        role='toolbar'
-        aria-label='Formatting'
-        className='flex flex-wrap items-center gap-0.5 px-1.5 py-1'
-      >
-        {groups.map((group, index) => (
-          <div key={group[0]!.label} className='flex items-center gap-0.5'>
-            {index > 0 && <Separator orientation='vertical' className='mx-0.5 h-4' />}
-            {group.map((item) => (
-              <ToolButton
-                key={item.label}
-                {...item}
-                disabled={props.disabled || item.disabled}
-              />
-            ))}
-          </div>
-        ))}
-      </div>
-      {linkOpen && (
-        <form
-          className='flex items-center gap-2 px-2 pb-2'
-          onSubmit={(event) => {
-            event.preventDefault()
-            applyLink()
-          }}
-        >
-          <Input
-            autoFocus
-            type='url'
-            aria-label='Link URL'
-            placeholder='https://example.com (leave empty to remove)'
-            value={linkUrl}
-            onChange={(event) => setLinkUrl(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') setLinkOpen(false)
-            }}
-            className='h-7 text-xs'
-          />
-          <Button type='submit' size='sm' variant='secondary'>
-            Apply
-          </Button>
-        </form>
-      )}
-    </div>
-  )
-}
-
-type ToolProps = {
-  label: string
-  icon: LucideIcon
-  active?: boolean
-  disabled?: boolean
-  onClick: () => void
-}
-
-function ToolButton(props: ToolProps) {
-  return (
-    <Button
-      type='button'
-      size='icon-sm'
-      variant={props.active ? 'secondary' : 'ghost'}
-      aria-label={props.label}
-      title={props.label}
-      aria-pressed={props.active}
-      disabled={props.disabled}
-      // Keep the editor selection while clicking a tool.
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={props.onClick}
-    >
-      <props.icon aria-hidden='true' className='size-3.5' />
-    </Button>
   )
 }

@@ -37,6 +37,48 @@ export const codexAccountSource = (
       ? `Shared from ${account.projectName}`
       : 'Shared account'
 
+/** Signed-in Codex accounts the project can reuse. */
+function ReusableAccounts(props: {
+  accounts: CodexAccount[]
+  owner: string
+  busy: boolean
+  busyId: string | null
+  onUse: (accountId: string) => void
+}) {
+  return (
+    <div className='flex flex-col gap-1.5'>
+      <p className='text-xs font-medium text-muted-foreground'>
+        Use a signed-in Codex account
+      </p>
+      {props.accounts.map((account) => (
+        <Button
+          key={account.id}
+          type='button'
+          variant='outline'
+          className='h-auto justify-between py-2'
+          disabled={props.busy}
+          onClick={() => props.onUse(account.id)}
+        >
+          <span className='flex min-w-0 flex-col items-start text-left'>
+            <span className='truncate'>{account.name}</span>
+            <span className='truncate text-xs font-normal text-muted-foreground'>
+              {codexAccountSource(account, props.owner)}
+            </span>
+          </span>
+          {props.busyId === account.id ? (
+            <span className='text-xs text-muted-foreground'>Connecting…</span>
+          ) : (
+            <Badge variant='secondary'>
+              <CheckIcon data-icon='inline-start' />
+              Signed in
+            </Badge>
+          )}
+        </Button>
+      ))}
+    </div>
+  )
+}
+
 /**
  * Connecting OpenAI starts with a Codex account choice: reuse an account that
  * is already signed in, or sign in to a new one. `onChosen` runs only once the
@@ -144,36 +186,13 @@ export function CodexAccountChooser(props: { onChosen: () => Promise<void> }) {
   return (
     <div className='flex flex-col gap-3'>
       {reusable.length > 0 ? (
-        <div className='flex flex-col gap-1.5'>
-          <p className='text-xs font-medium text-muted-foreground'>
-            Use a signed-in Codex account
-          </p>
-          {reusable.map((account) => (
-            <Button
-              key={account.id}
-              type='button'
-              variant='outline'
-              className='h-auto justify-between py-2'
-              disabled={busy}
-              onClick={() => void use(account.id)}
-            >
-              <span className='flex min-w-0 flex-col items-start text-left'>
-                <span className='truncate'>{account.name}</span>
-                <span className='truncate text-xs font-normal text-muted-foreground'>
-                  {codexAccountSource(account, owner)}
-                </span>
-              </span>
-              {busyId === account.id ? (
-                <span className='text-xs text-muted-foreground'>Connecting…</span>
-              ) : (
-                <Badge variant='secondary'>
-                  <CheckIcon data-icon='inline-start' />
-                  Signed in
-                </Badge>
-              )}
-            </Button>
-          ))}
-        </div>
+        <ReusableAccounts
+          accounts={reusable}
+          owner={owner}
+          busy={busy}
+          busyId={busyId}
+          onUse={(accountId) => void use(accountId)}
+        />
       ) : (
         <p className='text-xs text-pretty text-muted-foreground'>
           No Codex account is signed in yet. Sign in to connect OpenAI.

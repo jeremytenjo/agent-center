@@ -19,25 +19,9 @@ type Snapshot = {
   referencesDeletedSource?: boolean
 }
 
-export function useDevelopmentContext(props: DevelopmentContextProps) {
-  const [selected, setSelected] = useState<ContextRow>()
-  const [confirmation, setConfirmation] = useState<StudioConfirmation | null>(null)
-  const [createOpen, setCreateOpen] = useState(false)
-  const [title, setTitle] = useState('')
-  const [form, setForm] = useState({
-    featureId: '',
-    conversationId: '',
-    conversationFeature: '',
-    revision: '',
-  })
-  const [snapshot, setSnapshot] = useState<{
-    data: Snapshot
-    mode: 'preview' | 'snapshot'
-    target: ContextRow
-  }>()
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<unknown>()
-  const [status, setStatus] = useState('')
+/** The listed development contexts and the selected one's detail. */
+function useContextQueries(props: DevelopmentContextProps & { selected?: ContextRow }) {
+  const { selected } = props
   const list = useSWR<{
     contexts: ContextRow[]
     truncated: boolean
@@ -69,6 +53,29 @@ export function useDevelopmentContext(props: DevelopmentContextProps) {
         },
       }),
   )
+  return { list, detail }
+}
+
+export function useDevelopmentContext(props: DevelopmentContextProps) {
+  const [selected, setSelected] = useState<ContextRow>()
+  const [confirmation, setConfirmation] = useState<StudioConfirmation | null>(null)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [title, setTitle] = useState('')
+  const [form, setForm] = useState({
+    featureId: '',
+    conversationId: '',
+    conversationFeature: '',
+    revision: '',
+  })
+  const [snapshot, setSnapshot] = useState<{
+    data: Snapshot
+    mode: 'preview' | 'snapshot'
+    target: ContextRow
+  }>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>()
+  const [status, setStatus] = useState('')
+  const { list, detail } = useContextQueries({ ...props, selected })
   const context = detail.data
   const targetProject = props.projectId ?? props.currentProjectId
   const run = async (operation: () => Promise<void>) => {

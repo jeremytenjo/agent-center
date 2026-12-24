@@ -28,6 +28,34 @@ const seenOf = (job: JobLike) => ({
   ...(job.habit ? { habit: job.habit } : {}),
 })
 
+/** A loading placeholder shaped like a job card. */
+function JobCardSkeleton() {
+  return (
+    <Card role='status' aria-label='Loading job' className='gap-0 overflow-hidden py-0'>
+      <div className='relative h-20 w-full shrink-0 bg-muted'>
+        <Skeleton className='size-full rounded-none' />
+        <div className='absolute -bottom-5 left-4 size-11 rounded-lg bg-card p-1 shadow-sm ring-1 ring-foreground/10'>
+          <Skeleton className='size-full rounded-md' />
+        </div>
+      </div>
+      <div className='flex flex-1 flex-col gap-2 px-4 pt-8 pb-4'>
+        <div className='flex items-center justify-between gap-3'>
+          <Skeleton className='h-5 w-36' />
+          <Skeleton className='h-5 w-9 shrink-0 rounded-full' />
+        </div>
+        <div className='flex flex-col gap-1.5'>
+          <Skeleton className='h-3.5 w-full' />
+          <Skeleton className='h-3.5 w-11/12' />
+          <Skeleton className='h-3.5 w-2/3' />
+        </div>
+        <div className='mt-auto flex items-center justify-between gap-2 border-t border-border pt-3'>
+          <Skeleton className='h-3.5 w-32' />
+        </div>
+      </div>
+    </Card>
+  )
+}
+
 /**
  * Personal Assistant's Jobs panel: scheduled recurring work and global habits.
  * Adding one starts a Personal Assistant conversation that sets it up; its
@@ -146,35 +174,7 @@ export function JobsPanel(props: {
       ) : null}
       <div className='grid grid-cols-1 gap-4 @[580px]:grid-cols-2 @[920px]:grid-cols-3'>
         {loading && !data
-          ? Array.from({ length: 6 }, (_, index) => (
-              <Card
-                key={index}
-                role='status'
-                aria-label='Loading job'
-                className='gap-0 overflow-hidden py-0'
-              >
-                <div className='relative h-20 w-full shrink-0 bg-muted'>
-                  <Skeleton className='size-full rounded-none' />
-                  <div className='absolute -bottom-5 left-4 size-11 rounded-lg bg-card p-1 shadow-sm ring-1 ring-foreground/10'>
-                    <Skeleton className='size-full rounded-md' />
-                  </div>
-                </div>
-                <div className='flex flex-1 flex-col gap-2 px-4 pt-8 pb-4'>
-                  <div className='flex items-center justify-between gap-3'>
-                    <Skeleton className='h-5 w-36' />
-                    <Skeleton className='h-5 w-9 shrink-0 rounded-full' />
-                  </div>
-                  <div className='flex flex-col gap-1.5'>
-                    <Skeleton className='h-3.5 w-full' />
-                    <Skeleton className='h-3.5 w-11/12' />
-                    <Skeleton className='h-3.5 w-2/3' />
-                  </div>
-                  <div className='mt-auto flex items-center justify-between gap-2 border-t border-border pt-3'>
-                    <Skeleton className='h-3.5 w-32' />
-                  </div>
-                </div>
-              </Card>
-            ))
+          ? Array.from({ length: 6 }, (_, index) => <JobCardSkeleton key={index} />)
           : jobs.map((job) => (
               <JobCard
                 key={job.id}
