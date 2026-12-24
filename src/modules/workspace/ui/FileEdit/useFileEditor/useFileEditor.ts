@@ -1,60 +1,33 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import useSWR from 'swr'
 import useSWRSubscription from 'swr/subscription'
-import { EditorView, keymap } from '@codemirror/view'
-import { Compartment, EditorState } from '@codemirror/state'
-import { basicSetup } from 'codemirror'
-import { lintGutter, lintKeymap } from '@codemirror/lint'
+import type { EditorView } from '@codemirror/view'
+import { Compartment } from '@codemirror/state'
 import {
   PROJECT_FILE_CHANGES_KEY,
   projectFileSwrKey,
   sameProjectRelativePath,
   subscribeProjectFileChanges,
 } from '../../../lib/workspaceProjectFile/workspaceProjectFile'
-import { getActiveWorkspaceId } from '../../../lib/workspaceScope/workspaceScope'
-import { apiGet, apiPost } from '../../../../../utils/api/api/api'
+import { apiGet } from '../../../../../utils/api/api/api'
 import { fileEditLanguage } from '../fileEditLanguage'
-import { fileEditTheme } from '../fileEditTheme'
-import { inlineDiagnostics } from '../inlineDiagnostics/inlineDiagnostics'
-import { definitionHover } from '../definitionHover/definitionHover'
-import { fileEditCompletions } from '../fileEditCompletions/fileEditCompletions'
-import {
-  fileEditCommandKeymap,
-  fileEditDefinitionClick,
-  fileEditHover,
-  fileEditSearchExtensions,
-  fileEditSettingsExtensions,
-  fileEditSignatureHelp,
-} from '../fileEditExtensions/fileEditExtensions'
 import { type CursorStatus } from '../FileEditStatusBar'
 import { readFileEditSettings, type FileEditSettings } from '../fileEditSettings'
 import {
   computeInlineChangeHunks,
   computeInlineChanges,
-  inlineChanges,
   setInlineChanges,
   type InlineChangeHunk,
 } from '../inlineChanges/inlineChanges'
 import {
   replaceDocumentPreservingSelection,
-  readCursorStatus,
-  revealLocation,
   type CodeAction,
 } from '../utils/editorDocument/editorDocument'
 import type { FileEditProps } from '../FileEdit'
-import { changeGutterClick } from '../utils/changeGutterClick/changeGutterClick'
-import { fileDiagnosticsLinter } from '../utils/fileDiagnosticsLinter/fileDiagnosticsLinter'
+import { useEditorMount } from './useEditorMount/useEditorMount'
 
-export function useFileEditor(props: FileEditProps) {
-  const host = useRef<HTMLDivElement>(null)
-  const view = useRef<EditorView | null>(null)
-  const saved = useRef('')
-  const version = useRef('')
-  const dirtyCallback = useRef(props.onDirtyChange)
-  dirtyCallback.current = props.onDirtyChange
-  const saveRef = useRef<() => void>(() => {})
-  const initialLocation = useRef({ line: props.line, column: props.column })
-  initialLocation.current = { line: props.line, column: props.column }
+/** The editor's status: dirty and saving state, cursor, diagnostics and menus. */
+export function useEditorStatus() {
   const [dirty, setDirty] = useState(false)
   const dirtyRef = useRef(false)
   dirtyRef.current = dirty
@@ -78,42 +51,44 @@ export function useFileEditor(props: FileEditProps) {
     snapshotText: string
   } | null>(null)
   const codeActionRef = useRef<HTMLDivElement>(null)
-
-  const fileKey = projectFileSwrKey(props.path)
-  const {
-    data: fileData,
-    error: fileLoadError,
-    isLoading: fileLoading,
-    mutate: mutateFile,
-  } = useSWR<{ text: string; version: string }>(
-    fileKey,
-    (path: string) => apiGet<{ text: string; version: string }>({ path }),
-    { revalidateOnFocus: false, revalidateOnReconnect: false },
-  )
-  const { data: changedFiles } = useSWRSubscription(
-    PROJECT_FILE_CHANGES_KEY,
-    subscribeProjectFileChanges,
-  )
   const [error, setError] = useState('')
   const [diagnosticError, setDiagnosticError] = useState('')
   const [definitionStatus, setDefinitionStatus] = useState('')
-  const settingsCompartment = useRef(new Compartment())
-  const [editorSettings] = useState<FileEditSettings>(() => readFileEditSettings())
-  const settingsRef = useRef(editorSettings)
-  settingsRef.current = editorSettings
-  const tsEnabled = /\.[cm]?[jt]sx?$/i.test(props.path)
-  const languageInfo = fileEditLanguage({ path: props.path })
-  const openDefinition = useCallback(
-    (location: { path: string; line: number; column?: number }) => {
-      window.dispatchEvent(
-        new CustomEvent('workspace-open-file', {
-          detail: location,
-        }),
-      )
-      window.dispatchEvent(new CustomEvent('workspace-show-panel', { detail: 'main' }))
-    },
-    [],
-  )
+  return {
+    dirty,
+    setDirty,
+    dirtyRef,
+    saving,
+    setSaving,
+    editorReady,
+    setEditorReady,
+    docRevision,
+    setDocRevision,
+    diskChanged,
+    setDiskChanged,
+    lineEnding,
+    setLineEnding,
+    cursor,
+    setCursor,
+    diagnosticCounts,
+    setDiagnosticCounts,
+    problemsOpen,
+    setProblemsOpen,
+    codeActionMenu,
+    setCodeActionMenu,
+    codeActionRef,
+    error,
+    setError,
+    diagnosticError,
+    setDiagnosticError,
+    definitionStatus,
+    setDefinitionStatus,
+  }
+}
+
+/** The popup that shows a changed hunk next to the gutter marker that was clicked. */
+export function useChangePopup(props: { host: RefObject<HTMLDivElement | null> }) {
+  const { host } = props
   const [changePopup, setChangePopup] = useState<{
     hunk: InlineChangeHunk
     index: number
@@ -134,6 +109,57 @@ export function useFileEditor(props: FileEditProps) {
       top: Math.max(8, Math.min(popupProps.clientY - rect.top, rect.height - 160)),
     })
   }
+  return { changePopup, setChangePopup, hunks, popupRef, openChangePopup }
+}
+
+export function useFileEditor(props: FileEditProps) {
+  const host = useRef<HTMLDivElement>(null)
+  const view = useRef<EditorView | null>(null)
+  const saved = useRef('')
+  const version = useRef('')
+  const dirtyCallback = useRef(props.onDirtyChange)
+  dirtyCallback.current = props.onDirtyChange
+  const saveRef = useRef<() => void>(() => {})
+  const initialLocation = useRef({ line: props.line, column: props.column })
+  initialLocation.current = { line: props.line, column: props.column }
+  const status = useEditorStatus()
+  const { dirtyRef, setDiskChanged, setLineEnding, setDirty, setDocRevision } = status
+  const { setError } = status
+  const popup = useChangePopup({ host })
+  const { hunks, setChangePopup } = popup
+
+  const fileKey = projectFileSwrKey(props.path)
+  const {
+    data: fileData,
+    error: fileLoadError,
+    isLoading: fileLoading,
+    mutate: mutateFile,
+  } = useSWR<{ text: string; version: string }>(
+    fileKey,
+    (path: string) => apiGet<{ text: string; version: string }>({ path }),
+    { revalidateOnFocus: false, revalidateOnReconnect: false },
+  )
+  const { data: changedFiles } = useSWRSubscription(
+    PROJECT_FILE_CHANGES_KEY,
+    subscribeProjectFileChanges,
+  )
+  const settingsCompartment = useRef(new Compartment())
+  const [editorSettings] = useState<FileEditSettings>(() => readFileEditSettings())
+  const settingsRef = useRef(editorSettings)
+  settingsRef.current = editorSettings
+  const tsEnabled = /\.[cm]?[jt]sx?$/i.test(props.path)
+  const languageInfo = fileEditLanguage({ path: props.path })
+  const openDefinition = useCallback(
+    (location: { path: string; line: number; column?: number }) => {
+      window.dispatchEvent(
+        new CustomEvent('workspace-open-file', {
+          detail: location,
+        }),
+      )
+      window.dispatchEvent(new CustomEvent('workspace-show-panel', { detail: 'main' }))
+    },
+    [],
+  )
   const savingRef = useRef(false)
   const saveQueued = useRef(false)
   const changeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -200,204 +226,45 @@ export function useFileEditor(props: FileEditProps) {
     }, 180)
   }, [])
 
-  // Tear down the editor only when switching files (not on line/column or SWR updates).
-  useEffect(() => {
-    return () => {
-      if (changeTimer.current) {
-        clearTimeout(changeTimer.current)
-        changeTimer.current = undefined
-      }
-      view.current?.destroy()
-      view.current = null
-      setEditorReady(false)
-      setDiskChanged(false)
-      setCodeActionMenu(null)
-      setDiagnosticCounts({ errors: 0, warnings: 0 })
-      dirtyCallback.current(false)
-    }
-  }, [props.path])
-
-  // Mount the EditorView once initial fileData arrives; subsequent fileData updates sync in place.
-  useEffect(() => {
-    if (!fileData || !host.current) return
-    if (view.current) {
-      applyFileFromServer(fileData)
-      return
-    }
-    let cancelled = false
-    hunks.current = []
-    setChangePopup(null)
-    setDiskChanged(false)
-    const result = fileData
-    saved.current = result.text
-    version.current = result.version
-    setLineEnding(result.text.includes('\r\n') ? 'CRLF' : 'LF')
-    dirtyCallback.current(false)
-    setError('')
-    const currentSettings = settingsRef.current
-    const editor = new EditorView({
-      parent: host.current,
-      state: EditorState.create({
-        doc: result.text,
-        extensions: [
-          EditorState.lineSeparator.of(result.text.includes('\r\n') ? '\r\n' : '\n'),
-          basicSetup,
-          fileEditTheme,
-          inlineChanges,
-          ...definitionHover({
-            resolve: async (lookup) => {
-              if (!/\.[cm]?[jt]sx?$/i.test(props.path)) return false
-              const workspaceId = getActiveWorkspaceId()
-              const lookupResult = await apiPost<{
-                definition: { path: string; line: number; column: number } | null
-              }>({
-                path: '/api/project/file-definition',
-                body: {
-                  path: props.path,
-                  text: lookup.text,
-                  position: lookup.position,
-                },
-              })
-              return (
-                !cancelled &&
-                getActiveWorkspaceId() === workspaceId &&
-                Boolean(lookupResult.definition)
-              )
-            },
-          }).extensions,
-          changeGutterClick({
-            hunks: () => hunks.current,
-            onOpen: (popup) => openChangePopup.current(popup),
-          }),
-          ...fileEditLanguage({ path: props.path }).extensions,
-          fileEditCompletions({
-            path: props.path,
-            enabled: tsEnabled,
-          }),
-          fileEditSearchExtensions(),
-          fileEditHover({ path: props.path, enabled: tsEnabled }),
-          fileEditSignatureHelp({ path: props.path, enabled: tsEnabled }),
-          fileEditCommandKeymap({
-            path: props.path,
-            enabled: tsEnabled,
-            onNavigate: openDefinition,
-            onStatus: setDefinitionStatus,
-          }),
-          fileEditDefinitionClick({
-            path: props.path,
-            enabled: tsEnabled,
-            onNavigate: openDefinition,
-            onStatus: setDefinitionStatus,
-          }),
-          settingsCompartment.current.of([
-            ...fileEditSettingsExtensions(currentSettings),
-          ]),
-          lintGutter(),
-          inlineDiagnostics,
-          keymap.of(lintKeymap),
-          fileDiagnosticsLinter({
-            path: props.path,
-            isCancelled: () => cancelled,
-            onUnavailable: setDiagnosticError,
-            onCounts: setDiagnosticCounts,
-          }),
-          keymap.of([
-            {
-              key: 'Mod-s',
-              run: () => {
-                saveRef.current()
-                return true
-              },
-            },
-          ]),
-          EditorView.updateListener.of((update) => {
-            if (update.selectionSet || update.docChanged)
-              setCursor(readCursorStatus(update.state))
-            if (!update.docChanged) return
-            setDefinitionStatus('')
-            setChangePopup(null)
-            setCodeActionMenu(null)
-            const changed = update.state.sliceDoc() !== saved.current
-            setDirty(changed)
-            dirtyCallback.current(changed)
-            setDocRevision((rev) => rev + 1)
-            scheduleInlineChanges()
-          }),
-        ],
-      }),
-    })
-    view.current = editor
-    setCursor(readCursorStatus(editor.state))
-    setEditorReady(true)
-    setDocRevision((rev) => rev + 1)
-    revealLocation({
-      view: editor,
-      line: initialLocation.current.line,
-      column: initialLocation.current.column,
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [
-    applyFileFromServer,
-    fileData,
-    openDefinition,
-    props.path,
-    scheduleInlineChanges,
-    tsEnabled,
-  ])
-
-  useEffect(() => {
-    const editor = view.current
-    if (!editor) return
-    editor.dispatch({
-      effects: settingsCompartment.current.reconfigure([
-        ...fileEditSettingsExtensions(editorSettings),
-      ]),
-    })
-  }, [editorSettings])
-  return {
-    view,
-    setError,
-    tsEnabled,
-    setDefinitionStatus,
+  useEditorMount({
+    path: props.path,
     host,
-    setCodeActionMenu,
-    codeActionMenu,
-    dirty,
+    view,
+    fileData,
+    applyFileFromServer,
+    saved,
+    version,
+    changeTimer,
+    initialLocation,
+    settingsCompartment,
+    settingsRef,
     editorSettings,
-    diskChanged,
     saveRef,
-    docRevision,
-    changePopup,
-    popupRef,
-    setChangePopup,
-    codeActionRef,
-    hunks,
+    dirtyCallback,
+    tsEnabled,
+    openDefinition,
+    scheduleInlineChanges,
+    status,
+    popup,
+  })
+  return {
+    ...status,
+    ...popup,
+    view,
+    tsEnabled,
+    host,
+    editorSettings,
+    saveRef,
     fileKey,
     applyFileFromServer,
     mutateFile,
     savingRef,
     saveQueued,
-    setSaving,
     version,
     saved,
     changeTimer,
-    setDiskChanged,
-    setDirty,
     dirtyCallback,
-    problemsOpen,
-    setProblemsOpen,
     fileLoading,
-    editorReady,
-    saving,
-    error,
-    diagnosticError,
-    setDiagnosticError,
-    definitionStatus,
-    cursor,
-    diagnosticCounts,
-    lineEnding,
     languageInfo,
   }
 }

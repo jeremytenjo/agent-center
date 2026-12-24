@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react'
+import { useEffect } from 'react'
 import { EditorView } from '@codemirror/view'
 import { closeLintPanel, forceLinting, openLintPanel } from '@codemirror/lint'
 import { apiGet, apiPost } from '../../../../../utils/api/api/api'
@@ -6,217 +6,24 @@ import { setInlineChanges } from '../inlineChanges/inlineChanges'
 import {
   replaceDocumentPreservingSelection,
   revealLocation,
-  type CodeAction,
 } from '../utils/editorDocument/editorDocument'
 import type { FileEditProps } from '../FileEdit'
 import type { useFileEditor } from '../useFileEditor/useFileEditor'
+import { useCodeActions } from './useCodeActions/useCodeActions'
+import { useDismissOnOutside } from '../useDismissOnOutside/useDismissOnOutside'
 
-export function useFileEditorActions({
-  page: props,
+/** Steps through changed hunks and reverts the one the popup shows. */
+function useChangeNavigation({
   fileEditor,
 }: {
-  page: FileEditProps
   fileEditor: ReturnType<typeof useFileEditor>
 }) {
-  const {
-    view,
-    setError,
-    tsEnabled,
-    setDefinitionStatus,
-    host,
-    setCodeActionMenu,
-    codeActionMenu,
-    dirty,
-    editorSettings,
-    diskChanged,
-    saveRef,
-    docRevision,
-    changePopup,
-    popupRef,
-    setChangePopup,
-    codeActionRef,
-    hunks,
-    fileKey,
-    applyFileFromServer,
-    mutateFile,
-    savingRef,
-    saveQueued,
-    setSaving,
-    version,
-    saved,
-    changeTimer,
-    setDiskChanged,
-    setDirty,
-    dirtyCallback,
-    problemsOpen,
-    setProblemsOpen,
-    fileLoading,
-    editorReady,
-  } = fileEditor
-
-  const formatDocument = useCallback(async (): Promise<void> => {
-    const editor = view.current
-    if (!editor) return
-    try {
-      const text = editor.state.sliceDoc()
-      const result = await apiPost<{ text: string }>({
-        path: '/api/project/file-format',
-        body: { path: props.path, text },
-      })
-      if (view.current !== editor || editor.state.sliceDoc() !== text) return
-      if (result.text !== text)
-        replaceDocumentPreservingSelection({ editor, text: result.text })
-      setError('')
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure))
-    }
-  }, [props.path])
-
-  const organizeImports = useCallback(async (): Promise<void> => {
-    const editor = view.current
-    if (!editor || !tsEnabled) return
-    try {
-      const text = editor.state.sliceDoc()
-      const result = await apiPost<{ text: string } | null>({
-        path: '/api/project/file-organize-imports',
-        body: { path: props.path, text },
-      })
-      if (!result || view.current !== editor || editor.state.sliceDoc() !== text) return
-      if (result.text !== text)
-        replaceDocumentPreservingSelection({ editor, text: result.text })
-      forceLinting(editor)
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure))
-    }
-  }, [props.path, tsEnabled])
-
-  const openQuickFix = useCallback(async (): Promise<void> => {
-    const editor = view.current
-    if (!editor || !tsEnabled) return
-    const position = editor.state.selection.main.head
-    const text = editor.state.sliceDoc()
-    try {
-      const actions = await apiPost<CodeAction[]>({
-        path: '/api/project/file-code-actions',
-        body: { path: props.path, text, position },
-      })
-      if (view.current !== editor || editor.state.sliceDoc() !== text) return
-      if (!actions.length) {
-        setDefinitionStatus('No quick fixes available at cursor.')
-        return
-      }
-      const rect = host.current?.parentElement?.getBoundingClientRect()
-      const coords = editor.coordsAtPos(position)
-      const top =
-        rect && coords
-          ? Math.max(8, Math.min(coords.bottom - rect.top + 4, rect.height - 160))
-          : 48
-      const left =
-        rect && coords
-          ? Math.max(8, Math.min(coords.left - rect.left, rect.width - 300))
-          : 16
-      setCodeActionMenu({ actions, top, left, snapshotText: text })
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure))
-    }
-  }, [props.path, tsEnabled])
-
-  const applyCodeAction = (action: CodeAction): void => {
-    const editor = view.current
-    if (!editor || !codeActionMenu) return
-    if (editor.state.sliceDoc() !== codeActionMenu.snapshotText) {
-      setCodeActionMenu(null)
-      return
-    }
-    const changes = [...action.edits]
-      .sort((a, b) => b.from - a.from)
-      .map((edit) => ({ from: edit.from, to: edit.to, insert: edit.insert }))
-    editor.dispatch({ changes })
-    forceLinting(editor)
-    setCodeActionMenu(null)
-    editor.focus()
-  }
-
-  useEffect(() => {
-    const root = host.current
-    if (!root) return
-    const onFormat = (): void => void formatDocument()
-    const onOrganize = (): void => void organizeImports()
-    const onCodeActions = (): void => void openQuickFix()
-    root.addEventListener('file-edit-format', onFormat)
-    root.addEventListener('file-edit-organize-imports', onOrganize)
-    root.addEventListener('file-edit-code-actions', onCodeActions)
-    return () => {
-      root.removeEventListener('file-edit-format', onFormat)
-      root.removeEventListener('file-edit-organize-imports', onOrganize)
-      root.removeEventListener('file-edit-code-actions', onCodeActions)
-    }
-  }, [formatDocument, openQuickFix, organizeImports])
-
-  // Debounce auto-save: resets on every edit so it only saves 2s after typing pauses.
-  useEffect(() => {
-    if (!dirty || !editorSettings.autoSave || diskChanged) return
-    const timer = setTimeout(() => saveRef.current(), 2000)
-    return () => clearTimeout(timer)
-  }, [dirty, diskChanged, docRevision, editorSettings.autoSave])
-
-  useEffect(() => {
-    revealLocation({ view: view.current, line: props.line, column: props.column })
-  }, [props.column, props.line, props.path])
-
-  useEffect(() => {
-    const onReveal = (event: Event) => {
-      const detail = (event as CustomEvent<unknown>).detail
-      if (
-        !detail ||
-        typeof detail !== 'object' ||
-        (detail as { path?: unknown }).path !== props.path
-      )
-        return
-      const location = detail as { line?: unknown; column?: unknown }
-      revealLocation({
-        view: view.current,
-        line: typeof location.line === 'number' ? location.line : undefined,
-        column: typeof location.column === 'number' ? location.column : undefined,
-      })
-    }
-    window.addEventListener('workspace-reveal-file', onReveal)
-    return () => window.removeEventListener('workspace-reveal-file', onReveal)
-  }, [props.path])
-
-  useEffect(() => {
-    if (!changePopup) return
-    const onPointerDown = (event: PointerEvent): void => {
-      if (popupRef.current?.contains(event.target as Node)) return
-      setChangePopup(null)
-    }
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') setChangePopup(null)
-    }
-    document.addEventListener('pointerdown', onPointerDown, true)
-    window.addEventListener('keydown', onKeyDown, true)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown, true)
-      window.removeEventListener('keydown', onKeyDown, true)
-    }
-  }, [changePopup])
-
-  useEffect(() => {
-    if (!codeActionMenu) return
-    const onPointerDown = (event: PointerEvent): void => {
-      if (codeActionRef.current?.contains(event.target as Node)) return
-      setCodeActionMenu(null)
-    }
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') setCodeActionMenu(null)
-    }
-    document.addEventListener('pointerdown', onPointerDown, true)
-    window.addEventListener('keydown', onKeyDown, true)
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown, true)
-      window.removeEventListener('keydown', onKeyDown, true)
-    }
-  }, [codeActionMenu])
+  const { view, host, changePopup, popupRef, setChangePopup, hunks } = fileEditor
+  useDismissOnOutside({
+    open: Boolean(changePopup),
+    ref: popupRef,
+    close: () => setChangePopup(null),
+  })
 
   const showChange = (index: number): void => {
     const editor = view.current
@@ -260,6 +67,47 @@ export function useFileEditorActions({
     setChangePopup(null)
     editor.focus()
   }
+  return { showChange, revertChange }
+}
+
+/** Saving (with auto-save and the unsaved-changes warning) and reloading from disk. */
+function useFileSave({
+  page: props,
+  fileEditor,
+}: {
+  page: FileEditProps
+  fileEditor: ReturnType<typeof useFileEditor>
+}) {
+  const {
+    view,
+    setError,
+    dirty,
+    editorSettings,
+    diskChanged,
+    saveRef,
+    docRevision,
+    setChangePopup,
+    hunks,
+    fileKey,
+    applyFileFromServer,
+    mutateFile,
+    savingRef,
+    saveQueued,
+    setSaving,
+    version,
+    saved,
+    changeTimer,
+    setDiskChanged,
+    setDirty,
+    dirtyCallback,
+  } = fileEditor
+
+  // Debounce auto-save: resets on every edit so it only saves 2s after typing pauses.
+  useEffect(() => {
+    if (!dirty || !editorSettings.autoSave || diskChanged) return
+    const timer = setTimeout(() => saveRef.current(), 2000)
+    return () => clearTimeout(timer)
+  }, [dirty, diskChanged, docRevision, editorSettings.autoSave])
 
   const reloadFromDisk = async (): Promise<void> => {
     try {
@@ -365,6 +213,44 @@ export function useFileEditorActions({
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
+  return { reloadFromDisk, save }
+}
+
+export function useFileEditorActions({
+  page: props,
+  fileEditor,
+}: {
+  page: FileEditProps
+  fileEditor: ReturnType<typeof useFileEditor>
+}) {
+  const { view, problemsOpen, setProblemsOpen, fileLoading, editorReady } = fileEditor
+  const { applyCodeAction } = useCodeActions({ page: props, fileEditor })
+  const { showChange, revertChange } = useChangeNavigation({ fileEditor })
+  const { reloadFromDisk, save } = useFileSave({ page: props, fileEditor })
+
+  useEffect(() => {
+    revealLocation({ view: view.current, line: props.line, column: props.column })
+  }, [props.column, props.line, props.path])
+
+  useEffect(() => {
+    const onReveal = (event: Event) => {
+      const detail = (event as CustomEvent<unknown>).detail
+      if (
+        !detail ||
+        typeof detail !== 'object' ||
+        (detail as { path?: unknown }).path !== props.path
+      )
+        return
+      const location = detail as { line?: unknown; column?: unknown }
+      revealLocation({
+        view: view.current,
+        line: typeof location.line === 'number' ? location.line : undefined,
+        column: typeof location.column === 'number' ? location.column : undefined,
+      })
+    }
+    window.addEventListener('workspace-reveal-file', onReveal)
+    return () => window.removeEventListener('workspace-reveal-file', onReveal)
+  }, [props.path])
 
   const toggleProblems = (): void => {
     const editor = view.current
