@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import useSWR from 'swr'
 import { FolderGit2Icon, FolderOpenIcon, PlusIcon, SearchIcon } from 'lucide-react'
 import { cn } from 'cn'
@@ -8,21 +8,21 @@ import { Button } from '../../components/ui/button'
 import { Input } from '../../components/ui/input'
 import { EmptyState } from '../../components/ui/Ui'
 import { apiGet } from '../../utils/api/api/api'
-import { ProjectInitProgress } from '../../modules/projectSetup/ui/ProjectInitProgress/ProjectInitProgress'
-import type { ProjectInitProgress as InitProgress } from '../../utils/project/projectInitialization/projectInitialization'
 import { CreateProjectDialog } from './CreateProjectDialog/CreateProjectDialog'
 import { ProviderOnboarding } from './ProviderOnboarding/ProviderOnboarding'
 import { focusProjectCard, ProjectCardList } from './ProjectCardList/ProjectCardList'
 import { PhoneProjectSearch } from './PhoneProjectSearch/PhoneProjectSearch'
-import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 import { desktopBridge } from '../../utils/host/host/host'
 import { listHostProjects, type HostProject } from '../../utils/host/host/hostProjects'
 import { usePhoneLayout } from '../../utils/host/host/usePhoneLayout'
 import { phonePageScroller } from '../../app/shells/PhoneLayout/phoneInsets'
+import { useProjectActions } from './useProjectActions/useProjectActions'
+import { ProjectNotices } from './ProjectNotices/ProjectNotices'
 
 type Project = HostProject
 
-export function ProjectsPage(props: { onCurrentProject: () => void }) {
+/** The host's projects, with their logos once those load. */
+function useHostProjectList() {
   const {
     data,
     error: loadError,
@@ -40,40 +40,38 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
     ...project,
     favicon: logos?.projects.find((item) => item.key === project.key)?.favicon,
   }))
+  return {
+    projects,
+    loadError,
+    isLoading,
+    mutate,
+    refreshLogos,
+    currentRoot: current?.root,
+  }
+}
+
+export function ProjectsPage(props: { onCurrentProject: () => void }) {
+  const { projects, loadError, isLoading, mutate, refreshLogos, currentRoot } =
+    useHostProjectList()
   // On the Mac the Projects page adds, creates and pins projects; behind the
   // phone gateway it only opens them.
   const manages = Boolean(desktopBridge())
   const phone = usePhoneLayout()
   const Content = phone ? 'div' : 'main'
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [initProgress, setInitProgress] = useState<InitProgress | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
-  const [createdProject, setCreatedProject] = useState<{
-    path: string
-    name: string
-  } | null>(null)
-  useEffect(
-    () =>
-      desktopBridge()?.onProjectInitProgress?.((progress) => setInitProgress(progress)),
-    [],
-  )
+  const actions = useProjectActions({
+    currentRoot,
+    onCurrentProject: props.onCurrentProject,
+    reload: mutate,
+    refreshLogos,
+  })
+  const { busy, addExisting, open } = actions
   // The Project Wheel's Add project and Add existing project buttons open
   // this page and start the matching flow.
-  const addExistingRef = useRef<() => void>(() => undefined)
-  useEffect(() => {
-    const bridge = desktopBridge()
-    const take = (): void =>
-      void bridge
-        ?.takeNewProjectRequest?.()
-        .then((requested) => {
-          if (requested === 'create') setCreateOpen(true)
-          else if (requested === 'add-existing') addExistingRef.current()
-        })
-        .catch(() => undefined)
-    take()
-    return bridge?.onNewProjectRequest?.(take)
-  }, [])
+  useNewProjectRequests({
+    onCreate: () => setCreateOpen(true),
+    onAddExisting: () => void addExisting(),
+  })
   const [search, setSearch] = useState('')
   const searchRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
@@ -85,143 +83,36 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
 
   const projectCreated = (project: { path: string; name: string }): void => {
     setCreateOpen(false)
-    setCreatedProject(project)
-    setError(null)
-    setInitProgress(null)
-    void mutate()
-    void refreshLogos()
-    void open({
-      key: project.path,
-      name: project.name,
-      available: true,
-      path: project.path,
-    })
-  }
-  // A folder picked without Git waits here for one click on Initialize Git.
-  const [needsGit, setNeedsGit] = useState<string | null>(null)
-  const addExisting = async (initGit = false): Promise<void> => {
-    setBusy(true)
-    setError(null)
-    setInitProgress(null)
-    try {
-      const desktop = desktopBridge()
-      const result = initGit
-        ? await desktop?.initGitAndOpenProject?.()
-        : await desktop?.chooseProject()
-      setNeedsGit(result && result.status === 'needs-git' ? result.name : null)
-      await mutate()
-      void refreshLogos()
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setBusy(false)
-    }
-  }
-  addExistingRef.current = () => void addExisting()
-  const open = async (project: Project): Promise<void> => {
-    // In the desktop app every project has its own window; the main process
-    // focuses it when it is already open. Behind the phone gateway a project
-    // is a page of its own. Otherwise this page belongs to the open project.
-    if (project.href) {
-      window.location.assign(project.href)
-      return
-    }
-    const bridge = desktopBridge()
-    const path = project.path
-    if (!bridge || !path) {
-      if (path && path === current?.root) props.onCurrentProject()
-      return
-    }
-    setBusy(true)
-    setError(null)
-    try {
-      await bridge.openProject(path)
-      setCreatedProject((current) => (current?.path === path ? null : current))
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setBusy(false)
-    }
-  }
-  const setPinned = async (project: Project): Promise<void> => {
-    setBusy(true)
-    setError(null)
-    try {
-      if (project.path)
-        await desktopBridge()?.setProjectPinned(project.path, !project.pinned)
-      await mutate()
-      void refreshLogos()
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure))
-    } finally {
-      setBusy(false)
-    }
+    actions.projectCreated(project)
   }
 
   // The projects matching the search, or why there are none. On a phone the
   // page lists every project and the search sheet lists the matches.
-  const results = (searching: boolean): ReactNode =>
-    isLoading ? (
-      <p role='status' className='text-sm text-muted-foreground'>
-        Loading projects…
-      </p>
-    ) : projects.length === 0 ? (
-      <EmptyState
-        icon={<FolderGit2Icon />}
-        title='No projects yet'
-        body={
-          manages
-            ? 'Create a project or add an existing Git repository to get started.'
-            : 'Open Agent Center on your Mac to add or create a project.'
-        }
-      />
-    ) : (searching ? matchingProjects : projects).length === 0 ? (
-      <EmptyState
-        icon={<SearchIcon />}
-        title='No matching projects'
-        body='Try a different name or path.'
-      />
-    ) : (
-      <ProjectCardList
-        projects={searching ? matchingProjects : projects}
-        busy={busy}
-        manages={manages}
-        searchRef={searchRef}
-        listRef={searching ? listRef : undefined}
-        onOpen={(project) => void open(project)}
-        onTogglePin={(project) => void setPinned(project)}
-      />
-    )
-  const searchField = (
-    <Input
-      ref={searchRef}
-      type='search'
-      aria-label='Search projects'
-      placeholder='Search projects by name or path'
-      value={search}
-      onChange={(event) => setSearch(event.target.value)}
-      aria-describedby='project-search-help'
-      onKeyDown={(event) => {
-        if (event.nativeEvent.isComposing) return
-        if (
-          (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
-          availableProjects.length
-        ) {
-          event.preventDefault()
-          focusProjectCard(listRef.current, event.key === 'ArrowDown' ? 'first' : 'last')
-        } else if (event.key === 'Enter' && availableProjects[0] && !busy) {
-          event.preventDefault()
-          void open(availableProjects[0])
-        } else if (event.key === 'Escape' && search) {
-          event.preventDefault()
-          setSearch('')
-        }
-      }}
-      className={phone ? 'h-10 text-base' : 'max-w-md'}
-      autoFocus={phone}
+  const results = (searching: boolean): ReactNode => (
+    <ProjectResults
+      isLoading={isLoading}
+      manages={manages}
+      projects={searching ? matchingProjects : projects}
+      anyProjects={projects.length > 0}
+      busy={busy}
+      searchRef={searchRef}
+      listRef={searching ? listRef : undefined}
+      onOpen={(project) => void open(project)}
+      onTogglePin={(project) => void actions.setPinned(project)}
     />
   )
-
+  const searchField = (
+    <ProjectSearchField
+      search={search}
+      setSearch={setSearch}
+      searchRef={searchRef}
+      listRef={listRef}
+      availableProjects={availableProjects}
+      busy={busy}
+      phone={phone}
+      onOpen={(project) => void open(project)}
+    />
+  )
   return (
     <div
       className={cn(
@@ -281,66 +172,117 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
             {matchingProjects.length} matching projects
           </p>
         ) : null}
-        {initProgress ? (
-          <ProjectInitProgress
-            progress={initProgress}
-            onDismiss={() => setInitProgress(null)}
-          />
-        ) : null}
-        {needsGit ? (
-          <Alert>
-            <AlertTitle>{needsGit} isn’t a Git repository yet</AlertTitle>
-            <AlertDescription className='flex flex-col items-start gap-2'>
-              <p className='text-pretty'>
-                Agent Center uses Git for branches, worktrees, and features. Initialize
-                Git runs git init in the folder; your files stay uncommitted.
-              </p>
-              <div className='flex flex-wrap gap-2'>
-                <Button size='sm' disabled={busy} onClick={() => void addExisting(true)}>
-                  {busy ? 'Opening…' : 'Initialize Git and open'}
-                </Button>
-                <Button size='sm' variant='ghost' onClick={() => setNeedsGit(null)}>
-                  Cancel
-                </Button>
-              </div>
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        {createdProject ? (
-          <Alert>
-            <AlertTitle>Created {createdProject.name}</AlertTitle>
-            <AlertDescription>
-              <div className='flex flex-wrap gap-2'>
-                <Button
-                  size='sm'
-                  disabled={busy}
-                  onClick={() =>
-                    void open({
-                      key: createdProject.path,
-                      name: createdProject.name,
-                      available: true,
-                      path: createdProject.path,
-                    })
-                  }
-                >
-                  {busy ? 'Opening…' : 'Open project'}
-                </Button>
-                <Button size='sm' variant='ghost' onClick={() => setCreatedProject(null)}>
-                  Dismiss
-                </Button>
-              </div>
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        {/* The progress card already shows an add or create failure. */}
-        {(error && !(initProgress?.error && error.includes(initProgress.error))) ||
-        loadError ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {error ?? String(loadError)}
-          </p>
-        ) : null}
+        <ProjectNotices actions={actions} loadError={loadError} />
         {phone ? results(false) : results(query.length > 0)}
       </Content>
     </div>
+  )
+}
+
+function ProjectResults(props: {
+  isLoading: boolean
+  manages: boolean
+  projects: (Project & { favicon?: string })[]
+  anyProjects: boolean
+  busy: boolean
+  searchRef: RefObject<HTMLInputElement | null>
+  listRef?: RefObject<HTMLUListElement | null>
+  onOpen: (project: Project) => void
+  onTogglePin: (project: Project) => void
+}) {
+  const { manages } = props
+  return props.isLoading ? (
+    <p role='status' className='text-sm text-muted-foreground'>
+      Loading projects…
+    </p>
+  ) : !props.anyProjects ? (
+    <EmptyState
+      icon={<FolderGit2Icon />}
+      title='No projects yet'
+      body={
+        manages
+          ? 'Create a project or add an existing Git repository to get started.'
+          : 'Open Agent Center on your Mac to add or create a project.'
+      }
+    />
+  ) : props.projects.length === 0 ? (
+    <EmptyState
+      icon={<SearchIcon />}
+      title='No matching projects'
+      body='Try a different name or path.'
+    />
+  ) : (
+    <ProjectCardList
+      projects={props.projects}
+      busy={props.busy}
+      manages={manages}
+      searchRef={props.searchRef}
+      listRef={props.listRef}
+      onOpen={props.onOpen}
+      onTogglePin={props.onTogglePin}
+    />
+  )
+}
+
+function useNewProjectRequests(props: {
+  onCreate: () => void
+  onAddExisting: () => void
+}) {
+  const handlers = useRef(props)
+  handlers.current = props
+  useEffect(() => {
+    const bridge = desktopBridge()
+    const take = (): void =>
+      void bridge
+        ?.takeNewProjectRequest?.()
+        .then((requested) => {
+          if (requested === 'create') handlers.current.onCreate()
+          else if (requested === 'add-existing') handlers.current.onAddExisting()
+        })
+        .catch(() => undefined)
+    take()
+    return bridge?.onNewProjectRequest?.(take)
+  }, [])
+}
+
+function ProjectSearchField(props: {
+  search: string
+  setSearch: (search: string) => void
+  searchRef: RefObject<HTMLInputElement | null>
+  listRef: RefObject<HTMLUListElement | null>
+  availableProjects: Project[]
+  busy: boolean
+  phone: boolean
+  onOpen: (project: Project) => void
+}) {
+  const { search, setSearch, searchRef, listRef, availableProjects, busy, phone } = props
+  return (
+    <Input
+      ref={searchRef}
+      type='search'
+      aria-label='Search projects'
+      placeholder='Search projects by name or path'
+      value={search}
+      onChange={(event) => setSearch(event.target.value)}
+      aria-describedby='project-search-help'
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return
+        if (
+          (event.key === 'ArrowDown' || event.key === 'ArrowUp') &&
+          availableProjects.length
+        ) {
+          event.preventDefault()
+          focusProjectCard(listRef.current, event.key === 'ArrowDown' ? 'first' : 'last')
+        } else if (event.key === 'Enter' && availableProjects[0] && !busy) {
+          event.preventDefault()
+          props.onOpen(availableProjects[0])
+        } else if (event.key === 'Escape' && search) {
+          event.preventDefault()
+          setSearch('')
+        }
+      }}
+      className={phone ? 'h-10 text-base' : 'max-w-md'}
+      autoFocus={phone}
+    />
   )
 }

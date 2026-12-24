@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { CheckIcon, CopyIcon, ExternalLinkIcon, RefreshCwIcon } from 'lucide-react'
-import { renderSVG } from 'uqr'
+import { useEffect, useState } from 'react'
+import { ExternalLinkIcon, RefreshCwIcon } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
 import { Skeleton } from '../../../../components/ui/skeleton'
@@ -13,6 +12,7 @@ import {
   type PhonePairing,
 } from '../../core/phoneAccessSettings/phoneAccessSettings'
 import { openPhoneAppOnMac } from '../openPhoneAppOnMac/openPhoneAppOnMac'
+import { PairingCode } from './PairingCode/PairingCode'
 import { desktopBridge } from '../../../../utils/host/host/host'
 
 const messageOf = (reason: unknown): string =>
@@ -23,29 +23,13 @@ const messageOf = (reason: unknown): string =>
 const dateLabel = (iso: string): string =>
   new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-/**
- * Turns phone access on or off, shows the Tailscale address, pairs a phone
- * with a QR code, and lists the paired phones so one can be removed.
- */
-export function PhoneAccessSettings() {
+/** Phone access status from the desktop host, and the actions that change it. */
+function usePhoneAccess() {
   const bridge = desktopBridge()
   const [status, setStatus] = useState<PhoneAccessStatus | null>(null)
   const [pairing, setPairing] = useState<PhonePairing | null>(null)
-  const [copied, setCopied] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const copyTimer = useRef<number | null>(null)
-
-  useEffect(
-    () => () => {
-      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current)
-    },
-    [],
-  )
-
-  useEffect(() => {
-    setCopied(false)
-  }, [pairing])
 
   const refresh = async (): Promise<PhoneAccessStatus | null> => {
     try {
@@ -75,20 +59,6 @@ export function PhoneAccessSettings() {
     return () => clearInterval(timer)
   }, [pairing])
 
-  const qr = useMemo(
-    () =>
-      pairing
-        ? `data:image/svg+xml;utf8,${encodeURIComponent(
-            renderSVG(pairing.url, {
-              border: 2,
-              whiteColor: '#ffffff',
-              blackColor: '#000000',
-            }),
-          )}`
-        : null,
-    [pairing],
-  )
-
   const run = async (action: () => Promise<unknown>): Promise<void> => {
     setSaving(true)
     setError(null)
@@ -114,18 +84,6 @@ export function PhoneAccessSettings() {
   const pair = () =>
     run(async () => setPairing(phonePairingSchema.parse(await bridge?.pairPhone?.())))
 
-  const copyPairingLink = () => {
-    if (!pairing) return
-    void navigator.clipboard?.writeText(pairing.url).then(() => {
-      setCopied(true)
-      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current)
-      copyTimer.current = window.setTimeout(() => {
-        setCopied(false)
-        copyTimer.current = null
-      }, 2000)
-    })
-  }
-
   const openOnMac = () =>
     run(async () => {
       const { pairing: active } = await openPhoneAppOnMac({ pairing })
@@ -137,26 +95,44 @@ export function PhoneAccessSettings() {
       setStatus(phoneAccessStatusSchema.parse(await bridge?.revokePhone?.(id))),
     )
 
+  return {
+    bridge,
+    status,
+    pairing,
+    setPairing,
+    saving,
+    error,
+    refresh,
+    run,
+    save,
+    pair,
+    openOnMac,
+    revoke,
+  }
+}
+
+/**
+ * Turns phone access on or off, shows the Tailscale address, pairs a phone
+ * with a QR code, and lists the paired phones so one can be removed.
+ */
+export function PhoneAccessSettings() {
+  const {
+    bridge,
+    status,
+    pairing,
+    setPairing,
+    saving,
+    error,
+    refresh,
+    run,
+    save,
+    pair,
+    openOnMac,
+    revoke,
+  } = usePhoneAccess()
+
   if (!bridge?.phoneAccessStatus) return null
-  if (!status && !error)
-    return (
-      <Section
-        title='Phone access'
-        action={<Skeleton className='h-5 w-9 rounded-full' />}
-      >
-        <div className='flex flex-col gap-4'>
-          <div className='flex max-w-xl flex-col gap-2'>
-            <Skeleton className='h-3.5 w-full' />
-            <Skeleton className='h-3.5 w-11/12' />
-            <Skeleton className='h-3.5 w-2/3' />
-          </div>
-          <div className='flex flex-wrap items-center gap-2 border-t pt-4'>
-            <Skeleton className='h-8 w-32 rounded-md' />
-            <Skeleton className='h-8 w-32 rounded-md' />
-          </div>
-        </div>
-      </Section>
-    )
+  if (!status && !error) return <PhoneAccessSkeleton />
 
   const enabled = Boolean(status?.settings.enabled)
   const tailscale = status?.tailscale
@@ -220,55 +196,13 @@ export function PhoneAccessSettings() {
             </div>
           ) : null}
           {ready ? (
-            pairing && qr ? (
-              <div className='flex flex-wrap items-start gap-4 border-t pt-4'>
-                <img
-                  src={qr}
-                  alt='QR code that pairs a phone'
-                  className='size-44 rounded-lg bg-white'
-                />
-                <div className='flex max-w-sm flex-col gap-2'>
-                  <span className='font-medium'>Scan with your phone’s camera</span>
-                  <span className='text-pretty text-muted-foreground'>
-                    The phone needs Tailscale, signed in to the same tailnet. Then add the
-                    page to your Home Screen to use it as an app. The code works once and
-                    expires at {new Date(pairing.expiresAt).toLocaleTimeString()}.
-                  </span>
-                  <div className='flex flex-wrap items-center gap-2'>
-                    <Button
-                      type='button'
-                      variant='outline'
-                      size='sm'
-                      onClick={copyPairingLink}
-                    >
-                      {copied ? (
-                        <CheckIcon data-icon='inline-start' />
-                      ) : (
-                        <CopyIcon data-icon='inline-start' />
-                      )}
-                      {copied ? 'Copied' : 'Copy pairing link'}
-                    </Button>
-                    <Button
-                      type='button'
-                      variant='outline'
-                      size='sm'
-                      disabled={saving}
-                      onClick={() => void openOnMac()}
-                    >
-                      <ExternalLinkIcon data-icon='inline-start' />
-                      Open on this Mac
-                    </Button>
-                    <Button
-                      type='button'
-                      variant='ghost'
-                      size='sm'
-                      onClick={() => setPairing(null)}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                </div>
-              </div>
+            pairing ? (
+              <PairingCode
+                pairing={pairing}
+                saving={saving}
+                onOpenOnMac={() => void openOnMac()}
+                onCancel={() => setPairing(null)}
+              />
             ) : (
               <div className='flex flex-wrap items-center gap-2 border-t pt-4'>
                 <Button
@@ -296,36 +230,67 @@ export function PhoneAccessSettings() {
         </div>
       </Section>
       {status && status.devices.length > 0 ? (
-        <Section title='Paired phones'>
-          <ul className='flex flex-col divide-y text-sm'>
-            {status.devices.map((device) => (
-              <li
-                key={device.id}
-                className='flex items-center gap-4 py-2 first:pt-0 last:pb-0'
-              >
-                <div className='flex min-w-0 flex-1 flex-col'>
-                  <span className='truncate font-medium'>{device.name}</span>
-                  <span className='text-xs text-muted-foreground'>
-                    Paired {dateLabel(device.createdAt)}
-                    {device.lastSeenAt
-                      ? ` · last used ${dateLabel(device.lastSeenAt)}`
-                      : ''}
-                    {device.push ? ' · notifications on' : ''}
-                  </span>
-                </div>
-                <Button
-                  variant='destructive'
-                  size='sm'
-                  disabled={saving}
-                  onClick={() => void revoke(device.id)}
-                >
-                  Remove
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </Section>
+        <PairedPhones
+          status={status}
+          saving={saving}
+          onRevoke={(id) => void revoke(id)}
+        />
       ) : null}
     </>
+  )
+}
+
+function PhoneAccessSkeleton() {
+  return (
+    <Section title='Phone access' action={<Skeleton className='h-5 w-9 rounded-full' />}>
+      <div className='flex flex-col gap-4'>
+        <div className='flex max-w-xl flex-col gap-2'>
+          <Skeleton className='h-3.5 w-full' />
+          <Skeleton className='h-3.5 w-11/12' />
+          <Skeleton className='h-3.5 w-2/3' />
+        </div>
+        <div className='flex flex-wrap items-center gap-2 border-t pt-4'>
+          <Skeleton className='h-8 w-32 rounded-md' />
+          <Skeleton className='h-8 w-32 rounded-md' />
+        </div>
+      </div>
+    </Section>
+  )
+}
+
+function PairedPhones(props: {
+  status: PhoneAccessStatus
+  saving: boolean
+  onRevoke: (id: string) => void
+}) {
+  const { status, saving } = props
+  return (
+    <Section title='Paired phones'>
+      <ul className='flex flex-col divide-y text-sm'>
+        {status.devices.map((device) => (
+          <li
+            key={device.id}
+            className='flex items-center gap-4 py-2 first:pt-0 last:pb-0'
+          >
+            <div className='flex min-w-0 flex-1 flex-col'>
+              <span className='truncate font-medium'>{device.name}</span>
+              <span className='text-xs text-muted-foreground'>
+                Paired {dateLabel(device.createdAt)}
+                {device.lastSeenAt ? ` · last used ${dateLabel(device.lastSeenAt)}` : ''}
+                {device.push ? ' · notifications on' : ''}
+              </span>
+            </div>
+            <Button
+              variant='destructive'
+              size='sm'
+              disabled={saving}
+              onClick={() => props.onRevoke(device.id)}
+            >
+              Remove
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </Section>
   )
 }

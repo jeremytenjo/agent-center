@@ -1,11 +1,7 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import type { PublicationSelection } from '../../../../../schemas/publishing.schema'
-import { Badge } from '../../../../../components/ui/badge'
 import { Button } from '../../../../../components/ui/button'
-import { Checkbox } from '../../../../../components/ui/checkbox'
-import { Field, FieldGroup, FieldLabel } from '../../../../../components/ui/field'
-import { Input } from '../../../../../components/ui/input'
-import { StudioError, StudioText } from '../StudioControls'
+import { StudioError } from '../StudioControls'
 import type { ContentReference, StudioEntry } from '../studioApi'
 import { scheduledPublicationTime } from './utils/scheduledPublicationTime'
 import {
@@ -19,15 +15,130 @@ import {
   type PublishingCatalog,
 } from './publishingApi'
 import { desktopBridge } from '../../../../../utils/host/host/host'
+import {
+  AttachmentsField,
+  DestinationsField,
+  PreparedPreview,
+  ScheduleFields,
+  type PreparedPreviewItem,
+} from './PublishEverywhereParts/PublishEverywhereParts'
 
 type Account = PublishingCatalog['accounts'][number]
-type Prepared = {
-  key: string
-  previews: {
-    account: Account
-    selection: PublicationSelection
-    preview: PublicationPreview
-  }[]
+type Prepared = { key: string; previews: PreparedPreviewItem[] }
+
+/** The publication request for one account, with only the media it can take. */
+function publicationSelection(props: {
+  projectId: string
+  contentId: string
+  account: Account
+  capabilities: string[]
+  media: string[]
+  options: PublicationSelection['options']
+  at: string
+  zone: string
+}): PublicationSelection {
+  const { account, capabilities, at, zone } = props
+  return {
+    projectId: props.projectId,
+    contentId: props.contentId,
+    destination: account.destination,
+    accountId: account.id,
+    // Destinations without media support still get the post, without attachments.
+    media: props.media.filter((name) =>
+      capabilities.includes(/\.(mp4|webm|mov)$/i.test(name) ? 'video' : 'images'),
+    ),
+    options: props.options,
+    ...(at ? scheduledPublicationTime({ local: at, timeZone: zone }) : {}),
+  }
+}
+
+function usePublishRun() {
+  const [working, setWorking] = useState(false)
+  const [feedback, setFeedback] = useState('')
+  const [failure, setFailure] = useState<unknown>()
+  async function run(runProps: { work: () => Promise<void> }) {
+    setWorking(true)
+    setFailure(undefined)
+    setFeedback('')
+    try {
+      await runProps.work()
+    } catch (error) {
+      setFailure(error)
+    } finally {
+      setWorking(false)
+    }
+  }
+  return { working, feedback, setFeedback, failure, run }
+}
+
+type AccountOptions = Record<string, PublicationSelection['options']>
+
+/** Which accounts, options, attachments and time the post goes out with. */
+function usePublishChoices(props: { accounts: Account[]; projectId: string }) {
+  const [excluded, setExcluded] = useState<string[]>([])
+  const [options, setOptions] = useState<AccountOptions>(() =>
+    Object.fromEntries(
+      props.accounts.map((account) => [
+        account.id,
+        readRememberedOptions({ projectId: props.projectId, accountId: account.id })
+          .options,
+      ]),
+    ),
+  )
+  const [media, setMedia] = useState<string[]>([])
+  const [at, setAt] = useState('')
+  const [zone, setZone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone)
+  return {
+    excluded,
+    setExcluded,
+    options,
+    setOptions,
+    media,
+    setMedia,
+    at,
+    setAt,
+    zone,
+    setZone,
+  }
+}
+
+/** Remembers each account's options and previews the post for every chosen account. */
+async function previewAll(props: {
+  projectId: string
+  chosen: Account[]
+  options: AccountOptions
+  selectionFor: (account: Account) => PublicationSelection
+}): Promise<PreparedPreviewItem[]> {
+  const { projectId, options, selectionFor } = props
+  props.chosen.forEach((account) =>
+    writeRememberedOptions({
+      projectId,
+      accountId: account.id,
+      options: options[account.id] ?? {},
+    }),
+  )
+  return Promise.all(
+    props.chosen.map(async (account) => {
+      const selection = selectionFor(account)
+      const { preview } = await publishingApi<{ preview: PublicationPreview }>({
+        body: { operation: 'preview', selection },
+      })
+      return { account, selection, preview }
+    }),
+  )
+}
+
+/** Asks for one confirmation that publishes every ready preview. */
+function authorizeAll(props: { ready: PreparedPreviewItem[] }) {
+  return confirmPublishing({
+    request: {
+      operation: 'authorize-all',
+      selections: props.ready.map((item) => ({
+        selection: item.selection,
+        fingerprint: item.preview.fingerprint,
+      })),
+    },
+  })
 }
 
 /**
@@ -50,24 +161,21 @@ export function PublishEverywhere(props: {
         (destination) => destination.id === account.destination && destination.api,
       ),
   )
-  const [excluded, setExcluded] = useState<string[]>([])
-  const [options, setOptions] = useState<Record<string, PublicationSelection['options']>>(
-    () =>
-      Object.fromEntries(
-        accounts.map((account) => [
-          account.id,
-          readRememberedOptions({ projectId, accountId: account.id }).options,
-        ]),
-      ),
-  )
-  const [media, setMedia] = useState<string[]>([])
-  const [at, setAt] = useState('')
-  const [zone, setZone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone)
+  const choices = usePublishChoices({ accounts, projectId })
+  const {
+    excluded,
+    setExcluded,
+    options,
+    setOptions,
+    media,
+    setMedia,
+    at,
+    setAt,
+    zone,
+    setZone,
+  } = choices
   const [prepared, setPrepared] = useState<Prepared>()
-  const [working, setWorking] = useState(false)
-  const [feedback, setFeedback] = useState('')
-  const [failure, setFailure] = useState<unknown>()
-  const timeId = useId()
+  const { working, feedback, setFeedback, failure, run } = usePublishRun()
   const native = Boolean(desktopBridge()?.confirmPublishing)
 
   const chosen = accounts.filter((account) => !excluded.includes(account.id))
@@ -84,55 +192,23 @@ export function PublishEverywhere(props: {
   const current = !props.disabled && prepared?.key === key ? prepared : undefined
   const ready = current?.previews.filter((item) => !item.preview.errors.length) ?? []
 
-  const selectionFor = (account: Account): PublicationSelection => {
-    const capabilities = destinationOf(account)?.capabilities ?? []
-    return {
+  const selectionFor = (account: Account): PublicationSelection =>
+    publicationSelection({
       projectId,
       contentId: props.reference.id,
-      destination: account.destination,
-      accountId: account.id,
-      // Destinations without media support still get the post, without attachments.
-      media: media.filter((name) =>
-        capabilities.includes(/\.(mp4|webm|mov)$/i.test(name) ? 'video' : 'images'),
-      ),
+      account,
+      capabilities: destinationOf(account)?.capabilities ?? [],
+      media,
       options: options[account.id] ?? {},
-      ...(at ? scheduledPublicationTime({ local: at, timeZone: zone }) : {}),
-    }
-  }
-
-  async function run(runProps: { work: () => Promise<void> }) {
-    setWorking(true)
-    setFailure(undefined)
-    setFeedback('')
-    try {
-      await runProps.work()
-    } catch (error) {
-      setFailure(error)
-    } finally {
-      setWorking(false)
-    }
-  }
+      at,
+      zone,
+    })
 
   const prepare = () =>
     run({
       work: async () => {
         setPrepared(undefined)
-        chosen.forEach((account) =>
-          writeRememberedOptions({
-            projectId,
-            accountId: account.id,
-            options: options[account.id] ?? {},
-          }),
-        )
-        const previews = await Promise.all(
-          chosen.map(async (account) => {
-            const selection = selectionFor(account)
-            const { preview } = await publishingApi<{ preview: PublicationPreview }>({
-              body: { operation: 'preview', selection },
-            })
-            return { account, selection, preview }
-          }),
-        )
+        const previews = await previewAll({ projectId, chosen, options, selectionFor })
         setPrepared({ key, previews })
       },
     })
@@ -140,15 +216,7 @@ export function PublishEverywhere(props: {
   const publish = () =>
     run({
       work: async () => {
-        const { result } = await confirmPublishing({
-          request: {
-            operation: 'authorize-all',
-            selections: ready.map((item) => ({
-              selection: item.selection,
-              fingerprint: item.preview.fingerprint,
-            })),
-          },
-        })
+        const { result } = await authorizeAll({ ready })
         if (result.cancelled) return
         setPrepared(undefined)
         setFeedback(
@@ -167,116 +235,30 @@ export function PublishEverywhere(props: {
 
   return (
     <div className='flex flex-col gap-3'>
-      <fieldset className='flex flex-col gap-2'>
-        <legend className='mb-1 text-sm font-medium'>Destinations</legend>
-        {accounts.map((account) => {
-          const destination = destinationOf(account)
-          const included = !excluded.includes(account.id)
-          return (
-            <div key={account.id} className='flex flex-col gap-2 rounded-md border p-2'>
-              <label className='flex items-center gap-2 text-sm'>
-                <Checkbox
-                  checked={included}
-                  disabled={props.disabled || working}
-                  onCheckedChange={(checked) =>
-                    setExcluded(
-                      checked === true
-                        ? excluded.filter((id) => id !== account.id)
-                        : [...excluded, account.id],
-                    )
-                  }
-                />
-                <span className='font-medium'>{destination?.label}</span>
-                <span className='truncate text-muted-foreground'>
-                  {account.displayName}
-                </span>
-              </label>
-              {included &&
-                destination?.options?.map((option) =>
-                  option.type === 'boolean' ? (
-                    <label
-                      key={option.id}
-                      className='flex items-center gap-2 pl-6 text-sm'
-                    >
-                      <Checkbox
-                        checked={options[account.id]?.[option.id] === true}
-                        disabled={props.disabled || working}
-                        onCheckedChange={(checked) =>
-                          setOptions({
-                            ...options,
-                            [account.id]: {
-                              ...options[account.id],
-                              [option.id]: checked === true,
-                            },
-                          })
-                        }
-                      />
-                      {option.label}
-                    </label>
-                  ) : (
-                    <div key={option.id} className='pl-6'>
-                      <StudioText
-                        label={option.label}
-                        value={String(options[account.id]?.[option.id] ?? '')}
-                        disabled={props.disabled || working}
-                        onChange={(value) =>
-                          setOptions({
-                            ...options,
-                            [account.id]: { ...options[account.id], [option.id]: value },
-                          })
-                        }
-                      />
-                    </div>
-                  ),
-                )}
-            </div>
-          )
-        })}
-      </fieldset>
+      <DestinationsField
+        accounts={accounts}
+        destinationOf={destinationOf}
+        excluded={excluded}
+        setExcluded={setExcluded}
+        options={options}
+        setOptions={setOptions}
+        disabled={props.disabled || working}
+      />
       {!!props.entry.media.length && (
-        <fieldset className='flex flex-col gap-1'>
-          <legend className='mb-1 text-sm font-medium'>Attachments</legend>
-          {props.entry.media.map((asset) => (
-            <label key={asset.name} className='flex items-center gap-2 text-sm'>
-              <Checkbox
-                checked={media.includes(asset.name)}
-                disabled={props.disabled || working || asset.lfsPointer}
-                onCheckedChange={(checked) =>
-                  setMedia(
-                    checked === true
-                      ? [...media, asset.name]
-                      : media.filter((name) => name !== asset.name),
-                  )
-                }
-              />
-              {asset.name}
-            </label>
-          ))}
-          <p className='text-xs text-muted-foreground'>
-            Destinations that cannot take attachments publish the text only.
-          </p>
-        </fieldset>
+        <AttachmentsField
+          entry={props.entry}
+          media={media}
+          setMedia={setMedia}
+          disabled={props.disabled || working}
+        />
       )}
-      <FieldGroup className='gap-2'>
-        <Field className='gap-1'>
-          <FieldLabel htmlFor={timeId}>Schedule date and time (optional)</FieldLabel>
-          <Input
-            id={timeId}
-            type='datetime-local'
-            value={at}
-            onChange={(event) => setAt(event.target.value)}
-            disabled={props.disabled || working}
-          />
-        </Field>
-        {at && (
-          <StudioText
-            label='Schedule time zone'
-            value={zone}
-            onChange={setZone}
-            disabled={props.disabled || working}
-          />
-        )}
-      </FieldGroup>
+      <ScheduleFields
+        at={at}
+        setAt={setAt}
+        zone={zone}
+        setZone={setZone}
+        disabled={props.disabled || working}
+      />
       <Button
         size='sm'
         variant='outline'
@@ -293,62 +275,50 @@ export function PublishEverywhere(props: {
         </p>
       )}
       {current?.previews.map((item) => (
-        <details
+        <PreparedPreview
           key={item.account.id}
-          className='rounded-md border p-2'
-          open={!!item.preview.errors.length}
-        >
-          <summary className='flex cursor-pointer flex-wrap items-center gap-2 text-sm'>
-            <span className='font-medium'>{destinationOf(item.account)?.label}</span>
-            {item.preview.errors.length ? (
-              <Badge variant='destructive'>Skipped</Badge>
-            ) : (
-              <Badge variant='secondary'>
-                {item.preview.payload.text.length > 1
-                  ? item.preview.payload.text.length + ' posts'
-                  : 'Ready'}
-              </Badge>
-            )}
-          </summary>
-          <div className='mt-2 flex flex-col gap-2'>
-            {item.preview.payload.text.map((part, index) => (
-              <pre
-                key={index}
-                className='max-h-40 overflow-auto rounded-md bg-muted p-2 text-xs break-words whitespace-pre-wrap'
-              >
-                {part}
-              </pre>
-            ))}
-            {item.preview.warnings.map((warning) => (
-              <p key={warning} className='text-xs text-muted-foreground'>
-                {warning}
-              </p>
-            ))}
-            {!!item.preview.errors.length && (
-              <StudioError error={item.preview.errors.join(' ')} />
-            )}
-          </div>
-        </details>
+          item={item}
+          label={destinationOf(item.account)?.label}
+        />
       ))}
       {current && (
-        <>
-          {!native && (
-            <p className='text-xs text-muted-foreground'>
-              Open Agent Center desktop to confirm publication.
-            </p>
-          )}
-          <Button
-            size='sm'
-            className='self-start'
-            disabled={!native || working || !ready.length}
-            onClick={() => void publish()}
-          >
-            {(at ? 'Schedule on ' : 'Publish to ') +
-              ready.length +
-              (ready.length === 1 ? ' destination' : ' destinations')}
-          </Button>
-        </>
+        <PublishConfirm
+          native={native}
+          working={working}
+          readyCount={ready.length}
+          scheduled={Boolean(at)}
+          onPublish={() => void publish()}
+        />
       )}
     </div>
+  )
+}
+
+function PublishConfirm(props: {
+  native: boolean
+  working: boolean
+  readyCount: number
+  scheduled: boolean
+  onPublish: () => void
+}) {
+  const { native, readyCount } = props
+  return (
+    <>
+      {!native && (
+        <p className='text-xs text-muted-foreground'>
+          Open Agent Center desktop to confirm publication.
+        </p>
+      )}
+      <Button
+        size='sm'
+        className='self-start'
+        disabled={!native || props.working || !readyCount}
+        onClick={props.onPublish}
+      >
+        {(props.scheduled ? 'Schedule on ' : 'Publish to ') +
+          readyCount +
+          (readyCount === 1 ? ' destination' : ' destinations')}
+      </Button>
+    </>
   )
 }
