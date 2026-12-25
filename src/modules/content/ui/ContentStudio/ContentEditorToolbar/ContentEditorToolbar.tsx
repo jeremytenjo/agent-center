@@ -1,12 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
-import { ArrowLeftIcon, EllipsisIcon, PanelRightIcon, Trash2Icon } from 'lucide-react'
+import { ArrowLeftIcon, PanelRightIcon } from 'lucide-react'
 import { Button } from '../../../../../components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../../../../../components/ui/dropdown-menu'
 import {
   Tooltip,
   TooltipContent,
@@ -16,6 +10,8 @@ import {
 import { cn } from 'cn'
 import type { ContentReference } from '../studioApi'
 import { PostPublishButton } from '../PostPublishButton/PostPublishButton'
+import { PostActionsMenu } from './PostActionsMenu/PostActionsMenu'
+import type { EditorialStatus } from '../PostsHome/utils/postStatus/postStatus'
 
 /**
  * The post editor's toolbar: a breadcrumb back to the list, the save state,
@@ -34,6 +30,8 @@ export function ContentEditorToolbar(props: {
   onToggleInspector: () => void
   onRemove?: () => void
   canRemove?: boolean
+  /** The post's editorial status, which the person can set by hand. */
+  status?: { value: EditorialStatus; onChange: (status: EditorialStatus) => void }
   /** Local project post reference, used to ask the post's agent to publish. */
   publish?: { reference: ContentReference; onError: (error: unknown) => void }
   /** Extra actions, such as opening the post's agent. */
@@ -109,32 +107,12 @@ export function ContentEditorToolbar(props: {
             onError={props.publish.onError}
           />
         )}
-        {props.onRemove && (
-          <DropdownMenu>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <DropdownMenuTrigger asChild>
-                  <Button size='icon-sm' variant='ghost' aria-label='More post actions'>
-                    <EllipsisIcon />
-                  </Button>
-                </DropdownMenuTrigger>
-              </TooltipTrigger>
-              <TooltipContent side='bottom'>More actions</TooltipContent>
-            </Tooltip>
-            <DropdownMenuContent align='end'>
-              {props.onRemove && (
-                <DropdownMenuItem
-                  variant='destructive'
-                  disabled={props.canRemove === false}
-                  onSelect={props.onRemove}
-                >
-                  <Trash2Icon />
-                  Remove post
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+        <PostActionsMenu
+          status={props.status}
+          onRemove={props.onRemove}
+          canRemove={props.canRemove}
+          disabled={props.busy}
+        />
         <Tooltip>
           <TooltipTrigger asChild>
             <Button

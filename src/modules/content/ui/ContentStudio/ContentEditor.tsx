@@ -4,6 +4,7 @@ import { StudioConfirm } from './StudioControls'
 import { ContentEditorToolbar } from './ContentEditorToolbar/ContentEditorToolbar'
 import { ContentEditorLoading } from './ContentEditorLoading/ContentEditorLoading'
 import { useContentDraft } from './useContentDraft/useContentDraft'
+import { isPostStatus } from './PostsHome/utils/postStatus/postStatus'
 import { contentEditorActions } from './utils/contentEditorActions/contentEditorActions'
 import {
   ContentBodyEditor,
@@ -92,6 +93,15 @@ export function ContentEditor(props: {
         onToggleInspector={() => setInspector(!inspector)}
         onRemove={requestRemove}
         canRemove={!busy && !error}
+        status={
+          isPostStatus(metadata.status)
+            ? {
+                value: metadata.status,
+                onChange: (status) =>
+                  draft.setFields((previous) => ({ ...previous, status })),
+              }
+            : undefined
+        }
         publish={
           props.onOpenFile
             ? { reference: props.reference, onError: setFeedback }
