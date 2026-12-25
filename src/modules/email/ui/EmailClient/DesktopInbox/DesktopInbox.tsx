@@ -30,13 +30,14 @@ export function DesktopEmailNotice(props: { inbox: EmailInbox; status: string | 
           role='status'
           className='flex min-w-0 items-center gap-1.5 rounded-md bg-muted py-0.5 pr-0.5 pl-2 text-xs text-muted-foreground'
         >
-          <span className='truncate'>
+          <span className='min-w-0 truncate'>
             {SETTLE_VERB[inbox.settled.action]}{' '}
             <span className='font-medium text-foreground'>{inbox.settled.title}</span>
           </span>
           <Button
             size='xs'
             variant='ghost'
+            className='shrink-0'
             disabled={inbox.undoing}
             onClick={() => void inbox.undo()}
           >
@@ -47,13 +48,13 @@ export function DesktopEmailNotice(props: { inbox: EmailInbox; status: string | 
       ) : props.status ? (
         <span
           role='status'
-          className='rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground'
+          className='min-w-0 truncate rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground'
         >
           {props.status}
         </span>
       ) : null}
       {inbox.actionError ? (
-        <span role='alert' className='truncate text-xs text-destructive'>
+        <span role='alert' className='min-w-0 truncate text-xs text-destructive'>
           {inbox.actionError}
         </span>
       ) : null}
@@ -85,7 +86,7 @@ function InboxNotice(props: {
       {props.phone && !props.threadOpen && visible ? (
         // Floats above the navigation bar, since the list scrolls under the header.
         <div className='fixed inset-x-3 bottom-[calc(var(--phone-bottom-inset,0px)+0.5rem)] z-20 flex justify-center'>
-          <div className='rounded-lg border border-border bg-popover p-1 shadow-lg'>
+          <div className='max-w-full min-w-0 rounded-lg border border-border bg-popover p-1 shadow-lg'>
             <DesktopEmailNotice inbox={props.inbox} status={props.status} />
           </div>
         </div>
