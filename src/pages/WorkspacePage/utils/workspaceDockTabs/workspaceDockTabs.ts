@@ -11,6 +11,10 @@ import { desktopBridge } from '../../../../utils/host/host/host'
 import { closePanel } from '../../workspaceDockContext'
 import type { ClosedTab } from '../workspaceDockTypes/workspaceDockTypes'
 import { isMarkdownPath } from '../../FilePanel/utils/isMarkdownPath/isMarkdownPath'
+import {
+  revealFileLabel,
+  revealWorkspaceFile,
+} from '../revealWorkspaceFile/revealWorkspaceFile'
 
 /** Opens a file tab, or brings an open one forward and reveals the line. */
 export function openFilePanel(props: {
@@ -206,10 +210,12 @@ export function tabMenuItems(props: {
     preview?: boolean
   }
   const pinned = params.pinned === true
-  const markdown =
-    props.panel.id.startsWith('file:') &&
-    typeof params.path === 'string' &&
-    isMarkdownPath(params.path)
+  const filePath =
+    props.panel.id.startsWith('file:') && typeof params.path === 'string'
+      ? params.path
+      : null
+  const markdown = filePath !== null && isMarkdownPath(filePath)
+  const revealLabel = filePath === null ? null : revealFileLabel()
   return [
     ...(markdown
       ? [
@@ -223,6 +229,18 @@ export function tabMenuItems(props: {
       label: pinned ? 'Unpin tab' : 'Pin tab',
       action: () => props.togglePin({ panel: props.panel }),
     },
+    ...(filePath !== null && revealLabel
+      ? [
+          {
+            label: revealLabel,
+            action: () =>
+              void revealWorkspaceFile({
+                path: filePath,
+                workspaceId: props.workspaceId,
+              }).catch((error: unknown) => console.error(error)),
+          },
+        ]
+      : []),
     'separator',
     {
       label: 'Close tab',
