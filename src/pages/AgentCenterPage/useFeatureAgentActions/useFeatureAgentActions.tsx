@@ -4,6 +4,7 @@ import {
   clearAgentDraft,
   writeAgentDraft,
 } from '../../../modules/conversations/lib/agentDrafts/agentDrafts'
+import { dispatchSourceControlChanged } from '../../../modules/sourceControl/lib/sourceControl/sourceControlEvents'
 import { apiPost } from '../../../utils/api/api/api'
 import type { AgentCenterPageProps } from '../AgentCenterPage'
 import type { useFeatureAgentSession } from '../useFeatureAgentSession/useFeatureAgentSession'
@@ -89,8 +90,10 @@ export function useFeatureAgentActions({
         path: `${sourceControlBasePath}/commit`,
         body: { message: generated.message },
       })
+      dispatchSourceControlChanged()
       await apiPost({ path: `${sourceControlBasePath}/push`, body: {} })
       await mutateSourceControlStatus()
+      dispatchSourceControlChanged()
       setSourceControlToast({
         ok: true,
         text: 'Committed and pushed.',

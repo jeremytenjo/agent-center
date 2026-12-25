@@ -1,6 +1,7 @@
 import { createElement, useState } from 'react'
 import useSWR from 'swr'
 
+import { dispatchSourceControlChanged } from '../../../../../sourceControl/lib/sourceControl/sourceControlEvents'
 import { useSourceControlPanel } from '../../../../../sourceControl/lib/useSourceControlPanel/useSourceControlPanel'
 import { useHostCapability } from '../../../../../../utils/host/host/hostCapabilities'
 import { apiGet, apiPost } from '../../../../../../utils/api/api/api'
@@ -37,9 +38,11 @@ export function useConversationSourceControl(props: {
         path: '/api/source-control/commit',
         body: { message: generated.message },
       })
+      dispatchSourceControlChanged()
       await apiPost({ path: '/api/source-control/push', body: {} })
       props.onError(null)
       void status.mutate()
+      dispatchSourceControlChanged()
     } catch (error) {
       props.onError(
         error instanceof Error ? error.message : 'The conversation request failed.',
