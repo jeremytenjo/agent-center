@@ -90,6 +90,10 @@ function usePreviewTools(props: {
   }
 }
 
+function formatToolbarError(message: string): string {
+  return message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '')
+}
+
 export function useWebsiteToolbar(props: WebsiteToolbarProps) {
   const bridge = desktopBridge()
   const [state, setState] = useState<PreviewState>({
@@ -100,7 +104,9 @@ export function useWebsiteToolbar(props: WebsiteToolbarProps) {
     loading: false,
     devToolsOpen: false,
   })
-  const [error, setError] = useState('')
+  const [error, setRawError] = useState('')
+  const setError = (message: string): void =>
+    setRawError(message ? formatToolbarError(message) : '')
   const [clearOpen, setClearOpen] = useState(false)
   const [pageTitle, setPageTitle] = useState('')
   const [pageFavicon, setPageFavicon] = useState('')
@@ -133,6 +139,7 @@ export function useWebsiteToolbar(props: WebsiteToolbarProps) {
         currentUrl.current = next.url
         setPageTitle('')
         setPageFavicon('')
+        setRawError('')
       }
       setState(next)
       if (!editing.current) setAddress(next.url === 'about:blank' ? '' : next.url)
@@ -143,7 +150,10 @@ export function useWebsiteToolbar(props: WebsiteToolbarProps) {
     if (!bridge) return
     return bridge.onPreviewMetadata?.((metadata) => {
       if (metadata.id !== props.previewId) return
-      if (metadata.title?.trim()) setPageTitle(metadata.title.trim())
+      if (metadata.title?.trim()) {
+        setPageTitle(metadata.title.trim())
+        setRawError('')
+      }
       if (metadata.favicon !== undefined) setPageFavicon(metadata.favicon)
     })
   }, [bridge, props.previewId])
@@ -165,6 +175,21 @@ export function useWebsiteToolbar(props: WebsiteToolbarProps) {
     })
   }, [bridge, props.previewId, toggleEmulation])
 
+  const back = (): void => {
+    setRawError('')
+    bridge?.backPreview?.(props.previewId)
+  }
+
+  const forward = (): void => {
+    setRawError('')
+    bridge?.forwardPreview?.(props.previewId)
+  }
+
+  const reload = (): void => {
+    setRawError('')
+    bridge?.reloadPreview?.(props.previewId)
+  }
+
   const clearStorage = (): void => {
     setClearOpen(false)
     setError('')
@@ -182,6 +207,9 @@ export function useWebsiteToolbar(props: WebsiteToolbarProps) {
     state,
     bridge,
     error,
+    back,
+    forward,
+    reload,
     clearOpen,
     setClearOpen,
     clearStorage,

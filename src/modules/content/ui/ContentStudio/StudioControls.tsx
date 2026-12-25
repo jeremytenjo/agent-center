@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
 import { MarkdownView } from '../../../../components/markdown/MarkdownView/MarkdownView'
-import { Alert, AlertDescription } from '../../../../components/ui/alert'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,11 +26,9 @@ import { Textarea } from '../../../../components/ui/textarea'
 export function StudioError(props: { error: unknown }) {
   if (!props.error) return null
   return (
-    <Alert variant='destructive' role='alert'>
-      <AlertDescription>
-        {props.error instanceof Error ? props.error.message : String(props.error)}
-      </AlertDescription>
-    </Alert>
+    <ErrorMessage
+      message={props.error instanceof Error ? props.error.message : String(props.error)}
+    />
   )
 }
 

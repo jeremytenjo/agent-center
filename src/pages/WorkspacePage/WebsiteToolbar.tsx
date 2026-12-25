@@ -6,6 +6,7 @@ import {
   WrenchIcon,
 } from 'lucide-react'
 import { Button } from '../../components/ui/button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage/ErrorMessage'
 import { useWebsiteToolbar } from './useWebsiteToolbar/useWebsiteToolbar'
 import { AddressBar } from './AddressBar/AddressBar'
 import {
@@ -23,7 +24,8 @@ export type WebsiteToolbarProps = {
 
 export function WebsiteToolbar(props: WebsiteToolbarProps) {
   const websiteToolbar = useWebsiteToolbar(props)
-  const { root, state, bridge, emulating, findOpen, error } = websiteToolbar
+  const { root, state, bridge, emulating, findOpen, error, back, forward, reload } =
+    websiteToolbar
 
   return (
     <div ref={root} className='shrink-0 border-b border-border bg-muted/20'>
@@ -35,7 +37,7 @@ export function WebsiteToolbar(props: WebsiteToolbarProps) {
           aria-label='Back'
           title='Back'
           disabled={!state.canGoBack}
-          onClick={() => bridge?.backPreview?.(props.previewId)}
+          onClick={back}
         >
           <ArrowLeftIcon className='size-3.5' />
         </Button>
@@ -46,7 +48,7 @@ export function WebsiteToolbar(props: WebsiteToolbarProps) {
           aria-label='Forward'
           title='Forward'
           disabled={!state.canGoForward}
-          onClick={() => bridge?.forwardPreview?.(props.previewId)}
+          onClick={forward}
         >
           <ArrowRightIcon className='size-3.5' />
         </Button>
@@ -56,7 +58,7 @@ export function WebsiteToolbar(props: WebsiteToolbarProps) {
           size='icon-sm'
           aria-label='Reload'
           title='Reload'
-          onClick={() => bridge?.reloadPreview?.(props.previewId)}
+          onClick={reload}
         >
           <RefreshCwIcon
             className={state.loading ? 'size-3.5 animate-spin' : 'size-3.5'}
@@ -90,9 +92,9 @@ export function WebsiteToolbar(props: WebsiteToolbarProps) {
       {emulating ? <EmulationBar toolbar={websiteToolbar} /> : null}
       {findOpen ? <FindBar previewId={props.previewId} toolbar={websiteToolbar} /> : null}
       {error ? (
-        <p role='alert' className='px-2 pb-1 text-xs text-destructive'>
-          {error}
-        </p>
+        <div className='px-2 pb-1.5'>
+          <ErrorMessage size='sm' message={error} />
+        </div>
       ) : null}
 
       <ClearStorageDialog toolbar={websiteToolbar} />
