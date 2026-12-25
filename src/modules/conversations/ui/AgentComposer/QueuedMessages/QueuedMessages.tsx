@@ -188,9 +188,6 @@ export function QueuedMessages(props: {
               />
             ))}
           </ul>
-          <p className='px-3 py-2 text-xs text-muted-foreground'>
-            Cmd/Ctrl+Enter steers all queued messages
-          </p>
         </div>
       ) : null}
     </div>
