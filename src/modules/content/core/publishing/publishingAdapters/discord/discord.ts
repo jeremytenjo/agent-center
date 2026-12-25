@@ -7,10 +7,18 @@ import {
 import { publishingTransport } from '../publishingTransport/publishingTransport'
 import { rewriteMarkdownForDestination } from '../../rewriteMarkdownForDestination/rewriteMarkdownForDestination'
 import { splitPostForLength } from '../../splitPostForLength/splitPostForLength'
+import {
+  discordAttachmentBody,
+  discordMediaChange,
+  validateDiscordMedia,
+} from './utils/discordMedia/discordMedia'
 
 const capabilities = [
   'text',
   'markdown',
+  'images',
+  'video',
+  'multiple-media',
   'threads',
   'immediate',
   'verification',
@@ -124,13 +132,15 @@ export function discordAdapter(props: { fetch?: typeof fetch } = {}): {
       },
       async publish(publishProps) {
         const { base } = webhookBase({ token: publishProps.token })
+        const content = publishProps.payload.text[publishProps.part] ?? ''
+        // Attachments go on the first message; later parts of a split post are text.
+        const media = publishProps.part === 0 ? publishProps.media : []
         const { response } = await transport.request({
           url: base + '?wait=true',
           mutation: true,
-          body: {
-            content: publishProps.payload.text[publishProps.part] ?? '',
-            allowed_mentions: allowedMentions,
-          },
+          ...(media.length
+            ? discordAttachmentBody({ content, allowedMentions, media })
+            : { body: { content, allowed_mentions: allowedMentions } }),
         })
         const { data } = await transport.parse({
           response,
@@ -158,6 +168,9 @@ export function discordAdapter(props: { fetch?: typeof fetch } = {}): {
         return { verified: data.id === verifyProps.receipt.id }
       },
       async update(updateProps) {
+        const { error } = discordMediaChange(updateProps)
+        if (error) throw new PublishingFailure('rejected', error)
+        // Leaving out `attachments` keeps the message's current attachments.
         const { response } = await messageRequest({
           token: updateProps.token,
           id: updateProps.receipt.id,
@@ -184,7 +197,8 @@ export function discordAdapter(props: { fetch?: typeof fetch } = {}): {
 }
 
 /**
- * Discord renders Markdown but cannot reach repository images. Each saved
+ * Discord renders Markdown but cannot reach repository images; selected media
+ * is uploaded as attachments instead. Each saved
  * segment stays its own message, split further when it passes 2,000 characters.
  */
 function formatDiscordText(props: { text: string[] }) {
@@ -223,13 +237,12 @@ const validateDiscord: NonNullable<PublishingAdapter['validate']> = async (
           ]
         : [],
   )
-  if (media.length)
-    errors.push(
-      'Discord webhooks receive text here. Deselect the media and link to hosted images instead.',
-    )
+  const checked = validateDiscordMedia({ media, parts: text.length })
+  errors.push(...checked.errors)
   const warnings = [
     'Posts to the connected channel as its webhook. @everyone, role and user mentions do not ping anyone.',
   ]
   if (text.length > 1) warnings.push(`Sends ${text.length} messages in order.`)
+  warnings.push(...checked.warnings)
   return { errors, warnings }
 }

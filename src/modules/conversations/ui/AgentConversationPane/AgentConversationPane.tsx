@@ -168,6 +168,7 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         busy={busy}
         question={inspection.data?.question}
         waitingReason={inspection.data?.waitingReason}
+        waitingOnConversationId={inspection.data?.waitingOnConversationId}
         queuedCount={inspection.data?.queuedCount}
         requests={pane.requests}
         typedAnswerRef={typedAnswerRef}

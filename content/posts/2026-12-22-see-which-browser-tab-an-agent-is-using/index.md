@@ -31,6 +31,12 @@ publications:
     url: https://x.com/jeremy_tenjo/status/2135512194838311322
     externalId: '2135512194838311322'
     verification: verified
+  - destination: dev-to
+    status: published
+    publishedAt: 2026-12-25T18:52:35.000Z
+    url: https://dev.to/jeremytenjo/see-which-browser-tab-an-agent-is-using-1lbo
+    externalId: "5370727"
+    verification: verified
 ---
 When an agent tests your app in the built-in browser, it helps to know which tab is the agent's and which one is yours.
 

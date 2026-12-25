@@ -21,6 +21,7 @@ import {
 import type { Finding } from '../../schemas/finding.schema'
 import { isMacOnlyMessage } from '../../utils/api/api/api'
 import { describeLoadError } from '../../utils/api/describeLoadError/describeLoadError'
+import { gatewayScope } from '../../utils/host/host/gatewayScope'
 
 import { Alert, AlertDescription, AlertTitle } from './alert'
 import { Badge as ShadcnBadge } from './badge'
@@ -345,7 +346,11 @@ export function ErrorState(props: {
   title?: string
 }) {
   const online = useOnline()
-  const description = describeLoadError({ message: props.message, online })
+  const description = describeLoadError({
+    message: props.message,
+    online,
+    phone: gatewayScope() !== null,
+  })
   const [retrying, setRetrying] = useState(false)
   const mounted = useRef(true)
   useEffect(

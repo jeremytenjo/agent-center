@@ -31,6 +31,12 @@ publications:
     url: https://x.com/jeremy_tenjo/status/2135863396109304146
     externalId: '2135863396109304146'
     verification: verified
+  - destination: dev-to
+    status: published
+    publishedAt: 2026-12-25T18:53:25.000Z
+    url: https://dev.to/jeremytenjo/one-app-on-my-mac-and-phone-2i6o
+    externalId: "5370732"
+    verification: verified
 ---
 
 When agents are running and I step away from my desk, I want to check in from my phone without it feeling like a second, worse app. So the phone now runs the same Agent Center app as my Mac.

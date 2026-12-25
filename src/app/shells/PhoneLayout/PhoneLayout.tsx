@@ -112,7 +112,8 @@ function PhoneFrame(props: PhoneLayoutProps) {
           role='status'
           className='absolute inset-x-0 top-(--phone-top-inset) z-30 border-b border-border bg-warning/10 px-4 py-2 text-xs text-warning backdrop-blur-xl'
         >
-          Mac unavailable. Showing saved data when available.
+          Can’t reach your Mac. Check that Tailscale is connected, then reopen the app.
+          Showing saved data for now.
         </div>
       ) : null}
       <div

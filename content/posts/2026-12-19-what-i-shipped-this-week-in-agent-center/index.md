@@ -28,6 +28,12 @@ publications:
     url: https://x.com/jeremy_tenjo/status/2135444863344693266
     externalId: "2135444863344693266"
     verification: verified
+  - destination: dev-to
+    status: published
+    publishedAt: 2026-12-25T18:50:56.000Z
+    url: https://dev.to/jeremytenjo/this-week-in-agent-center-1n11
+    externalId: "5370718"
+    verification: verified
 ---
 193 commits this week, most of them aimed at one goal: spending my whole day in Agent Center instead of only checking on agents there.
 

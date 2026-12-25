@@ -1,11 +1,11 @@
 ---
 title: Browser and email beside your project
 type: development-update
-status: scheduled
+status: published
 id: 1eb08c39-33f4-41f8-8078-b159e2a45009
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-22T19:04:26.782Z
+updatedAt: 2026-12-25T15:14:49.214Z
 description: Added a global Browser page, a resizable right sidebar for Email,
   Browser and the assistant inside projects, and drag-to-hide for the Agents
   rail.
@@ -20,10 +20,25 @@ media:
       right sidebar beside the project, the sidebar is resized, and the Agents
       rail is dragged closed and brought back.
 publications:
+  - destination: portfolio
+    status: published
+    publishedAt: 2026-12-25T14:49:00.000Z
+    url: https://www.jeremytenjo.com/build-log/browser-and-email-beside-your-project
+    verification: verified
   - destination: x
     accountId: 7061baeb-e02b-4231-aa2e-1d1ad181a987
-    status: scheduled
+    status: published
     scheduledAt: 2026-12-30T22:00:00.000Z
+    publishedAt: 2026-12-25T15:11:00.000Z
+    url: https://x.com/jeremy_tenjo/status/2136480522889027637
+    externalId: "2136480522889027637"
+    verification: verified
+  - destination: dev-to
+    status: published
+    publishedAt: 2026-12-25T18:57:39.000Z
+    url: https://dev.to/jeremytenjo/browser-and-email-beside-your-project-ijj
+    externalId: "5370774"
+    verification: verified
 ---
 I was bouncing between Chrome, Gmail and Agent Center all day. Now email and a browser can sit right next to the project I'm working on.
 

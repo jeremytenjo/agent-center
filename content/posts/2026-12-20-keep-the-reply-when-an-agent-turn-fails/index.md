@@ -31,6 +31,12 @@ publications:
     url: https://x.com/jeremy_tenjo/status/2135863073369891096
     externalId: '2135863073369891096'
     verification: verified
+  - destination: dev-to
+    status: published
+    publishedAt: 2026-12-25T18:52:37.000Z
+    url: https://dev.to/jeremytenjo/keeping-replies-when-agents-fail-24m6
+    externalId: "5370728"
+    verification: verified
 ---
 
 You watch an agent write something useful, then the provider errors out and the whole reply disappears. That used to happen in Agent Center. Now the text survives.

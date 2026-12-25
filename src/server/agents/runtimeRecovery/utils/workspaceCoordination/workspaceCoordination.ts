@@ -7,10 +7,12 @@ import { drainWorkspaceQueue } from './utils/drainWorkspaceQueue/drainWorkspaceQ
 import {
   canonicalPath,
   canonicalWorkspaceKey,
-  findWorkspaceBlocker,
-  prospectiveWorkspaceKey,
   readConversationSafe,
 } from './utils/workspaceBlocker/workspaceBlocker'
+import {
+  checkWorkspaceFor,
+  type WorkspaceCheckArgs,
+} from './utils/checkWorkspace/checkWorkspace'
 
 /**
  * Coordinates shared-workspace safety inside the runtime supervisor across both
@@ -37,45 +39,13 @@ export function createWorkspaceCoordinator(props: {
 }) {
   let draining = false
 
-  const checkWorkspace = async (args: {
-    conversationId?: string
-    usesWorktree?: boolean
-    excludeHandoffId?: string
-  }): Promise<{ busy: boolean; reason?: string; workspaceKey: string }> => {
-    const conversation = args.conversationId
-      ? await readConversationSafe({
-          root: props.root,
-          conversationId: args.conversationId,
-        })
-      : null
-    const { workspaceKey } = conversation
-      ? canonicalWorkspaceKey({ root: props.root, conversation })
-      : prospectiveWorkspaceKey({
-          root: props.root,
-          conversationId: args.conversationId ?? 'prospective',
-          usesWorktree: args.usesWorktree ?? false,
-        })
-    const activeIds = props.activeConversationIds()
-    const uncertainChecks = await Promise.all(
-      activeIds.map(async (id) => ({
-        id,
-        uncertain: await props.isOwnershipUncertain(id).catch(() => false),
-      })),
-    )
-    const { blocker } = await findWorkspaceBlocker({
+  const checkWorkspace = (args: WorkspaceCheckArgs) =>
+    checkWorkspaceFor({
       root: props.root,
-      targetWorkspaceKey: workspaceKey,
-      excludeConversationId: args.conversationId,
-      excludeHandoffId: args.excludeHandoffId,
-      activeConversationIds: activeIds,
-      uncertainConversationIds: uncertainChecks
-        .filter((item) => item.uncertain)
-        .map((item) => item.id),
+      activeConversationIds: props.activeConversationIds,
+      isOwnershipUncertain: props.isOwnershipUncertain,
+      args,
     })
-    return blocker.blocked
-      ? { busy: true, reason: blocker.reason, workspaceKey }
-      : { busy: false, workspaceKey }
-  }
 
   const sendOrQueue = async (args: {
     conversationId: string
@@ -107,6 +77,9 @@ export function createWorkspaceCoordinator(props: {
             message: args.message,
             ...(args.attachments ? { attachments: args.attachments } : {}),
             reason,
+            ...(check.blockedByConversationId
+              ? { blockedByConversationId: check.blockedByConversationId }
+              : {}),
           },
         })
         await props.onTurnQueued?.(args).catch(() => undefined)

@@ -21,6 +21,8 @@ const serverStatus = /^(5\d\d)\b/
 export function describeLoadError(props: {
   message: string
   online?: boolean
+  /** The page runs on a phone through the phone gateway, reached over Tailscale. */
+  phone?: boolean
 }): LoadErrorDescription {
   const message = props.message.trim()
   if (props.online === false)
@@ -29,6 +31,13 @@ export function describeLoadError(props: {
       title: 'You are offline',
       body: 'Connect to the internet and Agent Center will try again.',
       details: message || undefined,
+    }
+  if (networkFailure.test(message) && props.phone)
+    return {
+      kind: 'unreachable',
+      title: 'Can’t reach your Mac',
+      body: 'Check that Tailscale is connected on this phone, and that your Mac is awake with Agent Center open.',
+      details: message,
     }
   if (networkFailure.test(message))
     return {

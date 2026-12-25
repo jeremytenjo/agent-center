@@ -19,7 +19,7 @@ type DrainProps = {
   }) => Promise<{ delivered: boolean }>
   checkWorkspace: (args: {
     conversationId: string
-  }) => Promise<{ busy: boolean; reason?: string }>
+  }) => Promise<{ busy: boolean; reason?: string; blockedByConversationId?: string }>
   onQueueDrained?: () => void
 }
 
@@ -90,9 +90,16 @@ async function drainEntry(
   await props.withLock(`workspace/${workspaceKey}`, async () => {
     const check = await props.checkWorkspace({ conversationId: entry.conversationId })
     if (check.busy) {
-      if (check.reason && check.reason !== entry.reason) {
+      const reason = check.reason ?? entry.reason
+      const blockedBy = check.blockedByConversationId ?? entry.blockedByConversationId
+      if (reason !== entry.reason || blockedBy !== entry.blockedByConversationId) {
         pass.changed = true
-        keep({ ...entry, workspaceKey, reason: check.reason })
+        keep({
+          ...entry,
+          workspaceKey,
+          reason,
+          ...(blockedBy ? { blockedByConversationId: blockedBy } : {}),
+        })
       } else {
         keep({ ...entry, workspaceKey })
       }

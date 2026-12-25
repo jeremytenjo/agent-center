@@ -1,11 +1,11 @@
 ---
 title: One Agents sidebar across Agent Center
 type: development-update
-status: scheduled
+status: published
 id: a32871da-cc55-443f-8653-f5cf410df0bb
 schemaVersion: 1
 createdAt: 2026-12-19T02:16:37.289Z
-updatedAt: 2026-12-22T19:04:26.781Z
+updatedAt: 2026-12-25T15:14:49.214Z
 description: Keeping the Agents sidebar and top navigation mounted across
   Projects, Personal Assistant, Email, and Settings.
 tags:
@@ -19,10 +19,25 @@ media:
       switches from Projects to Email and Settings, then the Agents rail
       collapses and reopens.
 publications:
+  - destination: portfolio
+    status: published
+    publishedAt: 2026-12-25T14:47:00.000Z
+    url: https://www.jeremytenjo.com/build-log/one-agents-sidebar-across-agent-center
+    verification: verified
   - destination: x
     accountId: 7061baeb-e02b-4231-aa2e-1d1ad181a987
-    status: scheduled
+    status: published
     scheduledAt: 2026-12-30T14:00:00.000Z
+    publishedAt: 2026-12-25T15:08:00.000Z
+    url: https://x.com/jeremy_tenjo/status/2136479820506640400
+    externalId: "2136479820506640400"
+    verification: verified
+  - destination: dev-to
+    status: published
+    publishedAt: 2026-12-25T18:56:52.000Z
+    url: https://dev.to/jeremytenjo/one-agents-sidebar-across-agent-center-1hge
+    externalId: "5370763"
+    verification: verified
 ---
 
 Switching tabs shouldn't kick you out of an active agent conversation. So the top nav and the Agents sidebar now stay put across all of Agent Center's global pages: Projects, Personal Assistant, Email, and Settings.

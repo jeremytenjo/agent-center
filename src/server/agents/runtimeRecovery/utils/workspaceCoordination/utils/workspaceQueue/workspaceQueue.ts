@@ -10,6 +10,8 @@ export type QueuedWorkspaceTurn = {
   attachments?: { name: string; data: string }[]
   queuedAt: string
   reason: string
+  /** The conversation holding the checkout when this turn last checked. */
+  blockedByConversationId?: string
 }
 
 const QUEUE_FILE = 'workspace-queue.json'
@@ -86,11 +88,16 @@ export async function removeQueuedTurnsForConversation(props: {
 export async function waitingInfoForConversation(props: {
   root: string
   conversationId: string
-}): Promise<{ waitingReason: string | null; queuedCount: number }> {
+}): Promise<{
+  waitingReason: string | null
+  waitingOnConversationId: string | null
+  queuedCount: number
+}> {
   const { entries } = await readWorkspaceQueue({ root: props.root })
   const mine = entries.filter((item) => item.conversationId === props.conversationId)
   return {
     waitingReason: mine[0]?.reason ?? null,
+    waitingOnConversationId: mine[0]?.blockedByConversationId ?? null,
     queuedCount: mine.length,
   }
 }

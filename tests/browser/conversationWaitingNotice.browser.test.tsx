@@ -57,6 +57,17 @@ test('messages the server holds for a busy shared checkout say why they wait', a
     .toBeVisible()
 })
 
+test('the notice links to the conversation holding the checkout', async () => {
+  const screen = await renderPane({
+    waitingReason: 'Another agent conversation is using the shared project checkout.',
+    waitingOnConversationId: 'running',
+    queuedCount: 1,
+  })
+  const notice = screen.getByRole('status').filter({ hasText: 'message waiting to send' })
+  await notice.getByRole('button', { name: 'Open running chat' }).click()
+  await expect.poll(() => window.location.hash).toContain('conversation=running')
+})
+
 test('no notice shows when nothing is waiting', async () => {
   const screen = await renderPane({})
   await expect.element(screen.getByRole('textbox')).toBeVisible()

@@ -21,6 +21,44 @@ import { SOCIAL_PLATFORMS } from './socialPlatforms/socialPlatforms'
 import { SocialAccountRow } from './SocialAccountRow/SocialAccountRow'
 import { SocialAccountForm } from './SocialAccountForm/SocialAccountForm'
 import { DiscordSettings } from './DiscordSettings/DiscordSettings'
+import { DISCORD_DESTINATION } from './DiscordSettings/DiscordChannelSummary/DiscordChannelSummary'
+
+type ConnectedAccount = PublishingCatalog['accounts'][number]
+
+type PlatformEntry =
+  | {
+      kind: 'social'
+      platform: (typeof SOCIAL_PLATFORMS)[number]
+      connected: ConnectedAccount[]
+    }
+  | { kind: 'discord'; isConnected: boolean }
+
+/** Places platforms with connected accounts first while preserving relative order. */
+function orderPlatformEntries(props: {
+  accounts: ConnectedAccount[]
+  projectId?: string
+}): PlatformEntry[] {
+  const discordConnected = props.accounts.some(
+    (item) =>
+      item.destination === DISCORD_DESTINATION &&
+      (!props.projectId || !item.projectId || item.projectId === props.projectId),
+  )
+  const entries: PlatformEntry[] = [
+    ...SOCIAL_PLATFORMS.map((platform) => ({
+      kind: 'social' as const,
+      platform,
+      connected: props.accounts.filter(
+        (item) => item.destination === platform.destination,
+      ),
+    })),
+    { kind: 'discord' as const, isConnected: discordConnected },
+  ]
+  return entries.sort((a, b) => {
+    const aConnected = a.kind === 'discord' ? a.isConnected : a.connected.length > 0
+    const bConnected = b.kind === 'discord' ? b.isConnected : b.connected.length > 0
+    return Number(bConnected) - Number(aConnected)
+  })
+}
 
 function SocialPlatformSkeleton() {
   return (
@@ -114,80 +152,90 @@ export function SocialAccountsSettings(props: { projectId?: string } = {}) {
     }
   }
 
+  const orderedEntries = orderPlatformEntries({
+    accounts,
+    projectId: props.projectId,
+  })
+
   return (
     <div className='flex flex-col gap-4'>
       <StudioError error={actionError ?? catalog.error} />
-      {!catalog.data && !catalog.error
-        ? SOCIAL_PLATFORMS.map((platform) => <SocialPlatformSkeleton key={platform.id} />)
-        : SOCIAL_PLATFORMS.map((platform) => {
-            const connected = accounts.filter(
-              (item) => item.destination === platform.destination,
-            )
-            const isAdding = addingFor === platform.destination
-            return (
-              <Card key={platform.id} size='sm'>
-                <CardHeader>
-                  <div className='flex flex-wrap items-center justify-between gap-2'>
-                    <CardTitle className='flex items-center gap-2'>
-                      {platform.label}
-                      <Badge variant='secondary'>Computer use</Badge>
-                    </CardTitle>
-                    {!isAdding && (
-                      <Button
-                        type='button'
-                        variant='outline'
-                        size='xs'
-                        disabled={busy}
-                        onClick={() => openAdd(platform.destination)}
-                      >
-                        <PlusIcon data-icon='inline-start' />
-                        Add account
-                      </Button>
-                    )}
-                  </div>
-                  <CardDescription className='text-pretty'>
-                    Add your username so agents can verify the signed-in browser account
-                    before posting.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className='flex flex-col gap-3 text-sm'>
-                  {connected.length > 0 ? (
-                    <ul className='flex flex-col divide-y'>
-                      {connected.map((item) => (
-                        <SocialAccountRow
-                          key={item.id}
-                          account={item}
-                          platformLabel={platform.label}
-                          busy={busy}
-                          onRemove={(accountId) => void removeAccount(accountId)}
-                        />
-                      ))}
-                    </ul>
-                  ) : (
-                    !isAdding && (
-                      <p className='text-muted-foreground'>No accounts added.</p>
-                    )
+      {!catalog.data && !catalog.error ? (
+        <>
+          {SOCIAL_PLATFORMS.map((platform) => (
+            <SocialPlatformSkeleton key={platform.id} />
+          ))}
+          <DiscordSettings projectId={props.projectId} />
+        </>
+      ) : (
+        orderedEntries.map((entry) => {
+          if (entry.kind === 'discord') {
+            return <DiscordSettings key='discord' projectId={props.projectId} />
+          }
+          const { platform, connected } = entry
+          const isAdding = addingFor === platform.destination
+          return (
+            <Card key={platform.id} size='sm'>
+              <CardHeader>
+                <div className='flex flex-wrap items-center justify-between gap-2'>
+                  <CardTitle className='flex items-center gap-2'>
+                    {platform.label}
+                    <Badge variant='secondary'>Computer use</Badge>
+                  </CardTitle>
+                  {!isAdding && (
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='xs'
+                      disabled={busy}
+                      onClick={() => openAdd(platform.destination)}
+                    >
+                      <PlusIcon data-icon='inline-start' />
+                      Add account
+                    </Button>
                   )}
-                  {isAdding && (
-                    <SocialAccountForm
-                      platform={platform}
-                      username={username}
-                      profileUrl={profileUrl}
-                      busy={busy}
-                      onUsername={setUsername}
-                      onProfileUrl={setProfileUrl}
-                      onSave={() => void saveAccount(platform.destination)}
-                      onCancel={() => {
-                        setAddingFor(null)
-                        setActionError(undefined)
-                      }}
-                    />
-                  )}
-                </CardContent>
-              </Card>
-            )
-          })}
-      <DiscordSettings projectId={props.projectId} />
+                </div>
+                <CardDescription className='text-pretty'>
+                  Add your username so agents can verify the signed-in browser account
+                  before posting.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className='flex flex-col gap-3 text-sm'>
+                {connected.length > 0 ? (
+                  <ul className='flex flex-col divide-y'>
+                    {connected.map((item) => (
+                      <SocialAccountRow
+                        key={item.id}
+                        account={item}
+                        platformLabel={platform.label}
+                        busy={busy}
+                        onRemove={(accountId) => void removeAccount(accountId)}
+                      />
+                    ))}
+                  </ul>
+                ) : (
+                  !isAdding && <p className='text-muted-foreground'>No accounts added.</p>
+                )}
+                {isAdding && (
+                  <SocialAccountForm
+                    platform={platform}
+                    username={username}
+                    profileUrl={profileUrl}
+                    busy={busy}
+                    onUsername={setUsername}
+                    onProfileUrl={setProfileUrl}
+                    onSave={() => void saveAccount(platform.destination)}
+                    onCancel={() => {
+                      setAddingFor(null)
+                      setActionError(undefined)
+                    }}
+                  />
+                )}
+              </CardContent>
+            </Card>
+          )
+        })
+      )}
     </div>
   )
 }

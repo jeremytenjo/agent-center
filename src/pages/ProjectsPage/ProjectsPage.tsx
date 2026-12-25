@@ -172,7 +172,11 @@ export function ProjectsPage(props: { onCurrentProject: () => void }) {
             {matchingProjects.length} matching projects
           </p>
         ) : null}
-        <ProjectNotices actions={actions} loadError={loadError} />
+        <ProjectNotices
+          actions={actions}
+          loadError={loadError}
+          onRetry={() => mutate()}
+        />
         {phone ? results(false) : results(query.length > 0)}
       </Content>
     </div>

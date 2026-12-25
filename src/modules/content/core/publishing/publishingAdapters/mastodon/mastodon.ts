@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
 import {
@@ -8,6 +8,10 @@ import {
   type PublishingMediaInput,
 } from '../publishingAdapters'
 import { publishingTransport } from '../publishingTransport/publishingTransport'
+import {
+  mediaContentType,
+  multipartForm,
+} from '../publishingTransport/multipartForm/multipartForm'
 import { formatPlainTextThread } from '../../formatPlainTextThread/formatPlainTextThread'
 
 const capabilities = [
@@ -75,35 +79,18 @@ function serverOf(props: { account: PublishingAccount }): { base: string } {
 }
 
 function multipart(props: { media: PublishingMediaInput }) {
-  const boundary = '----agent-center-' + randomBytes(12).toString('hex')
-  const type = imageType.test(props.media.info.name)
-    ? 'image/' +
-      props.media.info.name.split('.').pop()!.toLowerCase().replace('jpg', 'jpeg')
-    : 'video/' +
-      (/\.mov$/i.test(props.media.info.name)
-        ? 'quicktime'
-        : props.media.info.name.split('.').pop()!.toLowerCase())
-  const safeName = props.media.info.name.replace(/["\r\n]/g, '_')
-  const parts: Buffer[] = [
-    Buffer.from(
-      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${safeName}"\r\nContent-Type: ${type}\r\n\r\n`,
-    ),
-    props.media.bytes,
-    Buffer.from('\r\n'),
-  ]
-  if (props.media.info.alt)
-    parts.push(
-      Buffer.from(
-        `--${boundary}\r\nContent-Disposition: form-data; name="description"\r\n\r\n${props.media.info.alt}\r\n`,
-      ),
-    )
-  parts.push(Buffer.from(`--${boundary}--\r\n`))
-  return {
-    raw: {
-      bytes: Buffer.concat(parts),
-      contentType: 'multipart/form-data; boundary=' + boundary,
-    },
-  }
+  const { name, alt } = props.media.info
+  return multipartForm({
+    fields: [
+      {
+        name: 'file',
+        filename: name,
+        contentType: mediaContentType({ name }).contentType ?? 'application/octet-stream',
+        bytes: props.media.bytes,
+      },
+      ...(alt ? [{ name: 'description', value: alt }] : []),
+    ],
+  })
 }
 
 export function mastodonAdapter(

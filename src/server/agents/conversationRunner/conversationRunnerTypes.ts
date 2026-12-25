@@ -85,6 +85,7 @@ export type ConversationInspection = {
   progress: string
   runtimeError: string | null
   waitingReason?: string | null
+  waitingOnConversationId?: string | null
   queuedCount?: number
   approval: PendingApproval | null
   question: PendingQuestion | null

@@ -66,4 +66,37 @@ test('on a phone, project search is a header button that opens a search sheet', 
   await expect.element(screen.getByRole('dialog').getByRole('searchbox')).toHaveValue('')
 })
 
+test('on a phone, a project list that cannot load explains how to reconnect', async () => {
+  await page.viewport(390, 844)
+  window.history.replaceState(null, '', '/personal/')
+  const stubbed = mockApi(async ({ url: input }) => {
+    if (input.startsWith('/gateway/notifications?'))
+      return Response.json({ notifications: [], unreadCount: 0 })
+    if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
+      return Response.json({ notifications: [], unreadCount: 0 })
+    const path = new URL(String(input), window.location.origin).pathname
+    if (path.endsWith('/api/health')) return Response.json({ root: '/work' })
+  })
+  // Safari's TypeError when the Mac never answers, for example with Tailscale off.
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input) === '/gateway/projects'
+      ? Promise.reject(new TypeError('Load failed'))
+      : stubbed(input, init),
+  )
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+      <PhoneGlobalShell page='projects'>
+        <ProjectsPage onCurrentProject={() => undefined} />
+      </PhoneGlobalShell>
+    </SWRConfig>,
+  )
+  const alert = screen.getByRole('alert')
+  await expect.element(alert.getByText('Can’t reach your Mac')).toBeVisible()
+  await expect
+    .element(alert.getByText(/Check that Tailscale is connected on this phone/))
+    .toBeVisible()
+  await expect.element(alert.getByRole('button', { name: /try again/i })).toBeVisible()
+  expect(screen.getByText('TypeError: Load failed').query()).toBeNull()
+})
+
 afterEach(expectEveryRequestMocked)

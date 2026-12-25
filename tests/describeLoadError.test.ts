@@ -16,6 +16,18 @@ test('browser network failures become a cause and a next step', () => {
   }
 })
 
+test('on a phone, an unreachable Mac points at Tailscale', () => {
+  const description = describeLoadError({
+    message: 'Load failed',
+    online: true,
+    phone: true,
+  })
+  assert.equal(description.kind, 'unreachable')
+  assert.equal(description.title, 'Can’t reach your Mac')
+  assert.match(description.body, /Tailscale is connected on this phone/)
+  assert.equal(description.details, 'Load failed')
+})
+
 test('an offline device says so before anything else', () => {
   const description = describeLoadError({ message: 'Load failed', online: false })
   assert.equal(description.kind, 'offline')

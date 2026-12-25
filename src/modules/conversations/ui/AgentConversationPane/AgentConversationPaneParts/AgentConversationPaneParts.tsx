@@ -18,6 +18,7 @@ export function PaneBottomCards(props: {
   busy: boolean
   question?: ConversationQuestion | null
   waitingReason?: string | null
+  waitingOnConversationId?: string | null
   queuedCount?: number
   requests: ReturnType<typeof useAgentRequestAnswers>
   typedAnswerRef: MutableRefObject<((text: string) => boolean) | null>
@@ -57,6 +58,7 @@ export function PaneBottomCards(props: {
       {!busy && props.waitingReason ? (
         <ConversationWaitingNotice
           reason={props.waitingReason}
+          waitingOnConversationId={props.waitingOnConversationId}
           count={props.queuedCount ?? 1}
         />
       ) : null}

@@ -14,7 +14,11 @@ import {
   mediaLimit,
 } from '../../content/contentRepository/utils/contentMarkdown'
 import { checkWritingCredentials } from '../../writing/checkWritingCredentials/checkWritingCredentials'
-import type { PublishingAdapter } from '../publishingAdapters/publishingAdapters'
+import type {
+  PublishingAccount,
+  PublishingAdapter,
+  PublishingCapability,
+} from '../publishingAdapters/publishingAdapters'
 import { previewSchedule } from './utils/previewSchedule/previewSchedule'
 import { previewMedia } from './utils/previewMedia/previewMedia'
 import { previewEvidenceWarnings } from './utils/previewEvidenceWarnings/previewEvidenceWarnings'
@@ -51,6 +55,24 @@ export function publishingMediaBytes(props: {
   const { bytes } = readContentFile({ path: join(path, props.name), limit: mediaLimit })
   checkMediaBytes({ name: props.name, bytes })
   return { bytes, fingerprint: createHash('sha256').update(bytes).digest('hex') }
+}
+
+/**
+ * An API account's capabilities are a snapshot from when it connected, and
+ * every adapter's connect reports its full list, so read the current
+ * adapter's. Browser and local accounts declare their own.
+ */
+function previewCapabilities(props: {
+  account?: PublishingAccount
+  adapter: PublishingAdapter
+}): { capabilities: PublishingCapability[] } {
+  const { account, adapter } = props
+  return {
+    capabilities:
+      account && account.mode !== 'browser' && account.mode !== 'local'
+        ? adapter.capabilities
+        : (account?.capabilities ?? adapter.capabilities),
+  }
 }
 
 export async function publishingPreview(props: {
@@ -106,7 +128,7 @@ export async function publishingPreview(props: {
     warnings.push(
       'The last checked credential has expired. Replace it in Keychain before this job runs.',
     )
-  const capabilities = account?.capabilities ?? props.adapter.capabilities
+  const { capabilities } = previewCapabilities({ account, adapter: props.adapter })
   if (api && text.length > 1 && !capabilities.includes('threads'))
     errors.push('The chosen account does not support thread publishing.')
   if (text.length > 25) errors.push('Use at most 25 segments per publication.')

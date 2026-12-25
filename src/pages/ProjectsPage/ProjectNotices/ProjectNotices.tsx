@@ -1,5 +1,6 @@
 import { Button } from '../../../components/ui/button'
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
+import { ErrorState } from '../../../components/ui/Ui'
 import { ProjectInitProgress } from '../../../modules/projectSetup/ui/ProjectInitProgress/ProjectInitProgress'
 import type { useProjectActions } from '../useProjectActions/useProjectActions'
 
@@ -7,6 +8,8 @@ import type { useProjectActions } from '../useProjectActions/useProjectActions'
 export function ProjectNotices(props: {
   actions: ReturnType<typeof useProjectActions>
   loadError: unknown
+  /** Loads the project list again after `loadError`. */
+  onRetry: () => Promise<unknown>
 }) {
   const {
     busy,
@@ -53,11 +56,16 @@ export function ProjectNotices(props: {
         />
       ) : null}
       {/* The progress card already shows an add or create failure. */}
-      {(error && !(initProgress?.error && error.includes(initProgress.error))) ||
-      loadError ? (
+      {error && !(initProgress?.error && error.includes(initProgress.error)) ? (
         <p role='alert' className='text-sm text-destructive'>
-          {error ?? String(loadError)}
+          {error}
         </p>
+      ) : null}
+      {loadError ? (
+        <ErrorState
+          message={loadError instanceof Error ? loadError.message : String(loadError)}
+          onRetry={props.onRetry}
+        />
       ) : null}
     </>
   )

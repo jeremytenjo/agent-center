@@ -23,6 +23,8 @@ export type ConversationInspection = {
   ownershipUncertain?: boolean
   /** Why the server is holding this conversation's sent messages, if it is. */
   waitingReason?: string | null
+  /** The conversation currently holding the shared checkout. */
+  waitingOnConversationId?: string | null
   queuedCount?: number
   question?: ConversationQuestion | null
   approval?: ConversationApproval | null

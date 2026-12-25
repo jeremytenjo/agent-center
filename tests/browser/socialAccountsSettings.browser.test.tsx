@@ -81,6 +81,43 @@ test('lists each connected account once, under its platform', async () => {
   expect(requests).toEqual([{ operation: 'catalog', all: true }])
 })
 
+test('sorts connected platforms ahead of unconnected ones', async () => {
+  const requests: unknown[] = []
+  stubCatalog({
+    requests,
+    accounts: () => [
+      {
+        id: 'devto-browser-ada',
+        destination: 'dev-to',
+        connected: true,
+        displayName: 'ada',
+        username: 'ada',
+        mode: 'browser',
+      },
+      {
+        id: 'discord-webhook-1',
+        destination: 'discord',
+        connected: true,
+        displayName: 'Announcements',
+        mode: 'api',
+      },
+    ],
+  })
+  const screen = await mountSettings()
+  await expect.element(screen.getByText('@ada')).toBeVisible()
+  const titles = Array.from(document.querySelectorAll('[data-slot="card-title"]')).map(
+    (el) => el.textContent?.trim() ?? '',
+  )
+  expect(titles.map((t) => t.replace(/\s*(Computer use|API)$/, ''))).toEqual([
+    'Dev.to',
+    'Discord',
+    'Twitter (X)',
+    'YouTube',
+    'Instagram',
+    'Facebook',
+  ])
+})
+
 test('adding an account confirms it on the desktop and reloads the list', async () => {
   const accounts: Account[] = []
   const requests: unknown[] = []

@@ -22,6 +22,10 @@ import {
   storedPerTurnSessionId,
   type PerTurnEvent,
 } from '../../claudeStream/claudeStream'
+import {
+  freshSessionMessage,
+  isMissingClaudeSessionError,
+} from '../../claudeStream/missingClaudeSession/missingClaudeSession'
 import { prepareRuntimeCapabilities } from '../../agentCapabilities/runtimeCapabilityAdapters/runtimeCapabilityAdapters'
 import { createRuntimeTurnHandlers } from '../../turnEngine/runtimeTurnHandlers/runtimeTurnHandlers'
 import { spawnDshTurn } from '../../turnEngine/spawnDshTurn/spawnDshTurn'
@@ -206,6 +210,8 @@ export function createPerTurnConversation(props: {
     message: string
     connection: AgentModelConnection
     attachmentDirectory?: string
+    // Set on the retry after a session Claude could not resume; never retried again.
+    freshSession?: boolean
   }): Promise<{ delivered: boolean }> => {
     const runtimeRoot =
       args.conversation.agentWorktree !== false
@@ -448,13 +454,24 @@ export function createPerTurnConversation(props: {
         return
       }
       if (event.type === 'final') {
+        const error = finalTurnError({ event, runtimeLabel })
+        if (
+          runtime === 'claude' &&
+          sessionId &&
+          !args.freshSession &&
+          isMissingClaudeSessionError(error)
+        ) {
+          // The process exits next; the retry, not that exit, settles this turn.
+          job.finished = true
+          void restartInFreshSession(job, args)
+          return
+        }
         if (
           sessionId &&
           event.reason?.kind === 'completed' &&
           !args.activity.session().nativeSessionId
         )
           args.activity.setNativeSession({ id: sessionId, resumed: true })
-        const error = finalTurnError({ event, runtimeLabel })
         void finishDsh(job, {
           conversationId: args.conversation.id,
           text: event.text ?? '',
@@ -467,6 +484,41 @@ export function createPerTurnConversation(props: {
     }
     void started.antigravity?.run()
     return { delivered: true }
+  }
+
+  // Claude could not resume the stored session (it was saved under another
+  // Claude account or folder). Forget it and run the same turn in a new
+  // session that gets the earlier thread as context.
+  const restartInFreshSession = async (
+    job: DshJob,
+    args: Parameters<typeof sendDsh>[0],
+  ): Promise<void> => {
+    job.end()
+    claudePool.stop({ key: args.conversation.id })
+    try {
+      await enqueueSettle(() =>
+        updateAgentConversationRuntime({
+          root: props.root,
+          id: args.conversation.id,
+          patch: { dshSessionId: null },
+        }),
+      )
+      await sendDsh({
+        ...args,
+        conversation: { ...args.conversation, dshSessionId: undefined },
+        message: freshSessionMessage({
+          messages: args.conversation.messages,
+          message: args.message,
+        }),
+        freshSession: true,
+      })
+    } catch (error) {
+      job.finished = false
+      finishDsh(job, {
+        conversationId: args.conversation.id,
+        error: error instanceof Error ? error.message : String(error),
+      })
+    }
   }
 
   return { sendDsh }

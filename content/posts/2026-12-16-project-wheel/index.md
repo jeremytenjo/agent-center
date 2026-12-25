@@ -22,6 +22,12 @@ publications:
     publishedAt: 2026-12-17T23:52:28.000Z
     url: https://www.jeremytenjo.com/blog/project-wheel
     verification: verified
+  - destination: dev-to
+    status: published
+    publishedAt: 2026-12-25T18:50:54.000Z
+    url: https://dev.to/jeremytenjo/project-wheel-1pcm
+    externalId: "5370717"
+    verification: verified
 ---
 Built a radial project switcher for Agent Center called the Project Wheel.
 

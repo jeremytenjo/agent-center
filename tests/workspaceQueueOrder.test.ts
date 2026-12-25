@@ -72,6 +72,11 @@ test('queued turns start in the order they were sent when the checkout frees up 
     const result = await coordinator.sendOrQueue({ conversationId: waiting.id, message })
     assert.equal(result.queued, true)
   }
+  assert.equal(
+    (await coordinator.waitingFor(waiting.id)).waitingOnConversationId,
+    other.id,
+    'the waiting chat knows which conversation holds the checkout',
+  )
 
   checksUntilOtherFinishes = 1
   await coordinator.drainQueue()
