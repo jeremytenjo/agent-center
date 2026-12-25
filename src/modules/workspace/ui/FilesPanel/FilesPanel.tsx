@@ -11,6 +11,7 @@ import {
 } from '../../lib/workspaceScope/workspaceScope'
 import { ChevronRightIcon } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Collapsible,
   CollapsibleContent,
@@ -45,11 +46,21 @@ function Directory(props: { path: string }) {
   }, [changedFiles, mutate])
   if (error)
     return (
-      <div className='px-3 py-2 text-xs text-destructive'>
-        Could not load files.{' '}
-        <button type='button' className='underline' onClick={() => void mutate()}>
-          Retry
-        </button>
+      <div className='px-3 py-2'>
+        <ErrorMessage
+          size='sm'
+          message='Could not load files.'
+          actions={
+            <Button
+              type='button'
+              size='sm'
+              variant='outline'
+              onClick={() => void mutate()}
+            >
+              Retry
+            </Button>
+          }
+        />
       </div>
     )
   if (!data)

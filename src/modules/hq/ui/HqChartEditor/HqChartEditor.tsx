@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Dialog,
   DialogContent,
@@ -226,11 +227,7 @@ export function HqChartEditor(props: {
             />
           </Field>
           <ChartDrawingFields form={form} onChange={set} />
-          {error && (
-            <p role='alert' className='text-sm text-destructive'>
-              {error}
-            </p>
-          )}
+          {error && <ErrorMessage message={error} />}
           {preview && draft && (
             <div className='rounded-lg border p-3'>
               <HqChartBody chart={draft} result={preview} />

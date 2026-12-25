@@ -31,6 +31,7 @@ import {
   DialogTitle,
 } from '../../../components/ui/dialog'
 import { Field, FieldLabel } from '../../../components/ui/field'
+import { ErrorMessage } from '../../../components/ui/ErrorMessage/ErrorMessage'
 import { Input } from '../../../components/ui/input'
 import {
   Select,
@@ -194,11 +195,7 @@ function ProjectProfileCard(props: {
               ) : null}
             </SelectContent>
           </Select>
-          {error ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {error}
-            </p>
-          ) : null}
+          {error ? <ErrorMessage message={error} /> : null}
         </Field>
         <Alert>
           <AlertDescription className='text-pretty'>
@@ -325,7 +322,7 @@ function NewProfileDialog(props: {
               if (createError) setCreateError('')
             }}
           />
-          {createError ? <p className='text-xs text-destructive'>{createError}</p> : null}
+          {createError ? <ErrorMessage size='sm' message={createError} /> : null}
           <DialogFooter>
             <Button
               type='button'

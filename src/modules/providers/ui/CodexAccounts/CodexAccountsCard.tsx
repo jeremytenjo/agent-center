@@ -2,6 +2,7 @@ import { useState } from 'react'
 import useSWR from 'swr'
 
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Dialog,
   DialogContent,
@@ -43,9 +44,11 @@ export function CodexAccountsCard(props: { onChanged?: () => void }) {
   const [choosing, setChoosing] = useState(false)
   if (error)
     return (
-      <p role='alert' className='text-sm text-destructive'>
-        {error instanceof Error ? error.message : 'Codex accounts are unavailable.'}
-      </p>
+      <ErrorMessage
+        message={
+          error instanceof Error ? error.message : 'Codex accounts are unavailable.'
+        }
+      />
     )
   if (!data) return null
   const selected = data.accounts.find((account) => account.id === data.selectedId)

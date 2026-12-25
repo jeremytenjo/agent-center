@@ -3,6 +3,7 @@ import { useHostCapability } from '../../../utils/host/host/hostCapabilities'
 import useSWR from 'swr'
 import { GitBranchIcon } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
+import { ErrorMessage } from '../../../components/ui/ErrorMessage/ErrorMessage'
 import { Badge } from '../../../components/ui/Ui'
 import {
   Card,
@@ -165,15 +166,9 @@ export function MergeReviewPanel(props: {
       <CardContent className='flex flex-col gap-2 p-3 pt-0'>
         <MergeReviewFacts review={review} />
         {review.status === 'blocked' && review.blockedReason ? (
-          <p role='alert' className='text-xs text-destructive text-pretty'>
-            {review.blockedReason}
-          </p>
+          <ErrorMessage size='sm' message={review.blockedReason} />
         ) : null}
-        {actionError ? (
-          <p role='alert' className='text-xs text-destructive text-pretty'>
-            {actionError}
-          </p>
-        ) : null}
+        {actionError ? <ErrorMessage size='sm' message={actionError} /> : null}
         {actionNotice ? (
           <p role='status' className='text-xs text-success text-pretty'>
             {actionNotice}

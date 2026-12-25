@@ -3,6 +3,7 @@ import { WrenchIcon } from 'lucide-react'
 
 import { AgentConversationPane } from '../../../conversations/ui/AgentConversationPane/AgentConversationPane'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Dialog,
   DialogContent,
@@ -47,11 +48,7 @@ export function ProjectSetupBanner() {
               <li key={issue.id}>{issue.title}</li>
             ))}
           </ul>
-          {error ? (
-            <p role='alert' className='mt-2 text-xs text-destructive'>
-              {error}
-            </p>
-          ) : null}
+          {error ? <ErrorMessage size='sm' message={error} className='mt-2' /> : null}
         </div>
         {provider.loading ? null : provider.ready ? (
           <Button

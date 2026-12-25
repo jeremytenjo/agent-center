@@ -11,6 +11,7 @@ import type {
 } from '../../../../lib/useHandoffs/useHandoffs'
 import { InitiativeControls } from '../../../InitiativeControls/InitiativeControls'
 import { Button } from '../../../../../../components/ui/button'
+import { ErrorMessage } from '../../../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Collapsible,
   CollapsibleContent,
@@ -312,9 +313,10 @@ export function LifecycleHistory(props: {
       </CollapsibleTrigger>
       <CollapsibleContent className='pt-2'>
         {history.error && !history.data ? (
-          <p role='alert' className='text-[11px] text-destructive'>
-            Could not load the history: {history.error}
-          </p>
+          <ErrorMessage
+            size='sm'
+            message={`Could not load the history: ${history.error}`}
+          />
         ) : (
           <HandoffTimeline
             events={history.data?.events ?? []}

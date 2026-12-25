@@ -15,6 +15,7 @@ import {
 } from '../../../../conversations/ui/AgentPlanCard/AgentPlanCard'
 import { LiveAgentWork } from '../../../../conversations/ui/ConversationActivity/ConversationActivity'
 import { Button } from '../../../../../components/ui/button'
+import { ErrorMessage } from '../../../../../components/ui/ErrorMessage/ErrorMessage'
 import { HandoffClarificationStatus } from '../HandoffClarificationStatus/HandoffClarificationStatus'
 import type { ExecutionSelection } from '../utils/resolveExecutionSelection/resolveExecutionSelection'
 import { useLiveOutputInteractions } from './useLiveOutputInteractions/useLiveOutputInteractions'
@@ -192,12 +193,7 @@ export function HandoffLiveOutput(props: {
       ) : null}
 
       {execution?.runtimeError || run.failure ? (
-        <p
-          role='alert'
-          className='rounded-md border border-destructive/40 bg-destructive/10 p-2 text-[11px] text-pretty text-destructive [overflow-wrap:anywhere]'
-        >
-          {execution?.runtimeError ?? run.failure}
-        </p>
+        <ErrorMessage size='sm' message={execution?.runtimeError ?? run.failure} />
       ) : null}
 
       {/* Compact attempts & assignments list */}

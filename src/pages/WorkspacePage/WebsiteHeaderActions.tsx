@@ -3,6 +3,7 @@ import type { IDockviewHeaderActionsProps } from 'dockview-react'
 import { PlusIcon } from 'lucide-react'
 
 import { Button } from '../../components/ui/button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Dialog,
   DialogContent,
@@ -94,13 +95,9 @@ export function WebsiteHeaderActions(props: IDockviewHeaderActionsProps) {
                   autoFocus
                 />
                 {error ? (
-                  <p
-                    id='workspace-website-address-error'
-                    role='alert'
-                    className='text-sm text-destructive'
-                  >
-                    {error}
-                  </p>
+                  <div id='workspace-website-address-error'>
+                    <ErrorMessage message={error} />
+                  </div>
                 ) : null}
               </Field>
             </FieldGroup>

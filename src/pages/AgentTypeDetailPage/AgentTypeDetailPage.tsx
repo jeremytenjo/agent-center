@@ -5,6 +5,7 @@ import { AgentTypeEditor } from '../../modules/conversations/ui/AgentTypeEditor/
 import { Badge, ErrorState, Section } from '../../components/ui/Ui'
 import { Button } from '../../components/ui/button'
 import { Card, CardContent, CardHeader } from '../../components/ui/card'
+import { ErrorMessage } from '../../components/ui/ErrorMessage/ErrorMessage'
 import { Skeleton } from '../../components/ui/skeleton'
 import type { AgentTypeOrigins } from '../../core/agents/agentTypes/agentTypes'
 import { useApiResource } from '../../utils/api/useApiResource/useApiResource'
@@ -325,11 +326,7 @@ export function AgentTypeDetailPage(props: {
             onToggleArchive={() => void toggleArchive()}
           />
 
-          {actionError ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {actionError}
-            </p>
-          ) : null}
+          {actionError ? <ErrorMessage message={actionError} /> : null}
 
           <AgentTypeOverview
             data={data}

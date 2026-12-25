@@ -3,6 +3,7 @@ import { BookOpenIcon } from 'lucide-react'
 
 import { Badge } from '../../../../components/ui/badge'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { EmptyState } from '../../../../components/ui/Ui'
 import { useApiResource } from '../../../../utils/api/useApiResource/useApiResource'
@@ -61,9 +62,7 @@ export function HqJournal(props: { onOpen: (id: string) => void }) {
         ))}
       </div>
       {error ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {error}
-        </p>
+        <ErrorMessage message={error} />
       ) : !data ? (
         <div
           role='status'

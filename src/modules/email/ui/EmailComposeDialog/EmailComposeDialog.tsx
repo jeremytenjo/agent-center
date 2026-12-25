@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { Loader2Icon, PaperclipIcon, SendIcon } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Dialog,
   DialogContent,
@@ -171,11 +172,7 @@ export function EmailComposeDialog(props: {
               onRemove={compose.removeAttachment}
             />
           ) : null}
-          {compose.error && (
-            <p role='alert' className='text-xs text-destructive'>
-              {compose.error}
-            </p>
-          )}
+          {compose.error && <ErrorMessage size='sm' message={compose.error} />}
           <DialogFooter className='flex-row items-center justify-between gap-2 sm:justify-between'>
             <Button
               type='button'

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ErrorMessage } from '../../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   useHandoffRunArtifacts,
   useHandoffRunDiff,
@@ -67,9 +68,7 @@ export function HandoffArtifacts(props: {
   if (resource.error && !resource.data) {
     return (
       <div className='flex min-w-0 flex-col gap-2' data-testid='handoff-artifacts'>
-        <p role='alert' className='text-xs text-destructive'>
-          Could not load artifacts: {resource.error}
-        </p>
+        <ErrorMessage size='sm' message={`Could not load artifacts: ${resource.error}`} />
       </div>
     )
   }

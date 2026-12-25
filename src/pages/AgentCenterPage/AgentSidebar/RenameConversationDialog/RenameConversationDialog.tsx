@@ -1,4 +1,5 @@
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Input } from '../../../../components/ui/input'
 import {
   Dialog,
@@ -50,9 +51,7 @@ export function RenameConversationDialog({ model }: { model: AgentSidebarModel }
             onChange={(event) => setConversationName(event.target.value)}
           />
           {conversationNameError ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {conversationNameError}
-            </p>
+            <ErrorMessage message={conversationNameError} />
           ) : null}
           <DialogFooter>
             <Button

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 
 import { cn } from 'cn'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import type { EmailReplyMode } from '../../../../schemas/email.schema'
 import { EmailReplyModeDropdown } from '../EmailReplyModeDropdown/EmailReplyModeDropdown'
 import { errorMessage, useEmailShell } from '../emailData/emailData'
@@ -259,9 +260,7 @@ export function EmailReplyComposer(props: {
         }}
       />
       {draft.error || draft.attachmentError ? (
-        <p role='alert' className='px-2 text-xs text-destructive'>
-          {draft.error ?? draft.attachmentError}
-        </p>
+        <ErrorMessage size='sm' message={draft.error ?? draft.attachmentError} />
       ) : null}
       {draft.attachments.length > 0 ? (
         <EmailAttachmentChips

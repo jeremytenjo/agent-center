@@ -1,6 +1,7 @@
 import { CheckIcon, ChevronRightIcon, PencilIcon } from 'lucide-react'
 
 import { Button } from '../../components/ui/button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage/ErrorMessage'
 import { ErrorState } from '../../components/ui/Ui'
 import { SectionApprovalBar } from '../../components/plan/SectionApprovalBar/SectionApprovalBar'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs'
@@ -255,9 +256,10 @@ function FeatureHeading(props: {
         {feature.description}
       </p>
       {props.implementationError ? (
-        <p role='alert' className='mt-2 max-w-3xl text-sm text-pretty text-destructive'>
-          Could not start implementation: {props.implementationError}
-        </p>
+        <ErrorMessage
+          className='mt-2 max-w-3xl'
+          message={`Could not start implementation: ${props.implementationError}`}
+        />
       ) : null}
     </div>
   )

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Section } from '../../../../components/ui/Ui'
 import { apiPost } from '../../../../utils/api/api/api'
 import { TaskDetails } from '../../../../components/plan/TaskDetails/TaskDetails'
@@ -56,7 +57,7 @@ export function TasksTab(props: {
                   </Button>
                 </div>
               ))}
-            {error ? <p role='alert'>{error}</p> : null}
+            {error ? <ErrorMessage message={error} /> : null}
           </div>
         </Section>
       ) : null}

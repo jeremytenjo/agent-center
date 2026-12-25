@@ -8,6 +8,7 @@ import {
   XIcon,
 } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { openWorkspaceBrowser } from '../../../workspace/lib/workspaceBrowser/workspaceBrowser'
 import type {
   ConversationApproval,
@@ -194,11 +195,7 @@ export function AgentApprovalCard(props: {
                 : 'Deny'}
           </Button>
         </div>
-        {props.error ? (
-          <p role='alert' className='text-xs text-destructive'>
-            {props.error}
-          </p>
-        ) : null}
+        {props.error ? <ErrorMessage size='sm' message={props.error} /> : null}
       </div>
     </div>
   )

@@ -8,6 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../../../components/ui/alert-dialog'
+import { ErrorMessage } from '../../../components/ui/ErrorMessage/ErrorMessage'
 import type { AgentModelsView } from '../deriveAgentModelsView/deriveAgentModelsView'
 
 export function RemoveProviderDialog({ model }: { model: AgentModelsView }) {
@@ -57,11 +58,7 @@ export function RemoveProviderDialog({ model }: { model: AgentModelsView }) {
               : ''}
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {removeProviderError ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {removeProviderError}
-          </p>
-        ) : null}
+        {removeProviderError ? <ErrorMessage message={removeProviderError} /> : null}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={removingProvider}>Cancel</AlertDialogCancel>
           <AlertDialogAction

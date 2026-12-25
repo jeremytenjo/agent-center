@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Bell, BellOff } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Card } from '../../../../components/ui/card'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import {
@@ -198,14 +199,7 @@ export function PhonePushNotifications() {
           )}
         </div>
       ) : null}
-      {error ? (
-        <p
-          role='alert'
-          className='rounded-lg border border-destructive/25 bg-destructive/10 px-3 py-2 text-xs text-pretty text-destructive'
-        >
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorMessage size='sm' message={error} /> : null}
     </Card>
   )
 }

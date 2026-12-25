@@ -7,6 +7,7 @@ import {
 import { CodexAccountChooser } from '../../../../providers/ui/CodexAccounts/CodexAccountChooser/CodexAccountChooser'
 import { Alert, AlertDescription } from '../../../../../components/ui/alert'
 import { Button } from '../../../../../components/ui/button'
+import { ErrorMessage } from '../../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Input } from '../../../../../components/ui/input'
 import { apiPost } from '../../../../../utils/api/api/api'
 import type { AgentModelSettingsView } from '../../../../../schemas/agentModel.schema'
@@ -108,11 +109,7 @@ function DeepSeekKeyForm(props: {
       >
         {props.connected ? 'Connected' : props.busy ? 'Connecting…' : 'Connect DeepSeek'}
       </Button>
-      {props.error ? (
-        <p role='alert' className='text-xs text-destructive'>
-          {props.error}
-        </p>
-      ) : null}
+      {props.error ? <ErrorMessage size='sm' message={props.error} /> : null}
     </form>
   )
 }
@@ -220,21 +217,21 @@ export function SetupProviderConnect(props: {
       <div className='flex min-h-0 flex-col gap-2 overflow-y-auto'>
         <CodexAccountChooser onChosen={connectOpenAi} />
         {error ? (
-          <>
-            <p role='alert' className='text-xs text-destructive'>
-              {error}
-            </p>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              className='w-fit'
-              disabled={busy}
-              onClick={() => void connectOpenAi()}
-            >
-              {busy ? 'Connecting…' : 'Retry'}
-            </Button>
-          </>
+          <ErrorMessage
+            size='sm'
+            message={error}
+            actions={
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                disabled={busy}
+                onClick={() => void connectOpenAi()}
+              >
+                {busy ? 'Connecting…' : 'Retry'}
+              </Button>
+            }
+          />
         ) : null}
       </div>
     )

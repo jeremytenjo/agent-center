@@ -13,6 +13,7 @@ import {
 } from '../../../lib/projectSetup/matchSetupOption'
 import { Badge } from '../../../../../components/ui/badge'
 import { Button } from '../../../../../components/ui/button'
+import { ErrorMessage } from '../../../../../components/ui/ErrorMessage/ErrorMessage'
 import { focusIsHeldElsewhere } from '../../../../../utils/lib/focusIsHeldElsewhere/focusIsHeldElsewhere'
 
 export type { SetupStepOption }
@@ -130,11 +131,7 @@ export function SetupStepCard(props: {
           </Button>
         ))}
       </div>
-      {props.error ? (
-        <p role='alert' className='text-xs text-destructive'>
-          {props.error}
-        </p>
-      ) : null}
+      {props.error ? <ErrorMessage size='sm' message={props.error} /> : null}
       {props.onBack || props.actions ? (
         <div className='flex flex-wrap items-center gap-2'>
           {props.onBack ? (

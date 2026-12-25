@@ -7,6 +7,7 @@ import { jobListResponseSchema, type JobSummary } from '../../../../schemas/job.
 import { ErrorState } from '../../../../components/ui/Ui'
 import { Alert, AlertDescription, AlertTitle } from '../../../../components/ui/alert'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Card } from '../../../../components/ui/card'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { JobCard } from '../JobCard/JobCard'
@@ -156,7 +157,7 @@ export function JobsPanel(props: {
           </Button>
         ) : null}
       </div>
-      {actionError ? <p className='text-sm text-destructive'>{actionError}</p> : null}
+      {actionError ? <ErrorMessage message={actionError} /> : null}
       {error ? <ErrorState message={error} onRetry={refresh} /> : null}
       {data?.errors.length ? (
         <Alert>

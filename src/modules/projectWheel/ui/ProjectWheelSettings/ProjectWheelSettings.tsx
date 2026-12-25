@@ -1,6 +1,7 @@
 import { useEffect, useState, type KeyboardEvent } from 'react'
 
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { Switch } from '../../../../components/ui/switch'
 import { Section } from '../../../../components/ui/Ui'
@@ -202,21 +203,9 @@ export function ProjectWheelSettings() {
             onChange={(openAtLogin) => void save({ ...status.settings, openAtLogin })}
           />
         ) : null}
-        {status?.login.error ? (
-          <p role='alert' className='text-pretty text-destructive'>
-            {status.login.error}
-          </p>
-        ) : null}
-        {status?.error ? (
-          <p role='alert' className='text-pretty text-destructive'>
-            {status.error}
-          </p>
-        ) : null}
-        {error ? (
-          <p role='alert' className='text-pretty text-destructive'>
-            {error}
-          </p>
-        ) : null}
+        {status?.login.error ? <ErrorMessage message={status.login.error} /> : null}
+        {status?.error ? <ErrorMessage message={status.error} /> : null}
+        {error ? <ErrorMessage message={error} /> : null}
       </div>
     </Section>
   )

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Textarea } from '../../../../components/ui/textarea'
 import {
   Dialog,
@@ -84,11 +85,7 @@ export function ArchiveFeatureDialog(props: {
             disabled={archiving}
             onChange={(event) => setReason(event.target.value)}
           />
-          {error ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {error}
-            </p>
-          ) : null}
+          {error ? <ErrorMessage message={error} /> : null}
           <DialogFooter>
             <Button
               type='button'

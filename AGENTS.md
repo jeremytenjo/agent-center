@@ -139,6 +139,7 @@ Read `CODING_PRACTICES.md` first. This repository ships Agent Center, the featur
 - Compose shadcn primitives (`Button`, `Card`, `Badge`, `Table`, `Tabs`, `Field`, `Select`, `Alert`, `Empty`) instead of recreating their markup.
 - Keep domain wrappers (for example `Section`, `Metric`, status badges, and `FindingsList`) in `src/components/ui/Ui.tsx`; they must delegate to shadcn primitives.
 - Wrap independent sections of a page (a card that loads its own data, a panel, a dialog) in `SectionErrorBoundary` from `src/components/ui/SectionErrorBoundary`, so one section's render error shows in that section and the rest of the page stays usable. `AppErrorBoundary` is the last resort, not the plan.
+- Render UI error messages with `ErrorMessage` from `src/components/ui/ErrorMessage/ErrorMessage.tsx` instead of bare `text-destructive` text or custom error boxes.
 - Use `gap-*` instead of `space-x-*`/`space-y-*`, `size-*` for equal dimensions, `truncate`, and `cn()` for conditional classes.
 - Keep generated shadcn components readable. Extend variants for semantic states instead of overriding colors in page code.
 - Follow the [ui-skills](https://github.com/ibelick/ui-skills) baseline for polish: sentence-case labels, no gradients/glow, restrained accent use, structural skeletons, one action per empty state, accessible Radix primitives, `text-balance`/`text-pretty`, and reduced-motion-safe transitions. Preserve the established dark identity.

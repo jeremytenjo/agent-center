@@ -10,6 +10,7 @@ import {
 
 import { cn } from 'cn'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Card, CardContent } from '../../../../components/ui/card'
 import { Progress } from '../../../../components/ui/progress'
 import type {
@@ -75,9 +76,7 @@ export function ProjectInitProgress(props: {
           )}
         </div>
         {props.progress.error && !steps.some((step) => step.status === 'failed') ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {props.progress.error}
-          </p>
+          <ErrorMessage message={props.progress.error} />
         ) : null}
         <Progress
           value={(settled / Math.max(steps.length, 1)) * 100}

@@ -3,6 +3,7 @@ import { type IDockviewPanelHeaderProps, type IDockviewPanelProps } from 'dockvi
 import { EyeIcon, FileIcon, XIcon } from 'lucide-react'
 import { FileBreadcrumbs } from '../../../modules/workspace/ui/FileEdit/FileBreadcrumbs'
 import { Button } from '../../../components/ui/button'
+import { ErrorMessage } from '../../../components/ui/ErrorMessage/ErrorMessage'
 import { PinStateIcon } from '../../../components/ui/PinStateIcon'
 import { apiUrl } from '../../../utils/api/api/api'
 import { getProjectMedia } from '../../../utils/project/projectMedia/projectMedia'
@@ -47,9 +48,9 @@ export function FilePanel(props: IDockviewPanelProps<FileParams>) {
           <FileBreadcrumbs path={props.params.path} />
         </div>
         {failed ? (
-          <p role='alert' className='p-4 text-sm text-destructive'>
-            Could not preview this file.
-          </p>
+          <div className='p-4'>
+            <ErrorMessage message='Could not preview this file.' />
+          </div>
         ) : media.kind === 'pdf' ? (
           <iframe
             title={filename}

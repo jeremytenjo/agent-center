@@ -1,4 +1,5 @@
 import { WorkspaceDock } from '../WorkspaceDock'
+import { ErrorMessage } from '../../../components/ui/ErrorMessage/ErrorMessage'
 import { Skeleton } from '../../../components/ui/skeleton'
 import { cn } from 'cn'
 import type { WorkspacesResponse } from '../../../modules/workspace/lib/workspaceServers/workspaceServers'
@@ -25,9 +26,9 @@ export function WorkspaceBrowser(props: WorkspaceBrowserProps) {
     <div className='flex h-full min-h-0 min-w-0 flex-col'>
       {!workspaces &&
         (props.workspacesError ? (
-          <p role='alert' className='p-4 text-sm text-destructive'>
-            Could not load the browser workspace.
-          </p>
+          <div className='p-4'>
+            <ErrorMessage message='Could not load the browser workspace.' />
+          </div>
         ) : (
           <BrowserWorkspaceSkeleton />
         ))}

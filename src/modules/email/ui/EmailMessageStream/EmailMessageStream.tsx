@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { cn } from 'cn'
 import type { EmailMessage } from '../../../../schemas/email.schema'
@@ -104,9 +105,9 @@ export function EmailMessageStream(props: {
       {(props.wrap ?? ((content: ReactNode) => content))(
         <div ref={contentRef} className='flex w-full flex-col gap-1'>
           {props.error ? (
-            <p role='alert' className='py-6 text-center text-sm text-destructive'>
-              {props.error}
-            </p>
+            <div className='py-4'>
+              <ErrorMessage message={props.error} />
+            </div>
           ) : props.loading && props.messages.length === 0 ? (
             <div
               role='status'

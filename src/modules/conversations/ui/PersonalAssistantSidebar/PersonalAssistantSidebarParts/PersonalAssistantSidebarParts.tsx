@@ -6,6 +6,7 @@ import { ConversationRow } from '../../ConversationRow/ConversationRow'
 import { usePhoneShareImport } from '../../../../phoneAccess/ui/phoneShareImport/phoneShareImport'
 import { agentConversationTimestamp } from '../../../lib/sidebarConversations/sidebarConversations'
 import { NativeShareButton } from '../../../../../components/ui/NativeShareButton/NativeShareButton'
+import { ErrorMessage } from '../../../../../components/ui/ErrorMessage/ErrorMessage'
 import { PinnedConversationSections } from '../../ConversationSection/ConversationSection'
 import { SettleConversationButton } from '../../SettleConversationButton/SettleConversationButton'
 import {
@@ -177,11 +178,7 @@ export function SharedContentCard(props: {
       {shared.loading ? (
         <p className='text-xs text-muted-foreground'>Loading shared content…</p>
       ) : null}
-      {shared.error ? (
-        <p role='alert' className='text-xs text-destructive'>
-          {shared.error}
-        </p>
-      ) : null}
+      {shared.error ? <ErrorMessage size='sm' message={shared.error} /> : null}
       {shared.content ? (
         <>
           <p className='line-clamp-4 whitespace-pre-wrap text-xs text-muted-foreground'>
@@ -311,11 +308,7 @@ export function AssistantListView(props: {
         onDismiss={props.onDismissShared}
       />
 
-      {props.actionError ? (
-        <p role='alert' className='text-xs text-destructive'>
-          {props.actionError}
-        </p>
-      ) : null}
+      {props.actionError ? <ErrorMessage size='sm' message={props.actionError} /> : null}
 
       <AssistantConversationList
         status={props.status}

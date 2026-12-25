@@ -3,6 +3,7 @@ import { AgentTypeEditor } from '../../modules/conversations/ui/AgentTypeEditor/
 import { Alert, AlertDescription, AlertTitle } from '../../components/ui/alert'
 import { EmptyState, ErrorState } from '../../components/ui/Ui'
 import { Button } from '../../components/ui/button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage/ErrorMessage'
 import type { AgentType } from '../../schemas/agentType.schema'
 import { AgentTypeModelDefault } from './AgentTypeModelDefault/AgentTypeModelDefault'
 import {
@@ -84,11 +85,7 @@ export function AgentTypesPage(props: {
         </Alert>
       ) : null}
 
-      {actionError ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {actionError}
-        </p>
-      ) : null}
+      {actionError ? <ErrorMessage message={actionError} /> : null}
 
       {typesResource.error ? (
         <ErrorState message={typesResource.error} onRetry={typesResource.refresh} />

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useHostCapability } from '../../../../utils/host/host/hostCapabilities'
 import { ChevronLeftIcon } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { useApiResource } from '../../../../utils/api/useApiResource/useApiResource'
 import { usePhoneLayout } from '../../../../utils/host/host/usePhoneLayout'
 import { cn } from 'cn'
@@ -182,11 +183,15 @@ export function HqPanel() {
 
   if (error && !data)
     return (
-      <div role='alert' className='p-4 text-sm text-destructive'>
-        Could not load HQ: {error}{' '}
-        <button type='button' className='underline' onClick={refresh}>
-          Retry
-        </button>
+      <div className='p-4'>
+        <ErrorMessage
+          message={`Could not load HQ: ${error}`}
+          actions={
+            <Button type='button' size='sm' variant='outline' onClick={refresh}>
+              Retry
+            </Button>
+          }
+        />
       </div>
     )
   if (!data) return <HqPanelSkeleton phone={phone} />
@@ -251,9 +256,9 @@ export function HqPanel() {
           </div>
         ) : null}
         {actions.message && (
-          <p role='alert' className='border-b px-4 py-2 text-xs text-destructive'>
-            {actions.message}
-          </p>
+          <div className='border-b px-4 py-2'>
+            <ErrorMessage size='sm' message={actions.message} />
+          </div>
         )}
         <div className='min-h-0 flex-1'>
           {view?.kind === 'page' ? (

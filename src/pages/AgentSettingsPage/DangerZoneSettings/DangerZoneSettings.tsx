@@ -13,6 +13,7 @@ import {
   AlertDialogTrigger,
 } from '../../../components/ui/alert-dialog'
 import { Button } from '../../../components/ui/button'
+import { ErrorMessage } from '../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Card,
   CardContent,
@@ -55,11 +56,7 @@ export function DangerZoneSettings() {
         <p className='truncate font-mono text-sm text-muted-foreground'>
           {project?.path ?? projectPath ?? 'Loading project…'}
         </p>
-        {error ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {error}
-          </p>
-        ) : null}
+        {error ? <ErrorMessage message={error} /> : null}
       </CardContent>
       <CardFooter>
         <CardFooterHint>
@@ -91,11 +88,7 @@ export function DangerZoneSettings() {
                   deleted from disk.
                 </AlertDialogDescription>
               </AlertDialogHeader>
-              {error ? (
-                <p role='alert' className='text-sm text-destructive'>
-                  {error}
-                </p>
-              ) : null}
+              {error ? <ErrorMessage message={error} /> : null}
               <AlertDialogFooter>
                 <AlertDialogCancel disabled={removing}>Cancel</AlertDialogCancel>
                 <AlertDialogAction

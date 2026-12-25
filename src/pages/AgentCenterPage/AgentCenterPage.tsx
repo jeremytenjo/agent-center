@@ -1,4 +1,5 @@
 import { Button } from '../../components/ui/button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage/ErrorMessage'
 import { EmptyState, ErrorState, Section } from '../../components/ui/Ui'
 import { AgentComposer } from '../../modules/conversations/ui/AgentComposer/AgentComposer'
 import { type ListedFeature } from './agentCenterTypes'
@@ -64,9 +65,7 @@ export function AgentCenterPage(props: AgentCenterPageProps) {
         <div className='flex min-h-0 flex-1 flex-col gap-3'>
           <AgentNotices session={featureAgentSession} actions={featureAgentActions} />
           {!conversation && conversationError ? (
-            <p role='alert' className='text-sm text-destructive'>
-              Unable to open the agent: {conversationError}
-            </p>
+            <ErrorMessage message={`Unable to open the agent: ${conversationError}`} />
           ) : !conversation ? (
             <ConversationSkeleton compact={props.compact} />
           ) : (
@@ -143,9 +142,7 @@ export function AgentCenterPage(props: AgentCenterPageProps) {
                 Select a run to see its conversation.
               </p>
             ) : !conversation && conversationError ? (
-              <p role='alert' className='text-sm text-destructive'>
-                Unable to open the agent: {conversationError}
-              </p>
+              <ErrorMessage message={`Unable to open the agent: ${conversationError}`} />
             ) : !conversation ? (
               <ConversationSkeleton compact={props.compact} />
             ) : (

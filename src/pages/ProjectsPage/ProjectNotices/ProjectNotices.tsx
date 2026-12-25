@@ -1,5 +1,6 @@
 import { Button } from '../../../components/ui/button'
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
+import { ErrorMessage } from '../../../components/ui/ErrorMessage/ErrorMessage'
 import { ErrorState } from '../../../components/ui/Ui'
 import { ProjectInitProgress } from '../../../modules/projectSetup/ui/ProjectInitProgress/ProjectInitProgress'
 import type { useProjectActions } from '../useProjectActions/useProjectActions'
@@ -57,9 +58,7 @@ export function ProjectNotices(props: {
       ) : null}
       {/* The progress card already shows an add or create failure. */}
       {error && !(initProgress?.error && error.includes(initProgress.error)) ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {error}
-        </p>
+        <ErrorMessage message={error} />
       ) : null}
       {loadError ? (
         <ErrorState

@@ -6,6 +6,7 @@ import {
 import type { HandoffArtifactFile } from '../../../../../../schemas/handoffView.schema'
 import { PatchDiffView } from '../../../../../sourceControl/ui/PatchDiffView/PatchDiffView'
 import { Button } from '../../../../../../components/ui/button'
+import { ErrorMessage } from '../../../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Skeleton } from '../../../../../../components/ui/skeleton'
 import { ProvenanceBadges } from '../ProvenanceBadges/ProvenanceBadges'
 
@@ -90,9 +91,7 @@ function DiffViewer(props: {
           ))}
         </div>
       ) : diffResource.error ? (
-        <p role='alert' className='text-[11px] text-destructive'>
-          {diffResource.error}
-        </p>
+        <ErrorMessage size='sm' message={diffResource.error} />
       ) : diffResource.data?.unavailableReason ? (
         <p className='text-[11px] text-muted-foreground'>
           {diffResource.data.unavailableReason}

@@ -2,6 +2,7 @@ import { type RefObject } from 'react'
 import { XIcon } from 'lucide-react'
 import { gotoLine } from '@codemirror/search'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { FileBreadcrumbs } from './FileBreadcrumbs'
 import { FileEditStatusBar } from './FileEditStatusBar'
@@ -56,21 +57,22 @@ function FileEditNotices(props: {
         </div>
       ) : null}
       {props.error ? (
-        <div
-          role='alert'
-          className='flex items-center justify-between gap-2 border-b border-destructive/30 bg-destructive/10 px-3 py-1.5 text-xs text-destructive'
-        >
-          <span>{props.error}</span>
-          <Button
-            type='button'
-            size='icon-xs'
-            variant='ghost'
-            aria-label='Dismiss error'
-            onClick={props.onDismissError}
-          >
-            <XIcon className='size-3.5' />
-          </Button>
-        </div>
+        <ErrorMessage
+          size='sm'
+          message={props.error}
+          className='rounded-none border-x-0 border-t-0'
+          action={
+            <Button
+              type='button'
+              size='icon-xs'
+              variant='ghost'
+              aria-label='Dismiss error'
+              onClick={props.onDismissError}
+            >
+              <XIcon className='size-3.5' />
+            </Button>
+          }
+        />
       ) : null}
       {props.diagnosticError ? (
         <div

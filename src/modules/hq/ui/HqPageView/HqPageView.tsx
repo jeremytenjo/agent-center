@@ -5,6 +5,7 @@ import { BarChart3Icon, FileTextIcon } from 'lucide-react'
 import { Alert, AlertDescription } from '../../../../components/ui/alert'
 import { Badge } from '../../../../components/ui/badge'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { MarkdownEditor } from '../../../../components/markdown/MarkdownEditor/MarkdownEditor'
 import type { SlashCommand } from '../../../../components/markdown/MarkdownEditor/utils/slashCommands/slashCommands'
@@ -77,11 +78,7 @@ export function HqPageView(props: {
           </AlertDescription>
         </Alert>
       )}
-      {message && (
-        <p role='alert' className='text-xs text-destructive'>
-          {message}
-        </p>
-      )}
+      {message && <ErrorMessage size='sm' message={message} />}
       <div
         className='flex min-h-0 flex-1 flex-col'
         onFocusCapture={() => {

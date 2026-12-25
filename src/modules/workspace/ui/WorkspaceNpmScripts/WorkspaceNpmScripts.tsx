@@ -12,6 +12,7 @@ import useSWR from 'swr'
 import { PlayIcon, SearchIcon, SquareTerminalIcon, XIcon } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { PinStateIcon } from '../../../../components/ui/PinStateIcon'
 import { Input } from '../../../../components/ui/input'
 import { cn } from 'cn'
@@ -175,9 +176,10 @@ export function WorkspaceNpmScripts(
         {isLoading ? (
           <p className='p-2 text-xs text-muted-foreground'>Loading npm scripts…</p>
         ) : error ? (
-          <p role='alert' className='p-2 text-xs text-destructive'>
-            {error instanceof Error ? error.message : String(error)}
-          </p>
+          <ErrorMessage
+            size='sm'
+            message={error instanceof Error ? error.message : String(error)}
+          />
         ) : scripts.length === 0 ? (
           <p className='p-2 text-xs text-muted-foreground'>
             No npm scripts found in package.json.

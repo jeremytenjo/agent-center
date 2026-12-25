@@ -3,6 +3,7 @@ import { CheckIcon, CopyIcon, SettingsIcon, SmartphoneIcon } from 'lucide-react'
 import { renderSVG } from 'uqr'
 
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Dialog,
   DialogContent,
@@ -165,9 +166,7 @@ export function PhoneProjectQrDialog(props: {
             <Skeleton className='h-3 w-56' />
           </div>
         ) : error ? (
-          <p role='alert' className='text-sm text-pretty text-destructive'>
-            {error}
-          </p>
+          <ErrorMessage message={error} />
         ) : ready && qr && projectUrl ? (
           <div className='flex flex-col items-center gap-3 py-1'>
             <img
@@ -212,9 +211,7 @@ export function PhoneProjectQrDialog(props: {
                 projects on your phone.
               </p>
             ) : status?.error ? (
-              <p role='alert' className='text-destructive'>
-                {status.error}
-              </p>
+              <ErrorMessage message={status.error} />
             ) : status?.tailscale.state !== 'running' ? (
               <p className='text-warning'>{status?.tailscale.message}</p>
             ) : (

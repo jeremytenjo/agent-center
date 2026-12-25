@@ -1,4 +1,5 @@
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Dialog,
   DialogContent,
@@ -31,11 +32,7 @@ export function DeleteAgentDialog({ model }: { model: AgentSidebarModel }) {
             Delete “{pendingDelete?.name}” and its conversation? This cannot be undone.
           </DialogDescription>
         </DialogHeader>
-        {deleteError ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {deleteError}
-          </p>
-        ) : null}
+        {deleteError ? <ErrorMessage message={deleteError} /> : null}
         <DialogFooter>
           <Button
             type='button'

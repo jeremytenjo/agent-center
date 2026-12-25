@@ -4,6 +4,7 @@ import { apiPost } from '../../../../utils/api/api/api'
 import type { PromotionSelection } from '../../../../core/git/previewPromotion/previewPromotion'
 import type { HostView } from '../../../../utils/host/desktopBridgeTypes/desktopBridgeTypes'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Input } from '../../../../components/ui/input'
 import { Checkbox } from '../../../../components/ui/checkbox'
 import {
@@ -210,11 +211,7 @@ export function PromotionDialog(props: {
           <p className='text-xs text-pretty text-muted-foreground'>
             Uncommitted checkout edits and unselected branches stay in Preview.
           </p>
-          {props.error ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {props.error}
-            </p>
-          ) : null}
+          {props.error ? <ErrorMessage message={props.error} /> : null}
         </div>
         <DialogFooter>
           <Button variant='outline' disabled={props.busy} onClick={props.close}>

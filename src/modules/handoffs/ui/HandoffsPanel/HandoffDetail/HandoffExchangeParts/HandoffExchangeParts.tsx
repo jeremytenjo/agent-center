@@ -9,6 +9,7 @@ import type { HandoffView } from '../../../../../../schemas/handoffView.schema'
 import { cn } from 'cn'
 import { MessageText } from '../../../../../conversations/ui/ConversationMessage/MessageText/MessageText'
 import { Button } from '../../../../../../components/ui/button'
+import { ErrorMessage } from '../../../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Collapsible,
   CollapsibleContent,
@@ -196,11 +197,7 @@ export function ExchangeAttempt(props: {
           structured report after the turn ended without one.
         </p>
       ) : null}
-      {run.failure ? (
-        <p className='text-[11px] text-pretty text-destructive [overflow-wrap:anywhere]'>
-          {run.failure}
-        </p>
-      ) : null}
+      {run.failure ? <ErrorMessage size='sm' message={run.failure} /> : null}
       <HandoffClarificationList
         clarifications={view.clarifications.filter(
           (clarification) => clarification.runId === run.id,

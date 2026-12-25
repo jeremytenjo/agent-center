@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom'
+import { ErrorMessage } from '../../components/ui/ErrorMessage/ErrorMessage'
 import { ErrorState } from '../../components/ui/Ui'
 import {
   AlertDialog,
@@ -84,25 +85,15 @@ export function AgentModelsPage(props: AgentModelsPageProps = {}) {
           />
         </>
       ) : null}
-      {error ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {error}
-        </p>
-      ) : null}
-      {actionError ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {actionError}
-        </p>
-      ) : null}
+      {error ? <ErrorMessage message={error} /> : null}
+      {actionError ? <ErrorMessage message={actionError} /> : null}
       {view === 'ai-providers' && availableLoading ? (
         <p className='text-xs text-muted-foreground'>
           Loading models offered by each provider…
         </p>
       ) : null}
       {view === 'ai-providers' && availableErrors.all ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {availableErrors.all}
-        </p>
+        <ErrorMessage message={availableErrors.all} />
       ) : null}
       {view === 'defaults' ? <DefaultsSection model={page} /> : null}
       {view === 'ai-providers' ? <ProviderGroupsPanel model={page} /> : null}

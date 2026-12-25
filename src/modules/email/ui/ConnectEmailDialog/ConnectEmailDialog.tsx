@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ExternalLinkIcon, Loader2Icon, TerminalIcon } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Dialog,
   DialogContent,
@@ -184,11 +185,7 @@ export function ConnectEmailDialog(props: {
             </div>
           )}
 
-          {error && (
-            <p role='alert' className='text-xs text-destructive'>
-              {error}
-            </p>
-          )}
+          {error && <ErrorMessage size='sm' message={error} />}
         </div>
       </DialogContent>
     </Dialog>

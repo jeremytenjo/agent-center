@@ -8,6 +8,7 @@ import {
 } from '../../../../modules/conversations/core/chatAttachments/chatAttachments'
 import { AgentQuestionCard } from '../../../../modules/conversations/ui/AgentQuestionCard/AgentQuestionCard'
 import { FeaturePlanNotice } from '../../../../components/plan/FeaturePlanNotice/FeaturePlanNotice'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import type { useFeatureAgentSession } from '../../useFeatureAgentSession/useFeatureAgentSession'
 import type { useFeatureAgentActions } from '../../useFeatureAgentActions/useFeatureAgentActions'
 
@@ -238,20 +239,12 @@ export function ThreadBanners(props: { conversation: Conversation; featureId?: s
   const { conversation } = props
   return (
     <>
-      {conversation?.run.error ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {conversation.run.error}
-        </p>
-      ) : null}
+      {conversation?.run.error ? <ErrorMessage message={conversation.run.error} /> : null}
       {conversation?.historyError ? (
-        <p role='alert' className='text-sm text-destructive'>
-          History unavailable: {conversation.historyError}
-        </p>
+        <ErrorMessage message={`History unavailable: ${conversation.historyError}`} />
       ) : null}
       {conversation?.runtimeError ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {conversation.runtimeError}
-        </p>
+        <ErrorMessage message={conversation.runtimeError} />
       ) : null}
       {props.featureId ? <FeaturePlanNotice featureId={props.featureId} /> : null}
     </>

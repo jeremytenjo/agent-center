@@ -1,5 +1,6 @@
 import { Button } from '../../../../components/ui/button'
 import { Checkbox } from '../../../../components/ui/checkbox'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Field, FieldLabel } from '../../../../components/ui/field'
 import { Input } from '../../../../components/ui/input'
 import {
@@ -74,11 +75,7 @@ export function ModelFields({ model }: Props) {
           placeholder='GPT-6.1 Terra'
           onChange={(event) => setForm({ ...form, label: event.target.value })}
         />
-        {discoverError ? (
-          <p role='alert' className='text-xs text-destructive'>
-            {discoverError}
-          </p>
-        ) : null}
+        {discoverError ? <ErrorMessage size='sm' message={discoverError} /> : null}
         {discoveredModels.length ? (
           <Select value={form.model} onValueChange={selectDiscoveredModel}>
             <SelectTrigger className='w-full'>

@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import type { ListedAgentConversations } from '../../agentCenterTypes'
 
 export function AgentConversationErrors(props: {
@@ -7,10 +8,11 @@ export function AgentConversationErrors(props: {
   const conversationErrors = props.data?.conversationErrors ?? []
   if (!error && conversationErrors.length === 0) return null
   return (
-    <p role='alert' className='px-1 text-xs text-destructive'>
-      {[error, ...conversationErrors.map((failure) => failure.message)]
+    <ErrorMessage
+      size='sm'
+      message={[error, ...conversationErrors.map((failure) => failure.message)]
         .filter(Boolean)
         .join(' ')}
-    </p>
+    />
   )
 }

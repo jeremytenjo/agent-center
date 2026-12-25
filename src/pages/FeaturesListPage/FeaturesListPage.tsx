@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import type { FeatureSummaryView } from '../../core/presentation/buildFeatureViews/buildFeatureViews'
 import { apiGet, apiPost } from '../../utils/api/api/api'
 import { Button } from '../../components/ui/button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage/ErrorMessage'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -157,11 +158,7 @@ function RemoveWorktreeDialog(props: {
             worktrees follow feature cleanup rules. Other branches are kept.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {removeError ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {removeError}
-          </p>
-        ) : null}
+        {removeError ? <ErrorMessage message={removeError} /> : null}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={removeBusy}>Cancel</AlertDialogCancel>
           <AlertDialogAction

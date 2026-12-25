@@ -1,5 +1,6 @@
 import { CircleAlertIcon, CircleCheckIcon } from 'lucide-react'
 import { Button } from '../../../components/ui/button'
+import { ErrorMessage } from '../../../components/ui/ErrorMessage/ErrorMessage'
 import { SwipeableToast } from '../../../components/ui/SwipeableToast/SwipeableToast'
 import {
   AlertDialog,
@@ -96,15 +97,17 @@ export function AgentNotices(props: { session: Session; actions: Actions }) {
     <>
       {agentError || agentActionError ? (
         <div className='border-b border-border pb-2.5'>
-          <p role='alert' className='text-xs text-destructive'>
-            Agents unavailable: {agentError ?? agentActionError}
-          </p>
+          <ErrorMessage
+            size='sm'
+            message={`Agents unavailable: ${agentError ?? agentActionError}`}
+          />
         </div>
       ) : null}
       {agentModelSettingsError ? (
-        <p role='alert' className='text-xs text-destructive'>
-          Provider settings unavailable: {agentModelSettingsError}
-        </p>
+        <ErrorMessage
+          size='sm'
+          message={`Provider settings unavailable: ${agentModelSettingsError}`}
+        />
       ) : null}
       {agentModelSettings && enabledModels.length === 0 ? (
         <p className='text-xs text-muted-foreground'>
@@ -175,11 +178,7 @@ export function AgentDetailsDialog(props: {
             </p>
           ) : null}
         </DialogHeader>
-        {agentFormError ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {agentFormError}
-          </p>
-        ) : null}
+        {agentFormError ? <ErrorMessage message={agentFormError} /> : null}
         <DialogFooter className='sm:justify-between'>
           <div className='flex gap-2'>
             <Button
@@ -232,11 +231,7 @@ export function DeleteAgentDialog(props: { session: Session; actions: Actions })
             task-run history stays available.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {agentFormError ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {agentFormError}
-          </p>
-        ) : null}
+        {agentFormError ? <ErrorMessage message={agentFormError} /> : null}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={savingAgent}>Cancel</AlertDialogCancel>
           <AlertDialogAction disabled={savingAgent} onClick={() => void removeAgent()}>

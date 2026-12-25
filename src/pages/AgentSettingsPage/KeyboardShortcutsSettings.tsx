@@ -9,6 +9,7 @@ import {
 import { Badge } from '../../components/ui/Ui'
 import { Button } from '../../components/ui/button'
 import { Card, CardContent } from '../../components/ui/card'
+import { ErrorMessage } from '../../components/ui/ErrorMessage/ErrorMessage'
 import {
   DEFAULT_KEYBOARD_SHORTCUTS,
   KEYBOARD_SHORTCUT_ACTIONS,
@@ -247,11 +248,7 @@ export function KeyboardShortcutsSettings() {
         </CardContent>
       </Card>
 
-      {error && !editing ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {error}
-        </p>
-      ) : null}
+      {error && !editing ? <ErrorMessage message={error} /> : null}
       {saved ? (
         <p role='status' className='text-xs text-success'>
           Shortcuts saved.

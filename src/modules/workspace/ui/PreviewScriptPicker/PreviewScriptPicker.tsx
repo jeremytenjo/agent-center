@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { PlayIcon } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Select,
   SelectContent,
@@ -73,11 +74,7 @@ export function PreviewScriptPicker(props: {
           {saving ? 'Saving…' : 'Save and start'}
         </Button>
       </div>
-      {error ? (
-        <p role='alert' className='text-xs text-pretty text-destructive'>
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorMessage size='sm' message={error} /> : null}
     </div>
   )
 }

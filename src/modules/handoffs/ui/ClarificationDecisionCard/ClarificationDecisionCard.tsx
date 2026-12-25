@@ -5,6 +5,7 @@ import { openHandoffsPanel } from '../../lib/handoffsPanel/handoffsPanel'
 import { Alert, AlertDescription } from '../../../../components/ui/alert'
 import { Badge } from '../../../../components/ui/badge'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Field, FieldLabel } from '../../../../components/ui/field'
 import { RadioGroup, RadioGroupItem } from '../../../../components/ui/radio-group'
 import { Textarea } from '../../../../components/ui/textarea'
@@ -141,11 +142,7 @@ export function ClarificationDecisionCard(props: {
         rows={2}
         className='text-xs'
       />
-      {error ? (
-        <p role='alert' className='text-destructive'>
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorMessage size='sm' message={error} /> : null}
       <div className='flex flex-wrap items-center gap-1.5'>
         {control ? (
           <Button

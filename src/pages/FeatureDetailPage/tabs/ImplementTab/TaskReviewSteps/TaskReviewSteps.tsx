@@ -2,6 +2,7 @@ import { ExternalLinkIcon } from 'lucide-react'
 
 import type { FeatureDetailView } from '../../../../../core/presentation/buildFeatureViews/buildFeatureViews'
 import { Button } from '../../../../../components/ui/button'
+import { ErrorMessage } from '../../../../../components/ui/ErrorMessage/ErrorMessage'
 import { EvaluationStatusBadge } from '../../../../../components/ui/Ui'
 import { EvidenceLink } from '../../EvalsTab/EvidenceLink/EvidenceLink'
 
@@ -159,9 +160,11 @@ export function TaskReviewSteps(props: {
   return (
     <article className='border border-border bg-card'>
       {task.state.blockedReason ? (
-        <div className='border-b border-destructive/30 bg-destructive/10 px-4 py-2 text-xs text-destructive'>
-          Blocked: {task.state.blockedReason}
-        </div>
+        <ErrorMessage
+          size='sm'
+          className='rounded-none border-x-0 border-t-0'
+          message={`Blocked: ${task.state.blockedReason}`}
+        />
       ) : null}
 
       <div className='grid gap-4 p-4'>

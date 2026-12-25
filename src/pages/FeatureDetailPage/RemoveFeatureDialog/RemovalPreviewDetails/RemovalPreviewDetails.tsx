@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import type { RemovalPreview } from '../../featureDetailTypes/featureDetailTypes'
 
 type RemovalBranch = RemovalPreview['branches'][number]
@@ -70,9 +71,10 @@ function BranchCommits(props: { branch: RemovalBranch }) {
   const { unmergedCommits, changedFiles } = props.branch
   if (unmergedCommits === null)
     return (
-      <p className='text-destructive'>
-        Local main is unavailable; unmerged commits cannot be determined.
-      </p>
+      <ErrorMessage
+        className='mt-1'
+        message='Local main is unavailable; unmerged commits cannot be determined.'
+      />
     )
   if (!unmergedCommits.length)
     return (

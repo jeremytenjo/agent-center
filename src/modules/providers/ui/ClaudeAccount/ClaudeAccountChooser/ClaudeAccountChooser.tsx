@@ -4,6 +4,7 @@ import { CheckIcon, LogInIcon } from 'lucide-react'
 
 import { Badge } from '../../../../../components/ui/badge'
 import { Button } from '../../../../../components/ui/button'
+import { ErrorMessage } from '../../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Skeleton } from '../../../../../components/ui/skeleton'
 import { apiGet, apiPost } from '../../../../../utils/api/api/api'
 import { useProviderScope } from '../../../lib/useProviderScope/useProviderScope'
@@ -93,12 +94,7 @@ export function ClaudeAccountChooser(props: {
     void use('project')
   }, [projectSignedIn, signingIn])
 
-  if (error)
-    return (
-      <p role='alert' className='text-xs text-destructive'>
-        {messageOf(error)}
-      </p>
-    )
+  if (error) return <ErrorMessage size='sm' message={messageOf(error)} />
   if (!data)
     return (
       <div
@@ -166,11 +162,7 @@ export function ClaudeAccountChooser(props: {
           Finish signing in in your browser. This updates automatically.
         </p>
       ) : null}
-      {actionError ? (
-        <p role='alert' className='text-xs text-destructive'>
-          {actionError}
-        </p>
-      ) : null}
+      {actionError ? <ErrorMessage size='sm' message={actionError} /> : null}
     </div>
   )
 }

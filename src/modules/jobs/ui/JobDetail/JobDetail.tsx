@@ -21,6 +21,7 @@ import {
 } from '../../../../components/ui/alert-dialog'
 import { Badge } from '../../../../components/ui/badge'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Switch } from '../../../../components/ui/switch'
 import { JobExamples } from '../JobExamples/JobExamples'
 import { JobMarkdown } from '../JobMarkdown/JobMarkdown'
@@ -183,9 +184,7 @@ export function JobDetail(props: {
               onRemove={() => props.onRemove(job)}
               onOpenConversation={props.onOpenConversation}
             />
-            {props.error ? (
-              <p className='text-sm text-destructive'>{props.error}</p>
-            ) : null}
+            {props.error ? <ErrorMessage message={props.error} /> : null}
           </div>
           {job.about ? (
             <section className='flex flex-col gap-2'>

@@ -3,6 +3,7 @@ import useSWR, { mutate } from 'swr'
 
 import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/alert'
 import { Button } from '../../../components/ui/button'
+import { ErrorMessage } from '../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Card,
   CardContent,
@@ -155,58 +156,69 @@ export function ProviderSourceSettings() {
             </SelectContent>
           </Select>
           {error || loadError ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {error ||
-                (loadError instanceof Error ? loadError.message : String(loadError))}
-            </p>
+            <ErrorMessage
+              message={
+                error ||
+                (loadError instanceof Error ? loadError.message : String(loadError))
+              }
+            />
           ) : null}
         </Field>
-        {data.source.type !== 'own' && data.connectedProviders === 0 ? (
-          <Alert variant='warning'>
-            <AlertTitle>
-              {data.source.type === 'global'
-                ? 'Agent Center has no AI providers yet'
-                : `${sharedName} has no AI providers yet`}
-            </AlertTitle>
-            <AlertDescription className='flex flex-col items-start gap-3 text-pretty'>
-              <span>
-                Agents in this project cannot run until these accounts have a provider.
-                Add one below to share it, or choose this project&apos;s own accounts.
-              </span>
-              {data.ownSettingsSaved ? (
-                <span>
-                  This project has its own providers saved from before. Choose This
-                  project&apos;s own accounts above to use them again.
-                </span>
-              ) : null}
-              {data.source.type === 'global' ? (
-                <Button asChild size='sm' variant='outline'>
-                  <a href='#/settings/ai-providers'>Open Agent Center Settings</a>
-                </Button>
-              ) : null}
-            </AlertDescription>
-          </Alert>
-        ) : data.source.type === 'own' ? null : (
-          <Alert>
-            <AlertDescription className='text-pretty'>
-              {data.source.type === 'global' ? (
-                <>
-                  Providers below are the Agent Center accounts, also managed in Agent
-                  Center settings. Changes here apply to every project that uses them.
-                  {data.ownSettingsSaved
-                    ? ' This project also has its own providers saved; choose this project’s own accounts to use them.'
-                    : ''}
-                </>
-              ) : (
-                <>
-                  Providers below belong to {sharedName}. Changes here apply to every
-                  project that shares them.
-                </>
-              )}
-            </AlertDescription>
-          </Alert>
-        )}
+        <SharedProvidersNotice data={data} sharedName={sharedName} />
       </CardContent>
     </Card>
+  )
+}
+
+function SharedProvidersNotice(props: { data: ProviderSourceView; sharedName: string }) {
+  const { data, sharedName } = props
+  if (data.source.type === 'own') return null
+  if (data.connectedProviders === 0) {
+    return (
+      <Alert variant='warning'>
+        <AlertTitle>
+          {data.source.type === 'global'
+            ? 'Agent Center has no AI providers yet'
+            : `${sharedName} has no AI providers yet`}
+        </AlertTitle>
+        <AlertDescription className='flex flex-col items-start gap-3 text-pretty'>
+          <span>
+            Agents in this project cannot run until these accounts have a provider. Add
+            one below to share it, or choose this project&apos;s own accounts.
+          </span>
+          {data.ownSettingsSaved ? (
+            <span>
+              This project has its own providers saved from before. Choose This
+              project&apos;s own accounts above to use them again.
+            </span>
+          ) : null}
+          {data.source.type === 'global' ? (
+            <Button asChild size='sm' variant='outline'>
+              <a href='#/settings/ai-providers'>Open Agent Center Settings</a>
+            </Button>
+          ) : null}
+        </AlertDescription>
+      </Alert>
+    )
+  }
+  return (
+    <Alert>
+      <AlertDescription className='text-pretty'>
+        {data.source.type === 'global' ? (
+          <>
+            Providers below are the Agent Center accounts, also managed in Agent Center
+            settings. Changes here apply to every project that uses them.
+            {data.ownSettingsSaved
+              ? ' This project also has its own providers saved; choose this project’s own accounts to use them.'
+              : ''}
+          </>
+        ) : (
+          <>
+            Providers below belong to {sharedName}. Changes here apply to every project
+            that shares them.
+          </>
+        )}
+      </AlertDescription>
+    </Alert>
   )
 }

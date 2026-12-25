@@ -3,6 +3,7 @@ import {
   attachmentsFit,
 } from '../../../../modules/conversations/core/chatAttachments/chatAttachments'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { phoneListColumn } from '../../../../app/shells/PhoneLayout/phoneInsets'
 import { usePhoneLayout } from '../../../../utils/host/host/usePhoneLayout'
 import { cn } from 'cn'
@@ -60,9 +61,7 @@ export function FeatureAgentList({ model }: { model: AgentSidebarModel }) {
         />
       ) : null}
       {actionError || featureDraftError ? (
-        <p role='alert' className='text-xs text-destructive'>
-          {actionError || featureDraftError}
-        </p>
+        <ErrorMessage size='sm' message={actionError || featureDraftError} />
       ) : null}
       {creatingAgent ? (
         <div

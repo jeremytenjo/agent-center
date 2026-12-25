@@ -7,6 +7,7 @@ import type {
 import { cn } from 'cn'
 import { EmptyState } from '../../../../../components/ui/Ui'
 import { Button } from '../../../../../components/ui/button'
+import { ErrorMessage } from '../../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Select,
   SelectContent,
@@ -185,21 +186,25 @@ export function HandoffsListStatus(props: { overview: HandoffOverviewPages }) {
   return (
     <>
       {overview.error ? (
-        <div role='alert' className='flex flex-col gap-2 px-1 text-xs text-destructive'>
-          <span className='text-pretty'>
-            {overview.pages.length
-              ? `Could not refresh handoffs (${overview.error}). The list below may be out of date.`
-              : `Could not load handoffs: ${overview.error}`}
-          </span>
-          <Button
-            type='button'
+        <div className='px-1'>
+          <ErrorMessage
             size='sm'
-            variant='outline'
-            className='w-fit'
-            onClick={overview.refresh}
-          >
-            Retry
-          </Button>
+            message={
+              overview.pages.length
+                ? `Could not refresh handoffs (${overview.error}). The list below may be out of date.`
+                : `Could not load handoffs: ${overview.error}`
+            }
+            actions={
+              <Button
+                type='button'
+                size='sm'
+                variant='outline'
+                onClick={overview.refresh}
+              >
+                Retry
+              </Button>
+            }
+          />
         </div>
       ) : null}
       {overview.loading && !overview.pages.length ? (

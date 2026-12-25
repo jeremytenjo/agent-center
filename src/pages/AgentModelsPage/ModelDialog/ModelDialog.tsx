@@ -1,4 +1,5 @@
 import { Button } from '../../../components/ui/button'
+import { ErrorMessage } from '../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Dialog,
   DialogContent,
@@ -43,11 +44,7 @@ export function ModelDialog({ model }: { model: AgentModelsView }) {
           {editing && editScope === 'provider' ? (
             <RemoveProviderSection model={model} />
           ) : null}
-          {formError ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {formError}
-            </p>
-          ) : null}
+          {formError ? <ErrorMessage message={formError} /> : null}
         </div>
         <DialogFooter>
           <Button

@@ -3,6 +3,7 @@ import { ShieldAlertIcon } from 'lucide-react'
 
 import { Alert, AlertDescription, AlertTitle } from '../../../../components/ui/alert'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Dialog,
   DialogContent,
@@ -277,19 +278,12 @@ export function AgentTypeEditor(props: AgentTypeEditorProps) {
           />
 
           {props.models.length === 0 ? (
-            <p role='alert' className='text-sm text-destructive'>
-              Configure an enabled model in Agent Center settings before creating an agent
-              type.
-            </p>
+            <ErrorMessage message='Configure an enabled model in Agent Center settings before creating an agent type.' />
           ) : null}
 
           <PromptBoundaryNotice />
 
-          {error ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {error}
-            </p>
-          ) : null}
+          {error ? <ErrorMessage message={error} /> : null}
         </div>
 
         <DialogFooter>

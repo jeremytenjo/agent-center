@@ -1,12 +1,6 @@
-import {
-  ArchiveIcon,
-  BellIcon,
-  CheckCheckIcon,
-  CheckIcon,
-  CircleAlertIcon,
-  InboxIcon,
-} from 'lucide-react'
+import { ArchiveIcon, BellIcon, CheckCheckIcon, CheckIcon, InboxIcon } from 'lucide-react'
 import type { ComponentProps } from 'react'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -133,13 +127,9 @@ export function NotificationListStatus(props: { inbox: Inbox }) {
   return (
     <>
       {actionError ? (
-        <p
-          role='alert'
-          className='m-2 flex items-start gap-1.5 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-[11px] text-destructive'
-        >
-          <CircleAlertIcon aria-hidden='true' className='mt-0.5 size-3 shrink-0' />
-          {actionError}
-        </p>
+        <div className='m-2'>
+          <ErrorMessage size='sm' message={actionError} />
+        </div>
       ) : null}
       {!data && !error
         ? [0, 1, 2].map((item) => (
@@ -160,20 +150,20 @@ export function NotificationListStatus(props: { inbox: Inbox }) {
           ))
         : null}
       {error ? (
-        <p role='alert' className='p-3 text-xs text-destructive'>
-          Notifications unavailable:{' '}
-          {error instanceof Error ? error.message : String(error)}
-        </p>
+        <div className='p-2'>
+          <ErrorMessage
+            size='sm'
+            message={`Notifications unavailable: ${error instanceof Error ? error.message : String(error)}`}
+          />
+        </div>
       ) : null}
       {data?.errors?.map((failure) => (
-        <p
-          key={failure.projectName}
-          role='alert'
-          className='mx-2 mt-2 truncate text-[11px] text-destructive'
-          title={failure.message}
-        >
-          {failure.projectName}: notifications unavailable
-        </p>
+        <div key={failure.projectName} className='mx-2 mt-2' title={failure.message}>
+          <ErrorMessage
+            size='sm'
+            message={`${failure.projectName}: notifications unavailable`}
+          />
+        </div>
       ))}
       {data && notifications.length === 0 ? (
         <p className='p-4 text-center text-xs text-muted-foreground'>

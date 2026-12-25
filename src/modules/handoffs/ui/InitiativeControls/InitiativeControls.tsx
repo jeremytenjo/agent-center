@@ -4,6 +4,7 @@ import type { InitiativeScopeVersion } from '../../../../schemas/handoff.schema'
 import { useInitiativeDetails } from '../../lib/useHandoffs/useHandoffs'
 import { Badge, formatStatusLabel, type Tone } from '../../../../components/ui/Ui'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Dialog,
   DialogContent,
@@ -142,11 +143,7 @@ export function InitiativeControls(props: {
         Scope v{scope.version}: {scope.scope}
       </div>
       <div className='text-muted-foreground'>{limitsText({ scope })}</div>
-      {error ? (
-        <p role='alert' className='text-destructive'>
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorMessage size='sm' message={error} /> : null}
       <div className='flex flex-wrap items-center gap-1.5'>
         {!open ? null : control ? (
           actionsFor(initiative.status).map((action) => (

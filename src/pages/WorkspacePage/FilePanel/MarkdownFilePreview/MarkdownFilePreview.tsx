@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import useSWR from 'swr'
 
 import { Alert, AlertDescription } from '../../../../components/ui/alert'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { MarkdownView } from '../../../../components/markdown/MarkdownView/MarkdownView'
 import { FileBreadcrumbs } from '../../../../modules/workspace/ui/FileEdit/FileBreadcrumbs'
@@ -44,10 +45,9 @@ export function MarkdownFilePreview(props: { path: string; unsaved: boolean }) {
             </Alert>
           ) : null}
           {error && !data ? (
-            <p role='alert' className='text-sm text-destructive'>
-              Could not load this file:{' '}
-              {error instanceof Error ? error.message : String(error)}
-            </p>
+            <ErrorMessage
+              message={`Could not load this file: ${error instanceof Error ? error.message : String(error)}`}
+            />
           ) : data ? (
             <MarkdownView markdown={withoutFrontMatter(data.text)} />
           ) : (

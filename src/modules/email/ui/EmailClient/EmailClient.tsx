@@ -10,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../../../../components/ui/alert-dialog'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { useHostCapability } from '../../../../utils/host/host/hostCapabilities'
 import { usePhoneLayout } from '../../../../utils/host/host/usePhoneLayout'
@@ -250,12 +251,13 @@ function DesktopEmailClient(props: EmailClientProps) {
   }, [statusMessage])
 
   if (accounts.resource.error && !accounts.resource.data) {
+    const message =
+      accounts.resource.error instanceof Error
+        ? accounts.resource.error.message
+        : String(accounts.resource.error)
     return (
-      <div role='alert' className='p-6 text-sm text-destructive'>
-        Could not load email accounts:{' '}
-        {accounts.resource.error instanceof Error
-          ? accounts.resource.error.message
-          : String(accounts.resource.error)}
+      <div className='p-6'>
+        <ErrorMessage message={`Could not load email accounts: ${message}`} />
       </div>
     )
   }

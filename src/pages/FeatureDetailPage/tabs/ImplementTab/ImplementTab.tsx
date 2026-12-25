@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 
 import type { FeatureDetailView } from '../../../../core/presentation/buildFeatureViews/buildFeatureViews'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../../../components/ui/tabs'
 import { EmptyState, Section, TaskStatusBadge } from '../../../../components/ui/Ui'
 import { TaskReviewSteps } from './TaskReviewSteps/TaskReviewSteps'
@@ -150,9 +151,7 @@ export function ImplementTab(props: {
               </div>
             ) : null}
             {openError ? (
-              <p role='alert' className='mb-3 text-xs text-destructive'>
-                {openError}
-              </p>
+              <ErrorMessage size='sm' className='mb-3' message={openError} />
             ) : null}
             {reviewTasks.map((task) => (
               <TabsContent key={task.task.id} value={task.task.id}>

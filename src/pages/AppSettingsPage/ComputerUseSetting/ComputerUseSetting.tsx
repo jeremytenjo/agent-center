@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import { Card, CardAction, CardContent, CardHeader } from '../../../components/ui/card'
+import { ErrorMessage } from '../../../components/ui/ErrorMessage/ErrorMessage'
 import { Skeleton } from '../../../components/ui/skeleton'
 import { Switch } from '../../../components/ui/switch'
 import { Section } from '../../../components/ui/Ui'
@@ -93,11 +94,7 @@ export function ComputerUseSetting() {
           {status && !status.installed ? (
             <p className='text-pretty'>Computer use is not available on this system.</p>
           ) : null}
-          {error ? (
-            <p role='alert' className='text-destructive'>
-              {error}
-            </p>
-          ) : null}
+          {error ? <ErrorMessage message={error} /> : null}
         </div>
         {status?.installed ? <ComputerUsePermissions enabled={status.enabled} /> : null}
       </div>

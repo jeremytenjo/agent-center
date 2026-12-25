@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import useSWR from 'swr'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   BotIcon,
   BotMessageSquareIcon,
@@ -312,9 +313,7 @@ export function NewAgentComposer(props: NewAgentComposerProps) {
         maxLength={12000}
       />
       {error || typesResource.error || models.error ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {error ?? messageOf(typesResource.error ?? models.error)}
-        </p>
+        <ErrorMessage message={error ?? messageOf(typesResource.error ?? models.error)} />
       ) : null}
     </div>
   )

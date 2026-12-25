@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Card, CardContent, CardHeader } from '../../../../components/ui/card'
 import {
   DropdownMenu,
@@ -57,9 +58,9 @@ export function HqAnalytics(props: { onAsk?: () => void } = {}) {
 
   if (error)
     return (
-      <p role='alert' className='p-4 text-sm text-destructive'>
-        {error}
-      </p>
+      <div className='p-4'>
+        <ErrorMessage message={error} />
+      </div>
     )
   if (!data) return <AnalyticsSkeleton />
 
@@ -106,11 +107,7 @@ export function HqAnalytics(props: { onAsk?: () => void } = {}) {
           />
         )}
       </div>
-      {actionError && (
-        <p role='alert' className='text-sm text-destructive'>
-          {actionError}
-        </p>
-      )}
+      {actionError && <ErrorMessage message={actionError} />}
       {(!connected || connecting) && (
         <PosthogConnect
           host={settings?.host}

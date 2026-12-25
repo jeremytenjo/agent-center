@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useHandoffHistory, useHandoffView } from '../../../lib/useHandoffs/useHandoffs'
 import { type HandoffsPanelTab } from '../../../lib/handoffsPanel/handoffsPanel'
+import { ErrorMessage } from '../../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   PanelTabList,
   PanelTabTrigger,
@@ -56,11 +57,14 @@ export function HandoffDetail(props: {
       return (
         <div className='flex flex-col gap-2 p-3'>
           {back}
-          <p role='alert' className='text-xs text-pretty text-destructive'>
-            {/not found|no handoff|does not exist/i.test(resource.error)
-              ? 'This handoff is no longer available in this project.'
-              : `Could not load this handoff: ${resource.error}`}
-          </p>
+          <ErrorMessage
+            size='sm'
+            message={
+              /not found|no handoff|does not exist/i.test(resource.error)
+                ? 'This handoff is no longer available in this project.'
+                : `Could not load this handoff: ${resource.error}`
+            }
+          />
         </div>
       )
     return <HandoffDetailSkeleton back={back} />

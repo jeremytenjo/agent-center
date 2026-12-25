@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 
 import { Button } from '../../../components/ui/button'
 import { Card, CardAction, CardContent, CardHeader } from '../../../components/ui/card'
+import { ErrorMessage } from '../../../components/ui/ErrorMessage/ErrorMessage'
 import { Skeleton } from '../../../components/ui/skeleton'
 import { Switch } from '../../../components/ui/switch'
 import { Section } from '../../../components/ui/Ui'
-import { cn } from 'cn'
 import {
   keepAwakeStatusSchema,
   type KeepAwakeStatus,
@@ -126,22 +126,15 @@ export function KeepAwakeSetting() {
           <p className='text-pretty'>Checking with pmset before turning it on…</p>
         ) : null}
         {result ? (
-          <p
-            role={result.validation.ok ? 'status' : 'alert'}
-            className={cn(
-              'text-pretty break-words',
-              !result.validation.ok && 'text-destructive',
-            )}
-          >
-            {result.validation.ok ? 'Validated. ' : failurePrefix}
-            {result.validation.message}
-          </p>
+          result.validation.ok ? (
+            <p role='status' className='text-pretty break-words'>
+              Validated. {result.validation.message}
+            </p>
+          ) : (
+            <ErrorMessage message={`${failurePrefix}${result.validation.message}`} />
+          )
         ) : null}
-        {error ? (
-          <p role='alert' className='text-destructive'>
-            {error}
-          </p>
-        ) : null}
+        {error ? <ErrorMessage message={error} /> : null}
       </div>
     </Section>
   )

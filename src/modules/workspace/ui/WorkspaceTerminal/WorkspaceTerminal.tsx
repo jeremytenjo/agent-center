@@ -1,7 +1,7 @@
 import '@xterm/xterm/css/xterm.css'
 import { useEffect, useRef, useState } from 'react'
-import { Badge } from '../../../../components/ui/Ui'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
 import { useWorkspaces } from '../../lib/workspaceServers/workspaceServers'
 import { connectTerminal } from './connectTerminal/connectTerminal'
@@ -78,22 +78,24 @@ export function WorkspaceTerminal(props: {
   return (
     <div className='absolute inset-0 flex min-h-0 flex-col bg-background p-2'>
       {error ? (
-        <div
-          role='alert'
-          className='flex flex-wrap items-center gap-2 text-sm text-muted-foreground'
+        <ErrorMessage
+          size='sm'
+          title={terminated ? 'Terminated' : undefined}
+          className='mb-2'
+          actions={
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={() => setAttempt((value) => value + 1)}
+            >
+              Restart terminal
+            </Button>
+          }
         >
-          {terminated ? <Badge tone='bad'>Terminated</Badge> : null}
-          <span className='max-h-60 min-w-0 basis-full overflow-auto font-mono text-xs whitespace-pre-wrap text-pretty'>
+          <span className='block max-h-60 overflow-auto font-mono text-xs whitespace-pre-wrap'>
             {error}
           </span>
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => setAttempt((value) => value + 1)}
-          >
-            Restart terminal
-          </Button>
-        </div>
+        </ErrorMessage>
       ) : null}
       <div
         ref={element}

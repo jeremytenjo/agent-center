@@ -1,5 +1,6 @@
 import { Badge } from '../../../../components/ui/badge'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import {
   isPermissionGranted,
@@ -27,12 +28,7 @@ const PERMISSIONS: { id: SystemPermission; title: string; description: string }[
 export function ComputerUsePermissions(props: { enabled: boolean }) {
   const permissions = useSystemPermissions()
   if (!permissions.available) return null
-  if (permissions.error)
-    return (
-      <p role='alert' className='text-sm text-destructive'>
-        {permissions.error}
-      </p>
-    )
+  if (permissions.error) return <ErrorMessage message={permissions.error} />
   const status = permissions.status
   if (!status)
     return (

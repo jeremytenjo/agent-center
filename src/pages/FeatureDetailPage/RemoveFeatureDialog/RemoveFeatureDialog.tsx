@@ -3,6 +3,7 @@ import useSWR from 'swr'
 import { Trash2Icon } from 'lucide-react'
 
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog/ConfirmDialog'
+import { ErrorMessage } from '../../../components/ui/ErrorMessage/ErrorMessage'
 import { apiDelete, apiGet } from '../../../utils/api/api/api'
 import type { RemovalPreview } from '../featureDetailTypes/featureDetailTypes'
 import { RemovalPreviewDetails } from './RemovalPreviewDetails/RemovalPreviewDetails'
@@ -84,17 +85,15 @@ export function RemoveFeatureDialog(props: RemoveFeatureDialogProps) {
       {preview.isLoading ? (
         <p role='status'>Checking branches and worktrees…</p>
       ) : preview.error ? (
-        <p role='alert' className='text-sm text-destructive'>
-          {preview.error instanceof Error ? preview.error.message : String(preview.error)}
-        </p>
+        <ErrorMessage
+          message={
+            preview.error instanceof Error ? preview.error.message : String(preview.error)
+          }
+        />
       ) : preview.data ? (
         <RemovalPreviewDetails preview={preview.data} />
       ) : null}
-      {error ? (
-        <p className='text-sm text-destructive' role='alert'>
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorMessage message={error} /> : null}
     </ConfirmDialog>
   )
 }

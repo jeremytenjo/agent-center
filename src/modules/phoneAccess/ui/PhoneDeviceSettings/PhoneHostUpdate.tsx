@@ -3,6 +3,7 @@ import useSWR from 'swr'
 import { ArrowDownToLineIcon, Loader2Icon } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Card } from '../../../../components/ui/card'
 import {
   applyHostUpdate,
@@ -121,11 +122,7 @@ export function PhoneHostUpdate() {
           <p className='text-xs text-pretty text-muted-foreground'>{description}</p>
         </div>
       </div>
-      {error ? (
-        <p role='alert' className='text-xs text-pretty text-destructive'>
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorMessage size='sm' message={error} /> : null}
       {canTrigger ? (
         <div className='flex items-center justify-end'>
           <Button

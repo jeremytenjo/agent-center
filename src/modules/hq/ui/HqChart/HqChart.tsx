@@ -20,6 +20,7 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from '../../../../components/ui/chart'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import {
   Table,
@@ -180,12 +181,7 @@ export function HqChart(props: { chartId: string; chart?: HqChartSpec }) {
     pollMs: 5 * 60_000,
   })
   const error = spec.error ?? data.error
-  if (error)
-    return (
-      <p role='alert' className='text-sm text-destructive'>
-        {error}
-      </p>
-    )
+  if (error) return <ErrorMessage message={error} />
   if (!chart || !data.data) {
     if (chart?.chart.type === 'number') {
       return (

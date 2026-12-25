@@ -3,6 +3,7 @@ import useSWR from 'swr'
 
 import { Badge } from '../../../../components/ui/badge'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { ErrorState } from '../../../../components/ui/Ui'
 import { DefaultModelRow } from '../../../../pages/AgentModelsPage/DefaultModelRow/DefaultModelRow'
@@ -131,11 +132,7 @@ export function EmailSettings() {
           Enable a model in AI Providers to choose one for email.
         </p>
       ) : null}
-      {error ? (
-        <p role='alert' className='text-xs text-pretty text-destructive'>
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorMessage size='sm' message={error} /> : null}
     </div>
   )
 }

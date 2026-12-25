@@ -8,6 +8,7 @@ import {
   Share2Icon,
 } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Dialog,
   DialogContent,
@@ -113,9 +114,7 @@ function AttachmentRow(props: {
             .join(' · ')}
         </p>
         {error || shareError ? (
-          <p role='alert' className='text-xs text-destructive'>
-            {error ?? shareError}
-          </p>
+          <ErrorMessage size='sm' message={error ?? shareError} className='mt-1' />
         ) : null}
       </div>
       {error ? (

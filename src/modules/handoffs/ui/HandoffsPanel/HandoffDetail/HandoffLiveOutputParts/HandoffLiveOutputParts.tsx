@@ -12,6 +12,7 @@ import { AnsweredQuestionLines } from '../../../../../conversations/ui/AgentInte
 import { MessageText } from '../../../../../conversations/ui/ConversationMessage/MessageText/MessageText'
 import { ConversationActivity } from '../../../../../conversations/ui/ConversationActivity/ConversationActivity'
 import { Button } from '../../../../../../components/ui/button'
+import { ErrorMessage } from '../../../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Collapsible,
   CollapsibleContent,
@@ -243,13 +244,9 @@ export function ExecutionTurn(props: { turn: RunExecution['turns'][number] }) {
   }
   if (turn.kind === 'error') {
     return (
-      <div
-        key={turn.id}
-        role='alert'
-        className='rounded-md border border-destructive/40 bg-destructive/10 p-2 text-xs text-destructive'
-      >
+      <ErrorMessage key={turn.id} size='sm'>
         <MessageText text={turn.text} featureId='' agentId={null} />
-      </div>
+      </ErrorMessage>
     )
   }
   return (
@@ -349,9 +346,10 @@ export function ExecutionNotices(props: {
   return (
     <>
       {props.error ? (
-        <p role='alert' className='text-[11px] text-destructive'>
-          Could not load execution output: {props.error}
-        </p>
+        <ErrorMessage
+          size='sm'
+          message={`Could not load execution output: ${props.error}`}
+        />
       ) : null}
 
       {execution?.ownershipUncertain ? (

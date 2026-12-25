@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { FolderOpenIcon } from 'lucide-react'
 
 import { Button } from '../../../components/ui/button'
+import { ErrorMessage } from '../../../components/ui/ErrorMessage/ErrorMessage'
 import { desktopBridge } from '../../../utils/host/host/host'
 
 export function OpenProjectFolderButton() {
@@ -26,11 +27,7 @@ export function OpenProjectFolderButton() {
         <FolderOpenIcon data-icon='inline-start' />
         {bridge.isMac ? 'Open in Finder' : 'Open Folder'}
       </Button>
-      {error ? (
-        <p role='alert' className='text-xs text-destructive'>
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorMessage size='sm' message={error} /> : null}
     </div>
   )
 }

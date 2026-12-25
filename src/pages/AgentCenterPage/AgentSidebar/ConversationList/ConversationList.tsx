@@ -1,5 +1,6 @@
 import { PlusIcon, WrenchIcon } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { phoneListColumn } from '../../../../app/shells/PhoneLayout/phoneInsets'
 import { usePhoneLayout } from '../../../../utils/host/host/usePhoneLayout'
 import { cn } from 'cn'
@@ -40,11 +41,7 @@ export function ConversationList({ model }: { model: AgentSidebarModel }) {
       onKeyDown={handleSearchNavigation}
     >
       <ConversationSearchInput value={search} onChange={setSearch} />
-      {actionError ? (
-        <p role='alert' className='text-xs text-destructive'>
-          {actionError}
-        </p>
-      ) : null}
+      {actionError ? <ErrorMessage size='sm' message={actionError} /> : null}
       {setup.needsSetup && !props.docked && !props.hideSetupBanner ? (
         <div className='rounded-xl border border-warning/30 bg-warning/10 p-3'>
           <div className='flex items-start gap-2'>

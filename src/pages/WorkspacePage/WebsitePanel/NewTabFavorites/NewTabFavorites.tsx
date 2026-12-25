@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState, useSyncExternalStore } from 'react'
 import { GlobeIcon, XIcon } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { cn } from 'cn'
 import {
   getBrowserFavoritesSnapshot,
@@ -125,11 +126,7 @@ export function NewTabFavorites(props: { previewId: string }) {
             </li>
           ))}
         </ul>
-        {error ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {error}
-          </p>
-        ) : null}
+        {error ? <ErrorMessage message={error} /> : null}
       </div>
     </div>
   )

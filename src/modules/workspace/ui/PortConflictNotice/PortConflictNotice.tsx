@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { PlugZapIcon } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Empty,
   EmptyContent,
@@ -49,11 +50,7 @@ export function PortConflictNotice(props: {
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>
-        {error ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {error}
-          </p>
-        ) : null}
+        {error ? <ErrorMessage message={error} /> : null}
         <div className='flex flex-wrap items-center justify-center gap-2'>
           {freePort ? (
             <Button

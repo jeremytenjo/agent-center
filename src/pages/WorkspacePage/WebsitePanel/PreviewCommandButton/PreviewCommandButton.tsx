@@ -8,6 +8,7 @@ import {
   CommandItem,
   CommandList,
 } from '../../../../components/ui/command'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { SplitButton } from '../../../../components/ui/split-button'
 import type { PreviewScriptOption } from '../../../../modules/workspace/ui/PreviewScriptPicker/PreviewScriptPicker'
 
@@ -111,11 +112,7 @@ export function PreviewCommandButton(props: {
         <Icon data-icon='inline-start' />
         {saving ? 'Saving…' : isRun ? 'Run dev command' : 'Restart'}
       </SplitButton>
-      {error ? (
-        <p role='alert' className='text-xs text-pretty text-destructive'>
-          {error}
-        </p>
-      ) : null}
+      {error ? <ErrorMessage size='sm' message={error} /> : null}
     </div>
   )
 }

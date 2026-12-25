@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { XIcon } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Checkbox } from '../../../../components/ui/checkbox'
 import { RadioGroup, RadioGroupItem } from '../../../../components/ui/radio-group'
 import { cn } from 'cn'
@@ -136,11 +137,7 @@ export function AgentQuestionCard(props: {
         </p>
       )}
       <QuestionFooter answers={answers} busy={props.busy} />
-      {props.error ? (
-        <p role='alert' className='text-xs text-destructive'>
-          {props.error}
-        </p>
-      ) : null}
+      {props.error ? <ErrorMessage size='sm' message={props.error} /> : null}
     </div>
   )
 }

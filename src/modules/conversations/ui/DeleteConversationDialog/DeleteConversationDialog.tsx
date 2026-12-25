@@ -1,4 +1,5 @@
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Dialog,
   DialogContent,
@@ -32,11 +33,7 @@ export function DeleteConversationDialog(props: {
             cannot be undone.
           </DialogDescription>
         </DialogHeader>
-        {props.error ? (
-          <p role='alert' className='text-sm text-destructive'>
-            {props.error}
-          </p>
-        ) : null}
+        {props.error ? <ErrorMessage message={props.error} /> : null}
         <DialogFooter>
           <Button
             type='button'

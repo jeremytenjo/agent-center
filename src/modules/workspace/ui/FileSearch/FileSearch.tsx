@@ -9,6 +9,7 @@ import {
 } from '../../../../components/ui/dialog'
 import { Input } from '../../../../components/ui/input'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { cn } from 'cn'
 import { apiGet, apiUrl } from '../../../../utils/api/api/api'
 import { getProjectMedia } from '../../../../utils/project/projectMedia/projectMedia'
@@ -140,9 +141,9 @@ export function FileSearch(props: {
           {isLoading ? (
             <p className='px-3 py-4 text-sm text-muted-foreground'>Loading files…</p>
           ) : error ? (
-            <p role='alert' className='px-3 py-4 text-sm text-destructive'>
-              Could not load project files.
-            </p>
+            <div className='p-2'>
+              <ErrorMessage message='Could not load project files.' />
+            </div>
           ) : results.length === 0 ? (
             <p className='px-3 py-4 text-sm text-muted-foreground'>No matching files.</p>
           ) : (

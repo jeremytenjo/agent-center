@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ExternalLinkIcon, RefreshCwIcon } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { Switch } from '../../../../components/ui/switch'
 import { Section } from '../../../../components/ui/Ui'
@@ -171,16 +172,8 @@ export function PhoneAccessSettings() {
               )}
             </div>
           ) : null}
-          {status?.error ? (
-            <p role='alert' className='text-pretty text-destructive'>
-              {status.error}
-            </p>
-          ) : null}
-          {error ? (
-            <p role='alert' className='text-pretty text-destructive'>
-              {error}
-            </p>
-          ) : null}
+          {status?.error ? <ErrorMessage message={status.error} /> : null}
+          {error ? <ErrorMessage message={error} /> : null}
           {needsRetry ? (
             <div>
               <Button

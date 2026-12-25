@@ -3,6 +3,7 @@ import { ArrowLeftIcon } from 'lucide-react'
 
 import { Badge } from '../../../../components/ui/badge'
 import { Button } from '../../../../components/ui/button'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { useHeightRef } from '../../../../app/shells/PhoneLayout/PhoneHeaderSlot'
 import { PHONE_FLOATING_BAR } from '../../../../app/shells/PhoneLayout/phoneInsets'
 import { usePhoneLayout } from '../../../../utils/host/host/usePhoneLayout'
@@ -293,9 +294,9 @@ export function EmailThreadView(props: {
         </div>
 
         {thread.actionError ? (
-          <p role='alert' className='shrink-0 px-4 pt-2 text-xs text-destructive'>
-            {thread.actionError}
-          </p>
+          <div className='shrink-0 px-4 pt-2'>
+            <ErrorMessage size='sm' message={thread.actionError} />
+          </div>
         ) : null}
       </div>
 
