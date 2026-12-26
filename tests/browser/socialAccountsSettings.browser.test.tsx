@@ -115,7 +115,11 @@ test('sorts connected platforms ahead of unconnected ones', async () => {
     'YouTube',
     'Instagram',
     'Facebook',
-  ])
+  ]) // Only the connected platforms show the connected checkmark.
+  const checked = Array.from(document.querySelectorAll('[data-slot="card-title"]'))
+    .filter((el) => el.querySelector('[aria-label="Connected"]'))
+    .map((el) => el.textContent?.trim().replace(/\s*(Computer use|API)$/, ''))
+  expect(checked).toEqual(['Dev.to', 'Discord'])
 })
 
 test('adding an account confirms it on the desktop and reloads the list', async () => {

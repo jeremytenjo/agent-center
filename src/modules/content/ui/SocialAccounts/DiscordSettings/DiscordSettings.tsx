@@ -15,6 +15,7 @@ import {
   type PublishingCatalog,
 } from '../../ContentStudio/Publishing/publishingApi'
 import { DiscordSettingsDialog } from './DiscordSettingsDialog/DiscordSettingsDialog'
+import { ConnectedCheck } from '../ConnectedCheck/ConnectedCheck'
 import {
   DISCORD_DESTINATION,
   DiscordChannelSummary,
@@ -60,6 +61,7 @@ export function DiscordSettings(props: { projectId?: string }) {
           <CardTitle className='flex items-center gap-2'>
             Discord
             <Badge variant='secondary'>API</Badge>
+            {channels.length > 0 && <ConnectedCheck />}
           </CardTitle>
           <Button
             type='button'

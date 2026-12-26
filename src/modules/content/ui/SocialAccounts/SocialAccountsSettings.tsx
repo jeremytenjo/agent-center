@@ -21,6 +21,7 @@ import { SOCIAL_PLATFORMS } from './socialPlatforms/socialPlatforms'
 import { SocialAccountRow } from './SocialAccountRow/SocialAccountRow'
 import { SocialAccountForm } from './SocialAccountForm/SocialAccountForm'
 import { DiscordSettings } from './DiscordSettings/DiscordSettings'
+import { ConnectedCheck } from './ConnectedCheck/ConnectedCheck'
 import { DISCORD_DESTINATION } from './DiscordSettings/DiscordChannelSummary/DiscordChannelSummary'
 
 type ConnectedAccount = PublishingCatalog['accounts'][number]
@@ -181,6 +182,7 @@ export function SocialAccountsSettings(props: { projectId?: string } = {}) {
                   <CardTitle className='flex items-center gap-2'>
                     {platform.label}
                     <Badge variant='secondary'>Computer use</Badge>
+                    {connected.length > 0 && <ConnectedCheck />}
                   </CardTitle>
                   {!isAdding && (
                     <Button

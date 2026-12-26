@@ -20,6 +20,7 @@ import {
   type PublishingCatalog,
 } from '../ContentStudio/Publishing/publishingApi'
 import { desktopBridge } from '../../../../utils/host/host/host'
+import { ConnectedCheck } from './ConnectedCheck/ConnectedCheck'
 
 /** Matches PORTFOLIO_DESTINATION in core/publishing/portfolioSite. */
 const PORTFOLIO_DESTINATION = 'portfolio'
@@ -160,6 +161,7 @@ export function PortfolioSettings() {
             <CardTitle className='flex items-center gap-2'>
               Portfolio website
               <Badge variant='secondary'>Local repository</Badge>
+              <ConnectedCheck />
             </CardTitle>
             <CardDescription className='text-pretty'>
               When you publish a post, its Content Agent also writes it into this
