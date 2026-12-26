@@ -701,3 +701,44 @@ test(
     assert.equal(denied.status, 403)
   },
 )
+
+test('shortVersion saves in post frontmatter, enforces 280-character max, and clears on null', async (t) => {
+  const fixture = await createTempRepository()
+  t.after(fixture.cleanup)
+  const { project } = await resolveActivityProject({ root: fixture.root })
+  const post = await create({ project })
+
+  const saved = await saveContent({
+    project,
+    request: {
+      action: 'update',
+      id: post.id,
+      expected: post.token,
+      fields: { shortVersion: 'Compact 280-char post summary.' },
+    },
+  })
+  assert.equal(saved.entry?.metadata.shortVersion, 'Compact 280-char post summary.')
+
+  await assert.rejects(() =>
+    saveContent({
+      project,
+      request: {
+        action: 'update',
+        id: post.id,
+        expected: saved.entry!.token!,
+        fields: { shortVersion: 'x'.repeat(281) },
+      },
+    }),
+  )
+
+  const cleared = await saveContent({
+    project,
+    request: {
+      action: 'update',
+      id: post.id,
+      expected: saved.entry!.token!,
+      fields: { shortVersion: null },
+    },
+  })
+  assert.equal(cleared.entry?.metadata.shortVersion, undefined)
+})

@@ -8,7 +8,10 @@ import {
   PanelTabList,
   PanelTabTrigger,
 } from '../../../../../components/ui/PanelTab/PanelTab'
-import { editorialStatusSchema } from '../../../../../schemas/content.schema'
+import {
+  editorialStatusSchema,
+  SHORT_VERSION_MAX_LENGTH,
+} from '../../../../../schemas/content.schema'
 import { type ContentReference, type StudioEntry } from '../studioApi'
 import { StudioError, StudioSection, StudioSelect, StudioText } from '../StudioControls'
 import { RecoveredEditsNotice } from '../RecoveredEditsNotice/RecoveredEditsNotice'
@@ -24,21 +27,25 @@ import { type EditFields } from '../utils/retainedContentDrafts/retainedContentD
 export function ContentBodyEditor(props: {
   body?: string
   entryBody: string
+  shortVersion: string
   busy: boolean
   setBody: (body: string | undefined) => void
+  setShortVersion: (shortVersion: string | null) => void
   resolveImageUrl: (source: string) => string | undefined
   uploadImage: (props: { file: File }) => Promise<{ src: string }>
   onUploadError: (error: unknown) => void
 }) {
-  const { body, busy, setBody } = props
+  const { body, busy, setBody, shortVersion, setShortVersion } = props
   const [bodyView, setBodyView] = useState('write')
   const entry = { body: props.entryBody }
+  const overLimit = shortVersion.length > SHORT_VERSION_MAX_LENGTH
   return (
     <div className='flex min-h-96 min-w-0 flex-col gap-3 p-3 @3xl:min-h-0'>
       <Tabs value={bodyView} onValueChange={setBodyView} className='min-h-0 flex-1'>
         <PanelTabList animated aria-label='Body editor'>
           <PanelTabTrigger value='write'>Write</PanelTabTrigger>
           <PanelTabTrigger value='markdown'>Markdown</PanelTabTrigger>
+          <PanelTabTrigger value='short'>Short version</PanelTabTrigger>
         </PanelTabList>
         <TabsContent value='write' className='flex min-h-0 flex-col'>
           <MarkdownEditor
@@ -70,6 +77,34 @@ export function ContentBodyEditor(props: {
             onChange={(event) => setBody(event.target.value)}
             disabled={busy}
           />
+        </TabsContent>
+        <TabsContent value='short' className='flex min-h-0 flex-col gap-2'>
+          <Textarea
+            aria-label='Short version'
+            placeholder={`Write a short version of the post (${SHORT_VERSION_MAX_LENGTH} characters max)…`}
+            className='min-h-40 flex-1 resize-none text-sm'
+            maxLength={SHORT_VERSION_MAX_LENGTH}
+            value={shortVersion}
+            onChange={(event) => {
+              const next = event.target.value.slice(0, SHORT_VERSION_MAX_LENGTH)
+              setShortVersion(next || null)
+            }}
+            disabled={busy}
+          />
+          <div className='flex items-center justify-between text-xs'>
+            <span className='text-muted-foreground'>
+              Max {SHORT_VERSION_MAX_LENGTH} characters
+            </span>
+            <span
+              className={
+                overLimit
+                  ? 'tabular-nums text-destructive'
+                  : 'tabular-nums text-muted-foreground'
+              }
+            >
+              {shortVersion.length} / {SHORT_VERSION_MAX_LENGTH}
+            </span>
+          </div>
         </TabsContent>
       </Tabs>
     </div>

@@ -2,6 +2,8 @@ import { z } from 'zod'
 import { featureIdSchema } from './ids'
 import { knowledgeContextId } from './knowledge.schema'
 
+export const SHORT_VERSION_MAX_LENGTH = 280
+
 export const contentCategorySchema = z.enum(['posts'])
 export const editorialStatusSchema = z.enum([
   'draft',
@@ -36,6 +38,7 @@ export const contentFieldsSchema = z
     status: editorialStatusSchema.default('draft'),
     tags: references,
     description: z.string().max(2000).optional(),
+    shortVersion: z.string().max(SHORT_VERSION_MAX_LENGTH).optional(),
     audience: references,
     destinations: references,
     contexts: z.array(knowledgeContextId).max(64).default([]),
