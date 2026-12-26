@@ -120,8 +120,8 @@ export function resolveInitialWindowBounds(props: {
 
 /**
  * Computes the next persisted bounds for a window. While Chat View is
- * narrowing the window, position and height still update while the normal
- * (non-composer) width and maximized flag are preserved.
+ * narrowing the window, position still updates while the normal (non-chat)
+ * size and maximized flag are preserved; Chat View saves its own size.
  */
 export function nextSavedWindowBounds(props: {
   current: SavedWindowBounds
@@ -134,7 +134,7 @@ export function nextSavedWindowBounds(props: {
       x: props.current.x,
       y: props.current.y,
       width: props.previous?.width ?? props.current.width,
-      height: props.current.height,
+      height: props.previous?.height ?? props.current.height,
       ...(props.previous?.maximized !== undefined
         ? { maximized: props.previous.maximized }
         : {}),

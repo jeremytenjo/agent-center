@@ -10,20 +10,27 @@ export type SavedWindowBounds = {
   maximized?: boolean
 }
 
+/** The window size the person last gave Chat View. */
+export type SavedChatViewSize = {
+  width: number
+  height: number
+}
+
 export type SavedMacSpace = {
   uuid: string
   id?: number
 }
 
 /**
- * A project window's saved state: Pin to Top, Chat View, hidden panel tabs,
- * screen position/size, and macOS desktop (Space).
+ * A project window's saved state: Pin to Top, Chat View and its window size,
+ * hidden panel tabs, screen position/size, and macOS desktop (Space).
  */
 export type ProjectWindowPreferences = {
   alwaysOnTop: boolean
   chatView: boolean
   hiddenPanels: string[]
   bounds?: SavedWindowBounds
+  chatViewSize?: SavedChatViewSize
   macSpace?: SavedMacSpace
 }
 
@@ -84,6 +91,29 @@ function parseSavedBounds(props: { value: unknown }): { bounds?: SavedWindowBoun
   }
 }
 
+function parseChatViewSize(props: { value: unknown }): {
+  chatViewSize?: SavedChatViewSize
+} {
+  if (!props.value || typeof props.value !== 'object') return {}
+  const candidate = props.value as { width?: unknown; height?: unknown }
+  if (
+    typeof candidate.width !== 'number' ||
+    typeof candidate.height !== 'number' ||
+    !Number.isFinite(candidate.width) ||
+    !Number.isFinite(candidate.height) ||
+    candidate.width < 200 ||
+    candidate.height < 200
+  ) {
+    return {}
+  }
+  return {
+    chatViewSize: {
+      width: Math.round(candidate.width),
+      height: Math.round(candidate.height),
+    },
+  }
+}
+
 function parseSavedMacSpace(props: { value: unknown }): { macSpace?: SavedMacSpace } {
   if (!props.value || typeof props.value !== 'object') return {}
   const candidate = props.value as { uuid?: unknown; id?: unknown }
@@ -118,10 +148,12 @@ function readStored(props: { directory: string }): StoredPreferences {
           composerView?: unknown
           hiddenPanels?: unknown
           bounds?: unknown
+          chatViewSize?: unknown
           macSpace?: unknown
         }
         const { bounds } = parseSavedBounds({ value: flags.bounds })
         const { macSpace } = parseSavedMacSpace({ value: flags.macSpace })
+        const { chatViewSize } = parseChatViewSize({ value: flags.chatViewSize })
         projects[project] = {
           ...(typeof flags.alwaysOnTop === 'boolean'
             ? { alwaysOnTop: flags.alwaysOnTop }
@@ -139,6 +171,7 @@ function readStored(props: { directory: string }): StoredPreferences {
               }
             : {}),
           ...(bounds ? { bounds } : {}),
+          ...(chatViewSize ? { chatViewSize } : {}),
           ...(macSpace ? { macSpace } : {}),
         }
       })
@@ -161,6 +194,7 @@ export function readProjectWindowPreferences(props: {
     chatView: entry.chatView ?? false,
     hiddenPanels: entry.hiddenPanels ?? [],
     ...(entry.bounds ? { bounds: entry.bounds } : {}),
+    ...(entry.chatViewSize ? { chatViewSize: entry.chatViewSize } : {}),
     ...(entry.macSpace ? { macSpace: entry.macSpace } : {}),
   }
 }

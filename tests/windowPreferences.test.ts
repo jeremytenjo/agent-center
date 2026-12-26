@@ -163,9 +163,11 @@ test('window bounds and macOS Space are saved per project and ignore malformed v
       project: '/a',
       preferences: {
         bounds: { x: 120.4, y: 80.6, width: 1280, height: 840, maximized: false },
+        chatViewSize: { width: 420.6, height: 760 },
         macSpace: { uuid: '04763761-A86B-B1DB-09FB-1958826D834B', id: 59 },
       },
     })
+    assert.deepEqual(read('/a').chatViewSize, { width: 421, height: 760 })
     assert.deepEqual(read('/a').bounds, {
       x: 120,
       y: 81,
@@ -186,6 +188,7 @@ test('window bounds and macOS Space are saved per project and ignore malformed v
         projects: {
           '/bad': {
             bounds: { x: 0, y: 0, width: 50, height: 50 },
+            chatViewSize: { width: 'wide', height: 50 },
             macSpace: { uuid: '   ', id: -1 },
           },
         },
@@ -193,6 +196,7 @@ test('window bounds and macOS Space are saved per project and ignore malformed v
     )
     assert.equal(read('/bad').bounds, undefined)
     assert.equal(read('/bad').macSpace, undefined)
+    assert.equal(read('/bad').chatViewSize, undefined)
   })
 })
 
@@ -279,7 +283,7 @@ test('nextSavedWindowBounds preserves normal width while Chat View narrows the w
       previous,
       chatViewActive: true,
     }).bounds,
-    { x: 320, y: 140, width: 1440, height: 860, maximized: true },
+    { x: 320, y: 140, width: 1440, height: 900, maximized: true },
   )
   assert.deepEqual(
     nextSavedWindowBounds({

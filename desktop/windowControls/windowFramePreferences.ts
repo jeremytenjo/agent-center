@@ -124,7 +124,12 @@ export function attachWindowFramePersistence(props: {
       writeProjectWindowPreferences({
         directory: props.userDataDirectory,
         project: key,
-        preferences: { bounds },
+        preferences: {
+          bounds,
+          ...(chatViewActive
+            ? { chatViewSize: { width: current.width, height: current.height } }
+            : {}),
+        },
       })
     } catch {
       // Saving window bounds is best-effort.

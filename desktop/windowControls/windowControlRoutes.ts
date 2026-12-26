@@ -143,7 +143,9 @@ function composerPreferenceRoutes({ directory }: { directory: string }) {
       denied: INVALID_WINDOW,
       args: [z.unknown()],
       handle: ({ target, args: [request] }) => {
-        setChatViewWindow(target.window, request as ChatViewRequest)
+        setChatViewWindow(target.window, request as ChatViewRequest, {
+          savedSize: preferencesOf(target)?.chatViewSize,
+        })
       },
     }),
     // Read synchronously so the page starts in the saved view, without a flash.

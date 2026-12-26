@@ -61,3 +61,16 @@ test('Chat View rejects a width that is not a number', () => {
     setChatViewWindow(fake.window, { enabled: true, width: Number.NaN }),
   )
 })
+
+test('Chat View reopens at the size the person last gave it', () => {
+  const start = { x: 40, y: 60, width: 1440, height: 900 }
+  const fake = fakeWindow(start)
+  setChatViewWindow(
+    fake.window,
+    { enabled: true, width: 384 },
+    { savedSize: { width: 520, height: 700 } },
+  )
+  assert.deepEqual(fake.current(), { x: 40, y: 60, width: 520, height: 700 })
+  setChatViewWindow(fake.window, { enabled: false })
+  assert.deepEqual(fake.current(), start)
+})

@@ -18,10 +18,16 @@ export function isChatViewWindow(props: { window: BrowserWindow }): {
 }
 
 /**
- * Narrows the window to the agents rail's width while Chat View is on, and
- * restores the frame it had before when turned off. Height and position stay.
+ * Narrows the window while Chat View is on, and restores the frame it had
+ * before when turned off. It uses the size the person last gave Chat View
+ * (`savedSize`), or else the agents rail's width with the current height.
+ * Position stays.
  */
-export function setChatViewWindow(window: BrowserWindow, request: ChatViewRequest): void {
+export function setChatViewWindow(
+  window: BrowserWindow,
+  request: ChatViewRequest,
+  options: { savedSize?: { width: number; height: number } } = {},
+): void {
   if (!request.enabled) {
     const saved = savedFrames.get(window)
     if (!saved) return
@@ -40,8 +46,10 @@ export function setChatViewWindow(window: BrowserWindow, request: ChatViewReques
   }
   if (window.isMaximized()) window.unmaximize()
   const bounds = window.getBounds()
+  const saved = options.savedSize
   window.setBounds({
     ...bounds,
-    width: Math.round(Math.max(chatViewMinWidth, request.width)),
+    width: Math.round(Math.max(chatViewMinWidth, saved?.width ?? request.width)),
+    ...(saved ? { height: Math.round(saved.height) } : {}),
   })
 }
