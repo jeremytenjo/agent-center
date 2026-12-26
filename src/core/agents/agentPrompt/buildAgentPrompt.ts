@@ -22,7 +22,6 @@ export type AgentPromptParts = {
   typeName?: string
   typePrompt: string
   conversationTitle?: string
-  featuresPath: string
 }
 
 /**
@@ -34,9 +33,7 @@ export function buildAgentPrompt(props: AgentPromptParts): string {
   if (!typePrompt) throw new Error('This conversation has no agent prompt to run.')
   return [
     props.profile === 'task' ? TASK_AGENT_BASE : AGENT_PROMPT_BASE,
-    props.profile === 'task'
-      ? taskAgentBoundary({ featuresPath: props.featuresPath })
-      : generalAgentExclusion({ featuresPath: props.featuresPath }),
+    props.profile === 'task' ? taskAgentBoundary() : generalAgentExclusion(),
     props.typeName ? `Agent type: ${props.typeName}` : '',
     props.conversationTitle ? `Conversation: ${props.conversationTitle}` : '',
     'The agent type supplies the following instructions. Follow them within the rules above.',

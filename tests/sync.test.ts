@@ -61,7 +61,10 @@ test('external definition changes invalidate the approved plan version on the ne
     const source = await readFile(entryFile, 'utf8')
     await writeFile(
       entryFile,
-      source.replace(`"title": "Sample Feature"`, `"title": "Changed Feature"`),
+      source.replace(
+        `"description": "The user can complete the workflow."`,
+        `"description": "The user can complete the updated workflow."`,
+      ),
       'utf8',
     )
 
@@ -73,9 +76,7 @@ test('external definition changes invalidate the approved plan version on the ne
     assert.notEqual(after.detail.planVersion, before.detail.planVersion)
     assert.equal(after.detail.summary.approval.approved, false)
     assert.equal(after.detail.summary.approval.stale, true)
-    assert.ok(
-      after.detail.summary.approval.changedSections.includes('Title and description'),
-    )
+    assert.ok(after.detail.summary.approval.changedSections.includes('Requirements'))
     assert.ok(after.detail.validation.errors.some((finding) => finding.code === 'AC226'))
   } finally {
     await fixture.cleanup()

@@ -1,3 +1,5 @@
+import { resolveHighRiskPaths } from '../deriveTaskRisk/deriveTaskRisk'
+import { isTaskCurrent } from '../taskScopeVersion/taskScopeVersion'
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import type { FeatureState, TaskState } from '../../../schemas/state.schema'
 import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
@@ -40,6 +42,9 @@ export async function verifyTask(props: {
   const task = requireTask({ feature: props.feature, taskId: props.taskId })
   const at = nowIso(props.now)
   let lastScope: ReturnType<typeof inspectTaskScope> | undefined
+  const highRiskPaths = props.root
+    ? await resolveHighRiskPaths({ root: props.root })
+    : undefined
   const mutated = await mutateFeatureState({
     activityRoot: props.root,
     featureId: props.feature.id,
@@ -94,8 +99,20 @@ export async function verifyTask(props: {
         selfReview,
         allowSelfReview: props.allowSelfReview,
         reviewerModel: props.reviewerModel,
+        highRiskPaths,
       })
-      checkEvaluationRuns({ task, state, applicable, planVersion: props.planVersion })
+      checkEvaluationRuns({
+        task,
+        state,
+        applicable,
+        planVersion: props.planVersion,
+        taskCurrent: isTaskCurrent({
+          feature: props.feature,
+          taskId: task.id,
+          taskState: current,
+          planVersion: props.planVersion,
+        }),
+      })
       const { verifiedRevision } = await captureTaskRevision({
         task,
         current,

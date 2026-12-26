@@ -14,7 +14,11 @@ import { verifyTask } from '../src/core/tasks/verifyTask/verifyTask'
 import { startReview } from '../src/core/tasks/taskLifecycle/taskReview/taskReview'
 import { claimTask } from '../src/core/tasks/taskLifecycle/taskClaims/taskClaims'
 
-import { baseFeatureInput, createTempRepository } from './helpers/fixtures'
+import {
+  baseFeatureInput,
+  createTempRepository,
+  writeProjectConfig,
+} from './helpers/fixtures'
 
 test('resolves the default reviewer from git identity', async () => {
   const fixture = await createTempRepository()
@@ -57,21 +61,63 @@ function initGit(props: { root: string }): void {
   execFileSync('git', ['commit', '-m', 'baseline'], { cwd: props.root, stdio: 'ignore' })
 }
 
-test('completion rejects files outside the task writable scope', async () => {
-  const fixture = await createTempRepository()
+test('completion handles files outside the task writable scope according to ownership and autonomy', async () => {
+  // 1. Default autonomy (`scope: 'agent'`) records an unowned file in scopeExtensions.
+  const autoFixture = await createTempRepository()
   try {
-    initGit({ root: fixture.root })
+    initGit({ root: autoFixture.root })
     const claim = await claimTask({
-      feature: fixture.feature,
-      stateFile: fixture.stateFile,
-      planVersion: fixture.planVersion,
+      feature: autoFixture.feature,
+      stateFile: autoFixture.stateFile,
+      planVersion: autoFixture.planVersion,
       taskId: 'T-01',
       agent: 'codex',
-      root: fixture.root,
+      root: autoFixture.root,
     })
-    await mkdir(join(fixture.root, 'src'), { recursive: true })
+    await mkdir(join(autoFixture.root, 'src'), { recursive: true })
     await writeFile(
-      join(fixture.root, 'src', 'other.ts'),
+      join(autoFixture.root, 'src', 'other.ts'),
+      'export const other = true\n',
+      'utf8',
+    )
+
+    const completed = await completeTask({
+      feature: autoFixture.feature,
+      stateFile: autoFixture.stateFile,
+      planVersion: autoFixture.planVersion,
+      taskId: 'T-01',
+      agent: 'codex',
+      session: claim.session,
+      root: autoFixture.root,
+    })
+    assert.equal(completed.taskState.status, 'implemented')
+    assert.deepEqual(
+      completed.taskState.scopeExtensions?.map((item) => item.path),
+      ['src/other.ts'],
+    )
+  } finally {
+    await autoFixture.cleanup()
+  }
+
+  // 2. When `features.autonomy.scope` is `'human'`, completion rejects and records a scopeRequest.
+  const humanFixture = await createTempRepository()
+  try {
+    await writeProjectConfig({
+      root: humanFixture.root,
+      source: `export default { features: { autonomy: { scope: 'human' } } }\n`,
+    })
+    initGit({ root: humanFixture.root })
+    const claim = await claimTask({
+      feature: humanFixture.feature,
+      stateFile: humanFixture.stateFile,
+      planVersion: humanFixture.planVersion,
+      taskId: 'T-01',
+      agent: 'codex',
+      root: humanFixture.root,
+    })
+    await mkdir(join(humanFixture.root, 'src'), { recursive: true })
+    await writeFile(
+      join(humanFixture.root, 'src', 'other.ts'),
       'export const other = true\n',
       'utf8',
     )
@@ -79,19 +125,70 @@ test('completion rejects files outside the task writable scope', async () => {
     await assert.rejects(
       () =>
         completeTask({
-          feature: fixture.feature,
-          stateFile: fixture.stateFile,
-          planVersion: fixture.planVersion,
+          feature: humanFixture.feature,
+          stateFile: humanFixture.stateFile,
+          planVersion: humanFixture.planVersion,
           taskId: 'T-01',
           agent: 'codex',
           session: claim.session,
-          root: fixture.root,
+          root: humanFixture.root,
         }),
       (error: unknown) =>
         error instanceof AgentCenterError && error.code === 'E_TASK_SCOPE_VIOLATION',
     )
   } finally {
-    await fixture.cleanup()
+    await humanFixture.cleanup()
+  }
+
+  // 3. Files owned by another task are always rejected, even when `scope: 'agent'`.
+  const base = baseFeatureInput()
+  const ownedFixture = await createTempRepository({
+    feature: baseFeatureInput({
+      tasks: [
+        base.tasks![0],
+        {
+          ...base.tasks![0],
+          id: 'T-02',
+          title: 'Other task',
+          files: [{ path: 'src/other.ts', operation: 'create' }],
+        },
+      ],
+      evaluations: [{ ...base.evaluations![0], taskIds: ['T-01', 'T-02'] }],
+    }),
+  })
+  try {
+    initGit({ root: ownedFixture.root })
+    const claim = await claimTask({
+      feature: ownedFixture.feature,
+      stateFile: ownedFixture.stateFile,
+      planVersion: ownedFixture.planVersion,
+      taskId: 'T-01',
+      agent: 'codex',
+      root: ownedFixture.root,
+    })
+    await mkdir(join(ownedFixture.root, 'src'), { recursive: true })
+    await writeFile(
+      join(ownedFixture.root, 'src', 'other.ts'),
+      'export const other = true\n',
+      'utf8',
+    )
+
+    await assert.rejects(
+      () =>
+        completeTask({
+          feature: ownedFixture.feature,
+          stateFile: ownedFixture.stateFile,
+          planVersion: ownedFixture.planVersion,
+          taskId: 'T-01',
+          agent: 'codex',
+          session: claim.session,
+          root: ownedFixture.root,
+        }),
+      (error: unknown) =>
+        error instanceof AgentCenterError && error.code === 'E_TASK_SCOPE_VIOLATION',
+    )
+  } finally {
+    await ownedFixture.cleanup()
   }
 })
 

@@ -64,7 +64,6 @@ export async function conversationInstructions(props: {
     profile: props.typeId === 'task' ? 'task' : 'general',
     typeName: props.typeName,
     typePrompt: props.systemPrompt,
-    featuresPath,
   })
   const { capabilities } = resolveAgentCapabilities({})
   const writingStyle =

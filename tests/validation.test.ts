@@ -196,7 +196,12 @@ test('detects a stale plan approval after definitions change', async () => {
   try {
     const changed: FeatureDefinition = {
       ...fixture.feature,
-      title: 'Changed after approval',
+      requirements: [
+        {
+          ...fixture.feature.requirements[0],
+          description: 'Changed requirement after approval.',
+        },
+      ],
     }
     const validation = await validateFixture({ fixture, feature: changed })
     assert.ok(validation.errors.some((finding) => finding.code === 'AC226'))
@@ -216,7 +221,15 @@ test('a released task does not block approval of a changed plan, but an active s
       agent: 'codex',
       session: 'session-1',
     })
-    const changed: FeatureDefinition = { ...fixture.feature, title: 'Changed plan' }
+    const changed: FeatureDefinition = {
+      ...fixture.feature,
+      tasks: [
+        {
+          ...fixture.feature.tasks[0],
+          title: 'Changed task after claim',
+        },
+      ],
+    }
     const active = await validateFixture({ fixture, feature: changed })
     assert.ok(active.errors.some((finding) => finding.code === 'AC211'))
 

@@ -1,3 +1,4 @@
+import { resolveHighRiskPaths } from '../../../../core/tasks/deriveTaskRisk/deriveTaskRisk'
 import { createReadStream } from 'node:fs'
 import { realpath, stat } from 'node:fs/promises'
 import { extname, isAbsolute, relative, sep } from 'node:path'
@@ -562,6 +563,7 @@ export const featureRoutes: Route[] = [
         state: bundle.state,
         planVersion: bundle.planVersion,
         taskId: contextMatch[2],
+        highRiskPaths: await resolveHighRiskPaths({ root: options.root }),
       })
       sendJson({ response, status: 200, body: { context } })
     },

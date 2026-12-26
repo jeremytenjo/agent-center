@@ -1,3 +1,4 @@
+import { DEFAULT_AUTONOMY } from '../src/schemas/autonomy.schema'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
@@ -16,7 +17,12 @@ const base: ProjectConfigView = {
       envFile: null,
       envKeys: [],
     },
-    features: { path: 'features', fullPath: '/repo/features', exists: false },
+    features: {
+      path: 'features',
+      fullPath: '/repo/features',
+      exists: false,
+      autonomy: DEFAULT_AUTONOMY,
+    },
     workspaces: { agentWorktrees: null },
     project: { logoPath: null },
   },

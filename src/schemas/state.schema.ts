@@ -7,6 +7,7 @@ import {
   regressionCaseSchema,
 } from './evaluation.schema'
 import { featureIdSchema, rubricIdSchema } from './ids'
+import { autonomyDelegationSchema } from './autonomy.schema'
 import { migrateAgentTypeId, questionAnswerRecordSchema } from './agentType.schema'
 
 export const taskStatusSchema = z.enum([
@@ -37,6 +38,26 @@ export const taskStateSchema = z
     reviewProvider: z.string().optional(),
     updatedAt: z.string(),
     planVersion: z.string().optional(),
+    /** Hash of the task and the requirements and criteria it implements, at claim. */
+    scopeVersion: z.string().optional(),
+    /** Files added to the task's scope during implementation, with who allowed them. */
+    scopeExtensions: z
+      .array(
+        z
+          .object({
+            path: z.string().min(1),
+            addedAt: z.string(),
+            addedBy: z.string(),
+            actor: z.enum(['human', 'agent']),
+          })
+          .strict(),
+      )
+      .optional(),
+    /** Files outside the scope waiting for the person to allow them. */
+    scopeRequest: z
+      .object({ paths: z.array(z.string().min(1)).min(1), requestedAt: z.string() })
+      .strict()
+      .optional(),
     blockedReason: z.string().optional(),
     changesRequiredReason: z.string().optional(),
     completionNote: z.string().optional(),
@@ -98,6 +119,8 @@ export const sectionApprovalSchema = z
   .object({
     section: featureSectionSchema,
     planVersion: z.string(),
+    /** The content hashes of the plan parts this sign-off covers, when it was given. */
+    sectionHashes: z.record(z.string(), z.string()).optional(),
     approvedBy: z.string(),
     approvedAt: z.string(),
     actor: z.enum(['human', 'agent']).default('human'),
@@ -248,6 +271,8 @@ export const featureStateSchema = z
       .strict()
       .default({ proposals: [] }),
     sectionApprovals: z.array(sectionApprovalSchema).default([]),
+    /** Pending items a person handed to the feature's agents. */
+    delegations: z.array(autonomyDelegationSchema).optional(),
     tasks: z.record(z.string(), taskStateSchema).default({}),
     agentRuns: z.array(agentRunSchema).optional(),
     featureAgents: z.array(featureAgentSchema).optional(),

@@ -9,7 +9,9 @@ import {
 } from '../../core/errors/AgentCenterError'
 import { resolveRepositoryRoot } from '../../core/repositories/featureRepository/resolveRepositoryRoot/resolveRepositoryRoot'
 import { runDiscoveryCommand, runFeatureCommand } from '../commands/featureCommands'
-import { runDecisionCommand, runQuestionCommand } from '../commands/decisionCommands'
+import { runDecisionCommand } from '../commands/decisionCommands'
+import { runQuestionCommand } from '../commands/questionCommands'
+import { runMergeCommand } from '../commands/mergeCommand/mergeCommand'
 import {
   runEvaluationCommand,
   runProductionCommand,
@@ -44,12 +46,20 @@ Feature:
   ac feature archive <feature-id> --by <human> --reason <text> [--json]
   ac feature unarchive <feature-id> --by <human> --reason <text> [--json]
   ac feature approval <feature-id> [--json]
-  ac feature approve <feature-id> --by <human> --confirm-human \\
+  ac feature approve <feature-id> --by <name> --confirm-human|--agent-approved \\
     --confirm-problem --confirm-users --confirm-outcome --confirm-worth-building \\
     [--acknowledge AS-01] [--note <text>] [--skip-rubrics] [--json]
-  ac feature section-approve <feature-id> --by <human> --confirm-human \\
+  ac feature section-approve <feature-id> --by <name> --confirm-human|--agent-approved \\
     --section <summary|flow|architecture|tasks|evals|all> [--section ...] \\
     [--note <text>] [--json]
+
+  ac merge <feature-id> --by <name> --confirm-human|--agent-approved [--json]
+    Approves the open merge review and merges it into local main in one step.
+
+  --confirm-human records the person's approval. --agent-approved records an
+  agent's own decision; it succeeds only when features.autonomy in
+  agent-center.config.ts lets agents decide that kind, or the person handed
+  this item to the agent from the chat.
 
 Discovery:
   ac discovery show <feature-id> [--json]
@@ -65,7 +75,7 @@ Tasks:
   ac task unblock <task-id> [--feature <feature-id>] --agent <name> [--json]
   ac task start-review <task-id> [--feature <feature-id>] --by <reviewer> [--json]
   ac task rework <task-id> [--feature <feature-id>] --by <reviewer> --reason <text> [--json]
-  ac task reopen <task-id> [--feature <feature-id>] --by <human> --reason <text> [--json]
+  ac task reopen <task-id> [--feature <feature-id>] --by <name> --reason <text> [--agent-approved] [--json]
   ac task verify <task-id> [--feature <feature-id>] --by <reviewer> [--model <name>] [--provider <name>] [--note <text>] [--allow-self-review] [--json]
   ac task recover <feature-id> --older-than-minutes <n> --agent <name> [--json]
 
@@ -74,7 +84,7 @@ Context:
 
 Quality:
   ac rubric list <feature-id> [--json]
-  ac rubric approve <feature-id> --rubric RUB-01 --by <human> --confirm-human [--json]
+  ac rubric approve <feature-id> --rubric RUB-01 --by <name> --confirm-human|--agent-approved [--json]
   ac eval list <feature-id> [--json]
   ac eval show <run-id> --feature <feature-id> [--json]
   ac eval record <feature-id> --input <file|-> [--json]
@@ -87,16 +97,16 @@ Quality:
   ac decision propose <feature-id> --input <file|-> [--agent <name>] [--by <human>] [--json]
   ac decision supersede <feature-id> --from D-02 --input <file|-> [--agent <name>] [--json]
   ac decision withdraw <feature-id> --draft D-05 [--agent <name>] [--json]
-  ac decision reject <feature-id> --draft D-05 --by <human> --confirm-human [--note <text>] [--json]
-  ac decision accept <feature-id> --draft D-05 --by <human> --confirm-human [--approve] [--note <text>] [--json]
-  ac decision approve <feature-id> --decision D-01 --by <human> --confirm-human [--json]
+  ac decision reject <feature-id> --draft D-05 --by <name> --confirm-human|--agent-approved [--note <text>] [--json]
+  ac decision accept <feature-id> --draft D-05 --by <name> --confirm-human|--agent-approved [--no-approve] [--note <text>] [--json]
+  ac decision approve <feature-id> --decision D-01 --by <name> --confirm-human|--agent-approved [--json]
 
 Questions:
   ac question list <feature-id> [--json]
   ac question open <feature-id> --input <file|-> [--agent <name>] [--json]
   ac question propose-answer <feature-id> --id Q-01 --input <file|-> [--agent <name>] [--json]
-  ac question answer <feature-id> --id Q-01 --answer <text> --by <human> --confirm-human [--json]
-  ac question remove <feature-id> --id Q-01 --by <human> --confirm-human [--json]
+  ac question answer <feature-id> --id Q-01 --answer <text> --by <name> --confirm-human|--agent-approved [--json]
+  ac question remove <feature-id> --id Q-01 --by <name> --confirm-human|--agent-approved [--json]
 
 Repository:
   ac architecture <feature-id> [--json]
@@ -203,6 +213,7 @@ function resolveCommand(props: {
   | 'question'
   | 'architecture'
   | 'branch'
+  | 'merge'
   | 'database'
   | 'activity'
   | 'knowledge'
@@ -224,6 +235,7 @@ function resolveCommand(props: {
     command === 'question' ||
     command === 'architecture' ||
     command === 'branch' ||
+    command === 'merge' ||
     command === 'activity' ||
     command === 'knowledge' ||
     command === 'content' ||
@@ -394,6 +406,8 @@ async function runProjectCommand({
     result = await runQuestionCommand({ root, args })
   } else if (command === 'branch') {
     result = await runBranchCommand({ root, args })
+  } else if (command === 'merge') {
+    result = await runMergeCommand({ root, args })
   } else {
     const featureId = args.positionals[1]
     if (!featureId) {

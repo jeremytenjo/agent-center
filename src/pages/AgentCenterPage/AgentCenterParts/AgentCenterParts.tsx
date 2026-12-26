@@ -22,6 +22,8 @@ import {
 } from '../../../components/ui/dialog'
 import { Section, StatusBadge } from '../../../components/ui/Ui'
 import { MergeReviewPanel } from '../MergeReviewPanel/MergeReviewPanel'
+import { PendingActionsPanel } from '../PendingActionsPanel/PendingActionsPanel'
+import { SectionErrorBoundary } from '../../../components/ui/SectionErrorBoundary/SectionErrorBoundary'
 import type { useFeatureAgentSession } from '../useFeatureAgentSession/useFeatureAgentSession'
 import type { useFeatureAgentActions } from '../useFeatureAgentActions/useFeatureAgentActions'
 
@@ -122,7 +124,18 @@ export function AgentNotices(props: { session: Session; actions: Actions }) {
         </p>
       ) : null}
       {selected && selected.id === 'feature' && selectedAgentId ? (
-        <MergeReviewPanel featureId={selected.featureId} agentId={selectedAgentId} />
+        <>
+          <SectionErrorBoundary
+            label='Pending actions'
+            resetKey={`${selected.featureId}:${selectedAgentId}`}
+          >
+            <PendingActionsPanel
+              featureId={selected.featureId}
+              agentId={selectedAgentId}
+            />
+          </SectionErrorBoundary>
+          <MergeReviewPanel featureId={selected.featureId} agentId={selectedAgentId} />
+        </>
       ) : null}
     </>
   )

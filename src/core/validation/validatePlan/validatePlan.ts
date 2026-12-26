@@ -42,6 +42,7 @@ export function validatePlan(props: {
   findings.push(...discovery.findings)
 
   const planApproval = resolvePlanApproval({
+    feature: feature,
     planVersion: props.planVersion,
     approvals: props.state.plan.approvals,
     sectionApprovals: props.state.sectionApprovals,

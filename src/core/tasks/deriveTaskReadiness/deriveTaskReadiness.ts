@@ -1,3 +1,4 @@
+import { isTaskCurrent } from '../taskScopeVersion/taskScopeVersion'
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import type { FeatureState, TaskState, TaskStatus } from '../../../schemas/state.schema'
 import type { TaskDefinition } from '../../../schemas/task.schema'
@@ -56,12 +57,13 @@ export function deriveTaskReadiness(props: {
       })
     }
 
-    if (
-      state.planVersion &&
-      state.planVersion !== props.planVersion &&
-      state.status !== 'changes_required' &&
-      state.status !== 'todo'
-    ) {
+    const current = isTaskCurrent({
+      feature: props.feature,
+      taskId: task.id,
+      taskState: state,
+      planVersion: props.planVersion,
+    })
+    if (!current && state.status !== 'changes_required' && state.status !== 'todo') {
       blockers.push({
         code: 'PLAN_STALE',
         message: `Task was claimed under plan ${state.planVersion}; the current plan is ${props.planVersion}.`,
@@ -131,11 +133,7 @@ export function deriveTaskReadiness(props: {
       ready,
       claimed: Boolean(state.claimedBy && state.claimSession),
       staleClaim,
-      planConflict: Boolean(
-        state.status !== 'todo' &&
-        state.planVersion &&
-        state.planVersion !== props.planVersion,
-      ),
+      planConflict: state.status !== 'todo' && !current,
       blockers,
       dependencies,
       parallelizable: false,

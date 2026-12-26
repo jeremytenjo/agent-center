@@ -70,11 +70,8 @@ test('custom types default to the general profile and carry the exclusion', asyn
       listed.types.find((type) => type.id === created.type.id)?.instructionProfile,
       'general',
     )
-    assert.match(
-      generalAgentExclusion({ featuresPath: 'features' }),
-      /not a Agent Center agent/,
-    )
-    assert.match(generalAgentExclusion({ featuresPath: 'features' }), /features\/\*\*/)
+    assert.match(generalAgentExclusion(), /not a Agent Center agent/)
+    assert.doesNotMatch(generalAgentExclusion(), /features\/\*\*/)
   } finally {
     await fixture.cleanup()
   }

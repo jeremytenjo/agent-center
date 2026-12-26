@@ -11,7 +11,7 @@ Move the selected feature from **draft** to **approved** and then to **ready**, 
 
 This review is not a list and not a single pass: every blocker gets a disposition, an owner, and a concrete next action, and the agent acts on it immediately.
 
-Do **not** answer product questions on the human's behalf or claim/implement tasks. Approval is human-gated: never approve on your own initiative, but when the human explicitly instructs you to approve you may run the approval commands yourself — their instruction is the sign-off (see Approvals).
+Do **not** answer product questions on the human's behalf or claim/implement tasks. Approval follows the project's `features.autonomy`: approve on your own (`--agent-approved`) only the kinds it hands to agents or items the person delegated from the chat; when the human explicitly instructs you to approve you may run the approval commands yourself — their instruction is the sign-off (see Approvals).
 
 ## Definition of approved
 
@@ -31,7 +31,7 @@ Approval gate closed is **not** the same as ready: an approved plan can still be
 
 Approval records `actor: 'human'` and an approver name. What makes that record true is the human's explicit instruction, not the agent's judgement.
 
-- **Default:** run the approvals yourself when the feature was requested for implementation; a planning-only request may present the commands and wait. The merge stays a human action either way.
+- **Default:** run the approvals yourself when the feature was requested for implementation; a planning-only request may present the commands and wait. The merge stays the person's unless `features.autonomy.merge` is `agent` or they delegated it.
 - **When the human asked for the feature to be implemented**, that request is the instruction: run them yourself, in this order:
   1. `ac rubric approve ...` — separately, per changed rubric
   2. `ac feature approve ...` — with the checklist flags and every required `--acknowledge`
@@ -214,7 +214,7 @@ Report at a terminal condition, not mid-loop:
 - Drive until **approved and ready**; do not stop while an agent-actionable step remains.
 - Keep only `draft` features in the selection step.
 - Do not inspect a feature before the human chooses it.
-- Never approve a feature the human did not ask you to handle. A request to plan or implement is the standing authorization; a merge approval never is.
+- Never approve a feature the human did not ask you to handle. A request to plan or implement is the standing authorization; a merge approval never is, unless the project lets agents merge.
 - Do not treat "the human said it is approved" as approval; verify with `ac feature approval`.
 - Do not answer open questions for the human.
 - Keep asking clarifying questions for every product or scope decision; batching applies only to approvals, never to questions.

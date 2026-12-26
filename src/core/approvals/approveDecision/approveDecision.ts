@@ -28,13 +28,14 @@ export function approveDecision(props: {
       message: `Superseded decision ${decision.id} cannot be approved.`,
     })
   }
+  // Only a blocking question holds up decisions; others can be answered later.
   const unresolved = props.feature.discovery.openQuestions.filter(
-    (question) => question.status === 'open',
+    (question) => question.status === 'open' && question.blocking,
   )
   if (unresolved.length > 0) {
     throw new AgentCenterError({
       code: ERROR_CODES.validationFailed,
-      message: `All open questions must be answered or removed before approving a decision: ${unresolved
+      message: `Blocking open questions must be answered or removed before approving a decision: ${unresolved
         .map((question) => question.id)
         .join(', ')}.`,
       details: { openQuestionIds: unresolved.map((question) => question.id) },

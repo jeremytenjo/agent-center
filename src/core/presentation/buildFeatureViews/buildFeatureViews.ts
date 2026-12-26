@@ -75,6 +75,8 @@ export type FeatureDetailView = {
   approval: FeatureSummaryView['approval']
   approvalHistory: FeatureState['plan']['approvals']
   sectionApprovals: FeatureState['sectionApprovals']
+  /** Who covers each section's current content; null when it needs a sign-off. */
+  sectionStatus: FeatureValidation['planApproval']['sections']
   validation: {
     findings: Finding[]
     errors: Finding[]
@@ -233,26 +235,13 @@ function summarizeFeatureReadiness({
   const rubricsApproved = props.validation.rubrics.rubrics.every(
     (rubric) => rubric.approved,
   )
-  const flowApproved = props.state.sectionApprovals.some(
-    (approval) =>
-      approval.section === 'flow' && approval.planVersion === props.planVersion,
-  )
-  const architectureApproved = props.state.sectionApprovals.some(
-    (approval) =>
-      approval.section === 'architecture' && approval.planVersion === props.planVersion,
-  )
-  const tasksApproved = props.state.sectionApprovals.some(
-    (approval) =>
-      approval.section === 'tasks' && approval.planVersion === props.planVersion,
-  )
-  const evalsApproved = props.state.sectionApprovals.some(
-    (approval) =>
-      approval.section === 'evals' && approval.planVersion === props.planVersion,
-  )
-  const summaryApproved = props.state.sectionApprovals.some(
-    (approval) =>
-      approval.section === 'summary' && approval.planVersion === props.planVersion,
-  )
+  // A section is approved while an approval covers its current content.
+  const sectionStatus = props.validation.planApproval.sections
+  const flowApproved = Boolean(sectionStatus.flow)
+  const architectureApproved = Boolean(sectionStatus.architecture)
+  const tasksApproved = Boolean(sectionStatus.tasks)
+  const evalsApproved = Boolean(sectionStatus.evals)
+  const summaryApproved = Boolean(sectionStatus.summary)
   const pendingDecisionCount = props.validation.decisions.decisions.filter(
     (decision) => decision.effectiveStatus === 'proposed',
   ).length
@@ -315,6 +304,8 @@ export function buildFeatureDetail(props: {
   planVersion: string
   validation: FeatureValidation
   merge?: { status: 'merged' | 'unmerged' | 'unknown'; reason: string }
+  /** The project's `features.highRiskPaths`; unset uses the default list. */
+  highRiskPaths?: string[]
 }): { detail: FeatureDetailView } {
   const { summary } = buildFeatureSummary(props)
   const evaluation = resolveEvaluationStatus({
@@ -329,6 +320,7 @@ export function buildFeatureDetail(props: {
         state: props.state,
         planVersion: props.planVersion,
         taskId: task.id,
+        highRiskPaths: props.highRiskPaths,
       }).stopPolicy,
     ]),
   )
@@ -345,6 +337,7 @@ export function buildFeatureDetail(props: {
       sectionApprovals: [...props.state.sectionApprovals].sort((left, right) =>
         right.approvedAt.localeCompare(left.approvedAt),
       ),
+      sectionStatus: props.validation.planApproval.sections,
       validation: {
         findings: props.validation.findings,
         errors: props.validation.errors,

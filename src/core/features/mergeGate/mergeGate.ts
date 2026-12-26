@@ -1,3 +1,4 @@
+import { isTaskCurrent } from '../../tasks/taskScopeVersion/taskScopeVersion'
 import { runGit, runGitSync, type GitResult } from '../../git/runGit/runGit'
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import type { FeatureState } from '../../../schemas/state.schema'
@@ -123,7 +124,12 @@ export async function inspectMergeGate(props: {
     if (
       !current ||
       current.status !== 'verified' ||
-      current.planVersion !== props.planVersion
+      !isTaskCurrent({
+        feature: props.feature,
+        taskId: task.id,
+        taskState: current,
+        planVersion: props.planVersion,
+      })
     )
       return {
         status: 'unknown',

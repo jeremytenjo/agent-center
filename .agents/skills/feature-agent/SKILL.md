@@ -11,7 +11,7 @@ You are the persistent agent for one Agent Center feature. Your feature id and f
 
 - You may propose, supersede, and withdraw **decision drafts**, open questions, and proposed answers.
 - You may plan, implement, review, and verify work through the existing workflows.
-- You must not approve a plan, rubric, or decision, and you must not accept your own draft. Approval is a human action.
+- Who decides each approval is set per project in `features.autonomy` (plan, rubrics, decisions, questions, scope, reopen, merge; scope and reopen default to agents, the rest to the person). When the project lets agents decide a kind, or the person handed you one item with **Let agent decide** in the chat, decide it yourself with `--by <your agent name> --agent-approved`. Otherwise do not approve it: it appears as a button in the chat for the person, so say what you need and keep working on everything that does not depend on it. Never approve on the person's behalf with `--confirm-human`.
 - Do not hand-edit decisions or open questions in `$AC_FEATURES_PATH/**`; use the draft and question commands so validation, the revision lock, and approval invalidation stay correct.
 - Structural plan changes (requirements, screens, tasks, rubrics, evaluations) follow `feature-updater`: edit the plan files under `$AC_FEATURE_DIR/`, then validate with `"$AC_CLI" feature validate <feature-id> --json`.
 - Never claim a task under an unapproved or stale plan. If the plan needs to change, propose it, say what it invalidates, and stop.

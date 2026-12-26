@@ -1,5 +1,11 @@
 import { z } from 'zod'
 
+import {
+  autonomyChoiceSchema,
+  autonomyKindSchema,
+  featureAutonomySchema,
+} from './autonomy.schema'
+
 const invalidLogoPathSegment = (value: string): boolean => {
   const parts = value.replace(/\\/g, '/').split('/')
   return parts.some(
@@ -62,6 +68,13 @@ export const projectConfigSchema = z
     features: z
       .object({
         path: z.string().trim().min(1).max(256).optional(),
+        /** Which workflow decisions the feature's agents may make (see autonomy.schema). */
+        autonomy: featureAutonomySchema.optional(),
+        /**
+         * Path patterns (regular expressions) that make a task high risk: two
+         * evaluations and a different reviewer model. Replaces the default list.
+         */
+        highRiskPaths: z.array(z.string().trim().min(1).max(256)).max(50).optional(),
       })
       .strict()
       .optional(),
@@ -115,7 +128,13 @@ export const projectConfigPatchSchema = z
   .object({
     preview: previewPatchSchema.optional(),
     features: z
-      .object({ path: z.string().trim().max(256).nullable() })
+      .object({
+        path: z.string().trim().max(256).nullable().optional(),
+        /** Per kind: who decides it; null returns the kind to its default. */
+        autonomy: z
+          .partialRecord(autonomyKindSchema, autonomyChoiceSchema.nullable())
+          .optional(),
+      })
       .strict()
       .optional(),
     workspaces: z
@@ -169,6 +188,8 @@ export const projectConfigViewSchema = z
             path: z.string(),
             fullPath: z.string(),
             exists: z.boolean(),
+            /** Who decides each kind: the project's choice over the defaults. */
+            autonomy: z.record(autonomyKindSchema, autonomyChoiceSchema),
           })
           .strict(),
         workspaces: z

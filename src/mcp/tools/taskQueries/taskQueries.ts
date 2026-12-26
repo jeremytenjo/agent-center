@@ -1,3 +1,4 @@
+import { resolveHighRiskPaths } from '../../../core/tasks/deriveTaskRisk/deriveTaskRisk'
 import { z } from 'zod'
 import { buildTaskContext } from '../../../core/context/buildTaskContext/buildTaskContext'
 import { AgentCenterError, ERROR_CODES } from '../../../core/errors/AgentCenterError'
@@ -146,6 +147,7 @@ export function registerTaskContext(props: ReadToolContext): void {
             state: resolved.bundle.state,
             planVersion: resolved.bundle.planVersion,
             taskId: args.taskId,
+            highRiskPaths: await resolveHighRiskPaths({ root: props.root }),
           })
           return { context }
         },

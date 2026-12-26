@@ -21,38 +21,20 @@ export function featureTabView(props: { detail: FeatureDetailView; tab: FeatureT
     detail.progress.total > 0 && detail.progress.verified === detail.progress.total
   const tabStatus: Record<FeatureTab, { detail: string; complete: boolean }> = {
     summary: {
-      detail: detail.sectionApprovals.some(
-        (approval) =>
-          approval.section === 'summary' && approval.planVersion === detail.planVersion,
-      )
-        ? 'Approved'
-        : 'Approval pending',
-      complete: detail.sectionApprovals.some(
-        (approval) =>
-          approval.section === 'summary' && approval.planVersion === detail.planVersion,
-      ),
+      detail: detail.sectionStatus.summary ? 'Approved' : 'Approval pending',
+      complete: Boolean(detail.sectionStatus.summary),
     },
     flow: {
       detail: `${feature.flows.length} flow${feature.flows.length === 1 ? '' : 's'}`,
-      complete: detail.sectionApprovals.some(
-        (approval) =>
-          approval.section === 'flow' && approval.planVersion === detail.planVersion,
-      ),
+      complete: Boolean(detail.sectionStatus.flow),
     },
     architecture: {
       detail: `${detail.repository?.plannedFiles.length ?? 0} files`,
-      complete: detail.sectionApprovals.some(
-        (approval) =>
-          approval.section === 'architecture' &&
-          approval.planVersion === detail.planVersion,
-      ),
+      complete: Boolean(detail.sectionStatus.architecture),
     },
     tasks: {
       detail: `${detail.progress.total} task${detail.progress.total === 1 ? '' : 's'}`,
-      complete: detail.sectionApprovals.some(
-        (approval) =>
-          approval.section === 'tasks' && approval.planVersion === detail.planVersion,
-      ),
+      complete: Boolean(detail.sectionStatus.tasks),
     },
     implement: {
       detail:
@@ -73,10 +55,7 @@ export function featureTabView(props: { detail: FeatureDetailView; tab: FeatureT
         detail.evaluations.length + detail.productionEvaluations.length === 0
           ? 'No evaluations'
           : `${detail.evaluations.length + detail.productionEvaluations.length} planned`,
-      complete: detail.sectionApprovals.some(
-        (approval) =>
-          approval.section === 'evals' && approval.planVersion === detail.planVersion,
-      ),
+      complete: Boolean(detail.sectionStatus.evals),
     },
     decisions: {
       detail:

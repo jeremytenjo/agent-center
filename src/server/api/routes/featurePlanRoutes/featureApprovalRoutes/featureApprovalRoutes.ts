@@ -233,14 +233,11 @@ export const featureApprovalRoutes: Route[] = [
           result: { approval?: SectionApproval; revoked: boolean }
         } => {
           if (action === 'revoke') {
-            const result = revokeSection({
-              state,
-              planVersion: bundle.planVersion,
-              section,
-            })
+            const result = revokeSection({ state, section })
             return { state: result.state, result: { revoked: result.revoked } }
           }
           const result = approveSection({
+            feature: bundle.feature,
             state,
             planVersion: bundle.planVersion,
             section,

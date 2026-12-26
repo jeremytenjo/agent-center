@@ -1,3 +1,4 @@
+import { isTaskCurrent } from '../../../tasks/taskScopeVersion/taskScopeVersion'
 import { createHash } from 'node:crypto'
 import type { FeatureDefinition } from '../../../../schemas/feature.schema'
 import type { FeatureState } from '../../../../schemas/state.schema'
@@ -45,7 +46,12 @@ const verifiedRevisionsFor = (props: {
     if (
       !current ||
       current.status !== 'verified' ||
-      current.planVersion !== props.planVersion
+      !isTaskCurrent({
+        feature: props.feature,
+        taskId: task.id,
+        taskState: current,
+        planVersion: props.planVersion,
+      })
     )
       return undefined
     if (!current.verifiedRevision || !/^[0-9a-f]{40,64}$/.test(current.verifiedRevision))

@@ -29,6 +29,8 @@ export function buildTaskStopPolicy(props: {
   state: FeatureState
   planVersion: string
   taskId: string
+  /** The project's `features.highRiskPaths`; unset uses the default list. */
+  highRiskPaths?: string[]
 }): { stopPolicy: TaskStopPolicy } {
   const task = props.feature.tasks.find((candidate) => candidate.id === props.taskId)
   if (!task) {
@@ -57,7 +59,7 @@ export function buildTaskStopPolicy(props: {
   const requiredEvidence = [
     ...new Set(evaluations.flatMap((evaluation) => evaluation.evidenceRequired)),
   ].sort()
-  const { risk } = deriveTaskRisk({ task })
+  const { risk } = deriveTaskRisk({ task, highRiskPaths: props.highRiskPaths })
 
   return {
     stopPolicy: {

@@ -31,6 +31,8 @@ export async function approveMergeReview(props: {
   approvedBy: string
   expectedPlanVersion?: string
   expectedRevisionKey?: string
+  /** Tell the feature agent to merge from the review panel; off when the merge follows at once. */
+  announce?: boolean
 }): Promise<MergeReviewActionResult> {
   const approvedBy = props.approvedBy.trim()
   if (!approvedBy)
@@ -124,17 +126,18 @@ export async function approveMergeReview(props: {
         store: { schemaVersion: storeSchemaVersion, reviews },
       })
       await captureReviewGitEvidence({ root: props.root, review: approved })
-      await appendFeatureAgentMessages({
-        root: props.root,
-        featureId: review.featureId,
-        agentId: review.agentId,
-        messages: [
-          {
-            role: 'agent',
-            text: `Merge approved by ${approvedBy} for plan ${review.planVersion}. The verified revisions are still current; perform the local merge from the review panel to update local main.`,
-          },
-        ],
-      }).catch(() => undefined)
+      if (props.announce !== false)
+        await appendFeatureAgentMessages({
+          root: props.root,
+          featureId: review.featureId,
+          agentId: review.agentId,
+          messages: [
+            {
+              role: 'agent',
+              text: `Merge approved by ${approvedBy} for plan ${review.planVersion}. The verified revisions are still current; perform the local merge from the review panel to update local main.`,
+            },
+          ],
+        }).catch(() => undefined)
       return { status: 'approved', review: approved }
     },
   })

@@ -24,6 +24,7 @@ const BOOLEAN_FLAGS = new Set([
   'no-repository',
   'dry-run',
   'agent-approved',
+  'no-approve',
   'confirm-problem',
   'confirm-users',
   'confirm-outcome',

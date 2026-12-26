@@ -379,7 +379,20 @@ decision_propose, decision_supersede, decision_withdraw
 question_open, question_propose_answer
 ```
 
-Decision proposals are drafts in `.agent-center/state.json`; they do not change the plan version. Only a human accepts a draft (`ac decision accept ... --confirm-human`), and approval remains a separate human action. Approval mutations are intentionally absent from MCP.
+Decision proposals are drafts in `.agent-center/state.json`; they do not change the plan version. The person accepts a draft (`ac decision accept ... --confirm-human`, or the chat buttons), and accepting also approves it unless `--no-approve` is passed. An agent may accept with `--agent-approved` only when the project allows it. Approval mutations are intentionally absent from MCP.
+
+### Autonomy and pending actions
+
+`features.autonomy` in `agent-center.config.ts` decides who approves each kind of item:
+
+```ts
+features: {
+  autonomy: { plan: 'human', rubrics: 'human', decisions: 'agent', questions: 'human', scope: 'agent', reopen: 'agent', merge: 'human' },
+  highRiskPaths: ['^src/core/auth/'],
+}
+```
+
+Unset kinds use the defaults (scope and reopen: agent; the rest: human). The Approvals card in project settings edits it. Agents decide their kinds with `--by <agent> --agent-approved`; any other kind waits for the person. Everything a feature waits on (plan or rubric approval, decision drafts, proposed answers, scope requests, reopening invalidated work, blocked tasks, the merge) appears in the feature agent chat with buttons: approve, reject, **Let agent decide** (hands that one item to the agent) and **Always let agents decide** (also sets the kind to `agent`). `ac merge <feature-id>` approves and merges an open merge review in one step.
 
 Pass `--feature <feature-id>` (or set `AC_FEATURE_ID`) to scope a server to one feature. Every load then rejects a different feature, so one agent cannot read or write another feature's plan.
 
@@ -542,7 +555,7 @@ Feature status uses six stages:
 draft → ready → in_progress → review → completed
 ```
 
-`draft` does not require plan approval. Every later stage requires the current plan to be human-approved. The displayed stage is derived from approval and task state, so an approved plan moves a feature from `draft` to `ready` without editing `feature.ts`; `completed` is derived automatically when all tasks are verified and all required approvals are current; legacy `verified` and `completed` definition values remain readable. `blocked` and `changes_required` remain task-level exception states.
+`draft` does not require plan approval. Every later stage requires the current plan to be approved (by the person, or by an agent where `features.autonomy.plan` is `agent`). The displayed stage is derived from approval and task state, so an approved plan moves a feature from `draft` to `ready` without editing `feature.ts`; `completed` is derived automatically when all tasks are verified and all required approvals are current; legacy `verified` and `completed` definition values remain readable. `blocked` and `changes_required` remain task-level exception states.
 
 Feature-agent branches (`ac/<feature-id>/<agent-id>`) are workspaces, not release units: a feature reaches `main` once, and merging does not delete the branch. `ac branch prune` removes an agent's worktree and branch only for a feature the merge gate already reports merged, and only when the worktree is clean and the branch is fully contained in local `main`; otherwise it reports why it kept them. A pruned agent is recorded as pruned: it runs read-only at the repository root and its workspace is not recreated. `--dry-run` returns the same decision without changing anything. Deleting an agent remains the explicit way to discard its work. Verification merges local `main` into the verification checkout before recording the revision, so the recorded revision already contains `main` and the approved merge can fast-forward.
 

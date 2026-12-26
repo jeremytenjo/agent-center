@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 
 import { approveRubric } from '../../core/approvals/approvePlan/approvePlan'
+import { withApprovalAuthority } from '../../core/approvals/approvalAuthority/approvalAuthority'
 import { assertFeatureWritable } from '../../core/features/assertFeatureWritable/assertFeatureWritable'
 import { AgentCenterError, ERROR_CODES } from '../../core/errors/AgentCenterError'
 import {
@@ -12,7 +13,7 @@ import { resolveEvaluationStatus } from '../../core/evaluation/resolveEvaluation
 import { loadFeatureBundle } from '../../core/features/loadFeatureBundle/loadFeatureBundle'
 import { mutateFeatureState } from '../../core/repositories/stateRepository/stateRepository'
 import { resolveRubrics } from '../../core/rubrics/resolveRubrics/resolveRubrics'
-import { getBooleanFlag, getStringFlag, type ParsedArgs } from '../parseArgs/parseArgs'
+import { getStringFlag, type ParsedArgs } from '../parseArgs/parseArgs'
 import { bulletList } from '../output/output'
 
 import {
@@ -20,6 +21,7 @@ import {
   productionRecordInputSchema,
 } from './qualityInput.schema'
 import type { CommandContext, CommandResult } from './types'
+import { resolveApprover } from './common'
 
 function requireFeatureId(props: { args: ParsedArgs }): string {
   const id =
@@ -123,42 +125,38 @@ export async function runRubricCommand(props: CommandContext): Promise<CommandRe
   }
 
   if (action === 'approve') {
-    if (!getBooleanFlag({ args: props.args, name: 'confirm-human' })) {
-      throw new AgentCenterError({
-        code: ERROR_CODES.invalidArguments,
-        message:
-          'Rubric approval requires --confirm-human. Agents must not self-approve success criteria.',
-      })
-    }
+    const approver = resolveApprover({ args: props.args, action: 'Rubric approval' })
     const rubricId = requireFlag({
       args: props.args,
       name: 'rubric',
       hint: 'Provide the rubric id, for example RUB-01.',
     })
-    const approvedBy = requireFlag({
-      args: props.args,
-      name: 'by',
-      hint: 'Provide the human reviewer name.',
-    })
+    const approvedBy = approver.by
     const note = getStringFlag({ args: props.args, name: 'note' })
-    const mutated = await mutateFeatureState({
-      activityRoot: props.root,
+    const mutated = await withApprovalAuthority({
+      root: props.root,
       featureId,
-      stateFile: bundle.stateFile,
-      mutate: (state) => {
-        const result = approveRubric({
-          feature: bundle.feature,
-          state,
-          planVersion: bundle.planVersion,
-          rubricId,
-          approvedBy,
-          actor: getBooleanFlag({ args: props.args, name: 'agent-approved' })
-            ? 'agent'
-            : 'human',
-          ...(note ? { note } : {}),
-        })
-        return { state: result.state, result: result.approval }
-      },
+      approver,
+      kind: 'rubrics',
+      target: rubricId,
+      run: () =>
+        mutateFeatureState({
+          activityRoot: props.root,
+          featureId,
+          stateFile: bundle.stateFile,
+          mutate: (state) => {
+            const result = approveRubric({
+              feature: bundle.feature,
+              state,
+              planVersion: bundle.planVersion,
+              rubricId,
+              approvedBy,
+              actor: approver.actor,
+              ...(note ? { note } : {}),
+            })
+            return { state: result.state, result: result.approval }
+          },
+        }),
     })
     return {
       data: {

@@ -4,6 +4,7 @@ import type { Author } from '../../schemas/decisionDraft.schema'
 import { AgentCenterError, ERROR_CODES } from '../../core/errors/AgentCenterError'
 export { resolveWorktreeRoot } from '../../core/repositories/resolveWorktreeRoot/resolveWorktreeRoot'
 import { getBooleanFlag, getStringFlag, type ParsedArgs } from '../parseArgs/parseArgs'
+import type { Approver } from '../../core/approvals/approvalAuthority/approvalAuthority'
 
 export function requireFeatureId(props: { args: ParsedArgs }): string {
   const id =
@@ -98,19 +99,28 @@ export function resolveAuthor(props: { args: ParsedArgs }): Author {
   })
 }
 
-export function requireHuman(props: { args: ParsedArgs; action: string }): string {
-  if (
-    !getBooleanFlag({ args: props.args, name: 'confirm-human' }) &&
-    !getBooleanFlag({ args: props.args, name: 'agent-approved' })
-  ) {
+/**
+ * Who is approving. `--confirm-human` records the person's approval (given
+ * directly or through their explicit instruction); `--agent-approved` records
+ * an agent deciding itself, which the project's `features.autonomy` or a
+ * hand-off from the person must allow (`withApprovalAuthority`).
+ */
+export function resolveApprover(props: { args: ParsedArgs; action: string }): Approver {
+  const agent = getBooleanFlag({ args: props.args, name: 'agent-approved' })
+  if (!agent && !getBooleanFlag({ args: props.args, name: 'confirm-human' }))
     throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,
-      message: `${props.action} requires --confirm-human, or --agent-approved under the standing implementation authorization. Never approve a feature the human did not ask you to handle, and never approve a merge.`,
+      message: `${props.action} requires --confirm-human for the person's approval, or --agent-approved when the project or the person lets agents decide it.`,
     })
-  }
-  return requireFlag({
+  const by = requireFlag({
     args: props.args,
     name: 'by',
-    hint: 'Provide the human name.',
+    hint: agent ? 'Provide the agent name.' : 'Provide the human name.',
   }).trim()
+  return { by, actor: agent ? 'agent' : 'human' }
+}
+
+/** The approver's name, for commands that record the person's or an agent's approval. */
+export function requireHuman(props: { args: ParsedArgs; action: string }): string {
+  return resolveApprover(props).by
 }

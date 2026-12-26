@@ -83,6 +83,8 @@ export function buildTaskContext(props: {
   planVersion: string
   taskId: string
   allowUnapproved?: boolean
+  /** The project's `features.highRiskPaths`; unset uses the default list. */
+  highRiskPaths?: string[]
 }): { context: TaskContextPackage } {
   const {
     task,
@@ -126,6 +128,7 @@ export function buildTaskContext(props: {
     state: props.state,
     planVersion: props.planVersion,
     taskId: task.id,
+    highRiskPaths: props.highRiskPaths,
   })
 
   const context: TaskContextPackage = {
@@ -206,6 +209,7 @@ function resolveTaskContext(props: Parameters<typeof buildTaskContext>[0]) {
   }
 
   const planApproval = resolvePlanApproval({
+    feature: props.feature,
     planVersion: props.planVersion,
     approvals: props.state.plan.approvals,
     sectionApprovals: props.state.sectionApprovals,

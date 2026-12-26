@@ -5,7 +5,6 @@ import type { getAgentConversation } from '../../../core/agents/agentConversatio
 import type { AgentModelConfig } from '../../../schemas/agentModel.schema'
 import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
 import type { antigravityTurn } from '../antigravityTurn/antigravityTurn'
-import type { FeatureTreeSnapshot } from '../featureWriteGuard/featureWriteGuard'
 import type { GitChange } from '../gitChanges/gitChanges'
 import type { providerActivityItems } from '../providerEvents/providerEvents'
 import type { RuntimeActivity } from '../runtimeActivity/runtimeActivity'
@@ -33,8 +32,6 @@ export type DshJob = {
   turnDirectories: string[]
   /** Frees a warm Claude process for the next turn. */
   end: () => void
-  featureSnapshot: FeatureTreeSnapshot
-  featuresPath: string
   activities: ProviderActivity[]
   sequence: number
 }

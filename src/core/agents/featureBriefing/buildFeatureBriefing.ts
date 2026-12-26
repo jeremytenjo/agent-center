@@ -25,6 +25,7 @@ export function buildFeatureBriefing(props: {
 }): string {
   const resolved = resolveDecisions({ feature: props.feature, state: props.state })
   const approval = resolvePlanApproval({
+    feature: props.feature,
     planVersion: props.planVersion,
     approvals: props.state.plan.approvals,
     sectionApprovals: props.state.sectionApprovals,

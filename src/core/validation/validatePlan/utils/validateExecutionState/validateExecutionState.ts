@@ -1,3 +1,4 @@
+import { isTaskCurrent } from '../../../../tasks/taskScopeVersion/taskScopeVersion'
 import type { FeatureDefinition } from '../../../../../schemas/feature.schema'
 import type { FeatureState } from '../../../../../schemas/state.schema'
 import { FINDING_CODES, type Finding } from '../../../../../schemas/finding.schema'
@@ -47,8 +48,12 @@ export function validateExecutionState(props: {
       })
     }
     if (
-      state.planVersion &&
-      state.planVersion !== props.planVersion &&
+      !isTaskCurrent({
+        feature,
+        taskId,
+        taskState: state,
+        planVersion: props.planVersion,
+      }) &&
       state.status !== 'changes_required' &&
       state.status !== 'todo'
     ) {

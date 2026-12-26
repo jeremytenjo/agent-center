@@ -46,6 +46,7 @@ export function requireCurrentPlan(props: {
   planVersion: string
 }): void {
   const approval = resolvePlanApproval({
+    feature: props.feature,
     planVersion: props.planVersion,
     approvals: props.state.plan.approvals,
     sectionApprovals: props.state.sectionApprovals,

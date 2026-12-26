@@ -12,11 +12,10 @@ test('the general prompt excludes feature work', () => {
   const prompt = buildAgentPrompt({
     typeName: 'Release notes',
     typePrompt: 'Write release notes.',
-    featuresPath: 'features',
   })
-  assert.ok(prompt.includes(generalAgentExclusion({ featuresPath: 'features' })))
+  assert.ok(prompt.includes(generalAgentExclusion()))
   assert.match(prompt, /not a Agent Center agent/)
-  assert.match(prompt, /features\/\*\*/)
+  assert.doesNotMatch(prompt, /features\/\*\*/)
 })
 
 test('the repository routing scopes feature workflows to feature agents', async () => {

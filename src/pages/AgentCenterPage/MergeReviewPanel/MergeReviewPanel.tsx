@@ -93,7 +93,7 @@ export function MergeReviewPanel(props: {
       shouldRetryOnError: false,
     },
   )
-  const [busy, setBusy] = useState<'approve' | 'merge' | null>(null)
+  const [busy, setBusy] = useState<'approve-and-merge' | 'merge' | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [actionNotice, setActionNotice] = useState<string | null>(null)
   const review = useMemo(
@@ -109,7 +109,7 @@ export function MergeReviewPanel(props: {
     [data, props.featureId, props.agentId],
   )
   if (!review) return null
-  const act = async (action: 'approve' | 'merge'): Promise<void> => {
+  const act = async (action: 'approve-and-merge' | 'merge'): Promise<void> => {
     if (!reviewer) {
       setActionError('Set a git user.name or user.email so the approval has an author.')
       return
@@ -188,10 +188,11 @@ export function MergeReviewPanel(props: {
                 <Button
                   type='button'
                   size='sm'
+                  variant='success'
                   disabled={busy !== null || !reviewer}
-                  onClick={() => void act('approve')}
+                  onClick={() => void act('approve-and-merge')}
                 >
-                  {busy === 'approve' ? 'Approving…' : 'Approve merge'}
+                  {busy === 'approve-and-merge' ? 'Merging…' : 'Approve and merge'}
                 </Button>
               ) : null}
               {review.status === 'approved' ? (

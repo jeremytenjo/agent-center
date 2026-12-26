@@ -17,6 +17,8 @@ import {
   type ParsedArgs,
 } from '../parseArgs/parseArgs'
 import { bulletList, formatFeatureList, section } from '../output/output'
+import { resolveApprover } from './common'
+import { withApprovalAuthority } from '../../core/approvals/approvalAuthority/approvalAuthority'
 
 import type { CommandContext, CommandResult } from './types'
 
@@ -353,18 +355,8 @@ async function runFeatureApproval(props: CommandContext): Promise<CommandResult>
 
 async function runFeatureApprove(props: CommandContext): Promise<CommandResult> {
   const featureId = requireFeatureId({ args: props.args })
-  if (!getBooleanFlag({ args: props.args, name: 'confirm-human' })) {
-    throw new AgentCenterError({
-      code: ERROR_CODES.invalidArguments,
-      message:
-        'Plan approval requires --confirm-human. Only a human reviewer may approve success criteria.',
-    })
-  }
-  const approvedBy = requireFlag({
-    args: props.args,
-    name: 'by',
-    hint: 'Provide the human reviewer name.',
-  })
+  const approver = resolveApprover({ args: props.args, action: 'Plan approval' })
+  const approvedBy = approver.by
   const checklist = {
     problemUnderstood: getBooleanFlag({ args: props.args, name: 'confirm-problem' }),
     usersIdentified: getBooleanFlag({ args: props.args, name: 'confirm-users' }),
@@ -395,27 +387,33 @@ async function runFeatureApprove(props: CommandContext): Promise<CommandResult> 
   )
   const acknowledged = getStringFlags({ args: props.args, name: 'acknowledge' })
   const note = getStringFlag({ args: props.args, name: 'note' })
-  const mutated = await mutateFeatureState({
-    activityRoot: props.root,
+  const mutated = await withApprovalAuthority({
+    root: props.root,
     featureId,
-    stateFile: bundle.stateFile,
-    mutate: (state) => {
-      const result = approvePlan({
-        feature: bundle.feature,
-        state,
-        planVersion: bundle.planVersion,
-        approvedBy,
-        actor: getBooleanFlag({ args: props.args, name: 'agent-approved' })
-          ? 'agent'
-          : 'human',
-        ...(note ? { note } : {}),
-        acknowledgedAssumptionIds: acknowledged,
-        checklist,
-        approveRubrics: !getBooleanFlag({ args: props.args, name: 'skip-rubrics' }),
-        additionalFindings: repositoryFindings,
-      })
-      return { state: result.state, result }
-    },
+    approver,
+    kind: 'plan',
+    target: 'plan',
+    run: () =>
+      mutateFeatureState({
+        activityRoot: props.root,
+        featureId,
+        stateFile: bundle.stateFile,
+        mutate: (state) => {
+          const result = approvePlan({
+            feature: bundle.feature,
+            state,
+            planVersion: bundle.planVersion,
+            approvedBy,
+            actor: approver.actor,
+            ...(note ? { note } : {}),
+            acknowledgedAssumptionIds: acknowledged,
+            checklist,
+            approveRubrics: !getBooleanFlag({ args: props.args, name: 'skip-rubrics' }),
+            additionalFindings: repositoryFindings,
+          })
+          return { state: result.state, result }
+        },
+      }),
   })
   return {
     data: {
@@ -431,44 +429,41 @@ async function runFeatureApprove(props: CommandContext): Promise<CommandResult> 
 
 async function runFeatureSectionApprove(props: CommandContext): Promise<CommandResult> {
   const featureId = requireFeatureId({ args: props.args })
-  if (!getBooleanFlag({ args: props.args, name: 'confirm-human' })) {
-    throw new AgentCenterError({
-      code: ERROR_CODES.invalidArguments,
-      message:
-        'Section approval requires --confirm-human. Only a human reviewer may approve a plan section.',
-    })
-  }
-  const approvedBy = requireFlag({
-    args: props.args,
-    name: 'by',
-    hint: 'Provide the human reviewer name.',
-  })
+  const approver = resolveApprover({ args: props.args, action: 'Section approval' })
+  const approvedBy = approver.by
   const sections = resolveSections({ args: props.args })
   const note = getStringFlag({ args: props.args, name: 'note' })
   const bundle = await loadFeatureBundle({ root: props.root, featureId })
-  const mutated = await mutateFeatureState({
-    activityRoot: props.root,
+  const mutated = await withApprovalAuthority({
+    root: props.root,
     featureId,
-    stateFile: bundle.stateFile,
-    mutate: (state) => {
-      let next = state
-      const approvals = []
-      for (const section of sections) {
-        const result = approveSection({
-          state: next,
-          planVersion: bundle.planVersion,
-          section,
-          approvedBy,
-          actor: getBooleanFlag({ args: props.args, name: 'agent-approved' })
-            ? 'agent'
-            : 'human',
-          ...(note ? { note } : {}),
-        })
-        next = result.state
-        approvals.push(result.approval)
-      }
-      return { state: next, result: { approvals } }
-    },
+    approver,
+    kind: 'plan',
+    target: 'plan',
+    run: () =>
+      mutateFeatureState({
+        activityRoot: props.root,
+        featureId,
+        stateFile: bundle.stateFile,
+        mutate: (state) => {
+          let next = state
+          const approvals = []
+          for (const section of sections) {
+            const result = approveSection({
+              feature: bundle.feature,
+              state: next,
+              planVersion: bundle.planVersion,
+              section,
+              approvedBy,
+              actor: approver.actor,
+              ...(note ? { note } : {}),
+            })
+            next = result.state
+            approvals.push(result.approval)
+          }
+          return { state: next, result: { approvals } }
+        },
+      }),
   })
   return {
     data: {

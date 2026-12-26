@@ -14,10 +14,6 @@ import { readFeaturePlanDiff } from '../src/core/history/readFeaturePlanDiff/rea
 import { resolveRepositoryRoot } from '../src/core/repositories/featureRepository/resolveRepositoryRoot/resolveRepositoryRoot'
 import { resolveFeaturesRoot } from '../src/core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { featureDefinitionSchema } from '../src/schemas/feature.schema'
-import {
-  changedFeaturePaths,
-  snapshotFeatureTree,
-} from '../src/server/agents/featureWriteGuard/featureWriteGuard'
 
 import { baseFeatureInput, writeProjectConfig } from './helpers/fixtures'
 
@@ -95,31 +91,6 @@ test('feature creation and removal stay inside the configured folder', async () 
       (await discoverFeatures({ root })).features.map((feature) => feature.id),
       [],
     )
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
-})
-
-test('the write guard snapshots the configured folder', async () => {
-  const root = await createRoot()
-  try {
-    await writeProjectConfig({
-      root,
-      source: `export default { features: { path: 'product/features' } }\n`,
-    })
-    await writeFeature({
-      root,
-      featuresPath: 'product/features',
-      featureId: 'guarded-feature',
-    })
-    const snapshot = await snapshotFeatureTree({ root })
-    await writeFile(
-      join(root, 'product', 'features', 'guarded-feature', 'new-file.ts'),
-      'export const value = 1\n',
-    )
-    assert.deepEqual(await changedFeaturePaths({ root, snapshot }), [
-      'product/features/guarded-feature/new-file.ts',
-    ])
   } finally {
     await rm(root, { recursive: true, force: true })
   }

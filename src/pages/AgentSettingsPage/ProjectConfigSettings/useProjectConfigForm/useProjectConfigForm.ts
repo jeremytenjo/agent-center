@@ -151,5 +151,6 @@ export function useProjectConfigForm() {
     actionError,
     dirty,
     save,
+    refresh,
   }
 }

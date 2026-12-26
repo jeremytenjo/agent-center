@@ -59,6 +59,7 @@ export async function reserveRun(props: {
         })
       }
       const approval = resolvePlanApproval({
+        feature: bundle.feature,
         planVersion: bundle.planVersion,
         approvals: state.plan.approvals,
         sectionApprovals: state.sectionApprovals,

@@ -155,7 +155,7 @@ export const featurePlanEditRoutes: Route[] = [
           featureId,
           draftId,
           acceptedBy: parsed.data.acceptedBy,
-          approve: parsed.data.approve === true,
+          approve: parsed.data.approve !== false,
           ...(parsed.data.note ? { note: parsed.data.note } : {}),
         })
         sendJson({ response, status: 200, body: result })
@@ -199,6 +199,7 @@ export const featurePlanEditRoutes: Route[] = [
         featureId: approvalSummaryMatch[1],
       })
       const approval = resolvePlanApproval({
+        feature: bundle.feature,
         planVersion: bundle.planVersion,
         approvals: bundle.state.plan.approvals,
         sectionApprovals: bundle.state.sectionApprovals,

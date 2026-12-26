@@ -1,4 +1,9 @@
 import { realpathSync } from 'node:fs'
+import {
+  applyFeaturesPatch,
+  effectiveAutonomy,
+  serializeFeatures,
+} from './projectConfigFeatures'
 import { readFile, readdir, realpath, stat, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
@@ -385,13 +390,11 @@ function applyProjectConfigPatch(props: {
   }
 
   if (props.patch.features) {
-    const features = { ...props.base.features }
-    if ('path' in props.patch.features) {
-      const value = props.patch.features.path?.trim()
-      if (value) features.path = value
-      else delete features.path
-    }
-    if (Object.keys(features).length > 0) next.features = features
+    const features = applyFeaturesPatch({
+      base: props.base.features,
+      patch: props.patch.features,
+    })
+    if (features) next.features = features
     else delete next.features
   }
 
@@ -443,11 +446,7 @@ const serializeProjectConfig = (config: ProjectConfig): string => {
       lines.push(`    env: ${JSON.stringify(preview.env)},`)
     lines.push('  },')
   }
-  if (config.features?.path) {
-    lines.push('  features: {')
-    lines.push(`    path: ${quote(config.features.path)},`)
-    lines.push('  },')
-  }
+  lines.push(...serializeFeatures(config.features))
   if (config.workspaces?.agentWorktrees !== undefined) {
     lines.push('  workspaces: {')
     lines.push(`    agentWorktrees: ${config.workspaces.agentWorktrees},`)
@@ -547,6 +546,7 @@ export function toProjectConfigView(props: {
         path: props.featuresPath,
         fullPath: join(props.root, props.featuresPath),
         exists: props.featuresExists,
+        autonomy: effectiveAutonomy(props.result.config.features),
       },
       workspaces: {
         agentWorktrees: props.result.config.workspaces?.agentWorktrees ?? null,

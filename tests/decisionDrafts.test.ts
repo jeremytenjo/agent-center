@@ -67,6 +67,7 @@ test('a draft does not change the plan version, approvals, or task state', async
     assert.equal(after.planVersion, before.planVersion)
     assert.equal(after.state.decisions.drafts.length, 1)
     const approval = resolvePlanApproval({
+      feature: after.feature,
       planVersion: after.planVersion,
       approvals: after.state.plan.approvals,
     })
@@ -77,7 +78,7 @@ test('a draft does not change the plan version, approvals, or task state', async
   }
 })
 
-test('accepting a draft writes the decision and invalidates the old approval', async () => {
+test('accepting a draft writes the decision and keeps the section approvals', async () => {
   const fixture = await createTempRepository()
   try {
     const before = await loadFeatureBundle({
@@ -119,11 +120,13 @@ test('accepting a draft writes the decision and invalidates the old approval', a
     )
     assert.equal(after.state.decisions.drafts.length, 0)
     const approval = resolvePlanApproval({
+      feature: after.feature,
       planVersion: after.planVersion,
       approvals: after.state.plan.approvals,
     })
-    assert.equal(approval.approved, false)
-    assert.equal(approval.stale, true)
+    // Decisions carry their own approvals, so the plan's sections stay signed off.
+    assert.equal(approval.approved, true)
+    assert.deepEqual(approval.pendingSections, [])
   } finally {
     await fixture.cleanup()
   }

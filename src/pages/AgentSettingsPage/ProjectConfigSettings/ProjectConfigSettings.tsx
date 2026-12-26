@@ -2,6 +2,7 @@ import { Alert, AlertDescription, AlertTitle } from '../../../components/ui/aler
 import { ProjectLogoSettings } from '../ProjectLogoSettings/ProjectLogoSettings'
 import { ProjectConfigSkeleton } from './ProjectConfigSkeleton/ProjectConfigSkeleton'
 import { configSaveErrorSection } from './projectConfigForm/projectConfigForm'
+import { AutonomyConfigCard } from './AutonomyConfigCard/AutonomyConfigCard'
 import { useProjectConfigForm } from './useProjectConfigForm/useProjectConfigForm'
 import {
   ConfigNotices,
@@ -47,6 +48,12 @@ export function ProjectConfigSettings() {
         form={form}
         setField={setField}
         saveError={saveErrorSection === 'features' ? actionError : undefined}
+      />
+
+      <AutonomyConfigCard
+        autonomy={data?.config.features.autonomy}
+        disabled={Boolean(data?.diagnostics.length)}
+        onSaved={config.refresh}
       />
 
       <WorkspacesConfigCard

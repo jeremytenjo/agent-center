@@ -180,7 +180,7 @@ Use the reference template at `references/feature-brief-template.md` when helpfu
 3. If the user wants to proceed, resolve every open question first. An Agent Center `draft` must not contain an unresolved open question. If the user cannot answer, do not create the draft; keep the work at the brief stage.
 4. Load `feature-implementation-planning` and use the accepted brief as input to create the feature at `$AC_FEATURES_PATH/<feature-id>/`.
 5. The planning skill creates the full discovery, requirements, criteria, tasks, rubrics, and evaluations. This skill does not create those definitions.
-6. Do not approve the plan, rubric, or decisions. A human must do that in the UI or with an explicit human approval command.
+6. Approve the plan, rubrics, or decisions only when `features.autonomy` lets agents decide them or the person delegated the item from the chat (`--agent-approved`). Otherwise the person approves them in the UI, from the chat buttons, or with an explicit human approval command.
 7. If the brief changes materially after planning, treat it as a plan change and re-present it for human approval.
 
 ## Guardrails

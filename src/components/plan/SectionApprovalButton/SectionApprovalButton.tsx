@@ -31,11 +31,10 @@ export function SectionApprovalButton(props: {
   const [error, setError] = useState<string | null>(null)
   const [revoking, setRevoking] = useState(false)
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const approval = props.detail.sectionApprovals.find(
-    (candidate) =>
-      candidate.section === props.section &&
-      candidate.planVersion === props.detail.planVersion,
-  )
+  // Approved while a sign-off covers the section's current content; only the
+  // section's own sign-off can be undone here.
+  const approval = props.detail.sectionStatus[props.section]
+  const canUndo = approval?.source === 'section'
 
   const approve = async (): Promise<void> => {
     if (!reviewer.trim()) return
@@ -78,47 +77,50 @@ export function SectionApprovalButton(props: {
         <div className='flex items-center gap-2'>
           <Badge tone='good' className='h-7 px-2.5 text-sm'>
             <CheckIcon data-icon='inline-start' />
-            {`${props.label} approved`}
+            {approval.actor === 'agent'
+              ? `${props.label} approved by agent`
+              : `${props.label} approved`}
           </Badge>
-          <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-            <AlertDialogTrigger asChild>
-              <Button
-                variant='outline'
-                size='icon-sm'
-                disabled={revoking}
-                aria-label={`Undo ${props.label.toLowerCase()} approval`}
-                title={`Undo ${props.label.toLowerCase()} approval`}
-              >
-                <Undo2Icon />
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>
-                  Undo {props.label.toLowerCase()} approval?
-                </AlertDialogTitle>
-                <AlertDialogDescription>
-                  This removes the human approval for the current plan version. The
-                  section will return to approval pending, and the feature may return to
-                  draft.
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              {error ? <p className='text-sm text-destructive'>{error}</p> : null}
-              <AlertDialogFooter>
-                <AlertDialogCancel disabled={revoking}>Cancel</AlertDialogCancel>
-                <AlertDialogAction
-                  variant='destructive'
+          {canUndo ? (
+            <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+              <AlertDialogTrigger asChild>
+                <Button
+                  variant='outline'
+                  size='icon-sm'
                   disabled={revoking}
-                  onClick={(event) => {
-                    event.preventDefault()
-                    void revoke()
-                  }}
+                  aria-label={`Undo ${props.label.toLowerCase()} approval`}
+                  title={`Undo ${props.label.toLowerCase()} approval`}
                 >
-                  {revoking ? 'Undoing…' : 'Undo approval'}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+                  <Undo2Icon />
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>
+                    Undo {props.label.toLowerCase()} approval?
+                  </AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This removes the approval for this section. The section will return to
+                    approval pending, and the feature may return to draft.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                {error ? <p className='text-sm text-destructive'>{error}</p> : null}
+                <AlertDialogFooter>
+                  <AlertDialogCancel disabled={revoking}>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    variant='destructive'
+                    disabled={revoking}
+                    onClick={(event) => {
+                      event.preventDefault()
+                      void revoke()
+                    }}
+                  >
+                    {revoking ? 'Undoing…' : 'Undo approval'}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          ) : null}
         </div>
         {error ? <span className='text-xs text-destructive'>{error}</span> : null}
       </div>

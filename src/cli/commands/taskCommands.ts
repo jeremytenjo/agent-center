@@ -1,3 +1,4 @@
+import { resolveHighRiskPaths } from '../../core/tasks/deriveTaskRisk/deriveTaskRisk'
 import { buildTaskContext } from '../../core/context/buildTaskContext/buildTaskContext'
 import { AgentCenterError, ERROR_CODES } from '../../core/errors/AgentCenterError'
 
@@ -52,6 +53,7 @@ export async function runContextCommand(props: CommandContext): Promise<CommandR
     state: resolved.bundle.state,
     planVersion: resolved.bundle.planVersion,
     taskId,
+    highRiskPaths: await resolveHighRiskPaths({ root: props.root }),
   })
   return {
     data: { context },

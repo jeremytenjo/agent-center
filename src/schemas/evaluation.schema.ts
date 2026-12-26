@@ -142,6 +142,8 @@ export const evaluationRunSchema = z
     recordedAt: z.string(),
     evaluatedBy: z.string(),
     planVersion: z.string(),
+    /** Hash of the evaluation definition the run used; it stays valid while that is unchanged. */
+    evaluationVersion: z.string().optional(),
     rubricVersion: z.number().int().positive().optional(),
     rubricHash: z.string().optional(),
     rubricVersions: z

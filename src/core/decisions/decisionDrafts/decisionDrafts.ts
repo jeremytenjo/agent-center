@@ -291,7 +291,10 @@ export async function acceptDecisionDraft(props: {
   featureId: string
   draftId: string
   acceptedBy: string
+  /** Also approve the accepted decision; on unless a caller turns it off. */
   approve?: boolean
+  /** Who accepted it: the person, or an agent the project or person allowed. */
+  actor?: 'human' | 'agent'
   note?: string
   now?: string
 }): Promise<{
@@ -305,7 +308,7 @@ export async function acceptDecisionDraft(props: {
   const { acceptedBy, accepted } = await prepareDraftAcceptance(props)
 
   let approved = false
-  if (props.approve) {
+  if (props.approve !== false) {
     const reloaded = await loadFeatureBundle({
       root: props.root,
       featureId: props.featureId,
@@ -320,6 +323,7 @@ export async function acceptDecisionDraft(props: {
           state,
           decisionId: props.draftId,
           approvedBy: acceptedBy,
+          ...(props.actor ? { actor: props.actor } : {}),
           ...(props.note ? { note: props.note } : {}),
           ...(props.now ? { now: props.now } : {}),
         })
@@ -348,14 +352,14 @@ async function prepareDraftAcceptance(props: Parameters<typeof acceptDecisionDra
     })
   }
   const bundle = await loadFeatureBundle({ root: props.root, featureId: props.featureId })
-  if (props.approve) {
+  if (props.approve !== false) {
     const unresolved = bundle.feature.discovery.openQuestions.filter(
-      (question) => question.status === 'open',
+      (question) => question.status === 'open' && question.blocking,
     )
     if (unresolved.length > 0) {
       throw new AgentCenterError({
         code: ERROR_CODES.validationFailed,
-        message: `Answer or remove all open questions before accepting and approving: ${unresolved
+        message: `Answer or remove all blocking open questions before accepting and approving: ${unresolved
           .map((question) => question.id)
           .join(', ')}.`,
         details: { openQuestionIds: unresolved.map((question) => question.id) },

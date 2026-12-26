@@ -1,3 +1,4 @@
+import { hashContent } from '../../version/computePlanVersion/computePlanVersion'
 import { randomUUID } from 'node:crypto'
 
 import type {
@@ -135,6 +136,7 @@ export async function recordEvaluation(props: {
         recordedAt: at,
         evaluatedBy: props.evaluatedBy,
         planVersion: props.planVersion,
+        evaluationVersion: hashContent({ value: evaluation }),
         ...(first ? { rubricVersion: first.version, rubricHash: first.contentHash } : {}),
         rubricVersions: uniqueRubricVersions,
         ...(props.gitRevision ? { gitRevision: props.gitRevision } : {}),

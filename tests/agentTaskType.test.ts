@@ -36,7 +36,7 @@ test('the built-in Task type is startable without a feature and owns the task pr
       'task',
     ])
     assert.match(TASK_AGENT_BASE, /one scoped task/)
-    assert.match(taskAgentBoundary({ featuresPath: 'features' }), /features\/\*\*/)
+    assert.doesNotMatch(taskAgentBoundary(), /features\/\*\*/)
   } finally {
     await fixture.cleanup()
   }

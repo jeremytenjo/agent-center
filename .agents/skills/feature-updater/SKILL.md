@@ -76,7 +76,7 @@ Use `.agents/skills/feature-planner/SKILL.md` to clarify ambiguous product inten
      - `ac decision propose <feature-id> --input -` for a new decision;
      - `ac decision supersede <feature-id> --from D-02 --input -` for a replacement;
      - `ac decision withdraw <feature-id> --draft D-05` for your own stale proposal.
-       A draft does not change the plan version. The human accepts it with `ac decision accept ... --by <human> --confirm-human`, then approves it. Never accept or approve a draft yourself.
+       A draft does not change the plan version. The human accepts it (accepting also approves it) from the chat buttons or with `ac decision accept ... --by <human> --confirm-human`. Accept a draft yourself only when `features.autonomy.decisions` is `agent` or the person delegated it, with `--agent-approved`.
    - Record open questions with `ac question open <feature-id> --input -`; do not answer them for the human.
    - Update task file scope and dependencies when files move.
    - Remove orphaned references and add missing coverage.

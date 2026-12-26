@@ -5,6 +5,7 @@ import { resolveAgentModelConfig } from '../../../../core/agents/agentModelSetti
 import { createFeatureAgent } from '../../../../core/agents/featureAgents/featureAgents'
 import { mergeApprovedReview } from '../../../../core/agents/mergeReview/mergeReview'
 import { approveMergeReview } from '../../../../core/agents/mergeReview/approveMergeReview/approveMergeReview'
+import { approveAndMerge } from '../../../../core/agents/mergeReview/approveAndMerge/approveAndMerge'
 import { listMergeReviews } from '../../../../core/agents/mergeReview/mergeReviewStore/mergeReviewStore'
 import { readBody, sendJson } from '../../http/http'
 import type { Route } from '../../routeContext/routeContext'
@@ -36,7 +37,7 @@ export const featureImplementationRoutes: Route[] = [
   },
   {
     method: 'POST',
-    path: /^\/api\/features\/([a-z0-9-]+)\/merge-reviews\/([A-Za-z0-9-]+)\/(approve|merge)$/,
+    path: /^\/api\/features\/([a-z0-9-]+)\/merge-reviews\/([A-Za-z0-9-]+)\/(approve|merge|approve-and-merge)$/,
     handle: async ({ request, response, options, match: mergeReviewAction }) => {
       const parsed = mergeReviewActionBodySchema.safeParse(await readBody({ request }))
       if (!parsed.success)
@@ -63,7 +64,9 @@ export const featureImplementationRoutes: Route[] = [
         body:
           action === 'approve'
             ? await approveMergeReview(input)
-            : await mergeApprovedReview(input),
+            : action === 'approve-and-merge'
+              ? await approveAndMerge(input)
+              : await mergeApprovedReview(input),
       })
     },
   },
@@ -140,7 +143,7 @@ export const featureImplementationRoutes: Route[] = [
         'Follow `.agents/skills/feature-implementation/SKILL.md`. Start with `"$AC_CLI" task ready ' +
           featureId +
           ' --json`, claim the first ready task, implement it, complete it, and continue through the plan until every task is verified or a real blocker remains.',
-        'Do not approve plans, rubrics, or decisions. Report progress, files changed, tests run, and blockers in this conversation.',
+        'Approve or merge only what the project lets agents decide (`features.autonomy`) or what the person handed to you, using `--agent-approved`; everything else appears as a button in this chat for the person. Report progress, files changed, tests run, and blockers in this conversation.',
       ].join('\n')
       try {
         await runner.sendFeature({ featureId, agentId, message })

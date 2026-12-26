@@ -1,3 +1,4 @@
+import { hashContent } from '../../../../version/computePlanVersion/computePlanVersion'
 import type { FeatureDefinition } from '../../../../../schemas/feature.schema'
 import type { FeatureState, TaskState } from '../../../../../schemas/state.schema'
 import { AgentCenterError, ERROR_CODES } from '../../../../errors/AgentCenterError'
@@ -9,6 +10,7 @@ import {
 import { resolveFeaturesRoot } from '../../../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { deriveTaskRisk } from '../../../deriveTaskRisk/deriveTaskRisk'
 import { inspectTaskScope } from '../../../inspectTaskScope/inspectTaskScope'
+import { effectiveTaskFiles } from '../../../taskScopeExtensions/taskScopeExtensions'
 
 type Task = FeatureDefinition['tasks'][number]
 
@@ -24,7 +26,7 @@ export async function checkTaskScope(props: {
   const scope = scopeRoot
     ? inspectTaskScope({
         root: scopeRoot,
-        files: task.files,
+        files: effectiveTaskFiles({ task, taskState: current }),
         featureId: props.feature.id,
         featuresPath: (await resolveFeaturesRoot({ root: props.root ?? scopeRoot }))
           .featuresPath,
@@ -41,7 +43,7 @@ export async function checkTaskScope(props: {
       details: {
         taskId: task.id,
         outOfScopeFiles: scope.outOfScopeFiles,
-        allowedFiles: task.files
+        allowedFiles: effectiveTaskFiles({ task, taskState: current })
           .filter((file) => file.operation !== 'reuse')
           .map((file) => file.path),
       },
@@ -62,6 +64,8 @@ export function checkVerificationProfile(props: {
   selfReview: boolean
   allowSelfReview?: boolean
   reviewerModel?: string
+  /** The project's `features.highRiskPaths`; unset uses the default list. */
+  highRiskPaths?: string[]
 }): { applicable: FeatureDefinition['evaluations'] } {
   const { task, current } = props
   const requirementIds = new Set([
@@ -89,7 +93,7 @@ export function checkVerificationProfile(props: {
       details: { taskId: task.id },
     })
   }
-  const { risk } = deriveTaskRisk({ task })
+  const { risk } = deriveTaskRisk({ task, highRiskPaths: props.highRiskPaths })
   if (risk.level === 'high') {
     if (applicable.length < risk.minimumEvaluations) {
       throw new AgentCenterError({
@@ -137,12 +141,17 @@ export function checkVerificationProfile(props: {
   return { applicable }
 }
 
-/** Refuses verification unless every applicable evaluation passed on the current plan. */
+/**
+ * Refuses verification unless every applicable evaluation passed on the current
+ * plan, or on an earlier one when neither the evaluation nor the task changed.
+ */
 export function checkEvaluationRuns(props: {
   task: Task
   state: FeatureState
   applicable: FeatureDefinition['evaluations']
   planVersion: string
+  /** The task's scope is unchanged since its claim. */
+  taskCurrent: boolean
 }): void {
   const { task, state, applicable } = props
   const missingRuns = applicable
@@ -157,7 +166,12 @@ export function checkEvaluationRuns(props: {
       (item) =>
         !item.latest ||
         item.latest.result !== 'pass' ||
-        item.latest.planVersion !== props.planVersion ||
+        !runStillApplies({
+          run: item.latest,
+          evaluation: item.evaluation,
+          planVersion: props.planVersion,
+          taskCurrent: props.taskCurrent,
+        }) ||
         item.latest.rubricVersions.some((version) => !version.approved),
     )
   if (missingRuns.length > 0) {
@@ -227,3 +241,13 @@ export async function captureTaskRevision(props: {
   }
   return { verifiedRevision }
 }
+
+const runStillApplies = (props: {
+  run: FeatureState['evaluationRuns'][number]
+  evaluation: FeatureDefinition['evaluations'][number]
+  planVersion: string
+  taskCurrent: boolean
+}): boolean =>
+  props.run.planVersion === props.planVersion ||
+  (props.taskCurrent &&
+    props.run.evaluationVersion === hashContent({ value: props.evaluation }))

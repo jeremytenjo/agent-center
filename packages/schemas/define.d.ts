@@ -21,6 +21,16 @@ export type ProjectConfigInput = {
   }
   features?: {
     path?: string
+    autonomy?: {
+      plan?: 'human' | 'agent'
+      rubrics?: 'human' | 'agent'
+      decisions?: 'human' | 'agent'
+      questions?: 'human' | 'agent'
+      scope?: 'human' | 'agent'
+      reopen?: 'human' | 'agent'
+      merge?: 'human' | 'agent'
+    }
+    highRiskPaths?: string[]
   }
   workspaces?: {
     agentWorktrees?: boolean

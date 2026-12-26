@@ -513,6 +513,7 @@ test('concurrent implementation starts reserve only one agent', async () => {
       ).reduce(
         (current, section) =>
           approveSection({
+            feature: fixture.feature,
             state: current,
             section,
             planVersion: fixture.planVersion,

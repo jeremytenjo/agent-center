@@ -1,4 +1,4 @@
-import { resolveFeaturesRoot } from '../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
+import { isTaskCurrent } from '../taskScopeVersion/taskScopeVersion'
 
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
 import type { FeatureState, TaskState } from '../../../schemas/state.schema'
@@ -6,7 +6,10 @@ import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 
 import { mutateFeatureState } from '../../repositories/stateRepository/stateRepository'
 
-import { inspectTaskScope } from '../inspectTaskScope/inspectTaskScope'
+import type { inspectTaskScope } from '../inspectTaskScope/inspectTaskScope'
+import { settleCompletionScope } from './completionScope/completionScope'
+import { resolveAutonomy } from '../../approvals/approvalAuthority/approvalAuthority'
+import { DEFAULT_AUTONOMY } from '../../../schemas/autonomy.schema'
 import { getTaskState } from '../getTaskState/getTaskState'
 import { assertFeatureWritable } from '../../features/assertFeatureWritable/assertFeatureWritable'
 import {
@@ -37,12 +40,20 @@ export async function completeTask(props: {
   const task = requireTask({ feature: props.feature, taskId: props.taskId })
   const at = nowIso(props.now)
   let lastScope: ReturnType<typeof inspectTaskScope> | undefined
+  const autonomy = props.root
+    ? await resolveAutonomy({ root: props.root })
+    : DEFAULT_AUTONOMY
   const mutated = await mutateFeatureState({
     activityRoot: props.root,
     featureId: props.feature.id,
     stateFile: props.stateFile,
     expectedRevision: props.expectedRevision,
-    mutate: async (state) => {
+    mutate: async (
+      state,
+    ): Promise<{
+      state: FeatureState
+      result: { pending: string[] } | { taskState: TaskState }
+    }> => {
       requireCurrentPlan({
         feature: props.feature,
         state,
@@ -66,43 +77,41 @@ export async function completeTask(props: {
           message: `Task ${task.id} is ${current.status}; only an in_progress task can be completed by its implementer.`,
         })
       }
-      if (current.planVersion && current.planVersion !== props.planVersion) {
+      if (
+        !isTaskCurrent({
+          feature: props.feature,
+          taskId: task.id,
+          taskState: current,
+          planVersion: props.planVersion,
+        })
+      ) {
         throw new AgentCenterError({
           code: ERROR_CODES.planStale,
-          message: `Task ${task.id} was claimed under plan ${current.planVersion}; the current plan is ${props.planVersion}.`,
+          message: `Task ${task.id} was claimed under plan ${current.planVersion}, and the plan has since changed this task. Reopen it under plan ${props.planVersion}.`,
         })
       }
-      const scopeRoot = props.worktreeRoot ?? props.root
-      const scope = scopeRoot
-        ? inspectTaskScope({
-            root: scopeRoot,
-            files: task.files,
-            featureId: props.feature.id,
-            featuresPath: (await resolveFeaturesRoot({ root: props.root ?? scopeRoot }))
-              .featuresPath,
-            ...(current.baseRevision ? { baseRevision: current.baseRevision } : {}),
-            ...(current.claimChangedFiles
-              ? { claimChangedFiles: current.claimChangedFiles }
-              : {}),
-          })
-        : undefined
-      lastScope = scope
-      if (scope?.outOfScopeFiles.length) {
-        throw new AgentCenterError({
-          code: ERROR_CODES.taskScopeViolation,
-          message: `Task ${task.id} changed files outside its declared scope: ${scope.outOfScopeFiles.join(', ')}.`,
-          details: {
-            taskId: task.id,
-            outOfScopeFiles: scope.outOfScopeFiles,
-            allowedFiles: task.files
-              .filter((file) => file.operation !== 'reuse')
-              .map((file) => file.path),
+      const settled = await settleCompletionScope({
+        feature: props.feature,
+        task,
+        current,
+        root: props.root,
+        worktreeRoot: props.worktreeRoot,
+        autonomy,
+        agent: props.agent,
+        at,
+      })
+      lastScope = settled.scope
+      if (settled.pending)
+        return {
+          state: {
+            ...state,
+            tasks: { ...state.tasks, [task.id]: settled.taskState },
           },
-        })
-      }
+          result: { pending: settled.pending },
+        }
 
       const nextTaskState: TaskState = {
-        ...current,
+        ...settled.taskState,
         status: 'implemented',
         completionNote: props.note,
         updatedAt: at,
@@ -123,13 +132,23 @@ export async function completeTask(props: {
           ...state,
           tasks: { ...state.tasks, [task.id]: nextTaskState },
         },
-        result: nextTaskState,
+        result: { taskState: nextTaskState },
       }
     },
   })
+  if ('pending' in mutated.result)
+    throw new AgentCenterError({
+      code: ERROR_CODES.taskScopeViolation,
+      message: `Task ${task.id} changed files outside its declared scope: ${mutated.result.pending.join(', ')}. The person decides scope changes in this project; Agent Center asks them in the chat to allow these files. Complete the task again once they do.`,
+      details: {
+        taskId: task.id,
+        outOfScopeFiles: mutated.result.pending,
+        pending: true,
+      },
+    })
   return {
     state: mutated.state,
-    taskState: mutated.result,
+    taskState: mutated.result.taskState,
     ...(lastScope ? { scope: lastScope } : {}),
   }
 }

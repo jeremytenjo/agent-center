@@ -13,6 +13,7 @@ import {
 import { inspectTaskScope } from '../../inspectTaskScope/inspectTaskScope'
 import { resolveFeaturesRoot } from '../../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { randomUUID } from 'node:crypto'
+import { taskScopeVersion } from '../../taskScopeVersion/taskScopeVersion'
 import { AgentCenterError, ERROR_CODES } from '../../../errors/AgentCenterError'
 import { mutateFeatureState } from '../../../repositories/stateRepository/stateRepository'
 import { assertFeatureWritable } from '../../../features/assertFeatureWritable/assertFeatureWritable'
@@ -125,6 +126,8 @@ export async function claimTask(props: {
         claimSession: session,
         claimedAt: at,
         planVersion: props.planVersion,
+        scopeVersion: taskScopeVersion({ feature: props.feature, taskId: task.id }),
+        scopeRequest: undefined,
         implementationBaseRevision: current.history.some(
           (event) => event.to === 'verified',
         )

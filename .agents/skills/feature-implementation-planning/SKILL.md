@@ -9,7 +9,7 @@ description: Discover a product problem, define an Agent Center feature, plan it
 
 Create or update authoritative TypeScript feature definitions under `$AC_FEATURE_DIR/` (`$AC_FEATURES_PATH/<feature-id>/`) and validate them. Do **not** implement the feature.
 
-A feature is approved only when a human has reviewed the problem, users, outcome, critical assumptions, acceptance criteria, rubrics, evaluation methods, and decisions. The planning agent can propose everything, but it must never approve its own success criteria.
+A feature is approved only when a human (or, where `features.autonomy.plan` is `agent`, the agent with `--agent-approved`) has reviewed the problem, users, outcome, critical assumptions, acceptance criteria, rubrics, evaluation methods, and decisions. The planning agent can propose everything, but it approves its own success criteria only when the project lets agents decide plans.
 
 Read the repository `AGENTS.md`, `CODING_PRACTICES.md`, and `integrations/agent-center/AGENTS.md` before planning.
 

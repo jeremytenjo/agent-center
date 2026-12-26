@@ -21,6 +21,7 @@ import {
   reopenTask,
 } from '../../../core/tasks/taskLifecycle/taskReview/taskReview'
 import { verifyTask } from '../../../core/tasks/verifyTask/verifyTask'
+import { withApprovalAuthority } from '../../../core/approvals/approvalAuthority/approvalAuthority'
 
 type TaskCommandTarget = {
   taskId: string
@@ -122,16 +123,31 @@ export async function runTaskActionCommand(
       name: 'reason',
       hint: 'Explain why the completed work is invalidated, for example a plan change.',
     })
-    const result = await reopenTask({
+    // --agent-approved reopens on the agent's own authority, which the
+    // project's autonomy (reopen) or a hand-off from the person must allow.
+    const result = await withApprovalAuthority({
       root: props.root,
-      feature: bundle.feature,
-      stateFile: bundle.stateFile,
-      taskId,
-      actor,
-      reason,
-      ...(optionalRevision(props.args) !== undefined
-        ? { expectedRevision: optionalRevision(props.args) }
-        : {}),
+      featureId: resolved.featureId,
+      approver: {
+        by: actor,
+        actor: getBooleanFlag({ args: props.args, name: 'agent-approved' })
+          ? 'agent'
+          : 'human',
+      },
+      kind: 'reopen',
+      target: taskId,
+      run: () =>
+        reopenTask({
+          root: props.root,
+          feature: bundle.feature,
+          stateFile: bundle.stateFile,
+          taskId,
+          actor,
+          reason,
+          ...(optionalRevision(props.args) !== undefined
+            ? { expectedRevision: optionalRevision(props.args) }
+            : {}),
+        }),
     })
     return {
       data: {

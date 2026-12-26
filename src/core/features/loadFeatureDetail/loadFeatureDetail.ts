@@ -1,3 +1,4 @@
+import { resolveHighRiskPaths } from '../../tasks/deriveTaskRisk/deriveTaskRisk'
 import type { Finding } from '../../../schemas/finding.schema'
 import { FINDING_CODES } from '../../../schemas/finding.schema'
 import { AgentCenterError } from '../../errors/AgentCenterError'
@@ -85,6 +86,7 @@ export async function loadFeatureDetail(props: {
     state: bundle.state,
     planVersion: bundle.planVersion,
     validation,
+    highRiskPaths: await resolveHighRiskPaths({ root: props.root }),
     merge: await inspectMergeGate({
       root: props.root,
       feature: bundle.feature,
