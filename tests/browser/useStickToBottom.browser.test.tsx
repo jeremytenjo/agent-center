@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { expect, test } from 'vitest'
 import { render } from 'vitest-browser-react'
 
+import { ScrollToBottomButton } from '../../src/components/ui/ScrollToBottomButton/ScrollToBottomButton'
 import { useStickToBottom } from '../../src/utils/lib/useStickToBottom/useStickToBottom'
 
 let grow: (() => void) | null = null
@@ -12,7 +13,7 @@ function Thread() {
   // The message count never changes: the reply streams into one message.
   const scroll = useStickToBottom({ contentDeps: [1] })
   return (
-    <div>
+    <div style={{ position: 'relative' }}>
       <div
         ref={scroll.ref}
         onScroll={scroll.onScroll}
@@ -29,6 +30,11 @@ function Thread() {
         </p>
       </div>
       <span>{scroll.atBottom ? 'following' : 'paused'}</span>
+      <ScrollToBottomButton
+        visible={!scroll.atBottom}
+        progress={scroll.progress}
+        onClick={scroll.scrollToLatest}
+      />
     </div>
   )
 }
@@ -61,4 +67,18 @@ test('scrolling up pauses following until the reader returns to the bottom', asy
   await expect.element(screen.getByText('following')).toBeInTheDocument()
   grow?.()
   await expect.poll(() => distanceFromBottom(thread)).toBeLessThan(2)
+})
+
+test('the scroll button ring fills as the reader nears the bottom', async () => {
+  const screen = await render(<Thread />)
+  const thread = screen.getByTestId('thread').element() as HTMLElement
+  await expect.poll(() => distanceFromBottom(thread)).toBeLessThan(2)
+  // 440px of content in a 200px window: 240px of scroll range.
+  thread.scrollTop = 0
+  thread.dispatchEvent(new Event('scroll'))
+  const ring = screen.getByTestId('scroll-progress-ring')
+  await expect.element(ring).toHaveAttribute('data-progress', '0')
+  thread.scrollTop = 120
+  thread.dispatchEvent(new Event('scroll'))
+  await expect.element(ring).toHaveAttribute('data-progress', '50')
 })

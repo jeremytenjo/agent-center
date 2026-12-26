@@ -21,6 +21,15 @@ export function useStickToBottom(props: {
   const stick = useRef(true)
   const lastScrollTop = useRef(0)
   const [atBottom, setAtBottom] = useState(true)
+  const [progress, setProgress] = useState(1)
+  /** How far down the reader is, from 0 (top) to 1 (bottom), in 1% steps. */
+  const measure = (): void => {
+    const element = ref.current
+    if (!element) return
+    const range = element.scrollHeight - element.clientHeight
+    const ratio = range > 0 ? element.scrollTop / range : 1
+    setProgress(Math.round(Math.min(1, Math.max(0, ratio)) * 100) / 100)
+  }
   const scrollToEnd = (): void => {
     const element = ref.current
     if (!element || !stick.current) return
@@ -43,7 +52,10 @@ export function useStickToBottom(props: {
   useEffect(() => {
     const element = ref.current
     if (!element || typeof ResizeObserver === 'undefined') return
-    const resize = new ResizeObserver(scrollToEnd)
+    const resize = new ResizeObserver(() => {
+      scrollToEnd()
+      measure()
+    })
     const observeChildren = (): void => {
       resize.disconnect()
       resize.observe(element)
@@ -56,6 +68,7 @@ export function useStickToBottom(props: {
         : new MutationObserver((records) => {
             if (records.some((record) => record.target === element)) observeChildren()
             scrollToEnd()
+            measure()
           })
     mutations?.observe(element, { childList: true, subtree: true, characterData: true })
     return () => {
@@ -67,6 +80,8 @@ export function useStickToBottom(props: {
   return {
     ref,
     atBottom,
+    /** Scroll position from 0 (top) to 1 (bottom), for a progress indicator. */
+    progress,
     /** Call before adding the reader's own message so it scrolls into view. */
     follow,
     onScroll: (): void => {
@@ -80,6 +95,7 @@ export function useStickToBottom(props: {
       else if (top < lastScrollTop.current) stick.current = false
       lastScrollTop.current = top
       setAtBottom(stick.current)
+      measure()
     },
     scrollToLatest: (): void => {
       follow()

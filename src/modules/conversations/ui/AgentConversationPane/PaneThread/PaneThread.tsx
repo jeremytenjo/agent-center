@@ -108,7 +108,11 @@ export function PaneThread(props: {
         onScroll={scroll.onScroll}
       />
 
-      <ScrollToBottomButton visible={!scroll.atBottom} onClick={scroll.scrollToLatest} />
+      <ScrollToBottomButton
+        visible={!scroll.atBottom}
+        progress={scroll.progress}
+        onClick={scroll.scrollToLatest}
+      />
     </>
   )
 }
