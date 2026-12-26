@@ -237,6 +237,52 @@ test.each([
   },
 )
 
+test('settling a working assistant conversation asks for confirmation first', async () => {
+  const working = { ...assistantConversation, workingSince: '2026-12-20T10:00:00.000Z' }
+  const posted: { path: string; body: unknown }[] = []
+  mockApi(async ({ url: input, init }) => {
+    if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
+      return Response.json({ notifications: [], unreadCount: 0 })
+    const background = conversationBackground(input)
+    if (background) return background
+    if (input === '/gateway/capabilities') return new Response('<!doctype html>')
+    const path = new URL(String(input), window.location.origin).pathname
+    if (init?.method === 'POST')
+      posted.push({ path, body: init.body ? JSON.parse(String(init.body)) : undefined })
+    if (path === '/api/agents/sidebar')
+      return Response.json({
+        agentConversations: { groups: [{ conversations: [working] }] },
+      })
+    if (path === '/api/agent-conversations/pa-1/inbox') return Response.json({ ok: true })
+    if (path === '/api/agent-conversations/pa-1')
+      return Response.json({ conversation: { ...working, messages: [] } })
+    if (path === '/api/agent-models') return Response.json({ models: [] })
+  })
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+      <PersonalAssistantSidebar embedded conversationId='pa-1' />
+    </SWRConfig>,
+  )
+  const archived = () =>
+    posted.some((call) => JSON.stringify(call.body) === '{"action":"archive"}')
+  await screen.getByRole('button', { name: 'Settle conversation' }).click()
+  const dialog = screen.getByRole('alertdialog')
+  await expect.element(dialog.getByText('Settle a running agent?')).toBeVisible()
+  await screen.getByRole('button', { name: 'Cancel' }).click()
+  await expect.element(dialog).not.toBeInTheDocument()
+  expect(archived()).toBe(false)
+  await expect
+    .element(screen.getByRole('button', { name: /^Back to agents/ }))
+    .toBeVisible()
+
+  await screen.getByRole('button', { name: 'Settle conversation' }).click()
+  await screen.getByRole('button', { name: 'Settle', exact: true }).click()
+  await expect.poll(archived).toBe(true)
+  await expect
+    .element(screen.getByRole('button', { name: /^Back to agents/ }))
+    .not.toBeInTheDocument()
+})
+
 test('on a phone the assistant list scrolls under the header, with Chat and Jobs in it', async () => {
   await page.viewport(390, 844)
   mockApi(async ({ url: input }) => {

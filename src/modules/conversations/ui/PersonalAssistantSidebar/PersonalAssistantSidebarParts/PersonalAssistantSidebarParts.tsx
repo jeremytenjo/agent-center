@@ -69,7 +69,7 @@ export function SelectedConversationHeader(props: {
   onBack: () => void
   onDelete: (conversation: ListedAgentConversation) => void
   onTogglePin: (conversation: ListedAgentConversation) => void
-  onToggleSettled: (conversation: ListedAgentConversation, reopen: boolean) => void
+  onToggleSettled: (conversation: ListedAgentConversation, leave?: () => void) => void
 }) {
   const selectedConversation = props.conversation
   return (
@@ -114,9 +114,10 @@ export function SelectedConversationHeader(props: {
                 settling={props.settling}
                 onClick={() => {
                   // Settling returns to the list, as it does in the project rail.
-                  const leave = !selectedConversation.archivedAt
-                  if (leave) props.onBack()
-                  props.onToggleSettled(selectedConversation, leave)
+                  props.onToggleSettled(
+                    selectedConversation,
+                    selectedConversation.archivedAt ? undefined : props.onBack,
+                  )
                 }}
               />
             )}

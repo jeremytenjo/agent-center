@@ -4,14 +4,15 @@ import {
 } from '../../../../../../modules/conversations/lib/conversationInboxAction/conversationInboxAction'
 import { apiPost } from '../../../../../../utils/api/api/api'
 import { type ListedAgent, type ListedFeature } from '../../../../agentCenterTypes'
-import { type SettleTarget, settleKey } from '../../../../SettleToast/SettleToast'
+import { type SettleRequest, settleKey } from '../../../../SettleToast/SettleToast'
 import type { useAgentSidebarSelection } from '../../useAgentSidebarSelection/useAgentSidebarSelection'
 
 type Selection = ReturnType<typeof useAgentSidebarSelection>
 
 /** Inbox actions (read, pin, settle) on feature agents and conversations, and renaming. */
 export function sidebarInboxActions(props: { previous: Selection }) {
-  const { setActionError, load, setSettleToast, runOptimisticSettle } = props.previous
+  const { setActionError, load, setSettleToast, setPendingSettle, runOptimisticSettle } =
+    props.previous
   const inboxAction = async (
     feature: ListedFeature,
     agent: Pick<ListedAgent, 'id'>,
@@ -54,11 +55,12 @@ export function sidebarInboxActions(props: { previous: Selection }) {
     })
     await load()
   }
-  const toggleSettled = async (settle: {
-    target: SettleTarget
-    settled: boolean
-    onSettled?: () => void
-  }): Promise<{ ok: boolean }> => {
+  const toggleSettled = async (settle: SettleRequest): Promise<{ ok: boolean }> => {
+    // Settling a working agent waits for the person to confirm it.
+    if (settle.running && !settle.settled && !settle.confirmed) {
+      setPendingSettle(settle)
+      return { ok: false }
+    }
     const key = settleKey({ target: settle.target })
     const clearToast = () =>
       setSettleToast((toast) =>

@@ -9,6 +9,17 @@ export type SettleTarget =
   | { kind: 'conversation'; conversationId: string; title: string }
   | { kind: 'agent'; feature: ListedFeature; agentId: string; title: string }
 
+/** A settle or un-settle of one conversation or feature agent. */
+export type SettleRequest = {
+  target: SettleTarget
+  settled: boolean
+  onSettled?: () => void
+  /** The item is working; settling it asks for confirmation first. */
+  running?: boolean
+  /** The person confirmed settling a running item. */
+  confirmed?: boolean
+}
+
 export function settleKey(props: { target: SettleTarget }): string {
   return props.target.kind === 'conversation'
     ? `conversation:${props.target.conversationId}`

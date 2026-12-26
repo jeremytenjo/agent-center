@@ -28,7 +28,7 @@ import {
   type ListedFeature,
 } from '../../../agentCenterTypes'
 import { filterAgentConversationGroups } from '../../../utils/agentCenterFormat'
-import { type SettleTarget } from '../../../SettleToast/SettleToast'
+import { type SettleRequest, type SettleTarget } from '../../../SettleToast/SettleToast'
 
 type SidebarData = {
   features: ListedFeature[]
@@ -128,6 +128,7 @@ function useSidebarDialogs() {
     /** The header button also closed the item; undo opens it again. */
     reopen: boolean
   } | null>(null)
+  const [pendingSettle, setPendingSettle] = useState<SettleRequest | null>(null)
   useEffect(() => {
     if (!settleToast) return
     const timer = window.setTimeout(() => setSettleToast(null), 8000)
@@ -156,6 +157,8 @@ function useSidebarDialogs() {
     setDeleteError,
     settleToast,
     setSettleToast,
+    pendingSettle,
+    setPendingSettle,
   }
 }
 

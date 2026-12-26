@@ -149,6 +149,7 @@ export function featureAgentActions(props: {
         title: selectedAgent.name,
       },
       settled,
+      running: selectedAgent.status === 'working',
       onSettled: close,
     })
     if (ok && settled) close()

@@ -84,6 +84,7 @@ export function sidebarConversationActions(props: {
         title: selectedConversation?.title ?? 'Untitled conversation',
       },
       settled: Boolean(selectedConversation?.archivedAt),
+      running: Boolean(selectedConversation?.workingSince),
       onSettled: closeConversation,
     })
   }

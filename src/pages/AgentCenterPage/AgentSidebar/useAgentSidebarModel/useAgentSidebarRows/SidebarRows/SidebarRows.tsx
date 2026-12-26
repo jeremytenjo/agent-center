@@ -98,6 +98,7 @@ export function SidebarAgentRow(props: {
             title: agent.name,
           },
           settled: Boolean(agent.archivedAt),
+          running: agent.status === 'working',
         })
       }
       onDiscardDraft={() => {
@@ -175,6 +176,7 @@ export function SidebarConversationRow(props: {
             title: conversation.title ?? 'Untitled conversation',
           },
           settled: Boolean(conversation.archivedAt),
+          running: status === 'working',
         })
       }
       onDiscardDraft={() => {

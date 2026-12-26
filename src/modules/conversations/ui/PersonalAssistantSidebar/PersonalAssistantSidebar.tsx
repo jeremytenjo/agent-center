@@ -4,6 +4,7 @@ import { handleSearchNavigation } from '../../../../utils/navigation/searchNavig
 import { usePhoneShareImport } from '../../../phoneAccess/ui/phoneShareImport/phoneShareImport'
 import { gatewayScope } from '../../../../utils/host/host/gatewayScope'
 import { DeleteConversationDialog } from '../DeleteConversationDialog/DeleteConversationDialog'
+import { ConfirmSettleDialog } from '../ConfirmSettleDialog/ConfirmSettleDialog'
 import { SettleToast } from '../../../../pages/AgentCenterPage/SettleToast/SettleToast'
 import { type ConversationStatusFilter } from '../../../../pages/AgentCenterPage/AgentSidebar/AgentTypeFilter/AgentTypeFilter'
 import { cn } from 'cn'
@@ -72,10 +73,11 @@ export function PersonalAssistantSidebar(props: {
     setSelectedId(conversationId)
     props.onSelectConversation?.(conversationId)
   }
-  const { settleToast, setSettleToast, toggleSettled, undoSettle } = useSettleToast({
+  const settle = useSettleToast({
     inboxAction,
     reopen: select,
   })
+  const { toggleSettled } = settle
 
   const openChat = (conversation: ListedAgentConversation): void => {
     select(conversation.id)
@@ -174,13 +176,7 @@ export function PersonalAssistantSidebar(props: {
         />
       )}
 
-      {settleToast ? (
-        <SettleToast
-          title={settleToast.title}
-          onUndo={() => void undoSettle()}
-          onDismiss={() => setSettleToast(null)}
-        />
-      ) : null}
+      <AssistantSettlePrompts settle={settle} />
       <DeleteConversationDialog
         open={pendingDelete !== null}
         title={pendingDelete?.title}
@@ -188,5 +184,30 @@ export function PersonalAssistantSidebar(props: {
         onConfirm={() => void confirmDelete()}
       />
     </Container>
+  )
+}
+
+/** The undo toast after a settle, and the confirmation before settling a working chat. */
+function AssistantSettlePrompts(props: { settle: ReturnType<typeof useSettleToast> }) {
+  const { settleToast, setSettleToast, undoSettle, pendingSettle } = props.settle
+  return (
+    <>
+      {settleToast ? (
+        <SettleToast
+          title={settleToast.title}
+          onUndo={() => void undoSettle()}
+          onDismiss={() => setSettleToast(null)}
+        />
+      ) : null}
+      <ConfirmSettleDialog
+        title={
+          pendingSettle
+            ? (pendingSettle.conversation.title ?? 'Untitled conversation')
+            : null
+        }
+        onCancel={() => props.settle.setPendingSettle(null)}
+        onConfirm={props.settle.confirmSettle}
+      />
+    </>
   )
 }

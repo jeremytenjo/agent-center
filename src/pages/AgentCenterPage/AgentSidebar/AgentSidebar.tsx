@@ -17,6 +17,7 @@ import {
 } from './useAgentSidebarModel/useAgentSidebarModel'
 import { RenameConversationDialog } from './RenameConversationDialog/RenameConversationDialog'
 import { DeleteAgentDialog } from './DeleteAgentDialog/DeleteAgentDialog'
+import { ConfirmSettleDialog } from '../../../modules/conversations/ui/ConfirmSettleDialog/ConfirmSettleDialog'
 import { ArchiveFeatureDialog } from './ArchiveFeatureDialog/ArchiveFeatureDialog'
 import { ConversationList } from './ConversationList/ConversationList'
 import { FeatureAgentList } from './FeatureAgentList/FeatureAgentList'
@@ -48,6 +49,9 @@ export function AgentSidebar(props: AgentSidebarProps) {
     deleteError,
     settleToast,
     setSettleToast,
+    pendingSettle,
+    setPendingSettle,
+    toggleSettled,
     load,
     currentFeature,
     closeConversation,
@@ -144,6 +148,14 @@ export function AgentSidebar(props: AgentSidebarProps) {
         error={deleteError}
         onCancel={() => setPendingDeleteConversation(null)}
         onConfirm={() => void deleteConversation()}
+      />
+      <ConfirmSettleDialog
+        title={pendingSettle?.target.title ?? null}
+        onCancel={() => setPendingSettle(null)}
+        onConfirm={() => {
+          if (pendingSettle) void toggleSettled({ ...pendingSettle, confirmed: true })
+          setPendingSettle(null)
+        }}
       />
       {settleToast ? (
         <SettleToast

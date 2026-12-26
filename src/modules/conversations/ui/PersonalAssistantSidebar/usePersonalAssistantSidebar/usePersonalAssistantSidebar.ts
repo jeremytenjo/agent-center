@@ -149,18 +149,36 @@ export function useSettleToast(props: {
     const timer = window.setTimeout(() => setSettleToast(null), 8000)
     return () => window.clearTimeout(timer)
   }, [settleToast])
-  const toggleSettled = (conversation: ListedAgentConversation, reopen = false): void => {
+  // A working conversation is settled only after the person confirms it.
+  const [pendingSettle, setPendingSettle] = useState<{
+    conversation: ListedAgentConversation
+    leave?: () => void
+  } | null>(null)
+  const settle = (conversation: ListedAgentConversation, leave?: () => void): void => {
+    leave?.()
+    setSettleToast({
+      id: conversation.id,
+      title: conversation.title ?? 'Untitled conversation',
+      reopen: Boolean(leave),
+    })
+    void inboxAction(conversation.id, 'archive')
+  }
+  /** `leave` closes the open chat when it settles; undo then opens it again. */
+  const toggleSettled = (
+    conversation: ListedAgentConversation,
+    leave?: () => void,
+  ): void => {
     if (conversation.archivedAt) {
       setSettleToast((toast) => (toast?.id === conversation.id ? null : toast))
       void inboxAction(conversation.id, 'unarchive')
       return
     }
-    setSettleToast({
-      id: conversation.id,
-      title: conversation.title ?? 'Untitled conversation',
-      reopen,
-    })
-    void inboxAction(conversation.id, 'archive')
+    if (conversation.workingSince) setPendingSettle({ conversation, leave })
+    else settle(conversation, leave)
+  }
+  const confirmSettle = (): void => {
+    if (pendingSettle) settle(pendingSettle.conversation, pendingSettle.leave)
+    setPendingSettle(null)
   }
   const undoSettle = async (): Promise<void> => {
     if (!settleToast) return
@@ -169,7 +187,15 @@ export function useSettleToast(props: {
     await inboxAction(id, 'unarchive')
     if (reopen) props.reopen(id)
   }
-  return { settleToast, setSettleToast, toggleSettled, undoSettle }
+  return {
+    settleToast,
+    setSettleToast,
+    toggleSettled,
+    undoSettle,
+    pendingSettle,
+    setPendingSettle,
+    confirmSettle,
+  }
 }
 
 /** Starting a conversation, seeded with content shared to the phone app when there is some. */
