@@ -159,6 +159,9 @@ function PhoneFrame(props: PhoneLayoutProps) {
   )
 }
 
+/** The bell is hidden while the person checks whether they miss it; set to true to bring it back. */
+const SHOW_PHONE_NOTIFICATIONS_BELL = false
+
 /**
  * Top header bar shared by mobile pages: page title on the left; on the right,
  * the page's own actions (`PhoneHeaderActions`) and the notifications bell.
@@ -182,11 +185,13 @@ export function PhoneHeader(props: { title: string; children?: ReactNode }) {
         </h1>
         <div className='flex shrink-0 items-center gap-0.5'>
           <PhoneHeaderSlotTarget />
-          <NotificationPopover
-            scope={{ kind: 'global' }}
-            placement='phone'
-            onOpen={requestOpenNotification}
-          />
+          {SHOW_PHONE_NOTIFICATIONS_BELL && (
+            <NotificationPopover
+              scope={{ kind: 'global' }}
+              placement='phone'
+              onOpen={requestOpenNotification}
+            />
+          )}
         </div>
       </div>
       {props.children}

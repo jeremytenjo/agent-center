@@ -128,7 +128,8 @@ afterEach(async () => {
   await page.viewport(1280, 800)
 })
 
-test.each([
+// Skipped while the phone header hides its bell (SHOW_PHONE_NOTIFICATIONS_BELL in PhoneLayout).
+test.skip.each([
   [390, 844],
   [320, 480],
 ])(
