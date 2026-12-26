@@ -145,10 +145,10 @@ self.addEventListener('push', (event) => {
   const target = safeTarget(notification.navigate || data.url)
   const badge = data.unreadCount ?? notification.app_badge
   // Email pushes carry the email logo; anything else shows the app icon.
-  const icon =
-    typeof notification.icon === 'string' && /^\/[\w./-]+$/.test(notification.icon)
-      ? notification.icon
-      : '/icon-192.png'
+  // Declarative payloads send it as an absolute URL; other origins fall back.
+  const iconPath =
+    typeof notification.icon === 'string' ? safeTarget(notification.icon).pathname : '/'
+  const icon = iconPath === '/' ? '/icon-192.png' : iconPath
   event.waitUntil(
     Promise.all([
       self.registration.showNotification(notification.title || 'Agent Center', {

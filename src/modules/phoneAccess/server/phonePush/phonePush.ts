@@ -31,7 +31,8 @@ export function phonePushMessage(props: { payload: PhonePushPayload; subject: st
       body: payload.body,
       tag: payload.tag,
       navigate,
-      icon: `${origin}/icon-192.png`,
+      // An email push shows the email logo; anything else shows the app icon.
+      icon: `${origin}${payload.icon ?? '/icon-192.png'}`,
       ...(payload.unreadCount === undefined
         ? {}
         : { app_badge: String(payload.unreadCount) }),

@@ -69,6 +69,14 @@ test('declarative push preserves legacy fields and includes the exact mail URL a
     }).notification.navigate,
     'https://host.example/',
   )
+  assert.equal(message.notification.icon, 'https://host.example:8443/icon-192.png')
+  assert.equal(
+    phonePushMessage({
+      payload: { ...payload, icon: '/email-logo.png' },
+      subject: 'https://host.example',
+    }).notification.icon,
+    'https://host.example/email-logo.png',
+  )
 })
 
 test('pushes go only to known push services over https', () => {
