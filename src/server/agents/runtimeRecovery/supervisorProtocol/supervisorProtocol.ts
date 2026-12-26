@@ -21,6 +21,7 @@ export const methods = [
   'deleteAgent',
   'conversationInspect',
   'conversationSend',
+  'conversationContinueQueued',
   'conversationStop',
   'conversationRename',
   'conversationInbox',

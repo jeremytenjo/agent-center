@@ -108,6 +108,7 @@ export function useFeatureAgentThread({
       void retryMessage(text, attachmentNames),
     onRegenerate: messageActions.regenerate,
     onDeleteMessage: messageActions.deleteMessage,
+    onSendReply: canCompose ? messageActions.sendReply : undefined,
     onOpenChanges: (path?: string) => {
       // A feature agent's changes live in its own worktree, which the project's
       // Source Code tab does not show.

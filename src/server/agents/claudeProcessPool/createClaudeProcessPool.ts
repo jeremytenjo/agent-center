@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 
+import { handleClaudeControlRequest } from '../claudeStream/claudeQuestionBridge/claudeQuestionBridge'
+
 /** What one turn listens to while it owns the process. */
 export type ClaudeTurnHandlers = {
   line: (line: Record<string, any>) => void
@@ -30,6 +32,7 @@ type Entry = {
   handlers?: ClaudeTurnHandlers
   /** The uuid of the message the current turn sent, and whether Claude has started it. */
   turnMessage?: { id: string; queued: boolean; started: boolean }
+  turnAbort?: AbortController
   idleTimer?: ReturnType<typeof setTimeout>
 }
 
@@ -60,6 +63,34 @@ function belongsToTurn(args: {
   if (args.line.type === 'result' && Array.isArray(args.line.user_message_uuids))
     return args.line.user_message_uuids.includes(turn.id)
   return true
+}
+
+function dispatchClaudeControlRequest(props: {
+  entry: Entry
+  line: Record<string, any>
+}): void {
+  void handleClaudeControlRequest({
+    line: props.line,
+    directory: join(props.entry.directory, 'questions'),
+    writeLine: (text) => {
+      if (props.entry.child.exitCode === null && props.entry.child.stdin.writable) {
+        props.entry.child.stdin.write(`${text}\n`)
+      }
+    },
+    signal: props.entry.turnAbort?.signal,
+  })
+}
+
+function retireClaudeEntry(props: {
+  entries: Map<string, Entry>
+  key: string
+  entry: Entry
+}): void {
+  if (props.entries.get(props.key) === props.entry) props.entries.delete(props.key)
+  props.entry.turnAbort?.abort()
+  clearTimeout(props.entry.idleTimer)
+  if (props.entry.child.exitCode === null && !props.entry.child.killed)
+    props.entry.child.kill()
 }
 
 /** Agents a person comes back to within this long reuse their warm process. */
@@ -100,12 +131,8 @@ export function createClaudeProcessPool(props: { idleMs?: number } = {}): {
   const idleMs = props.idleMs ?? DEFAULT_IDLE_MS
   const entries = new Map<string, Entry>()
 
-  const retire = (args: { key: string; entry: Entry }): void => {
-    if (entries.get(args.key) === args.entry) entries.delete(args.key)
-    clearTimeout(args.entry.idleTimer)
-    if (args.entry.child.exitCode === null && !args.entry.child.killed)
-      args.entry.child.kill()
-  }
+  const retire = (args: { key: string; entry: Entry }): void =>
+    retireClaudeEntry({ entries, key: args.key, entry: args.entry })
 
   const start = async (args: {
     key: string
@@ -140,6 +167,10 @@ export function createClaudeProcessPool(props: { idleMs?: number } = {}): {
       }
       if (typeof parsed.session_id === 'string' && parsed.session_id)
         entry.session = parsed.session_id
+      if (parsed.type === 'control_request') {
+        dispatchClaudeControlRequest({ entry, line: parsed })
+        return
+      }
       if (belongsToTurn({ line: parsed, turn: entry.turnMessage }))
         entry.handlers?.line(parsed)
     })
@@ -147,6 +178,7 @@ export function createClaudeProcessPool(props: { idleMs?: number } = {}): {
     child.on('error', (error) => entry.handlers?.error(error))
     child.on('close', (code) => {
       if (entries.get(args.key) === entry) entries.delete(args.key)
+      entry.turnAbort?.abort()
       clearTimeout(entry.idleTimer)
       const handlers = entry.handlers
       entry.handlers = undefined
@@ -179,6 +211,8 @@ export function createClaudeProcessPool(props: { idleMs?: number } = {}): {
                 launch: args.launch,
               })
         clearTimeout(entry.idleTimer)
+        entry.turnAbort?.abort()
+        entry.turnAbort = new AbortController()
         entry.handlers = args.handlers
         try {
           await args.beforeSend?.({ directory: entry.directory })
@@ -197,6 +231,8 @@ export function createClaudeProcessPool(props: { idleMs?: number } = {}): {
           directory: entry.directory,
           end: () => {
             if (entry.handlers !== args.handlers) return
+            entry.turnAbort?.abort()
+            entry.turnAbort = undefined
             entry.handlers = undefined
             entry.turnMessage = undefined
             if (entries.get(args.key) !== entry) return

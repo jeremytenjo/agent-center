@@ -136,3 +136,45 @@ test('a turn queued while a drain pass runs is kept', async () => {
     ['queued during the pass'],
   )
 })
+
+test('continueQueued starts the first queued turn even while another chat holds the shared checkout', async () => {
+  const root = await tempGitRepo()
+  const other = await createAgentConversation({
+    root,
+    input: { typeId: 'task', title: 'Other agent' },
+  })
+  const waiting = await createAgentConversation({
+    root,
+    input: { typeId: 'task', title: 'Waiting agent' },
+  })
+  const started: string[] = []
+  const active = new Set<string>([other.id])
+  const coordinator = createWorkspaceCoordinator({
+    root,
+    withLock,
+    activeConversationIds: () => Array.from(active),
+    isConversationBusy: (id) => active.has(id),
+    isOwnershipUncertain: async () => false,
+    startTurn: async (args) => {
+      started.push(args.message)
+      active.add(args.conversationId)
+      return { delivered: true }
+    },
+  })
+
+  for (const message of ['first', 'second']) {
+    const result = await coordinator.sendOrQueue({ conversationId: waiting.id, message })
+    assert.equal(result.queued, true)
+  }
+
+  const continued = await coordinator.continueQueued({ conversationId: waiting.id })
+  assert.equal(continued.delivered, true)
+  assert.deepEqual(started, ['first'])
+  assert.deepEqual(
+    (await readWorkspaceQueue({ root })).entries.map((entry) => entry.message),
+    ['second'],
+  )
+
+  const duplicate = await coordinator.continueQueued({ conversationId: waiting.id })
+  assert.equal(duplicate.delivered, false)
+})

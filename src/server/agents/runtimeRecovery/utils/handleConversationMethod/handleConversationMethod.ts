@@ -20,6 +20,7 @@ type WorkspaceCoordinator = ReturnType<typeof createWorkspaceCoordinator>
 export type ConversationMethodName =
   | 'conversationInspect'
   | 'conversationSend'
+  | 'conversationContinueQueued'
   | 'conversationStop'
   | 'conversationRename'
   | 'conversationInbox'
@@ -156,6 +157,8 @@ export async function handleConversationMethod(props: {
         code: ERROR_CODES.conflict,
         message: 'This conversation is still responding. Try again when it finishes.',
       })
+    if (method === 'conversationContinueQueued')
+      return workspace.continueQueued({ conversationId })
     return workspace.sendOrQueue({
       conversationId,
       message: String(args.message ?? ''),

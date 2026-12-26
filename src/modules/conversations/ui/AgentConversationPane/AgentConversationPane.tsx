@@ -170,6 +170,8 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         waitingReason={inspection.data?.waitingReason}
         waitingOnConversationId={inspection.data?.waitingOnConversationId}
         queuedCount={inspection.data?.queuedCount}
+        continuingQueued={sendState.continuing}
+        onContinueQueued={() => void sendState.continueQueued()}
         requests={pane.requests}
         typedAnswerRef={typedAnswerRef}
         onStart={(message) => void sendState.send({ text: message, files: [] })}

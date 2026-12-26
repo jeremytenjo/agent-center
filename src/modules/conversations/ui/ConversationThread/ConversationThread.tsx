@@ -112,6 +112,8 @@ export type ConversationThreadActions = {
   onRegenerate?: () => void
   onDeleteMessage?: (id: string) => void
   onCta?: (cta: AgentConversationCta) => void
+  /** Sends a quick reply from an interactive checklist card in the latest agent message. */
+  onSendReply?: (text: string) => void
 }
 
 type ThreadProps = Parameters<typeof ConversationThread>[0]
@@ -214,6 +216,90 @@ function ThreadTail(props: {
   )
 }
 
+/** Returns the id of the latest idle agent message when inline option replies are allowed. */
+function latestInteractiveOptionsId(props: {
+  lastGroup: ConversationGroup | undefined
+  canReply: boolean
+  busy: boolean
+}): string | null {
+  if (!props.canReply || props.busy) return null
+  const lastItem =
+    props.lastGroup && 'item' in props.lastGroup ? props.lastGroup.item : null
+  return lastItem?.type === 'agentMessage' ? lastItem.id : null
+}
+
+function renderThreadGroup(props: {
+  entry: ConversationGroup
+  lastGroup: ConversationGroup | undefined
+  compact: boolean
+  actions: ConversationThreadActions
+  activityWorking: ThreadProps['activityWorking']
+  working: ThreadProps['working']
+  workingAboveActivity: boolean
+  workingProgress: string | undefined
+  activeOptionsMessageId: string | null
+}): ReactNode {
+  const { entry } = props
+  if ('changes' in entry) {
+    return (
+      <ConversationFileChanges
+        key={entry.changes[0].id}
+        items={entry.changes}
+        onOpen={props.actions.onOpenChanges}
+      />
+    )
+  }
+  if ('activity' in entry) {
+    return (
+      <ConversationActivityGroup
+        key={entry.activity[0].id}
+        items={entry.activity}
+        compact={props.compact}
+        working={
+          entry === props.lastGroup &&
+          (Boolean(props.activityWorking?.active) || props.workingAboveActivity)
+        }
+        startedAt={
+          props.workingAboveActivity
+            ? props.working?.startedAt
+            : props.activityWorking?.startedAt
+        }
+        progress={props.workingAboveActivity ? props.workingProgress : undefined}
+      />
+    )
+  }
+  if (entry.item.answers?.length) {
+    return <AnsweredQuestionLines key={entry.item.id} answers={entry.item.answers} />
+  }
+  if (entry.item.type === 'agentUpdate') {
+    return (
+      <ConversationUpdate
+        key={entry.item.id}
+        item={entry.item}
+        featureId={props.actions.featureId ?? ''}
+        agentId={props.actions.agentId ?? null}
+      />
+    )
+  }
+  return (
+    <ConversationMessage
+      key={entry.item.id}
+      item={entry.item}
+      featureId={props.actions.featureId ?? ''}
+      agentId={props.actions.agentId ?? null}
+      compact={props.compact}
+      attachments={props.actions.attachments?.(entry.item)}
+      onEditMessage={props.actions.onEditMessage}
+      onRetryMessage={props.actions.onRetryMessage}
+      onRegenerate={props.actions.onRegenerate}
+      onDeleteMessage={props.actions.onDeleteMessage}
+      onCta={props.actions.onCta}
+      interactiveOptions={entry.item.id === props.activeOptionsMessageId}
+      onSendReply={props.actions.onSendReply}
+    />
+  )
+}
+
 /**
  * One conversation thread used by every chat surface. Feature chats and general
  * agent conversations differ only in the actions and data they pass in.
@@ -272,53 +358,30 @@ export function ConversationThread(props: {
     lastGroup !== undefined &&
     'activity' in lastGroup
 
+  const activeOptionsMessageId = latestInteractiveOptionsId({
+    lastGroup,
+    canReply: Boolean(props.actions.onSendReply),
+    busy: Boolean(
+      props.working?.active ||
+      props.activityWorking?.active ||
+      props.question ||
+      props.approval ||
+      optimistic.length > 0,
+    ),
+  })
+
   const renderGroup = (entry: ConversationGroup): ReactNode =>
-    'changes' in entry ? (
-      <ConversationFileChanges
-        key={entry.changes[0].id}
-        items={entry.changes}
-        onOpen={props.actions.onOpenChanges}
-      />
-    ) : 'activity' in entry ? (
-      <ConversationActivityGroup
-        key={entry.activity[0].id}
-        items={entry.activity}
-        compact={props.compact}
-        working={
-          entry === lastGroup &&
-          (Boolean(props.activityWorking?.active) || workingAboveActivity)
-        }
-        startedAt={
-          workingAboveActivity
-            ? props.working?.startedAt
-            : props.activityWorking?.startedAt
-        }
-        progress={workingAboveActivity ? workingProgress : undefined}
-      />
-    ) : entry.item.answers?.length ? (
-      <AnsweredQuestionLines key={entry.item.id} answers={entry.item.answers} />
-    ) : entry.item.type === 'agentUpdate' ? (
-      <ConversationUpdate
-        key={entry.item.id}
-        item={entry.item}
-        featureId={props.actions.featureId ?? ''}
-        agentId={props.actions.agentId ?? null}
-      />
-    ) : (
-      <ConversationMessage
-        key={entry.item.id}
-        item={entry.item}
-        featureId={props.actions.featureId ?? ''}
-        agentId={props.actions.agentId ?? null}
-        compact={props.compact}
-        attachments={props.actions.attachments?.(entry.item)}
-        onEditMessage={props.actions.onEditMessage}
-        onRetryMessage={props.actions.onRetryMessage}
-        onRegenerate={props.actions.onRegenerate}
-        onDeleteMessage={props.actions.onDeleteMessage}
-        onCta={props.actions.onCta}
-      />
-    )
+    renderThreadGroup({
+      entry,
+      lastGroup,
+      compact: props.compact,
+      actions: props.actions,
+      activityWorking: props.activityWorking,
+      working: props.working,
+      workingAboveActivity,
+      workingProgress,
+      activeOptionsMessageId,
+    })
 
   const turns = threadTurns({
     groups: props.groups,

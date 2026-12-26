@@ -68,6 +68,53 @@ test('the notice links to the conversation holding the checkout', async () => {
   await expect.poll(() => window.location.hash).toContain('conversation=running')
 })
 
+test('the notice lets the user continue anyway and sends the queued turn', async () => {
+  let continued = false
+  mockApi(async ({ url: path, method }) => {
+    if (path === '/gateway/capabilities') return new Response('<!doctype html>')
+    if (path === '/api/agent-conversations/waiting/continue' && method === 'POST') {
+      continued = true
+      return Response.json({ delivered: true })
+    }
+    if (path === '/api/agent-conversations/waiting') {
+      return Response.json({
+        conversation: {
+          id: 'waiting',
+          typeId: 'task',
+          typeName: 'Task',
+          modelId: 'claude-opus-5-5',
+          effort: 'medium',
+          messages: [],
+        },
+        busy: continued,
+        ...(continued
+          ? {}
+          : {
+              waitingReason:
+                'Another agent conversation is using the shared project checkout.',
+              waitingOnConversationId: 'running',
+              queuedCount: 1,
+            }),
+      })
+    }
+    if (path === '/api/agent-models') return Response.json({ models: [] })
+    if (path === '/api/project/config')
+      return Response.json({ source: 'config', diagnostics: [], config: { preview: {} } })
+    if (path === '/api/project/git-checkout') return Response.json({ isRepo: true })
+    return conversationBackground(path)
+  })
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <AgentConversationPane conversationId='waiting' />
+    </SWRConfig>,
+  )
+  const notice = screen.getByRole('status').filter({ hasText: 'message waiting to send' })
+  await expect.element(notice).toBeVisible()
+  await notice.getByRole('button', { name: 'Continue anyway' }).click()
+  await expect.poll(() => continued).toBe(true)
+  await expect.element(screen.getByText(/waiting to send/)).not.toBeInTheDocument()
+})
+
 test('no notice shows when nothing is waiting', async () => {
   const screen = await renderPane({})
   await expect.element(screen.getByRole('textbox')).toBeVisible()

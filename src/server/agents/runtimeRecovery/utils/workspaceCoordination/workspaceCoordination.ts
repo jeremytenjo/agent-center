@@ -1,7 +1,9 @@
 import {
   enqueueWorkspaceTurn,
+  readWorkspaceQueue,
   removeQueuedTurnsForConversation,
   waitingInfoForConversation,
+  writeWorkspaceQueue,
 } from './utils/workspaceQueue/workspaceQueue'
 import { drainWorkspaceQueue } from './utils/drainWorkspaceQueue/drainWorkspaceQueue'
 import {
@@ -130,10 +132,21 @@ export function createWorkspaceCoordinator(props: {
     return left === null || right === null || left === right
   }
 
+  const continueQueued = (args: { conversationId: string }) =>
+    continueQueuedTurn({
+      root: props.root,
+      conversationId: args.conversationId,
+      withLock: props.withLock,
+      isConversationBusy: props.isConversationBusy,
+      startTurn: props.startTurn,
+      onQueueDrained: props.onQueueDrained,
+    })
+
   return {
     checkWorkspace,
     sharesWorkspace,
     sendOrQueue,
+    continueQueued,
     drainQueue,
     waitingFor: (conversationId: string) =>
       waitingInfoForConversation({ root: props.root, conversationId }),
@@ -142,4 +155,45 @@ export function createWorkspaceCoordinator(props: {
       void drainQueue()
     },
   }
+}
+
+/** Starts the next queued turn for one conversation, bypassing the shared-checkout wait. */
+async function continueQueuedTurn(props: {
+  root: string
+  conversationId: string
+  withLock: <T>(key: string, action: () => Promise<T>) => Promise<T>
+  isConversationBusy: (conversationId: string) => boolean
+  startTurn: (args: {
+    conversationId: string
+    message: string
+    attachments?: { name: string; data: string }[]
+  }) => Promise<{ delivered: boolean }>
+  onQueueDrained?: () => void
+}): Promise<{ delivered: boolean }> {
+  const conversation = await readConversationSafe({
+    root: props.root,
+    conversationId: props.conversationId,
+  })
+  const { workspaceKey } = conversation
+    ? canonicalWorkspaceKey({ root: props.root, conversation })
+    : { workspaceKey: canonicalPath(props.root) }
+
+  return props.withLock(`workspace/${workspaceKey}`, async () => {
+    if (props.isConversationBusy(props.conversationId)) return { delivered: false }
+    const { entries } = await readWorkspaceQueue({ root: props.root })
+    const entry = entries.find((item) => item.conversationId === props.conversationId)
+    if (!entry) return { delivered: false }
+    const result = await props.startTurn({
+      conversationId: entry.conversationId,
+      message: entry.message,
+      ...(entry.attachments ? { attachments: entry.attachments } : {}),
+    })
+    const latest = (await readWorkspaceQueue({ root: props.root })).entries
+    await writeWorkspaceQueue({
+      root: props.root,
+      entries: latest.filter((item) => item.id !== entry.id),
+    })
+    props.onQueueDrained?.()
+    return result
+  })
 }

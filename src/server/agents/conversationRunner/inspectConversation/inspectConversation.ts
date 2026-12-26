@@ -10,6 +10,7 @@ import {
 } from '../../../../core/agents/agentConversations/agentConversations'
 import type { AgentModelConfig } from '../../../../schemas/agentModel.schema'
 import { providerActivityItems } from '../../providerEvents/providerEvents'
+import { toPublicPendingQuestion } from '../../codexAppServer/userInputRequest/userInputRequest'
 
 export async function inspectConversation(
   state: ConversationRunnerState,
@@ -66,7 +67,9 @@ export async function inspectConversation(
     progress,
     runtimeError,
     approval: job?.antigravity?.approval().approval ?? client?.approvals[0] ?? null,
-    question: await readQuestion({ directory: job?.questionDirectory }),
+    question:
+      (await readQuestion({ directory: job?.questionDirectory })) ??
+      toPublicPendingQuestion({ question: client?.pendingQuestion }).question,
     model: conversation.modelId,
     runtime,
     activities: providerActivityItems({

@@ -66,6 +66,10 @@ export function PaneThread(props: {
           onRegenerate: regenerate,
           onDeleteMessage: props.onDeleteMessage,
           onCta: props.onCta,
+          onSendReply:
+            !data?.waitingReason && !busy && !sending
+              ? (text) => void props.sendState.send({ text, files: [] })
+              : undefined,
         }}
         optimisticMessages={optimistic.messages}
         optimisticActions={{

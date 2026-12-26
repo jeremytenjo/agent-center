@@ -18,6 +18,10 @@ import {
   interruptFeatureRun,
 } from './utils/finishFeatureCodexTurn/finishFeatureCodexTurn'
 import { isPersonRequest } from '../../codexAppServer/mcpElicitation/mcpElicitation'
+import {
+  codexPendingQuestion,
+  isCodexUserInputRequest,
+} from '../../codexAppServer/userInputRequest/userInputRequest'
 
 export function createStartClient(context: AgentRunnerContext) {
   const { props, clients, key } = context
@@ -44,6 +48,7 @@ export function createStartClient(context: AgentRunnerContext) {
       if (lifecycle.exited) return
       lifecycle.exited = true
       client.approvals = []
+      client.pendingQuestion = null
       rpc.rejectAll(error)
       if (clients.get(key(featureId, runId)) === client)
         clients.delete(key(featureId, runId))
@@ -85,6 +90,18 @@ export function createStartClient(context: AgentRunnerContext) {
         })
         if (rpc.settleResponse(message)) return
         if (message.id !== undefined && message.method) {
+          if (isCodexUserInputRequest({ method: message.method })) {
+            const { question } = codexPendingQuestion({
+              message: { ...message, id: message.id },
+            })
+            if (question) {
+              client.pendingQuestion = question
+              client.busy = true
+            } else {
+              refuseCodexRequest({ child, id: message.id })
+            }
+            return
+          }
           if (!isPersonRequest({ method: message.method }))
             return refuseCodexRequest({ child, id: message.id })
           const approval = codexApproval({
@@ -100,6 +117,7 @@ export function createStartClient(context: AgentRunnerContext) {
             client.progress + (event?.kind === 'message' ? event.text : '')
           ).slice(-30000)
         } else if (message.method === 'turn/completed') {
+          client.pendingQuestion = null
           void finishFeatureCodexTurn({
             context,
             client,

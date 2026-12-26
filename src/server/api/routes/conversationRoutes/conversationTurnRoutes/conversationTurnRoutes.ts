@@ -113,6 +113,23 @@ export const conversationTurnRoutes: Route[] = [
   },
   {
     method: 'POST',
+    path: /^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/continue$/,
+    handle: async ({
+      response,
+      conversationRunner,
+      match: agentConversationContinue,
+    }) => {
+      sendJson({
+        response,
+        status: 200,
+        body: await conversationRunner.continueQueued({
+          conversationId: agentConversationContinue[1],
+        }),
+      })
+    },
+  },
+  {
+    method: 'POST',
     path: /^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/stop$/,
     handle: async ({ response, conversationRunner, match: agentConversationStop }) => {
       sendJson({

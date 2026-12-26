@@ -89,7 +89,9 @@ export function claudeTurnArgs(props: {
 }): string[] {
   return [
     '-p',
-    ...(props.streamInput ? ['--input-format', 'stream-json'] : []),
+    ...(props.streamInput
+      ? ['--input-format', 'stream-json', '--permission-prompt-tool', 'stdio']
+      : []),
     '--output-format',
     'stream-json',
     '--verbose',

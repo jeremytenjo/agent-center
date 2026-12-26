@@ -1,4 +1,5 @@
 import type { CodexTurnState } from '../codexTurns/codexTurns'
+import type { PendingCodexQuestion } from '../codexAppServer/userInputRequest/userInputRequest'
 import type { AgentRunnerContext } from './agentRunnerContext/agentRunnerContext'
 import type { AgentClients } from './agentClients/agentClients'
 import type { StartClient } from './startClient/startClient'
@@ -35,6 +36,7 @@ export type Client = CodexTurnState & {
   busy: boolean
   signature: string
   approvals: PendingApproval[]
+  pendingQuestion?: PendingCodexQuestion | null
   stopped?: boolean
 }
 

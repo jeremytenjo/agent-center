@@ -1,5 +1,6 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
 import type { CodexTurnState } from '../codexTurns/codexTurns'
+import type { PendingCodexQuestion } from '../codexAppServer/userInputRequest/userInputRequest'
 
 import type { getAgentConversation } from '../../../core/agents/agentConversations/agentConversations'
 import type { AgentModelConfig } from '../../../schemas/agentModel.schema'
@@ -58,6 +59,7 @@ export type CodexClient = CodexTurnState & {
   busy: boolean
   progress: string
   approvals: PendingApproval[]
+  pendingQuestion?: PendingCodexQuestion | null
   activities: ProviderActivity[]
   /** Images Codex generated and saved during the current turn. */
   generatedImages: string[]

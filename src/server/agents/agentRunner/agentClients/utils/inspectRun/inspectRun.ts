@@ -1,5 +1,6 @@
 import type { StartClient } from '../../../startClient/startClient'
 import type { AgentRunnerContext } from '../../../agentRunnerContext/agentRunnerContext'
+import { toPublicPendingQuestion } from '../../../../codexAppServer/userInputRequest/userInputRequest'
 import { normalizeCodexHistory } from '../../../../providerEvents/providerEvents'
 import { updateRun } from '../../../../../../core/agents/agentRuns/agentRuns'
 import { type AgentModelConnection } from '../../../../../../core/agents/agentModelSettings/agentModelSettings'
@@ -69,7 +70,7 @@ export function createInspectRun(
         progress: client.progress,
         busy: client.busy,
         approval: client.approvals[0] ?? null,
-        question: null,
+        question: toPublicPendingQuestion({ question: client.pendingQuestion }).question,
         historyError: null,
         runtimeError: null,
         model: args.model.id,

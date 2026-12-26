@@ -31,7 +31,9 @@ import { parseConversationError } from '../../lib/parseConversationError/parseCo
 import { cn } from 'cn'
 
 import { HandoffMessageCard } from './HandoffMessageCard/HandoffMessageCard'
+import { MessageOptionsCard } from './MessageOptionsCard/MessageOptionsCard'
 import { MessageText, ChatImage } from './MessageText/MessageText'
+import { parseMessageOptions } from '../../lib/parseMessageOptions/parseMessageOptions'
 import {
   ConversationErrorText,
   ChatAttachment,
@@ -57,6 +59,8 @@ export function ConversationMessage(props: {
   onRegenerate?: () => void
   onDeleteMessage?: (id: string) => void
   onCta?: (cta: AgentConversationCta) => void
+  interactiveOptions?: boolean
+  onSendReply?: (text: string) => void
 }) {
   const text = conversationItemText(props.item)
   const isUser = props.item.type === 'userMessage'
@@ -78,6 +82,18 @@ export function ConversationMessage(props: {
     () => (isError ? parseConversationError({ text: displayText }) : null),
     [displayText, isError],
   )
+  const canParseOptions = Boolean(
+    props.interactiveOptions &&
+    props.onSendReply &&
+    !isUser &&
+    !isError &&
+    !props.item.provenance &&
+    displayText,
+  )
+  const parsedOptions = useMemo(
+    () => (canParseOptions ? parseMessageOptions({ text: displayText }).options : null),
+    [canParseOptions, displayText],
+  )
   const image = conversationItemImage(props.item)
   if (!text && !image && attachmentNames.length === 0) return null
   // A user-role message with handoff provenance came from a Manager or Agent Center, never the person.
@@ -97,15 +113,15 @@ export function ConversationMessage(props: {
       })
     : ''
   const messageBody = displayText ? (
-    parsedError ? (
-      <ConversationErrorText error={parsedError} />
-    ) : (
-      <MessageText
-        text={displayText}
-        featureId={props.featureId}
-        agentId={props.agentId}
-      />
-    )
+    <MessageBody
+      displayText={displayText}
+      parsedError={parsedError}
+      parsedOptions={parsedOptions}
+      onSendReply={props.onSendReply}
+      itemId={props.item.id}
+      featureId={props.featureId}
+      agentId={props.agentId}
+    />
   ) : null
   return (
     <TooltipProvider delayDuration={250}>
@@ -169,6 +185,50 @@ export function ConversationMessage(props: {
         ) : null}
       </div>
     </TooltipProvider>
+  )
+}
+
+function MessageBody(props: {
+  displayText: string
+  parsedError: ReturnType<typeof parseConversationError>
+  parsedOptions: ReturnType<typeof parseMessageOptions>['options']
+  onSendReply?: (text: string) => void
+  itemId: string
+  featureId: string
+  agentId: string | null
+}) {
+  if (props.parsedError) return <ConversationErrorText error={props.parsedError} />
+  if (props.parsedOptions && props.onSendReply) {
+    return (
+      <div className='flex flex-col gap-3'>
+        {props.parsedOptions.introMarkdown ? (
+          <MessageText
+            text={props.parsedOptions.introMarkdown}
+            featureId={props.featureId}
+            agentId={props.agentId}
+          />
+        ) : null}
+        <MessageOptionsCard
+          key={props.itemId}
+          parsed={props.parsedOptions}
+          onSubmit={props.onSendReply}
+        />
+        {props.parsedOptions.outroMarkdown ? (
+          <MessageText
+            text={props.parsedOptions.outroMarkdown}
+            featureId={props.featureId}
+            agentId={props.agentId}
+          />
+        ) : null}
+      </div>
+    )
+  }
+  return (
+    <MessageText
+      text={props.displayText}
+      featureId={props.featureId}
+      agentId={props.agentId}
+    />
   )
 }
 

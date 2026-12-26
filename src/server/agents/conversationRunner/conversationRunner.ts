@@ -13,6 +13,9 @@ import {
   answerPendingQuestion,
   type AnswerQuestionArgs,
 } from './utils/answerPendingQuestion/answerPendingQuestion'
+import { appendAgentConversationMessages } from '../../../core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
+import { recordQuestionAnswers } from '../../../core/agents/questionAnswers/questionAnswers'
+import { codexUserInputResult } from '../codexAppServer/userInputRequest/userInputRequest'
 import {
   type ConversationRunnerProps,
   createConversationRunnerState,
@@ -92,6 +95,28 @@ export function createConversationRunner(props: ConversationRunnerProps) {
     respondToApproval: (args: Parameters<typeof respondToConversationApproval>[1]) =>
       respondToConversationApproval(state, args),
     answerQuestion: async (args: AnswerQuestionArgs) => {
+      const client = codexClients.get(args.conversationId)
+      if (client?.pendingQuestion?.id === args.questionId) {
+        const pending = client.pendingQuestion
+        client.pendingQuestion = null
+        const { result } = codexUserInputResult({
+          question: pending,
+          answer: args.answer,
+        })
+        client.child.stdin.write(`${JSON.stringify({ id: pending.requestId, result })}\n`)
+        const record = recordQuestionAnswers({ question: pending, answer: args.answer })
+        await enqueueSettle(() =>
+          appendAgentConversationMessages({
+            root: props.root,
+            id: args.conversationId,
+            activitySession: client.activity?.session(),
+            messages: [
+              { role: 'user', ...record, ...(args.handoff && { handoff: args.handoff }) },
+            ],
+          }),
+        ).catch(() => undefined)
+        return { ok: true }
+      }
       const job = dshJobs.get(args.conversationId)
       return answerPendingQuestion({
         root: props.root,

@@ -23,6 +23,10 @@ import {
 } from '../../../codexAppServer/codexAppServer'
 import { finishConversationCodexTurn } from './utils/finishConversationCodexTurn/finishConversationCodexTurn'
 import { isPersonRequest } from '../../../codexAppServer/mcpElicitation/mcpElicitation'
+import {
+  codexPendingQuestion,
+  isCodexUserInputRequest,
+} from '../../../codexAppServer/userInputRequest/userInputRequest'
 
 /** The project's Codex account is signed out; setup answers with steps instead. */
 export class CodexSignInRequiredError extends Error {
@@ -70,6 +74,7 @@ export async function startCodexClient(args: {
   const fail = (error: Error): void => {
     if (exited) return
     exited = true
+    client.pendingQuestion = null
     rpc.rejectAll(error)
     if (args.codexClients.get(args.conversationId) === client)
       args.codexClients.delete(args.conversationId)
@@ -126,6 +131,14 @@ export async function startCodexClient(args: {
       }).activities
       if (rpc.settleResponse(message)) return
       if (message.id !== undefined && message.method) {
+        if (isCodexUserInputRequest({ method: message.method })) {
+          const { question } = codexPendingQuestion({
+            message: { ...message, id: message.id },
+          })
+          if (question) client.pendingQuestion = question
+          else refuseCodexRequest({ child, id: message.id })
+          return
+        }
         if (!isPersonRequest({ method: message.method }))
           return refuseCodexRequest({ child, id: message.id })
         const approval = codexApproval({
@@ -147,7 +160,10 @@ export async function startCodexClient(args: {
         ).slice(-30_000)
         return
       }
-      if (message.method === 'turn/completed') settleCodexTurn({ args, client, message })
+      if (message.method === 'turn/completed') {
+        client.pendingQuestion = null
+        settleCodexTurn({ args, client, message })
+      }
     },
   })
   try {

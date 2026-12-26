@@ -9,6 +9,10 @@ import { AppShell } from './shells/AppShell/AppShell'
 import { ProjectShell } from './shells/ProjectShell/ProjectShell'
 import { ProjectSettingsHeader } from './shells/ProjectSettingsHeader/ProjectSettingsHeader'
 import { desktopBridge } from '../utils/host/host/host'
+import {
+  openGlobalBrowser,
+  openWorkspaceBrowser,
+} from '../modules/workspace/lib/workspaceBrowser/workspaceBrowser'
 import { phoneProjectSection } from './shells/PhoneLayout/PhoneProjectShell'
 import { PhoneProjectPanel } from './shells/PhoneProjectPanel/PhoneProjectPanel'
 // The desktop workspace (dock layout, previews, source control) and HQ's
@@ -117,6 +121,7 @@ export function App() {
           onCreateAgent={createAgentConversation}
           onProjectHome={goHome}
           onRefresh={refresh}
+          openBrowser={openGlobalBrowser}
         />
       </GlobalRouteView>
     )
@@ -172,6 +177,7 @@ export function App() {
           onCreateAgent={createAgentConversation}
           onProjectHome={goHome}
           onRefresh={refresh}
+          openBrowser={openWorkspaceBrowser}
         />
       </ProjectShell>
     )
@@ -192,6 +198,7 @@ export function App() {
         onCreateAgent={createAgentConversation}
         onProjectHome={goHome}
         onRefresh={refresh}
+        openBrowser={openWorkspaceBrowser}
       />
     </ProjectRouteView>
   )

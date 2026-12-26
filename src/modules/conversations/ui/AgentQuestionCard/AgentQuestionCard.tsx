@@ -8,12 +8,15 @@ import {
   type RefObject,
 } from 'react'
 import { XIcon } from 'lucide-react'
+import { Badge } from '../../../../components/ui/badge'
 import { Button } from '../../../../components/ui/button'
+import { Card } from '../../../../components/ui/card'
 import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { Checkbox } from '../../../../components/ui/checkbox'
 import { RadioGroup, RadioGroupItem } from '../../../../components/ui/radio-group'
 import { cn } from 'cn'
 import type { ConversationQuestion } from '../../lib/useConversation/useConversation'
+import { parseRecommendedOption } from '../../lib/parseMessageOptions/parseMessageOptions'
 import { questionLabel } from '../AgentInteractionCards/AgentInteractionCards'
 import { focusIsHeldElsewhere } from '../../../../utils/lib/focusIsHeldElsewhere/focusIsHeldElsewhere'
 
@@ -80,14 +83,15 @@ export function AgentQuestionCard(props: {
   )
 
   return (
-    <div
+    <Card
+      size='sm'
       role='group'
       aria-labelledby={titleId}
       data-question={props.question.id}
       onKeyDown={onKeyDown}
-      className='flex flex-col gap-3 px-1'
+      className='gap-0 overflow-hidden py-0'
     >
-      <div className='flex items-start gap-3'>
+      <div className='flex items-start gap-3 border-b border-border/60 px-4 py-3'>
         <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
           <p id={titleId} className='text-sm font-medium text-pretty whitespace-pre-wrap'>
             {questions.length > 1 ? `${questionLabel(index)} · ` : ''}
@@ -105,13 +109,13 @@ export function AgentQuestionCard(props: {
         ) : null}
       </div>
       {item.detail ? (
-        <pre className='max-h-48 overflow-auto rounded-lg bg-muted/60 px-3 py-2 font-mono text-xs whitespace-pre-wrap break-words'>
+        <pre className='max-h-48 overflow-auto border-b border-border/60 bg-muted/40 px-4 py-2 font-mono text-xs whitespace-pre-wrap break-words'>
           {item.detail}
         </pre>
       ) : null}
       {options.length ? (
         item.multiSelect ? (
-          <div ref={optionsRef} className='flex flex-col gap-1.5'>
+          <div ref={optionsRef} className='flex flex-col divide-y divide-border/60'>
             {options.map(row)}
           </div>
         ) : (
@@ -121,24 +125,30 @@ export function AgentQuestionCard(props: {
             value={chosen[0] ?? ''}
             onValueChange={(value) => answers.pick(item, value)}
             disabled={props.busy}
-            className='flex flex-col gap-1.5'
+            className='flex flex-col gap-0 divide-y divide-border/60'
           >
             {options.map(row)}
           </RadioGroup>
         )
       ) : null}
-      {typed ? (
-        <TypedAnswer typed={typed} busy={props.busy} onClear={answers.clearTyped} />
-      ) : (
-        <p className='text-xs text-muted-foreground'>
-          {options.length
-            ? 'Or type your own answer in the message box below.'
-            : 'Answer it by typing in the message box below.'}
-        </p>
-      )}
+      <div className='border-t border-border/60 px-4 py-2'>
+        {typed ? (
+          <TypedAnswer typed={typed} busy={props.busy} onClear={answers.clearTyped} />
+        ) : (
+          <p className='text-xs text-muted-foreground'>
+            {options.length
+              ? 'Or type your own answer in the message box below.'
+              : 'Answer it by typing in the message box below.'}
+          </p>
+        )}
+      </div>
       <QuestionFooter answers={answers} busy={props.busy} />
-      {props.error ? <ErrorMessage size='sm' message={props.error} /> : null}
-    </div>
+      {props.error ? (
+        <div className='border-t border-border/60 px-4 py-2'>
+          <ErrorMessage size='sm' message={props.error} />
+        </div>
+      ) : null}
+    </Card>
   )
 }
 
@@ -283,12 +293,13 @@ function QuestionOption(props: {
   onPick: () => void
 }) {
   const { option, position, item } = props
+  const { label, recommended } = parseRecommendedOption({ text: option.label })
   return (
     <label
       key={option.label}
       className={cn(
-        'flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-background px-3 py-2.5 text-sm transition-colors hover:bg-muted/60',
-        'has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/10',
+        'flex cursor-pointer items-start gap-3 px-4 py-3 text-sm transition-colors hover:bg-muted/40',
+        'has-[[data-state=checked]]:bg-primary/[0.06] has-[[data-state=checked]]:hover:bg-primary/[0.08]',
         props.busy && 'cursor-not-allowed opacity-50',
       )}
     >
@@ -310,17 +321,24 @@ function QuestionOption(props: {
           className='mt-0.5'
         />
       )}
-      <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-        <span className='font-medium text-pretty'>{option.label}</span>
+      <span className='flex min-w-0 flex-1 flex-col gap-1'>
+        <span className='flex flex-wrap items-center gap-2'>
+          <span className='font-medium text-pretty'>{label}</span>
+          {recommended ? (
+            <Badge variant='success' className='h-4 px-1.5 text-[10px]'>
+              Recommended
+            </Badge>
+          ) : null}
+        </span>
         {option.description ? (
-          <span className='text-xs text-pretty text-muted-foreground'>
+          <span className='text-xs leading-relaxed text-pretty text-muted-foreground'>
             {option.description}
           </span>
         ) : null}
       </span>
       <kbd
         aria-hidden='true'
-        className='flex size-5 shrink-0 items-center justify-center rounded-md border border-border font-mono text-[11px] text-muted-foreground'
+        className='mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border border-border bg-background/60 font-mono text-[11px] text-muted-foreground'
       >
         {position + 1}
       </kbd>
@@ -351,10 +369,21 @@ function TypedAnswer(props: { typed: string; busy: boolean; onClear: () => void 
 }
 
 function QuestionFooter(props: { answers: QuestionAnswers; busy: boolean }) {
-  const { index, last, answered, selected, custom, setCurrent, advance, skip } =
-    props.answers
+  const {
+    index,
+    last,
+    answered,
+    chosen,
+    typed,
+    selected,
+    custom,
+    setCurrent,
+    advance,
+    skip,
+  } = props.answers
+  const count = chosen.length + (typed ? 1 : 0)
   return (
-    <div className='flex flex-wrap items-center justify-end gap-2'>
+    <div className='flex flex-wrap items-center justify-end gap-2 border-t border-border/60 bg-muted/20 px-4 py-2.5'>
       {index > 0 ? (
         <Button
           type='button'
@@ -366,6 +395,10 @@ function QuestionFooter(props: { answers: QuestionAnswers; busy: boolean }) {
         >
           Previous
         </Button>
+      ) : count > 0 ? (
+        <span className='me-auto text-xs text-muted-foreground tabular-nums'>
+          {count === 1 ? '1 option selected' : `${count} options selected`}
+        </span>
       ) : null}
       <Button
         type='button'

@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { appendFeatureAgentMessages } from '../../../../../../core/agents/featureAgents/featureAgentActivity/featureAgentActivity'
 import { agentRunId } from '../../../utils/agentRunIds/agentRunIds'
 import { elicitationResult } from '../../../../codexAppServer/mcpElicitation/mcpElicitation'
+import { codexUserInputResult } from '../../../../codexAppServer/userInputRequest/userInputRequest'
 
 export function createFeatureAgentInteractions(context: AgentRunnerServices) {
   const { resolveAgent, props, dshJobs, dshKey, readDshQuestion, clients, key } = context
@@ -63,6 +64,25 @@ export function createFeatureAgentInteractions(context: AgentRunnerServices) {
       featureId: args.featureId,
       agentId: args.agentId,
     })
+    const client = clients.get(key(args.featureId, agentRunId(resolved.agent.id)))
+    if (client?.pendingQuestion?.id === args.questionId) {
+      const pending = client.pendingQuestion
+      client.pendingQuestion = null
+      const { result } = codexUserInputResult({
+        question: pending,
+        answer: args.answer,
+      })
+      client.child.stdin.write(`${JSON.stringify({ id: pending.requestId, result })}\n`)
+      const record = recordQuestionAnswers({ question: pending, answer: args.answer })
+      await appendFeatureAgentMessages({
+        root: props.root,
+        featureId: args.featureId,
+        agentId: resolved.agent.id,
+        activitySession: client.activity?.session(),
+        messages: [{ role: 'user', text: record.text, answers: record.answers }],
+      }).catch(() => undefined)
+      return { ok: true }
+    }
     const job = dshJobs.get(dshKey(args.featureId, resolved.agent.id))
     if (!job?.questionDirectory)
       throw new Error('This agent is not waiting for an answer.')

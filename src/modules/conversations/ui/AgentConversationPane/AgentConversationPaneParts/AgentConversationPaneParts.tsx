@@ -20,6 +20,8 @@ export function PaneBottomCards(props: {
   waitingReason?: string | null
   waitingOnConversationId?: string | null
   queuedCount?: number
+  continuingQueued?: boolean
+  onContinueQueued?: () => void
   requests: ReturnType<typeof useAgentRequestAnswers>
   typedAnswerRef: MutableRefObject<((text: string) => boolean) | null>
   onStart: (message: string) => void
@@ -60,6 +62,8 @@ export function PaneBottomCards(props: {
           reason={props.waitingReason}
           waitingOnConversationId={props.waitingOnConversationId}
           count={props.queuedCount ?? 1}
+          continuing={props.continuingQueued}
+          onContinue={props.onContinueQueued}
         />
       ) : null}
     </>

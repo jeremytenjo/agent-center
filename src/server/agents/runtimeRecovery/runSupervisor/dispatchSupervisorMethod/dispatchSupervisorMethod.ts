@@ -37,6 +37,7 @@ export async function dispatchSupervisorMethod(
   if (
     message.method === 'conversationInspect' ||
     message.method === 'conversationSend' ||
+    message.method === 'conversationContinueQueued' ||
     message.method === 'conversationStop' ||
     message.method === 'conversationRename' ||
     message.method === 'conversationInbox' ||

@@ -147,6 +147,9 @@ export function useThreadMessageActions({
     setHiddenMessageIds((current) => [...new Set([...current, id])])
 
   const deleteOptimistic = (id: string): void => optimistic.remove(id)
+  const sendReply = (text: string): void => {
+    void send({ text })
+  }
 
   useEffect(() => {
     const target = new URLSearchParams(window.location.search).get('message')
@@ -185,6 +188,7 @@ export function useThreadMessageActions({
     deleteMessage,
     deleteOptimistic,
     retryOptimistic,
+    sendReply,
     copyTranscript,
   }
 }

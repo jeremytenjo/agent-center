@@ -33,6 +33,11 @@ export function handleAntigravityLine(props: {
   }
   onUpdate?: (update: Record<string, unknown>) => void
   onPermission?: (permission: AntigravityPermission) => void
+  onQuestion?: (request: {
+    id: string | number
+    method: string
+    questions: unknown[]
+  }) => Promise<unknown>
   autoApprove?: (permission: AntigravityPermission) => boolean
 }): void {
   const { line } = props
@@ -58,6 +63,26 @@ export function handleAntigravityLine(props: {
     const id = rpcId.safeParse(message.id).data
     if (id === undefined) return
     if (message.method !== 'session/request_permission') {
+      if (
+        props.onQuestion &&
+        Array.isArray(params?.questions) &&
+        params.questions.length > 0
+      ) {
+        void props
+          .onQuestion({ id, method: message.method, questions: params.questions })
+          .then(
+            (result) => props.send({ id, result }),
+            (error) =>
+              props.send({
+                id,
+                error: {
+                  code: -32000,
+                  message: error instanceof Error ? error.message : 'Question cancelled.',
+                },
+              }),
+          )
+        return
+      }
       props.send({ id, error: { code: -32601, message: 'Client method not supported.' } })
       return
     }

@@ -35,6 +35,7 @@ export function useConversationSending(props: {
   const [sending, setSending] = useState(false)
   const sendingRef = useRef(false)
   const [stopping, setStopping] = useState(false)
+  const [continuing, setContinuing] = useState(false)
   const queuePaused = useRef(false)
 
   const send = async (override?: { text: string; files: File[] }): Promise<boolean> => {
@@ -135,14 +136,35 @@ export function useConversationSending(props: {
     }
   }
 
+  const continueQueued = async (): Promise<void> => {
+    if (continuing || busy) return
+    setContinuing(true)
+    setActionError(null)
+    pending.begin()
+    try {
+      await apiPost({
+        path: conversationPath('/continue'),
+        body: {},
+      })
+      await refresh()
+    } catch (error) {
+      pending.clear()
+      setActionError(messageOf(error))
+    } finally {
+      setContinuing(false)
+    }
+  }
+
   return {
     sending,
     stopping,
+    continuing,
     queue,
     canSend,
     send,
     submitMessage,
     stop,
+    continueQueued,
     ...retries,
   }
 }

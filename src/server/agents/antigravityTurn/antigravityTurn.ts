@@ -1,6 +1,10 @@
 import { startAntigravity } from '../../../core/agents/startAntigravity/startAntigravity'
 import type { ProviderEvent } from '../../../schemas/providerEvent.schema'
 import type { PerTurnEvent } from '../claudeStream/claudeStream'
+import {
+  awaitQuestionFileAnswer,
+  parseStructuredQuestions,
+} from '../claudeStream/claudeQuestionBridge/claudeQuestionBridge'
 import type { AgentMcpServerSpec } from '../agentCapabilities/resolveAgentCapabilities/resolveAgentCapabilities'
 import { HANDOFF_MCP_SERVER_NAME } from '../../../modules/handoffs/server/handoffCapability/handoffCapability'
 
@@ -19,6 +23,75 @@ export function isAgentCenterHandoffTool(props: {
   return new RegExp(`^Run mcp_${HANDOFF_MCP_SERVER_NAME}_[a-z_]+$`).test(props.title)
 }
 
+function createAntigravityQuestionHandler(props: {
+  directory: string | undefined
+  signal: AbortSignal
+}) {
+  if (!props.directory) return undefined
+  const directory = props.directory
+  return async (request: { questions: unknown[] }) => {
+    const { question } = parseStructuredQuestions({ rawQuestions: request.questions })
+    if (!question) throw new Error('No valid questions were provided.')
+    const { answer } = await awaitQuestionFileAnswer({
+      directory,
+      question,
+      signal: props.signal,
+    })
+    return answer
+  }
+}
+
+function handleAntigravityUpdate(props: {
+  update: Record<string, unknown>
+  state: { text: string; thinking: string }
+  onEvent: (event: PerTurnEvent) => void
+}): void {
+  const { update, state } = props
+  const content = update.content as { type?: unknown; text?: unknown } | undefined
+  switch (update.sessionUpdate) {
+    case 'agent_message_chunk':
+      if (content?.type === 'text' && typeof content.text === 'string') {
+        state.text += content.text
+        props.onEvent({ type: 'text', text: state.text })
+      }
+      break
+    case 'agent_thought_chunk':
+      if (content?.type === 'text' && typeof content.text === 'string') {
+        state.thinking += content.text
+        props.onEvent({ type: 'thinking', text: state.thinking })
+      }
+      break
+    case 'plan':
+      if (Array.isArray(update.entries))
+        props.onEvent({
+          type: 'plan',
+          items: update.entries.map((entry) => ({
+            text: entry?.content,
+            status: entry?.status,
+          })),
+        })
+      break
+    case 'tool_call':
+    case 'tool_call_update':
+      if (typeof update.toolCallId !== 'string') break
+      if (update.sessionUpdate === 'tool_call' || typeof update.title === 'string')
+        props.onEvent({
+          type: 'tool_call',
+          callId: update.toolCallId,
+          tool: typeof update.title === 'string' ? update.title : undefined,
+          input: update.rawInput,
+        })
+      if (update.status === 'completed' || update.status === 'failed')
+        props.onEvent({
+          type: 'tool_result',
+          callId: update.toolCallId,
+          status: update.status === 'failed' ? 'error' : 'completed',
+          result: typeof update.rawOutput === 'string' ? update.rawOutput : undefined,
+        })
+      break
+  }
+}
+
 export function antigravityTurn(props: {
   command: string
   cwd: string
@@ -34,9 +107,13 @@ export function antigravityTurn(props: {
   onEvent: (event: PerTurnEvent) => void
   onApproval: (event: Extract<ProviderEvent, { kind: 'approval' }>) => void
 }) {
-  let text = ''
-  let thinking = ''
+  const turnState = { text: '', thinking: '' }
   let stopped = false
+  const questionAbort = new AbortController()
+  const onQuestion = createAntigravityQuestionHandler({
+    directory: props.env.AC_QUESTION_DIR,
+    signal: questionAbort.signal,
+  })
   const client = startAntigravity({
     command: props.command,
     cwd: props.cwd,
@@ -47,6 +124,7 @@ export function antigravityTurn(props: {
     // Non-read-only agent turns auto-approve tool permissions, matching Claude
     // (`--dangerously-skip-permissions`) and Codex (`approvalPolicy: 'never'`).
     autoApprove: () => !props.readOnly,
+    onQuestion,
     onPermission: props.readOnly
       ? undefined
       : (approval) =>
@@ -58,51 +136,8 @@ export function antigravityTurn(props: {
             command: approval.command,
             cwd: approval.cwd,
           }),
-    onUpdate: (update) => {
-      const content = update.content as { type?: unknown; text?: unknown } | undefined
-      switch (update.sessionUpdate) {
-        case 'agent_message_chunk':
-          if (content?.type === 'text' && typeof content.text === 'string') {
-            text += content.text
-            props.onEvent({ type: 'text', text })
-          }
-          break
-        case 'agent_thought_chunk':
-          if (content?.type === 'text' && typeof content.text === 'string') {
-            thinking += content.text
-            props.onEvent({ type: 'thinking', text: thinking })
-          }
-          break
-        case 'plan':
-          if (Array.isArray(update.entries))
-            props.onEvent({
-              type: 'plan',
-              items: update.entries.map((entry) => ({
-                text: entry?.content,
-                status: entry?.status,
-              })),
-            })
-          break
-        case 'tool_call':
-        case 'tool_call_update':
-          if (typeof update.toolCallId !== 'string') break
-          if (update.sessionUpdate === 'tool_call' || typeof update.title === 'string')
-            props.onEvent({
-              type: 'tool_call',
-              callId: update.toolCallId,
-              tool: typeof update.title === 'string' ? update.title : undefined,
-              input: update.rawInput,
-            })
-          if (update.status === 'completed' || update.status === 'failed')
-            props.onEvent({
-              type: 'tool_result',
-              callId: update.toolCallId,
-              status: update.status === 'failed' ? 'error' : 'completed',
-              result: typeof update.rawOutput === 'string' ? update.rawOutput : undefined,
-            })
-          break
-      }
-    },
+    onUpdate: (update) =>
+      handleAntigravityUpdate({ update, state: turnState, onEvent: props.onEvent }),
   })
   return {
     child: client.child,
@@ -110,9 +145,13 @@ export function antigravityTurn(props: {
     respondToApproval: client.respondToApproval,
     stop: () => {
       stopped = true
+      questionAbort.abort()
       client.stop()
     },
-    end: client.close,
+    end: () => {
+      questionAbort.abort()
+      client.close()
+    },
     run: async () => {
       try {
         const { session } = await client.openSession({
@@ -143,11 +182,11 @@ export function antigravityTurn(props: {
                   kind: 'error',
                   error: { message: `Antigravity stopped with ${result.stopReason}.` },
                 }
-        props.onEvent({ type: 'final', text, reason })
+        props.onEvent({ type: 'final', text: turnState.text, reason })
       } catch (error) {
         props.onEvent({
           type: 'final',
-          text,
+          text: turnState.text,
           reason: stopped
             ? { kind: 'interrupted' }
             : {

@@ -52,6 +52,11 @@ export function startAntigravity(props: {
   skipPermissions?: boolean
   onUpdate?: (update: Record<string, unknown>) => void
   onPermission?: (permission: AntigravityPermission) => void
+  onQuestion?: (request: {
+    id: string | number
+    method: string
+    questions: unknown[]
+  }) => Promise<unknown>
   /** Permission requests the client answers itself, allowing them once, instead of asking. */
   autoApprove?: (permission: AntigravityPermission) => boolean
 }) {
@@ -114,6 +119,7 @@ export function startAntigravity(props: {
       respondToApproval,
       onUpdate: props.onUpdate,
       onPermission: props.onPermission,
+      onQuestion: props.onQuestion,
       autoApprove: props.autoApprove,
     }),
   )

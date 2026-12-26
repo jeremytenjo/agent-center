@@ -314,7 +314,9 @@ export function createConversationRuntimeSupervisor(props: {
   | 'answerQuestion'
   | 'respondToApproval'
   | 'close'
-> {
+> & {
+  continueQueued: (args: { conversationId: string }) => Promise<{ delivered: boolean }>
+} {
   const call = (method: Method, args: unknown) =>
     callSupervisor({ ...props, method, args })
   return {
@@ -325,6 +327,7 @@ export function createConversationRuntimeSupervisor(props: {
     answerQuestion: (args) => call('conversationAnswerQuestion', args),
     respondToApproval: (args) => call('conversationRespondApproval', args),
     send: (args) => call('conversationSend', args),
+    continueQueued: (args) => call('conversationContinueQueued', args),
     stop: (args) => call('conversationStop', args),
     close: () => undefined,
   }

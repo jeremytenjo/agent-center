@@ -26,9 +26,7 @@ import {
 import {
   Command,
   CommandDialog,
-  CommandEmpty,
   CommandGroup,
-  CommandInput,
   CommandItem,
   CommandList,
   CommandSeparator,
@@ -52,6 +50,12 @@ import {
   recordCommandBarRecent,
 } from '../../../utils/navigation/commandBarRecents/commandBarRecents'
 import { buildAgentTypeCommands } from './utils/buildAgentTypeCommands/buildAgentTypeCommands'
+import { buildWebSearchUrl } from './utils/buildWebSearchUrl/buildWebSearchUrl'
+import {
+  CommandBarSearchInput,
+  CommandBarWebSearchEmpty,
+} from './CommandBarWebSearch/CommandBarWebSearch'
+import { openWorkspaceBrowser } from '../../../modules/workspace/lib/workspaceBrowser/workspaceBrowser'
 import {
   listStudioPosts,
   requestOpenStudioPost,
@@ -273,6 +277,7 @@ export function CommandBar(props: {
   onCreateAgent: (props: { typeId: string }) => void
   onProjectHome: () => void
   onRefresh: () => void
+  openBrowser?: (props: { url: string }) => { handled: boolean }
 }) {
   const { bindings, agentTypes, studioPosts, recents, setRecents } = useCommandBarData({
     open: props.open,
@@ -364,6 +369,16 @@ export function CommandBar(props: {
     command.onSelect()
   }
 
+  const runWebSearch = (input: { query: string }): void => {
+    const { url } = buildWebSearchUrl({ query: input.query })
+    if (!url) return
+    props.onOpenChange(false)
+    const openBrowser = props.openBrowser ?? openWorkspaceBrowser
+    if (!openBrowser({ url }).handled) {
+      window.open(url, '_blank', 'noopener,noreferrer')
+    }
+  }
+
   const renderItem = (command: CommandEntry) => {
     const Icon = command.icon
     return (
@@ -385,9 +400,9 @@ export function CommandBar(props: {
       description='Focus a workspace tab, open a post, or run a command.'
     >
       <Command loop>
-        <CommandInput placeholder='Type a command, post, or tab…' />
+        <CommandBarSearchInput onSearchWeb={runWebSearch} />
         <CommandList>
-          <CommandEmpty>No matching commands.</CommandEmpty>
+          <CommandBarWebSearchEmpty onSearchWeb={runWebSearch} />
           {groups.map((group, index) => (
             <Fragment key={group.heading}>
               {index > 0 ? <CommandSeparator /> : null}
