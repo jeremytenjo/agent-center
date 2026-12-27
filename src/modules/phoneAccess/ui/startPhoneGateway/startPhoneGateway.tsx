@@ -18,7 +18,7 @@ import { hostKind } from '../../../../utils/host/host/host'
 import { clearPhoneCapabilities } from '../../../../utils/host/host/hostCapabilities'
 import { setApiBase } from '../../../../utils/api/api/api'
 import { legacyPhonePageUrl, phonePageUrl } from '../../core/phoneUrls/phoneUrls'
-import { readPhoneNotifications, reportPhonePresence } from '../gatewayApi/gatewayApi'
+import { reportPhonePresence } from '../gatewayApi/gatewayApi'
 import {
   rememberPhonePairing,
   setPhoneBadge,
@@ -63,7 +63,10 @@ function trackPresence(): void {
   const sync = (): void => {
     const active = document.visibilityState === 'visible'
     reportPhonePresence({ active })
-    if (!active || syncing) return
+    if (!active) return
+    // Opening the app counts as seeing what the badge announced.
+    void setPhoneBadge({ unreadCount: 0 })
+    if (syncing) return
     syncing = true
     void readSession()
       .then((session) => {
@@ -74,10 +77,6 @@ function trackPresence(): void {
           clearPhoneCapabilities()
           void setPhoneBadge({ unreadCount: 0 })
           window.location.replace('/')
-        } else if (session?.paired && 'setAppBadge' in navigator) {
-          // Sync first, so a chat read on the Mac clears the badge without
-          // waiting for the Mac's own 30-second poll.
-          void readPhoneNotifications({ refresh: 'activity' }).catch(() => undefined)
         }
       })
       .finally(() => {

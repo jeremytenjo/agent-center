@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { setPhoneBadge } from '../phonePwaState/phonePwaState'
 
 const sessionSchema = z.object({
   paired: z.boolean(),
@@ -125,9 +124,6 @@ export const readPhoneNotifications = (props?: {
   return gatewayRequest({
     path: `/gateway/notifications${suffix}`,
     schema: phoneNotificationsResponseSchema,
-  }).then((view) => {
-    void setPhoneBadge({ unreadCount: view.unreadCount })
-    return view
   })
 }
 
