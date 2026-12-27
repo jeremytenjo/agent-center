@@ -1,6 +1,5 @@
-import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
-import { extname, join } from 'node:path'
+import { join } from 'node:path'
 import { z } from 'zod'
 import { agentConversationTitleSchema } from '../../../../schemas/agentType.schema'
 import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCenterError'
@@ -23,6 +22,7 @@ import {
 } from '../../../../core/agents/agentTypes/agentTypes'
 
 import { readBody, sendJson } from '../../http/http'
+import { serveAttachmentFile } from '../../http/serveAttachmentFile'
 import type { Route } from '../../routeContext/routeContext'
 import { stageUploadedAttachment } from '../../../agents/attachments/attachments'
 import { conversationTurnRoutes } from './conversationTurnRoutes/conversationTurnRoutes'
@@ -64,7 +64,13 @@ const conversationItemRoutes: Route[] = [
   {
     method: 'GET',
     path: /^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/attachments\/([a-f0-9-]+)$/,
-    handle: async ({ response, url, options, match: conversationAttachment }) => {
+    handle: async ({
+      request,
+      response,
+      url,
+      options,
+      match: conversationAttachment,
+    }) => {
       const conversation = await getAgentConversation({
         root: options.root,
         id: conversationAttachment[1],
@@ -90,28 +96,15 @@ const conversationItemRoutes: Route[] = [
           code: ERROR_CODES.invalidArguments,
           message: 'Attachment not found.',
         })
-      const imageTypes: Record<string, string> = {
-        '.png': 'image/png',
-        '.jpg': 'image/jpeg',
-        '.jpeg': 'image/jpeg',
-        '.gif': 'image/gif',
-        '.webp': 'image/webp',
-        '.svg': 'image/svg+xml',
-        '.avif': 'image/avif',
-        '.bmp': 'image/bmp',
-      }
-      const imageType =
-        url.searchParams.get('preview') === '1'
-          ? imageTypes[extname(attachment.name).toLowerCase()]
-          : undefined
-      response.writeHead(200, {
-        'Content-Type': imageType ?? 'application/octet-stream',
-        'Content-Disposition': `${imageType ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(attachment.name)}`,
-        'Cache-Control': 'no-store',
-        'X-Content-Type-Options': 'nosniff',
-        'Content-Security-Policy': "sandbox; default-src 'none'",
+      serveAttachmentFile({
+        request,
+        response,
+        path,
+        size: info.size,
+        name: attachment.name,
+        preview: url.searchParams.get('preview') === '1',
+        sandbox: true,
       })
-      createReadStream(path).pipe(response)
     },
   },
   {

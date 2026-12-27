@@ -1,6 +1,7 @@
 import { strict as assert } from 'node:assert'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
@@ -12,6 +13,7 @@ import {
   stagedAttachmentsDirectory,
 } from '../src/server/agents/attachments/attachments'
 import { writeMessageAttachments } from '../src/server/agents/agentRunner/agentRunnerContext/utils/agentRunnerFiles/agentRunnerFiles'
+import { serveAttachmentFile } from '../src/server/api/http/serveAttachmentFile'
 
 test('stageUploadedAttachment streams binary bytes to disk and moves atomically', async () => {
   const root = await mkdtemp(join(tmpdir(), 'ac-stream-upload-'))
@@ -104,6 +106,45 @@ test('writeMessageAttachments accepts staged uploads alongside inline attachment
     assert.deepEqual(await readFile(videoPath), videoBytes)
     assert.equal(await readFile(notePath, 'utf8'), 'hello')
   } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
+test('serveAttachmentFile serves video previews with byte-range support', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'ac-video-range-'))
+  const filePath = join(root, 'clip.mp4')
+  const bytes = Buffer.from('0123456789abcdef')
+  await writeFile(filePath, bytes)
+  const server = createServer((request, response) => {
+    serveAttachmentFile({
+      request,
+      response,
+      path: filePath,
+      size: bytes.length,
+      name: 'clip.mp4',
+      preview: true,
+      sandbox: true,
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address() as { port: number }
+  const url = `http://127.0.0.1:${address.port}/clip.mp4`
+  try {
+    const full = await fetch(url)
+    assert.equal(full.status, 200)
+    assert.equal(full.headers.get('content-type'), 'video/mp4')
+    assert.equal(full.headers.get('accept-ranges'), 'bytes')
+    assert.equal(await full.text(), '0123456789abcdef')
+
+    const partial = await fetch(url, { headers: { Range: 'bytes=4-9' } })
+    assert.equal(partial.status, 206)
+    assert.equal(partial.headers.get('content-range'), 'bytes 4-9/16')
+    assert.equal(await partial.text(), '456789')
+
+    const invalid = await fetch(url, { headers: { Range: 'bytes=99-120' } })
+    assert.equal(invalid.status, 416)
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()))
     await rm(root, { recursive: true, force: true })
   }
 })

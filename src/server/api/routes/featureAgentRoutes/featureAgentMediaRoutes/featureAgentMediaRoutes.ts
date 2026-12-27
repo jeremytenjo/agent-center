@@ -10,6 +10,7 @@ import { stat, realpath, readdir } from 'node:fs/promises'
 import { createReadStream } from 'node:fs'
 import { resolveFeaturesRoot } from '../../../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { handleSourceControl } from '../../../handleSourceControl/handleSourceControl'
+import { serveAttachmentFile } from '../../../http/serveAttachmentFile'
 
 export const featureAgentMediaRoutes: Route[] = [
   {
@@ -81,7 +82,7 @@ export const featureAgentMediaRoutes: Route[] = [
   {
     method: 'GET',
     path: /^\/api\/features\/([a-z0-9-]+)\/attachments$/,
-    handle: async ({ response, url, options, match: attachmentRoute }) => {
+    handle: async ({ request, response, url, options, match: attachmentRoute }) => {
       const featureId = attachmentRoute[1]
       const name = basename(url.searchParams.get('name') ?? '')
       if (!name)
@@ -92,7 +93,7 @@ export const featureAgentMediaRoutes: Route[] = [
       const { featuresRoot } = await resolveFeaturesRoot({ root: options.root })
       const parent = join(featuresRoot, featureId, '.agent-center', 'attachments')
       const ref = url.searchParams.get('ref')
-      let found: { path: string; mtimeMs: number } | null = null
+      let found: { path: string; mtimeMs: number; size: number } | null = null
       if (ref) {
         if (!/^message-[A-Za-z0-9]+\/\d+-[A-Za-z0-9._-]+$/.test(ref))
           throw new AgentCenterError({
@@ -111,7 +112,8 @@ export const featureAgentMediaRoutes: Route[] = [
           !isAbsolute(within)
             ? await stat(realTarget).catch(() => null)
             : null
-        if (info?.isFile()) found = { path: realTarget, mtimeMs: info.mtimeMs }
+        if (info?.isFile())
+          found = { path: realTarget, mtimeMs: info.mtimeMs, size: info.size }
       }
       const dirs = ref
         ? []
@@ -127,7 +129,7 @@ export const featureAgentMediaRoutes: Route[] = [
           const path = join(parent, dir.name, file.name)
           const info = await stat(path).catch(() => null)
           if (info?.isFile() && (!found || info.mtimeMs > found.mtimeMs))
-            found = { path, mtimeMs: info.mtimeMs }
+            found = { path, mtimeMs: info.mtimeMs, size: info.size }
         }
       }
       if (!found)
@@ -135,23 +137,14 @@ export const featureAgentMediaRoutes: Route[] = [
           code: ERROR_CODES.invalidArguments,
           message: 'Attachment not found.',
         })
-      const types: Record<string, string> = {
-        '.png': 'image/png',
-        '.jpg': 'image/jpeg',
-        '.jpeg': 'image/jpeg',
-        '.gif': 'image/gif',
-        '.webp': 'image/webp',
-        '.svg': 'image/svg+xml',
-        '.avif': 'image/avif',
-        '.bmp': 'image/bmp',
-      }
-      response.writeHead(200, {
-        'Content-Type':
-          types[extname(found.path).toLowerCase()] ?? 'application/octet-stream',
-        'Cache-Control': 'no-store',
-        'Content-Disposition': `inline; filename="${name.replace(/"/g, '')}"`,
+      serveAttachmentFile({
+        request,
+        response,
+        path: found.path,
+        size: found.size,
+        name,
+        preview: true,
       })
-      createReadStream(found.path).pipe(response)
     },
   },
   {
