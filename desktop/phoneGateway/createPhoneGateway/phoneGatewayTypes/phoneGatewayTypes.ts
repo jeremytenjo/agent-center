@@ -27,6 +27,10 @@ export type PhoneGatewayProps = {
   pushPublicKey: () => string
   /** The project's logo as a `data:` URL, when it has one. */
   projectLogo?: (directory: string) => Promise<string | undefined>
+  /** Running agent and unread agent response counts for a project. */
+  projectCounts?: (
+    directory: string,
+  ) => Promise<{ runningCount: number; unreadCount: number }>
   /** Shared host notification inbox, exposed to paired phones with opaque source ids. */
   notifications?: {
     list: (options: {

@@ -1,5 +1,9 @@
 import fs from 'node:fs'
+import { realpath } from 'node:fs/promises'
 import path from 'node:path'
+
+import { readProjectAgentCounts } from '../../src/core/agents/projectAgentCounts/projectAgentCounts'
+import { ping } from '../../src/server/agents/runtimeRecovery/utils/supervisorSocket/supervisorSocket'
 
 import { runGitOrThrowSync, runGitSync } from '../../src/core/git/runGit/runGit'
 
@@ -108,14 +112,31 @@ async function readProjectLogo(props: { directory: string }) {
   return { ...image, ...(logoPath ? { logoPath } : {}) }
 }
 
-/** Decorates registry entries when the project picker needs their logos. */
-async function listProjects(props: Files) {
+async function readProjectCounts(props: { directory: string }) {
+  const root = await realpath(props.directory).catch(() => props.directory)
+  const supervisorAlive = await ping({ root }).catch(() => false)
+  return readProjectAgentCounts({ root, supervisorAlive }).catch(() => ({
+    runningCount: 0,
+    unreadCount: 0,
+  }))
+}
+
+/** Decorates registry entries when the project picker needs their logos or agent counts. */
+async function listProjects(
+  props: Files,
+  options: { logos?: boolean; counts?: boolean } = { logos: true },
+) {
   const { projects } = readProjects(props)
   return {
     projects: await Promise.all(
       projects.map(async (item) => ({
         ...item,
-        ...(item.available ? await readProjectLogo({ directory: item.path }) : {}),
+        ...(item.available && options.logos
+          ? await readProjectLogo({ directory: item.path })
+          : {}),
+        ...(item.available && options.counts
+          ? await readProjectCounts({ directory: item.path })
+          : {}),
       })),
     ),
   }
@@ -361,6 +382,7 @@ export {
   CREATE_PROJECT_STEPS,
   listProjects,
   readProjects,
+  readProjectCounts,
   readProjectLogo,
   registerProject,
   createProject,

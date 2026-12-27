@@ -21,14 +21,18 @@ import { ProjectNotices } from './ProjectNotices/ProjectNotices'
 
 type Project = HostProject
 
-/** The host's projects, with their logos once those load. */
+/** The host's projects, with their logos and live agent counts once those load. */
 function useHostProjectList() {
   const {
     data,
     error: loadError,
     isLoading,
     mutate,
-  } = useSWR<{ projects: Project[] }>('host:projects', () => listHostProjects())
+  } = useSWR<{ projects: Project[] }>(
+    'host:projects',
+    () => listHostProjects({ counts: true }),
+    { refreshInterval: 5000 },
+  )
   const { data: current } = useSWR<{ root: string }>('/api/health', (path: string) =>
     apiGet<{ root: string }>({ path }),
   )

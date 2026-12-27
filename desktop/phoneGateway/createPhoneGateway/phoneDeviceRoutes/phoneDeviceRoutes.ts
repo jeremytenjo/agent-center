@@ -195,14 +195,23 @@ export async function handleDeviceRoute(
     }
   }
 
-  if (url.pathname === '/gateway/projects' && method === 'GET')
-    return sendJson(response, 200, {
-      projects: props.projects().map((project) => ({
-        id: phoneProjectId({ directory: project.path }).id,
-        name: project.name,
-        available: project.available,
-      })),
-    })
+  if (url.pathname === '/gateway/projects' && method === 'GET') {
+    const projects = await Promise.all(
+      props.projects().map(async (project) => {
+        const counts =
+          project.available && props.projectCounts
+            ? await props.projectCounts(project.path).catch(() => undefined)
+            : undefined
+        return {
+          id: phoneProjectId({ directory: project.path }).id,
+          name: project.name,
+          available: project.available,
+          ...(counts ? counts : {}),
+        }
+      }),
+    )
+    return sendJson(response, 200, { projects })
+  }
 
   const logoRequest = /^\/gateway\/projects\/([a-f0-9]{16})\/logo$/.exec(url.pathname)
   if (logoRequest && method === 'GET') {

@@ -181,7 +181,7 @@ declare global {
         }) => void,
       ) => () => void
       projectLogo?: () => Promise<{ favicon?: string; logoPath?: string }>
-      listProjects: (options?: { logos?: boolean }) => Promise<{
+      listProjects: (options?: { logos?: boolean; counts?: boolean }) => Promise<{
         projects: {
           name: string
           path: string
@@ -189,6 +189,8 @@ declare global {
           favicon?: string
           logoPath?: string
           pinned?: boolean
+          runningCount?: number
+          unreadCount?: number
         }[]
       }>
       projectHomeReady: () => void

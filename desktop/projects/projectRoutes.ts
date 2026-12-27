@@ -30,10 +30,14 @@ export function projectRoutes(props: {
       mode: 'invoke',
       sender: 'appFrame',
       args: [z.unknown()],
-      handle: ({ args: [options] }) =>
-        (options as { logos?: unknown } | undefined)?.logos === true
-          ? listProjects(props.projectFiles())
-          : readProjects(props.projectFiles()),
+      handle: ({ args: [options] }) => {
+        const opts = (options ?? {}) as { logos?: unknown; counts?: unknown }
+        const logos = opts.logos === true
+        const counts = opts.counts === true
+        return logos || counts
+          ? listProjects(props.projectFiles(), { logos, counts })
+          : readProjects(props.projectFiles())
+      },
     }),
     appRoute({
       channel: 'project:logo',

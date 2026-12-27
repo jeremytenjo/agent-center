@@ -29,7 +29,7 @@ import type {
   HostNotificationList,
   NotificationRefresh,
 } from '../../notifications/notificationProtocol'
-import { readProjectLogo } from '../../projects/projects'
+import { readProjectCounts, readProjectLogo } from '../../projects/projects'
 import { createPhoneGateway } from '../createPhoneGateway/createPhoneGateway'
 import { createPhonePushWatcher } from '../createPhonePushWatcher/createPhonePushWatcher'
 import { createPhonePushSources } from '../phonePushSources/phonePushSources'
@@ -235,6 +235,7 @@ function connectPhoneServices({
     },
     pushPublicKey: () => keys().publicKey,
     projectLogo: async (directory) => (await readProjectLogo({ directory })).favicon,
+    projectCounts: (directory) => readProjectCounts({ directory }),
     ...(props.notifications ? { notifications: props.notifications } : {}),
     ...(props.hostUpdate ? { hostUpdate: props.hostUpdate } : {}),
     reportError: props.reportError,

@@ -12,13 +12,21 @@ export type HostProject = {
   path?: string
   pinned?: boolean
   favicon?: string
+  runningCount?: number
+  unreadCount?: number
   /** Behind the phone gateway a project is a page of its own. */
   href?: string
 }
 
 const gatewayProjectsSchema = z.object({
   projects: z.array(
-    z.object({ id: z.string(), name: z.string(), available: z.boolean() }),
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      available: z.boolean(),
+      runningCount: z.number().int().nonnegative().optional(),
+      unreadCount: z.number().int().nonnegative().optional(),
+    }),
   ),
 })
 
@@ -28,13 +36,18 @@ const gatewayProjectsSchema = z.object({
  * page and logo by id. Anywhere else there is no project list.
  */
 export async function listHostProjects(
-  props: { logos?: boolean } = {},
+  props: { logos?: boolean; counts?: boolean } = {},
 ): Promise<{ projects: HostProject[] }> {
   const bridge = desktopBridge()
   if (bridge) {
-    const { projects } = await bridge.listProjects(
-      props.logos ? { logos: true } : undefined,
-    )
+    const options =
+      props.logos || props.counts
+        ? {
+            ...(props.logos ? { logos: true } : {}),
+            ...(props.counts ? { counts: true } : {}),
+          }
+        : undefined
+    const { projects } = await bridge.listProjects(options)
     return {
       projects: projects.map((project) => ({
         key: project.path,
@@ -43,6 +56,12 @@ export async function listHostProjects(
         path: project.path,
         ...(project.pinned !== undefined ? { pinned: project.pinned } : {}),
         ...(project.favicon ? { favicon: project.favicon } : {}),
+        ...(project.runningCount !== undefined
+          ? { runningCount: project.runningCount }
+          : {}),
+        ...(project.unreadCount !== undefined
+          ? { unreadCount: project.unreadCount }
+          : {}),
       })),
     }
   }
@@ -61,6 +80,10 @@ export async function listHostProjects(
       available: project.available,
       href: gatewayPageHref({ scope: { kind: 'project', projectId: project.id } }),
       ...(props.logos ? { favicon: `/gateway/projects/${project.id}/logo` } : {}),
+      ...(project.runningCount !== undefined
+        ? { runningCount: project.runningCount }
+        : {}),
+      ...(project.unreadCount !== undefined ? { unreadCount: project.unreadCount } : {}),
     })),
   }
 }

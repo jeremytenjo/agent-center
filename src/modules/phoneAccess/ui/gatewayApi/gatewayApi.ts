@@ -8,7 +8,13 @@ const sessionSchema = z.object({
 
 const projectsSchema = z.object({
   projects: z.array(
-    z.object({ id: z.string(), name: z.string(), available: z.boolean() }),
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      available: z.boolean(),
+      runningCount: z.number().int().nonnegative().optional(),
+      unreadCount: z.number().int().nonnegative().optional(),
+    }),
   ),
 })
 
