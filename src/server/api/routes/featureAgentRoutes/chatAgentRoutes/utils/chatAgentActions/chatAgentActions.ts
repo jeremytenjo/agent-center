@@ -13,7 +13,7 @@ import {
   setFeatureAgentPinned,
   setFeatureAgentArchived,
 } from '../../../../../../../core/agents/featureAgents/featureAgentActivity/featureAgentActivity'
-import { maxAttachmentRequestBytes } from '../../../../../../../modules/conversations/core/chatAttachments/chatAttachments'
+import { pendingAttachmentSchema } from '../../../../../../agents/attachments/attachments'
 import { readBody } from '../../../../../http/http'
 import {
   invalidOnFailure,
@@ -110,14 +110,12 @@ export async function sendChatAgentMessage(props: ActionProps): Promise<unknown>
   const parsed = z
     .object({
       message: z.string().trim().max(12000),
-      attachments: z
-        .array(z.object({ name: z.string().min(1).max(255), data: z.string() }).strict())
-        .optional(),
+      attachments: z.array(pendingAttachmentSchema).optional(),
       model: z.string().min(1).max(80).optional(),
     })
     .strict()
     .safeParse(
-      await readBody({ request: route.request, maxBytes: maxAttachmentRequestBytes }),
+      await readBody({ request: route.request, maxBytes: Number.POSITIVE_INFINITY }),
     )
   if (!parsed.success || (!parsed.data.message && !parsed.data.attachments?.length))
     throw new AgentCenterError({

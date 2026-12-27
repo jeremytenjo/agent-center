@@ -1,5 +1,5 @@
 import type { ComposerQueuedMessage } from '../../../../modules/conversations/lib/useConversationQueue/useConversationQueue'
-import { encodeAttachments } from '../../../../modules/conversations/core/chatAttachments/chatAttachments'
+import { uploadChatAttachments } from '../../../../modules/conversations/lib/uploadChatAttachments/uploadChatAttachments'
 import { useEffect, useRef } from 'react'
 import { clearAgentDraft } from '../../../../modules/conversations/lib/agentDrafts/agentDrafts'
 import { resolveAgentModel } from '../../../../modules/providers/core/agentModels/agentModels'
@@ -193,7 +193,7 @@ export function useSendMessage({
     setDelivery('')
     setSending(true)
     try {
-      const { attachments: files } = await encodeAttachments({
+      const { attachments: files } = await uploadChatAttachments({
         files: filesToSend,
       })
       await apiPost({

@@ -6,7 +6,7 @@ import {
   ERROR_CODES,
 } from '../../../../../core/errors/AgentCenterError'
 import { resolveAgentModelConfig } from '../../../../../core/agents/agentModelSettings/agentModelSettings'
-import { maxAttachmentRequestBytes } from '../../../../../modules/conversations/core/chatAttachments/chatAttachments'
+import { pendingAttachmentSchema } from '../../../../agents/attachments/attachments'
 
 export const featureAgentMessageRoutes: Route[] = [
   {
@@ -86,20 +86,11 @@ export const featureAgentMessageRoutes: Route[] = [
       const parsed = z
         .object({
           message: z.string().trim().max(12000),
-          attachments: z
-            .array(
-              z
-                .object({
-                  name: z.string().min(1).max(255),
-                  data: z.string(),
-                })
-                .strict(),
-            )
-            .optional(),
+          attachments: z.array(pendingAttachmentSchema).optional(),
           model: z.string().min(1).max(80).optional(),
         })
         .strict()
-        .safeParse(await readBody({ request, maxBytes: maxAttachmentRequestBytes }))
+        .safeParse(await readBody({ request, maxBytes: Number.POSITIVE_INFINITY }))
       if (!parsed.success || (!parsed.data.message && !parsed.data.attachments?.length))
         throw new AgentCenterError({
           code: ERROR_CODES.invalidArguments,

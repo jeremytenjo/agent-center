@@ -1,4 +1,8 @@
-import { decodeAttachments } from '../../../../attachments/attachments'
+import {
+  decodeInlineAttachment,
+  moveStagedAttachment,
+  validateAttachmentName,
+} from '../../../../attachments/attachments'
 import { writeDshPatch } from '../../../../turnEngine/writeDshPatch/writeDshPatch'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
@@ -19,9 +23,8 @@ export async function writeMessageAttachments(args: {
   let directory: string | undefined
   const paths: string[] = []
   try {
-    const { files } = decodeAttachments({ attachments: args.attachments ?? [] })
-    for (const attachment of files) {
-      const data = attachment.data
+    for (const attachment of args.attachments ?? []) {
+      validateAttachmentName(attachment.name)
       if (!directory) {
         const { featuresRoot } = await resolveFeaturesRoot({ root: args.root })
         const parent = join(featuresRoot, args.featureId, '.agent-center', 'attachments')
@@ -33,7 +36,16 @@ export async function writeMessageAttachments(args: {
           .replace(/[^a-zA-Z0-9._-]/g, '_')
           .slice(0, 200) || 'attachment'
       const path = join(directory, `${paths.length}-${name}`)
-      await writeFile(path, data, { flag: 'wx', mode: 0o600 })
+      if ('uploadId' in attachment) {
+        await moveStagedAttachment({
+          root: args.root,
+          uploadId: attachment.uploadId,
+          destination: path,
+        })
+      } else {
+        const decoded = decodeInlineAttachment({ attachment })
+        await writeFile(path, decoded.data, { flag: 'wx', mode: 0o600 })
+      }
       paths.push(path)
     }
   } catch (error) {

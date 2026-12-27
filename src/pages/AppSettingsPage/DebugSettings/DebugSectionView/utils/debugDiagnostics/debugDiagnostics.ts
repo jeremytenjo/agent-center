@@ -1,8 +1,5 @@
 import { z } from 'zod'
-import {
-  encodeAttachments,
-  attachmentsFit,
-} from '../../../../../../modules/conversations/core/chatAttachments/chatAttachments'
+import { uploadChatAttachments } from '../../../../../../modules/conversations/lib/uploadChatAttachments/uploadChatAttachments'
 import { apiGet, apiPost } from '../../../../../../utils/api/api/api'
 import { debugViewSchema } from '../../../../../../schemas/debug.schema'
 import { PERSONAL_ASSISTANT_TYPE_ID } from '../../../../../../schemas/agentType.schema'
@@ -55,10 +52,6 @@ export async function investigateDiagnostics(props: {
   const file = new File([diagnostics], 'agent-center-diagnostics.json', {
     type: 'application/json',
   })
-  if (!attachmentsFit({ files: [file] }))
-    throw new Error(
-      'Diagnostics exceed the attachment limit. Select a project or copy the diagnostics instead.',
-    )
   const created = await apiPost({
     path: '/api/agent-conversations?scope=global',
     body: {
@@ -73,7 +66,8 @@ export async function investigateDiagnostics(props: {
     body: {
       message:
         'Investigate the attached Agent Center diagnostics. Identify causes of errors and recommend recovery steps.',
-      attachments: (await encodeAttachments({ files: [file] })).attachments,
+      attachments: (await uploadChatAttachments({ files: [file], scope: 'global' }))
+        .attachments,
     },
   })
   openAgentRail()

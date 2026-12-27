@@ -4,6 +4,7 @@ import {
   AgentCenterError,
   ERROR_CODES,
 } from '../../../../../core/errors/AgentCenterError'
+import { pendingAttachmentSchema } from '../../../../agents/attachments/attachments'
 
 export const updateAgentConversationModelBodySchema = z
   .object({
@@ -18,9 +19,7 @@ export const updateAgentConversationModelBodySchema = z
 export const agentConversationMessageBodySchema = z
   .object({
     message: z.string().trim().max(12_000),
-    attachments: z
-      .array(z.object({ name: z.string().min(1).max(255), data: z.string() }).strict())
-      .optional(),
+    attachments: z.array(pendingAttachmentSchema).optional(),
   })
   .strict()
   .refine((value) => Boolean(value.message || value.attachments?.length))

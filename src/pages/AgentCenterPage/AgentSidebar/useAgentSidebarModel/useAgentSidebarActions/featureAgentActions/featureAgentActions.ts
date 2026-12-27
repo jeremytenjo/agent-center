@@ -1,8 +1,4 @@
 import {
-  attachmentLimitError,
-  attachmentsFit,
-} from '../../../../../../modules/conversations/core/chatAttachments/chatAttachments'
-import {
   clearAgentDraft,
   writeAgentDraft,
 } from '../../../../../../modules/conversations/lib/agentDrafts/agentDrafts'
@@ -121,7 +117,6 @@ export function featureAgentActions(props: {
     settling,
     creatingAgent,
     setCreatingAgent,
-    featureAttachments,
     setFeatureAttachments,
     pendingDelete,
     setDeletingAgent,
@@ -179,13 +174,8 @@ export function featureAgentActions(props: {
   }
   const addFeatureAttachments = (files: File[]): void => {
     if (files.length === 0) return
-    const next = [...featureAttachments, ...files]
-    if (!attachmentsFit({ files: next })) {
-      setActionError(attachmentLimitError)
-      return
-    }
     setActionError(null)
-    setFeatureAttachments(next)
+    setFeatureAttachments((current) => [...current, ...files])
   }
   const updateNewAgentMessage = (value: string): void => {
     setNewAgentMessage(value)

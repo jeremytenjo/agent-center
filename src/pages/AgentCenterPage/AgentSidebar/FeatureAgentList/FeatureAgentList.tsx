@@ -1,7 +1,3 @@
-import {
-  attachmentLimitError,
-  attachmentsFit,
-} from '../../../../modules/conversations/core/chatAttachments/chatAttachments'
 import { Button } from '../../../../components/ui/button'
 import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { phoneListColumn } from '../../../../app/shells/PhoneLayout/phoneInsets'
@@ -123,15 +119,10 @@ export function FeatureAgentList({ model }: { model: AgentSidebarModel }) {
               )
             }
             onReplaceAttachment={(index, file) => {
-              const next = featureAttachments.map((item, itemIndex) =>
-                itemIndex === index ? file : item,
-              )
-              if (!attachmentsFit({ files: next })) {
-                setActionError(attachmentLimitError)
-                return
-              }
               setActionError(null)
-              setFeatureAttachments(next)
+              setFeatureAttachments((current) =>
+                current.map((item, itemIndex) => (itemIndex === index ? file : item)),
+              )
             }}
             model={
               featureModelSettings

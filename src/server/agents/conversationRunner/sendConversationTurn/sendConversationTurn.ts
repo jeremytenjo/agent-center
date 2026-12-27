@@ -15,6 +15,7 @@ import { refineConversationTitle } from '../utils/refineConversationTitle'
 import { SETUP_ASSISTANT_AGENT_TYPE_PROMPT } from '../../../../schemas/agentType.schema'
 import { createAgentModelConnection } from '../../../../core/agents/agentModelSettings/agentModelSettings'
 import { CodexSignInRequiredError } from '../utils/startCodexClient/startCodexClient'
+import type { PendingAttachment } from '../../attachments/attachments'
 import { recordUserTurn } from './utils/recordUserTurn/recordUserTurn'
 
 export async function sendConversationTurn(
@@ -22,7 +23,7 @@ export async function sendConversationTurn(
   args: {
     conversationId: string
     message: string
-    attachments?: { name: string; data: string }[]
+    attachments?: PendingAttachment[]
     /** Marks a message Agent Center delivered for a handoff, so it is never shown as typed by the human. */
     handoff?: ConversationHandoffMarker
   },

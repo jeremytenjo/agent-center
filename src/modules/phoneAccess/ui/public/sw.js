@@ -72,18 +72,10 @@ async function receiveShare(request) {
   const destination = new URL('/personal/#/personal-assistant', origin)
   try {
     const data = await request.formData()
-    const files = data
-      .getAll('files')
-      .filter((file) => file instanceof File && file.size > 0)
     const text = ['title', 'text', 'url']
       .map((key) => String(data.get(key) || ''))
       .join('\n')
-    if (
-      text.length > 12000 ||
-      files.length > 5 ||
-      files.reduce((bytes, file) => bytes + file.size, 0) > 4 * 1024 * 1024
-    )
-      throw new Error('too-large')
+    if (text.length > 12000) throw new Error('too-large')
     const id = crypto.randomUUID()
     const cache = await caches.open(SHARE_CACHE)
     await cache.put(`/shared/${id}`, new Response(data))

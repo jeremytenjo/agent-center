@@ -11,6 +11,7 @@ import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
 import type { RuntimeTurnEvent } from '../turnEngine/runtimeTurnHandlers/runtimeTurnHandlers'
 import type { FeatureAgent } from '../../../schemas/state.schema'
 import type { AgentModelConfig } from '../../../schemas/agentModel.schema'
+import type { PendingAttachment } from '../attachments/attachments'
 
 type PendingApproval = {
   id: string
@@ -58,7 +59,7 @@ export type DshJob = {
 
 export type DshEvent = RuntimeTurnEvent
 
-export type PendingAttachment = { name: string; data: string }
+export type { PendingAttachment }
 
 export type TranscriptRole = 'user' | 'agent' | 'error'
 

@@ -7,7 +7,7 @@ import { useStickToBottom } from '../../../../../../utils/lib/useStickToBottom/u
 import { apiPost } from '../../../../../../utils/api/api/api'
 import { loadConversationAttachments } from '../loadConversationAttachments/loadConversationAttachments'
 import { useConversationSendQueue } from '../useConversationSendQueue/useConversationSendQueue'
-import { encodeAttachments } from '../../../../core/chatAttachments/chatAttachments'
+import { uploadChatAttachments } from '../../../../lib/uploadChatAttachments/uploadChatAttachments'
 import { useConversationPending } from '../useConversationPending/useConversationPending'
 import type { MutableRefObject } from 'react'
 import type { AgentConversationPaneHandle } from '../../AgentConversationPane'
@@ -52,10 +52,13 @@ export function useConversationSending(props: {
     setSending(true)
     setActionError(null)
     try {
-      const encoded = await encodeAttachments({ files })
+      const uploaded = await uploadChatAttachments({
+        files,
+        ...(props.pane.scope === 'global' ? { scope: 'global' } : {}),
+      })
       await apiPost({
         path: conversationPath('/messages'),
-        body: { message: text, attachments: encoded.attachments },
+        body: { message: text, attachments: uploaded.attachments },
       })
       await refresh()
       return true

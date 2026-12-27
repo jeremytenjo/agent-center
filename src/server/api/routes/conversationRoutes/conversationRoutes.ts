@@ -24,6 +24,7 @@ import {
 
 import { readBody, sendJson } from '../../http/http'
 import type { Route } from '../../routeContext/routeContext'
+import { stageUploadedAttachment } from '../../../agents/attachments/attachments'
 import { conversationTurnRoutes } from './conversationTurnRoutes/conversationTurnRoutes'
 import { conversationPreviewRoutes } from './conversationPreviewRoutes/conversationPreviewRoutes'
 import {
@@ -47,6 +48,19 @@ const createAgentConversationBodySchema = z
   .strict()
 
 const conversationItemRoutes: Route[] = [
+  {
+    method: 'POST',
+    path: '/api/chat-attachments',
+    handle: async ({ request, response, url, options }) => {
+      const name = url.searchParams.get('name') ?? ''
+      const staged = await stageUploadedAttachment({
+        root: options.root,
+        name,
+        stream: request,
+      })
+      sendJson({ response, status: 201, body: staged })
+    },
+  },
   {
     method: 'GET',
     path: /^\/api\/agent-conversations\/([A-Za-z0-9-]+)\/attachments\/([a-f0-9-]+)$/,

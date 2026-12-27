@@ -152,6 +152,25 @@ export async function apiPost<T>(props: {
   return readJson({ response, path: props.path, schema: props.schema })
 }
 
+export async function apiUpload<T>(props: {
+  path: string
+  body: Blob
+  contentType?: string
+  schema?: ZodType<T>
+}): Promise<T> {
+  const response = await fetch(apiUrl(props.path), {
+    method: 'POST',
+    headers: {
+      'Content-Type': props.contentType ?? 'application/octet-stream',
+      Accept: 'application/json',
+      ...workspaceHeaders(),
+    },
+    body: props.body,
+  })
+  if (!response.ok) throw await readError(response)
+  return readJson({ response, path: props.path, schema: props.schema })
+}
+
 export async function apiDelete<T>(props: {
   path: string
   body: unknown

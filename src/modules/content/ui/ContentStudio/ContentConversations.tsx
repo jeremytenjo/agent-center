@@ -17,7 +17,7 @@ import type { TrackedConversation } from '../../core/content/discoverContentOppo
 import { StudioError } from './StudioControls'
 import { generationApi, type StudioProject } from './studioApi'
 import { apiPost } from '../../../../utils/api/api/api'
-import { encodeAttachments } from '../../../conversations/core/chatAttachments/chatAttachments'
+import { uploadChatAttachments } from '../../../conversations/lib/uploadChatAttachments/uploadChatAttachments'
 import { openAgentRail } from '../../../conversations/lib/useAgentRailOpen/useAgentRailOpen'
 import { writeAgentConversationParam } from '../../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { CONTENT_AGENT_TYPE_ID } from '../../../../schemas/agentType.schema'
@@ -70,7 +70,7 @@ async function exploreConversation(props: {
       title: title.length > 120 ? title.slice(0, 119).trimEnd() + '…' : title,
     },
   })
-  const { attachments } = await encodeAttachments({
+  const { attachments } = await uploadChatAttachments({
     files: [new File([brief.markdown], 'conversation.md', { type: 'text/markdown' })],
   })
   await apiPost({

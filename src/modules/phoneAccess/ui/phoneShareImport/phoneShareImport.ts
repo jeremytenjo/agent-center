@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { attachmentsFit } from '../../../conversations/core/chatAttachments/chatAttachments'
 
 const cacheName = 'agent-center-phone-shares-v1'
 export type PhoneSharedContent = { id: string; text: string; files: File[] }
@@ -36,8 +35,8 @@ export function usePhoneShareImport(props: { enabled: boolean }) {
       const files = data
         .getAll('files')
         .filter((entry): entry is File => entry instanceof File && entry.size > 0)
-      if (!attachmentsFit({ files }) || text.length > 12000)
-        throw new Error('Shared content exceeds the chat attachment or message limit.')
+      if (text.length > 12000)
+        throw new Error('Shared content exceeds the chat message limit.')
       if (active) setContent({ id, text, files })
     })()
       .catch((reason) => {

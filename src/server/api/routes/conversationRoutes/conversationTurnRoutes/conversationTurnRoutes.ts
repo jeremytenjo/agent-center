@@ -6,7 +6,6 @@ import {
   AgentCenterError,
   ERROR_CODES,
 } from '../../../../../core/errors/AgentCenterError'
-import { maxAttachmentRequestBytes } from '../../../../../modules/conversations/core/chatAttachments/chatAttachments'
 import {
   agentConversationCtaSchema,
   questionAnswerRecordSchema,
@@ -151,7 +150,7 @@ export const conversationTurnRoutes: Route[] = [
       match: agentConversationMessages,
     }) => {
       const parsed = agentConversationMessageBodySchema.safeParse(
-        await readBody({ request, maxBytes: maxAttachmentRequestBytes }),
+        await readBody({ request, maxBytes: Number.POSITIVE_INFINITY }),
       )
       if (!parsed.success)
         throw new AgentCenterError({

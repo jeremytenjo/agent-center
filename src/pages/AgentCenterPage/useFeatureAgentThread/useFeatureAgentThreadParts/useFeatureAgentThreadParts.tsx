@@ -2,10 +2,6 @@ import { useEffect } from 'react'
 import { featureChatAttachmentUrl } from '../../../../modules/conversations/lib/featureChatAttachments/featureChatAttachments'
 import { type OptimisticChatMessage } from '../../../../modules/conversations/lib/useOptimisticMessages/useOptimisticMessages'
 import { writeAgentDraft } from '../../../../modules/conversations/lib/agentDrafts/agentDrafts'
-import {
-  attachmentLimitError,
-  attachmentsFit,
-} from '../../../../modules/conversations/core/chatAttachments/chatAttachments'
 import { AgentQuestionCard } from '../../../../modules/conversations/ui/AgentQuestionCard/AgentQuestionCard'
 import { FeaturePlanNotice } from '../../../../components/plan/FeaturePlanNotice/FeaturePlanNotice'
 import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
@@ -78,7 +74,6 @@ export function useThreadMessageActions({
   const {
     selected,
     conversation,
-    attachments,
     setDelivery,
     setAttachments,
     setMessage,
@@ -90,10 +85,6 @@ export function useThreadMessageActions({
   } = featureAgentSession
   const { send } = featureAgentActions
   const addAttachments = (files: File[]): void => {
-    if (!attachmentsFit({ files: [...attachments, ...files] })) {
-      setDelivery(attachmentLimitError)
-      return
-    }
     setAttachments((current) => [...current, ...files])
   }
 
@@ -320,15 +311,10 @@ export function useComposerProps(props: {
     onRemoveAttachment: (index: number) =>
       setAttachments((current) => current.filter((_, item) => item !== index)),
     onReplaceAttachment: (index: number, file: File) => {
-      const next = attachments.map((item, itemIndex) =>
-        itemIndex === index ? file : item,
-      )
-      if (!attachmentsFit({ files: next })) {
-        setDelivery(attachmentLimitError)
-        return
-      }
       setDelivery('')
-      setAttachments(next)
+      setAttachments((current) =>
+        current.map((item, itemIndex) => (itemIndex === index ? file : item)),
+      )
     },
     model:
       conversation && agentModelSettings && isFeatureConversation

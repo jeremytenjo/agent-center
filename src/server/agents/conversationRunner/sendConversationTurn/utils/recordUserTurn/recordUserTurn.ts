@@ -2,7 +2,11 @@ import type { RuntimeActivity } from '../../../../runtimeActivity/runtimeActivit
 import type { sendConversationTurn } from '../../sendConversationTurn'
 import { type ConversationRunnerState } from '../../../conversationRunnerState/conversationRunnerState'
 import { appendAgentConversationMessages } from '../../../../../../core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
-import { decodeAttachments } from '../../../../attachments/attachments'
+import {
+  decodeInlineAttachment,
+  moveStagedAttachment,
+  validateAttachmentName,
+} from '../../../../attachments/attachments'
 import { join } from 'node:path'
 import { mkdir, writeFile, rm } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
@@ -27,9 +31,7 @@ export async function recordUserTurn(props: {
   const { enqueueSettle } = props.state
   const root = props.state.props.root
   const attachments: { id: string; name: string; path: string }[] = []
-  const { files: decoded } = decodeAttachments({
-    attachments: args.attachments ?? [],
-  })
+  const incoming = args.attachments ?? []
   const directory = join(
     root,
     '.agent-center',
@@ -37,12 +39,19 @@ export async function recordUserTurn(props: {
     args.conversationId,
   )
   try {
-    if (decoded.length) await mkdir(directory, { recursive: true, mode: 0o700 })
-    for (const file of decoded) {
+    if (incoming.length) await mkdir(directory, { recursive: true, mode: 0o700 })
+    for (const item of incoming) {
       const id = randomUUID()
       const path = join(directory, id)
-      await writeFile(path, file.data, { mode: 0o600, flag: 'wx' })
-      attachments.push({ id, name: file.name, path })
+      if ('uploadId' in item) {
+        validateAttachmentName(item.name)
+        await moveStagedAttachment({ root, uploadId: item.uploadId, destination: path })
+        attachments.push({ id, name: item.name, path })
+      } else {
+        const decoded = decodeInlineAttachment({ attachment: item })
+        await writeFile(path, decoded.data, { mode: 0o600, flag: 'wx' })
+        attachments.push({ id, name: decoded.name, path })
+      }
     }
     await enqueueSettle(async () => {
       if (derivedTitle)
