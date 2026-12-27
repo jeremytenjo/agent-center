@@ -25,7 +25,7 @@ For recurring work that isn't tied to a project, use a Personal Assistant [job](
 3. It commits only that folder's files and doesn't push.
 4. The strip above the chat (`ScheduledAgentBar`) finds the agent through the link and shows its folder, schedule, next run and last run, with a switch to pause it on this Mac and **Run now**. Until then it says the agent isn't scheduled yet.
 
-To change the schedule or the task, ask the setup conversation; it edits the files and commits them. To remove an agent, ask it to delete its folder and commit that. There is no remove button, because the files are tracked.
+To change the schedule or the task, ask the setup conversation; it edits the files and commits them. To remove an agent, choose **Delete scheduled job** under **Delete conversation** in the actions menu of its setup conversation or any of its runs. After you confirm, `deleteScheduledAgent` deletes the tracked folder and commits only that deletion (`chore(scheduled): remove <name>`), so the agent stops on every Mac that pulls. It also clears the agent's local `memory.md` and pause state. The conversation and run history stay. You can also ask the setup conversation to delete the folder and commit it.
 
 ## Runs
 
