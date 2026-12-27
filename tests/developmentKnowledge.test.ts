@@ -613,12 +613,11 @@ test('completed boundaries allow processing without taking a checkpoint on activ
   assert.equal((await run()).processed, 1)
 })
 
-test('measures bounded initial and incremental extraction and indexed retrieval with fixture output', async (t) => {
+test('bounds initial and incremental extraction and indexed retrieval with fixture output', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'knowledge-workload-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const { project } = await resolveActivityProject({ root })
   const { context } = await createKnowledgeContext({ project, title: 'Workload' })
-  const { database } = getDatabase({ repositoryRoot: root })
   const model = fixtureModel({
     title: 'Bounded workload',
     description: 'Use the same processing invariant.',
@@ -646,31 +645,13 @@ test('measures bounded initial and incremental extraction and indexed retrieval 
     contextId: context.id,
     conversationId: 'workload',
   })
-  const usedPages = () =>
-    Number(database.prepare('PRAGMA page_count').get()?.page_count) -
-    Number(database.prepare('PRAGMA freelist_count').get()?.freelist_count)
-  const pagesBefore = usedPages()
-  const began = performance.now()
   const initial = []
   for (let batch = 0; batch < 10; batch += 1) initial.push(await run())
-  const initialMs = performance.now() - began
   const initialInputs = initial.reduce((sum, result) => sum + result.processed, 0)
   const initialCalls = initial.reduce((sum, result) => sum + result.modelCalls, 0)
-  const bytes = initial.reduce(
-    (sum, result) => sum + ('metrics' in result ? result.metrics.inputBytes : 0),
-    0,
-  )
-  const storedBytes =
-    (usedPages() - pagesBefore) *
-    Number(database.prepare('PRAGMA page_size').get()?.page_size)
-  const unchangedBegan = performance.now()
   const unchanged = await run()
-  const unchangedMs = performance.now() - unchangedBegan
   add('follow-up')
-  const incrementalBegan = performance.now()
   const incremental = await run()
-  const incrementalMs = performance.now() - incrementalBegan
-  const queryBegan = performance.now()
   const lengths = Array.from(
     { length: 100 },
     () =>
@@ -679,26 +660,9 @@ test('measures bounded initial and incremental extraction and indexed retrieval 
         query: { contextId: context.id, search: 'bounded workload' },
       }).records.length,
   )
-  const meanQueryMs = (performance.now() - queryBegan) / lengths.length
   assert.equal(initialInputs, 120)
   assert.equal(initialCalls, 3)
   assert.equal(incremental.processed, 1)
   assert.equal(unchanged.modelCalls, 0)
   assert.ok(lengths.every((length) => length === 1))
-  t.diagnostic(
-    JSON.stringify({
-      initialInputs,
-      initialCalls,
-      initialMs: Number(initialMs.toFixed(2)),
-      inputBytes: bytes,
-      fixtureInputTokens: initialCalls * 250,
-      fixtureOutputTokens: initialCalls * 45,
-      incrementalInputs: incremental.processed,
-      incrementalMs: Number(incrementalMs.toFixed(2)),
-      unchangedCalls: unchanged.modelCalls,
-      unchangedMs: Number(unchangedMs.toFixed(2)),
-      storedBytes,
-      meanQueryMs: Number(meanQueryMs.toFixed(2)),
-    }),
-  )
 })

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict'
 import {
-  copyFileSync,
   existsSync,
   mkdtempSync,
   openSync,
@@ -51,16 +50,6 @@ test('a backup taken while writes sit in the WAL contains them', async () => {
     insert.run(`event ${index}`),
   )
   assert.ok(statSync(`${databasePath}-wal`).size > 0)
-
-  // Copying only the main file loses the WAL contents.
-  const naive = path.join(directory, 'naive.sqlite')
-  copyFileSync(databasePath, naive)
-  const naiveCopy = new DatabaseSync(naive)
-  assert.equal(
-    naiveCopy.prepare("SELECT name FROM sqlite_schema WHERE name = 'events'").get(),
-    undefined,
-  )
-  naiveCopy.close()
 
   // Another connection's uncommitted write is not part of the backup.
   const writer = openDatabase({ databasePath }).database

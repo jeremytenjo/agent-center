@@ -597,6 +597,10 @@ test('message delivery runs the conversation and records the reply', async () =>
 
 test('invalid model and effort changes are rejected without changing the conversation', async () => {
   const fixture = await createTempRepository()
+  // Readiness also requires the DeepSeek harness CLI. Point it at a fake so the
+  // result does not depend on whether this machine has `dsh` installed.
+  const originalDsh = process.env.AC_DSH_COMMAND
+  process.env.AC_DSH_COMMAND = await writeFakeDsh(fixture.root)
   try {
     await withServer({
       root: fixture.root,
@@ -636,7 +640,8 @@ test('invalid model and effort changes are rejected without changing the convers
           assert.equal(notReady.status, 400)
           assert.match(notReady.body.error.message, /needs an API key/i)
         } finally {
-          process.env.DEEPSEEK_API_KEY = savedKey
+          if (savedKey === undefined) delete process.env.DEEPSEEK_API_KEY
+          else process.env.DEEPSEEK_API_KEY = savedKey
         }
         const afterReadiness = await getJson(`${base}/api/agent-conversations/${id}`)
         assert.equal(afterReadiness.body.conversation.effort, 'low')
@@ -649,6 +654,8 @@ test('invalid model and effort changes are rejected without changing the convers
       },
     })
   } finally {
+    if (originalDsh === undefined) delete process.env.AC_DSH_COMMAND
+    else process.env.AC_DSH_COMMAND = originalDsh
     await fixture.cleanup()
   }
 })

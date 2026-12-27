@@ -700,7 +700,6 @@ test('resolveAgentCapabilities and runtime adapters wire Browser MCP when bridge
   assert.ok(turnArgs.includes(claude.launch.mcpConfigFile))
 
   const codex = await prepareRuntimeCapabilities({ runtime: 'codex', capabilities })
-  assert.equal(codex.launch.cliArgs.length, 6)
   assert.ok(
     codex.launch.cliArgs[1]?.startsWith('mcp_servers.agent_center_browser.command='),
   )

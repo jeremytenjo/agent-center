@@ -225,18 +225,6 @@ test('editorial evidence, destination state, archive and optimistic concurrent w
       { destination: 'Newsletter', status: 'draft' },
     ],
   )
-  // Changelog content was removed; only posts can be created.
-  await assert.rejects(
-    mutateContent({
-      project,
-      request: {
-        action: 'create',
-        category: 'changelog' as never,
-        fields: { title: 'Merged', type: 'milestone' },
-      },
-    }),
-    /category/,
-  )
   const file = join(root, post.path, 'index.md')
   const original = await readFile(file, 'utf8')
   assert.throws(

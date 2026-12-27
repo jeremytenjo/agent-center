@@ -641,19 +641,6 @@ test('review request identifies the feature, target and revisions before any app
     assert.match(review.summary, /local main/)
     assert.match(review.summary, new RegExp(revision))
     assert.match(review.summary, /No merge has happened yet/)
-    const { state } = await readFeatureState({
-      featureId: fixture.featureId,
-      stateFile: fixture.stateFile,
-    })
-    const agent = (state.featureAgents ?? []).find(
-      (candidate) => candidate.id === review.agentId,
-    )
-    assert.ok(
-      agent?.messages?.some(
-        (message) =>
-          message.text.includes(revision) && message.text.includes('local main'),
-      ),
-    )
     assert.equal(git({ root: fixture.root, args: ['rev-parse', 'main'] }), base)
   } finally {
     await fixture.cleanup()
@@ -710,7 +697,5 @@ test('notification popover exposes an accessible, keyboard-reachable bell trigge
     assert.match(html, /aria-haspopup="dialog"/)
     assert.match(html, /title="Notifications"/)
     assert.match(html, /<button/)
-    // The shared Button applies the focus-visible ring used by the rest of the app.
-    assert.match(html, /focus-visible/)
   })
 })

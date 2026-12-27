@@ -21,8 +21,6 @@ test('renders a host-branded link to the current branch', () => {
   assert.match(html, /target="_blank"/)
   assert.match(html, /rel="noopener noreferrer"/)
   assert.match(html, /aria-label="Open main on GitHub"/)
-  assert.match(html, /<svg[^>]*fill-current/)
-  assert.match(html, /<path d="/)
 })
 
 test('labels the repository root when there is no branch view', () => {

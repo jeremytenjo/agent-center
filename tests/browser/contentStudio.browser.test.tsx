@@ -33,7 +33,7 @@ function studioBackground(
   return undefined
 }
 
-test('the shared header switches between Projects and Settings without an app-level Content Studio', async () => {
+test('the shared header switches between Projects and Settings', async () => {
   const initialUrl = window.location.href
   window.history.replaceState(null, '', '#/projects')
   stubApi(async ({ url }) => {
@@ -57,7 +57,6 @@ test('the shared header switches between Projects and Settings without an app-le
     })
     // The page links render as pill tabs, so they expose the tab role.
     await expect.element(pages.getByRole('tab', { name: 'Settings' })).toBeVisible()
-    expect(pages.getByRole('tab', { name: 'Content Studio' }).elements()).toHaveLength(0)
     await pages.getByRole('tab', { name: 'Settings' }).click()
     await expect
       .element(screen.getByRole('heading', { name: 'Agent Center settings' }))
@@ -314,7 +313,6 @@ test('opportunity controls keep advanced filters out of the browsing view', asyn
   await screen.getByRole('button', { name: 'Clear filters', exact: true }).click()
   await expect.element(screen.getByText('No opportunities yet')).toBeVisible()
   await screen.getByRole('button', { name: 'Opportunity actions' }).click()
-  expect(screen.getByRole('menuitem', { name: /changelog/i }).elements()).toHaveLength(0)
 })
 
 test('conversations tab lists tracked conversation titles and their discovery outcome', async () => {

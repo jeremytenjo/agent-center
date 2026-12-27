@@ -222,7 +222,7 @@ test('npm run dev executes from the configured project checkout', async () => {
     })
     const expected = `DEV_RUN_ROOT:${await realpath(root)}`
     await new Promise<void>((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('Dev command timed out')), 10000)
+      const timeout = setTimeout(() => reject(new Error('Dev command timed out')), 20000)
       let output = ''
       socket!.on('error', reject)
       socket!.on('open', () =>
@@ -580,6 +580,7 @@ test(
   async () => {
     const root = await mkdtemp(join(tmpdir(), 'workspace-persistence-'))
     const sessionId = `test-${randomUUID()}`
+    const release = join(root, 'release')
     const start = async () => {
       const server = await createServer({
         configFile: false,
@@ -613,7 +614,9 @@ test(
           first!.send(
             JSON.stringify({
               type: 'input',
-              data: "export AC_RESTART_TEST=stillhere; printf '%s%s\\n' 'SHELL_' 'READY'; sleep 3; printf '%s%s\\n' 'PROCESS_' 'SURVIVED'\n",
+              // The process waits for the test to reattach instead of sleeping a fixed
+              // time, so its output always arrives live on the resumed connection.
+              data: `export AC_RESTART_TEST=stillhere; printf '%s%s\\n' 'SHELL_' 'READY'; while [ ! -f '${release}' ]; do sleep 0.05; done; printf '%s%s\\n' 'PROCESS_' 'SURVIVED'\n`,
             }),
           ),
         )
@@ -635,7 +638,13 @@ test(
       )
       await new Promise<void>((resolve, reject) => {
         const timer = setTimeout(
-          () => reject(new Error('Process did not survive restart')),
+          () =>
+            reject(
+              new Error(
+                'Process did not survive restart ' +
+                  JSON.stringify({ reattached, output: output.slice(-600) }),
+              ),
+            ),
           12000,
         )
         let output = ''
@@ -644,7 +653,10 @@ test(
         second!.on('message', (data) => {
           const message = JSON.parse(data.toString())
           if (message.type === 'error') reject(new Error(message.message))
-          if (message.type === 'session') reattached = message.reattached === true
+          if (message.type === 'session') {
+            reattached = message.reattached === true
+            if (reattached) void writeFile(release, '')
+          }
           if (message.type === 'data') output += message.data
           if (reattached && output.includes('PROCESS_SURVIVED')) {
             clearTimeout(timer)

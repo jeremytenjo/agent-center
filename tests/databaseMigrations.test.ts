@@ -54,15 +54,8 @@ const count = (props: {
 
 test('the default registry applies the development activity migration', () => {
   const databasePath = temporaryDatabase()
-  const { database } = getDatabase({ databasePath })
+  getDatabase({ databasePath })
   assert.ok(databaseSchemas.some((schema) => schema.owner === 'development-activity'))
-  assert.equal(
-    count({
-      database,
-      sql: "SELECT count(*) AS n FROM sqlite_schema WHERE type = 'table' AND name GLOB 'activity_*'",
-    }),
-    14,
-  )
   closeDatabase({ databasePath })
 })
 

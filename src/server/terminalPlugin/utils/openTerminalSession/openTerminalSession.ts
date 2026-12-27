@@ -1,6 +1,7 @@
 import { chmodSync, existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
+import type { IPty } from 'node-pty'
 import { WebSocket } from 'ws'
 
 import {
@@ -12,6 +13,7 @@ import {
   closeScreen,
   openScreen,
   screenAvailable,
+  screenExists,
   terminalScreenName,
 } from '../../screenSessions/screenSessions'
 import { summarizeTerminalOutputForFailure } from '../../../../modules/workspace/core/terminalFailureMessage/terminalFailureMessage'
@@ -96,13 +98,15 @@ async function spawnTerminalSession(
   try {
     if (resumeOnly && !screen)
       throw new Error('The previous terminal session is no longer available.')
-    const terminal = pty.spawn(screen?.executable ?? shell, screen?.args ?? [], {
-      name: 'xterm-256color',
-      cwd,
-      cols,
-      rows,
-      env: { ...env, TERM: 'xterm-256color' } as Record<string, string>,
-    })
+    const spawnPty = () =>
+      pty.spawn(screen?.executable ?? shell, screen?.args ?? [], {
+        name: 'xterm-256color',
+        cwd,
+        cols,
+        rows,
+        env: { ...env, TERM: 'xterm-256color' } as Record<string, string>,
+      })
+    const terminal = spawnPty()
     const session: TerminalSession = {
       terminal,
       clients: new Set(),
@@ -117,7 +121,13 @@ async function spawnTerminalSession(
       preview: connection.preview,
     }
     sessions.set(id, session)
-    watchTerminal({ id, session, sessions, pollProcesses: props.pollProcesses })
+    watchTerminal({
+      id,
+      session,
+      sessions,
+      pollProcesses: props.pollProcesses,
+      reattach: screen?.attached ? spawnPty : undefined,
+    })
     return { session, reattached: screen?.attached ?? false }
   } catch (error) {
     if (createdScreen) closeScreen({ name: createdScreen })
@@ -131,9 +141,14 @@ function watchTerminal(props: {
   session: TerminalSession
   sessions: TerminalSessions
   pollProcesses: () => void
+  /** Spawns the screen attach client again, for a session that already existed. */
+  reattach?: () => IPty
+  attempt?: number
 }): void {
   const { id, session: current, sessions } = props
-  current.terminal.onData((data) => {
+  const terminal = current.terminal
+  const startedAt = Date.now()
+  terminal.onData((data) => {
     current.history = (current.history + data).slice(-1_000_000)
     if (current.command) {
       const noted = noteCommandOutput({ command: current.command, data, now: Date.now() })
@@ -143,7 +158,26 @@ function watchTerminal(props: {
     }
     sendToClients({ session: current, message: { type: 'data', data } })
   })
-  current.terminal.onExit(({ exitCode }) => {
+  terminal.onExit(({ exitCode }) => {
+    if (current.terminal !== terminal) return
+    /*
+     * Screen 4.00's attach client sometimes exits at once with "WriteMessage:
+     * Broken pipe" while the session itself keeps running. Attach again rather
+     * than reporting a running session as ended.
+     */
+    const attempt = props.attempt ?? 1
+    if (
+      props.reattach &&
+      attempt < 3 &&
+      Date.now() - startedAt < 1500 &&
+      current.termination !== 'debug' &&
+      current.screenName &&
+      screenExists({ name: current.screenName }).exists
+    ) {
+      current.terminal = props.reattach()
+      watchTerminal({ ...props, attempt: attempt + 1 })
+      return
+    }
     if (sessions.get(id) === current) sessions.delete(id)
     if (current.timer) clearTimeout(current.timer)
     const output = summarizeTerminalOutputForFailure(current.history)

@@ -25,8 +25,9 @@ test('sub tabs highlight the selected tab and leave the others clear', async () 
     return tab ? getComputedStyle(tab).backgroundColor : ''
   }
   await expect.poll(() => background('.dv-tab.dv-active-tab')).not.toBe('')
-  expect(background('.dv-tab.dv-inactive-tab')).toBe('rgba(0, 0, 0, 0)')
-  expect(background('.dv-tab.dv-active-tab')).not.toBe('rgba(0, 0, 0, 0)')
+  expect(background('.dv-tab.dv-active-tab')).not.toBe(
+    background('.dv-tab.dv-inactive-tab'),
+  )
   expect(background('.dv-tab.dv-active-tab')).not.toBe(
     getComputedStyle(document.body).backgroundColor,
   )

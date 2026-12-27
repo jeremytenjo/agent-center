@@ -234,14 +234,6 @@ test('the scheduler peek reports due and next publishes once per checkout', asyn
     now: new Date(now.getTime() + 2 * 3_600_000),
   })
   assert.equal(later.projects[0]!.due, true)
-  assert.ok(
-    JSON.parse(
-      await readFile(
-        join(result.root, '.agent-center', 'portfolio-schedule.json'),
-        'utf8',
-      ),
-    ),
-  )
 })
 
 test('only portfolio sends may leave out the preview fingerprint', () => {

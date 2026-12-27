@@ -8,10 +8,47 @@ permissions:
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
+# `npm run check` stays the local gate. CI runs the same steps as parallel jobs:
+# the static checks need no macOS runner, and the Node suite is sharded by file
+# so no single runner works through every slow integration test.
 jobs:
-  check:
+  static:
+    name: Typecheck, lint and format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check:code
+  node:
+    name: Node tests (${{ matrix.shard }}/3)
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      # Electron downloads its binary on first use. Fetch it before the tests so
+      # parallel test processes never run a half-written download.
+      - run: node node_modules/electron/install.js
+      - run: npm run test -- --test-shard=${{ matrix.shard }}/3
+  browser:
+    name: Browser tests
+    runs-on: macos-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -20,4 +57,4 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install chromium
-      - run: npm run check
+      - run: npm run test:browser

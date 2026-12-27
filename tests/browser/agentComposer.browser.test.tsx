@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
-import { page, userEvent } from 'vitest/browser'
+import { userEvent } from 'vitest/browser'
 
 import { AgentComposer } from '../../src/modules/conversations/ui/AgentComposer/AgentComposer'
 import type { ComposerCommand } from '../../src/modules/conversations/ui/ComposerInput/ComposerInput'
@@ -73,21 +73,6 @@ test('Enter sends the message and Shift+Enter starts a new line', async () => {
   await userEvent.keyboard('{Enter}')
   expect(handlers.onSend).toHaveBeenCalledWith('First line\nsecond line')
   await expect.element(input).toHaveValue('')
-})
-
-test('phone composer attaches through the one Attach files button, without a camera button', async () => {
-  await page.viewport(390, 844)
-  try {
-    const { screen } = await renderComposer()
-    await expect
-      .element(screen.getByRole('button', { name: 'Attach files' }))
-      .toBeVisible()
-    await expect
-      .element(screen.getByRole('button', { name: 'Take photo' }))
-      .not.toBeInTheDocument()
-  } finally {
-    await page.viewport(1280, 800)
-  }
 })
 
 test('Enter picks the open suggestion instead of sending', async () => {

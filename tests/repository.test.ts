@@ -10,7 +10,7 @@ import {
 } from '../src/core/repositories/repositoryScanner/scanRepository/scanRepository'
 import { AgentCenterError } from '../src/core/errors/AgentCenterError'
 
-import { baseFeatureInput, createTempRepository } from './helpers/fixtures'
+import { createTempRepository } from './helpers/fixtures'
 
 test('scans actual files, TypeScript imports, and exported names', async () => {
   const fixture = await createTempRepository()
@@ -176,10 +176,6 @@ test('builds a bounded architecture graph with planned and actual nodes', async 
   } finally {
     await fixture.cleanup()
   }
-})
-
-test('base feature fixture is used by repository tests', () => {
-  assert.equal(baseFeatureInput().tasks!.length, 1)
 })
 
 test('missing reused files block plan approval through repository findings', async () => {
