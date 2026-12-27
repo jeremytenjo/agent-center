@@ -1,5 +1,5 @@
 import { useRef, useState, type RefObject } from 'react'
-import { FolderGit2Icon, Loader2Icon } from 'lucide-react'
+import { FolderGit2Icon } from 'lucide-react'
 import { cn } from 'cn'
 
 import { Button } from '../../../components/ui/button'
@@ -161,12 +161,8 @@ function ProjectActivityBadges(props: { runningCount: number; unreadCount: numbe
         <span
           title={runningLabel}
           aria-label={runningLabel}
-          className='inline-flex items-center gap-1 rounded-full border border-border bg-muted/80 px-2 py-0.5 text-xs font-medium text-foreground tabular-nums'
+          className='inline-flex min-w-5 items-center justify-center rounded-full border border-border bg-muted/80 px-1.5 py-0.5 text-xs font-medium text-foreground tabular-nums'
         >
-          <Loader2Icon
-            aria-hidden='true'
-            className='size-3 animate-spin text-muted-foreground'
-          />
           {props.runningCount}
         </span>
       ) : null}
