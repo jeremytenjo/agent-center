@@ -257,7 +257,10 @@ describe.each(shells)('$name conversations', (shell) => {
     await expect.element(screen.getByText('Fix the checkout bug')).toBeVisible()
     expect(screen.getByText('Nightly deps check').query()).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Filter conversations' }))
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Scheduled' }))
+    await expect
+      .element(screen.getByRole('menuitemradio', { name: /^Scheduled/ }))
+      .toHaveTextContent('Scheduled1')
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /^Scheduled/ }))
     await expect.element(screen.getByText('Nightly deps check')).toBeVisible()
     expect(screen.getByText('Fix the checkout bug').query()).toBeNull()
   })
@@ -267,7 +270,10 @@ describe.each(shells)('$name conversations', (shell) => {
     const screen = await shell.render()
     await expect.element(screen.getByText('Fix the checkout bug')).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Filter conversations' }))
-    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Scheduled' }))
+    await expect
+      .element(screen.getByRole('menuitemradio', { name: /^Scheduled/ }))
+      .toHaveTextContent('Scheduled0')
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /^Scheduled/ }))
     await expect
       .element(screen.getByText('No active Scheduled conversations.'))
       .toBeVisible()

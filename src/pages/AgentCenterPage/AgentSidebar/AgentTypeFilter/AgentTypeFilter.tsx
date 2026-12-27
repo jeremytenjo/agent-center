@@ -10,6 +10,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '../../../../components/ui/dropdown-menu'
 import { capitalizeName } from '../../../../utils/lib/formatName/formatName'
@@ -79,6 +80,14 @@ export function useAgentTypeFilter(props: {
     : props.settled.filter((conversation) => inAllAgents(conversation.typeId))
   // With nothing settled left, the Settled view falls back to the active list.
   const shownStatus: ConversationStatusFilter = hasSettled ? status : 'active'
+  const isScheduled = (typeId: string) => !inAllAgents(typeId)
+  // Scheduled conversations the current view would list once Scheduled is chosen.
+  const scheduledCount =
+    shownStatus === 'settled'
+      ? props.settled.filter((conversation) => isScheduled(conversation.typeId)).length
+      : props.entries.filter(
+          (entry) => entry.kind !== 'feature' && isScheduled(entry.conversation.typeId),
+        ).length
   return {
     options,
     active,
@@ -86,6 +95,7 @@ export function useAgentTypeFilter(props: {
     status: shownStatus,
     selectStatus: setStatus,
     hasSettled,
+    scheduledCount,
     entries,
     settled,
     /** Rows the current view lists. */
@@ -104,6 +114,8 @@ export function AgentTypeFilterMenu(props: {
   status: ConversationStatusFilter
   onStatusChange: (status: ConversationStatusFilter) => void
   hasSettled: boolean
+  /** Scheduled conversations in the current view, shown beside the Scheduled option. */
+  scheduledCount?: number
 }) {
   const scheduled = props.options.find((option) => !inAllAgents(option.id))
   const others = props.options.filter((option) => inAllAgents(option.id))
@@ -165,6 +177,11 @@ export function AgentTypeFilterMenu(props: {
                   <DropdownMenuSeparator />
                   <DropdownMenuRadioItem value={scheduled.id}>
                     {scheduled.label}
+                    {props.scheduledCount === undefined ? null : (
+                      <DropdownMenuShortcut className='tracking-normal tabular-nums'>
+                        {props.scheduledCount}
+                      </DropdownMenuShortcut>
+                    )}
                   </DropdownMenuRadioItem>
                 </>
               ) : null}
