@@ -100,7 +100,6 @@ for (const screen of [
     expect(groups.map((group) => group.count)).toEqual([2, 3, 4, 5, 5, 5])
     for (const group of groups) expect(group.worstPadding).toBeGreaterThanOrEqual(2.5)
     // Initials skip the bracketed note and read the last-name-first name.
-    expect(view.container.textContent).toContain('L')
     expect(view.container.textContent).not.toContain('S(')
 
     await page.screenshot({

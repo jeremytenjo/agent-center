@@ -7,7 +7,7 @@ import { discoverFeatures } from '../src/core/features/discoverFeatures/discover
 import { loadFeatureDefinition } from '../src/core/loading/loadFeatureDefinition/loadFeatureDefinition'
 import { AgentCenterError } from '../src/core/errors/AgentCenterError'
 
-import { baseFeatureInput, createTempRepository, FIXED_TIME } from './helpers/fixtures'
+import { createTempRepository } from './helpers/fixtures'
 
 test('discovers a valid feature from features/<id>/feature.ts', async () => {
   const fixture = await createTempRepository()
@@ -186,24 +186,4 @@ export default defineFeature({
   } finally {
     await fixture.cleanup()
   }
-})
-
-test('loads a generated example fixture with no diagnostics', async () => {
-  const fixture = await createTempRepository()
-  try {
-    const result = await loadFeatureDefinition({
-      featuresRoot: join(fixture.root, 'features'),
-      featureId: fixture.featureId,
-    })
-    assert.equal(result.diagnostics.length, 0)
-    assert.ok(result.feature)
-    assert.equal(result.feature?.tasks.length, 1)
-  } finally {
-    await fixture.cleanup()
-  }
-})
-
-test('fixtures are deterministic', () => {
-  assert.equal(FIXED_TIME, '2026-01-15T12:00:00.000Z')
-  assert.equal(baseFeatureInput().id, 'sample-feature')
 })

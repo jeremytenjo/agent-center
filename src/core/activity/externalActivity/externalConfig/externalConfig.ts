@@ -107,7 +107,10 @@ async function editJson(props: {
     return { changed: true }
   } finally {
     await lock.close()
-    await Promise.all([unlink(lockFile), unlink(temp)]).catch(() => undefined)
+    // Wait for both: Promise.all settles on the first failure (the temp file is
+    // usually gone), which returned before the lock was removed and made the
+    // next edit report a lock that no command held.
+    await Promise.allSettled([unlink(lockFile), unlink(temp)])
   }
 }
 

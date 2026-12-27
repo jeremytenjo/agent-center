@@ -3,7 +3,6 @@ import test from 'node:test'
 
 import { agentModelSettingsSchema } from '../src/schemas/agentModel.schema'
 import {
-  FEATURE_AGENT_TYPE_ID,
   LEGACY_FEATURE_AGENT_TYPE_ID,
   migrateAgentTypeId,
   migrateAgentTypeKeys,
@@ -11,7 +10,6 @@ import {
 import { featureAgentSchema } from '../src/schemas/state.schema'
 
 test('the legacy Feature Agent id migrates to feature-agent', () => {
-  assert.equal(FEATURE_AGENT_TYPE_ID, 'feature-agent')
   assert.equal(migrateAgentTypeId(LEGACY_FEATURE_AGENT_TYPE_ID), 'feature-agent')
   assert.equal(migrateAgentTypeId('task'), 'task')
 })

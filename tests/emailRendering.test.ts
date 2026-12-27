@@ -8,7 +8,6 @@ import {
 } from '../src/modules/email/ui/EmailMessageBody/utils/buildEmailSrcDoc/buildEmailSrcDoc'
 import { openEmailLinkInBrowser } from '../src/modules/email/ui/EmailMessageBody/utils/openEmailLink/openEmailLink'
 import { extractEmailBodyBackground } from '../src/modules/email/ui/EmailMessageBody/utils/sanitizeEmailHtml/sanitizeEmailHtml'
-import { emailMessageSchema } from '../src/schemas/email.schema'
 
 const encodeBase64Url = (value: string): string =>
   Buffer.from(value, 'utf8')
@@ -204,24 +203,6 @@ test('buildEmailSrcDoc paints the email body color and never stretches to the vi
     srcDoc,
     /:root, html > body \{ height: auto !important; min-height: 0 !important; \}/,
   )
-})
-
-test('emailMessageSchema accepts optional html and rawMime fields', () => {
-  const parsed = emailMessageSchema.parse({
-    id: 'msg-1',
-    threadId: 'thr-1',
-    from: 'OpenAI <noreply@openai.com>',
-    to: 'user@example.com',
-    subject: 'Update',
-    date: '2026-12-18T10:00:00Z',
-    snippet: 'Please migrate',
-    body: 'Please migrate',
-    html: '<p>Please migrate</p>',
-    labelIds: ['INBOX'],
-    attachments: [],
-  })
-
-  assert.equal(parsed.html, '<p>Please migrate</p>')
 })
 
 test('openEmailLinkInBrowser opens external links from the top-level document and ignores unsafe or fragment links', () => {

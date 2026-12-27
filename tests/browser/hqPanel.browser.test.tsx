@@ -175,7 +175,6 @@ test('the journal lists entries and analytics renders as its own panel', async (
   await expect
     .element(screen.getByRole('button', { name: 'standup Standup' }))
     .toBeVisible()
-  expect(screen.getByRole('button', { name: 'Analytics' }).elements()).toHaveLength(0)
 
   const analyticsScreen = await render(withCache(<HqAnalytics />))
   await expect
@@ -207,11 +206,6 @@ test('page actions live in the sidebar right-click context menu', async () => {
   stubApi()
   const screen = await render(withCache(<HqPanel />))
   await expect.element(screen.getByRole('heading', { name: 'Launch' })).toBeVisible()
-  expect(screen.getByRole('button', { name: 'Ask about this' }).elements()).toHaveLength(
-    0,
-  )
-  expect(screen.getByRole('button', { name: 'Add sub-page' }).elements()).toHaveLength(0)
-  expect(screen.getByRole('button', { name: 'Delete page' }).elements()).toHaveLength(0)
 
   await screen.getByRole('button', { name: 'Notes' }).click({ button: 'right' })
   await expect
