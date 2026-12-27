@@ -41,6 +41,9 @@ jobs:
           node-version: 26
           cache: npm
       - run: npm ci
+      # Electron downloads its binary on first use. Fetch it before the tests so
+      # parallel test processes never run a half-written download.
+      - run: node node_modules/electron/install.js
       - run: npm run test -- --test-shard=${{ matrix.shard }}/3
   browser:
     name: Browser tests
