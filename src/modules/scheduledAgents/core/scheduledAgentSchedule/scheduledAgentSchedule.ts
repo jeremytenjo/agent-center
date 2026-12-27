@@ -1,8 +1,8 @@
 import { readdir, readFile, stat } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 
-import { agentConversationIdSchema } from '../../../../schemas/agentType.schema'
 import {
+  scheduledAgentIdSchema,
   scheduledAgentScheduleSchema,
   type ScheduledAgentSchedule,
   type ScheduledAgentStateFile,
@@ -13,7 +13,10 @@ import {
   nextCronRun,
   previousCronRun,
 } from '../../../jobs/core/nextCronRun/nextCronRun'
-import { scheduledAgentFolder } from '../scheduledAgentPaths/scheduledAgentPaths'
+import {
+  resolveScheduledAgentsDirectory,
+  scheduledAgentFolder,
+} from '../scheduledAgentPaths/scheduledAgentPaths'
 
 export type ScheduleRead =
   | { found: false }
@@ -25,7 +28,7 @@ export async function readScheduledAgentSchedule(props: {
   root: string
   id: string
 }): Promise<ScheduleRead> {
-  const file = join(scheduledAgentFolder(props).folder, 'schedule.json')
+  const file = join((await scheduledAgentFolder(props)).folder, 'schedule.json')
   const text = await readFile(file, 'utf8').catch(() => null)
   if (text === null) return { found: false }
   let value: unknown
@@ -48,16 +51,16 @@ export async function readScheduledAgentSchedule(props: {
   return { found: true, schedule: parsed.data, writtenAt: mtime.toISOString() }
 }
 
-/** Every Scheduled agent in the project with a schedule that runs. */
+/** Every Scheduled agent in the project's tracked folder with a schedule that runs. */
 export async function listScheduledAgentSchedules(props: { root: string }): Promise<{
   agents: { id: string; schedule: ScheduledAgentSchedule; writtenAt: string }[]
 }> {
-  const parent = dirname(scheduledAgentFolder({ root: props.root, id: 'x' }).folder)
+  const parent = (await resolveScheduledAgentsDirectory(props)).absolute
   const entries = await readdir(parent, { withFileTypes: true }).catch(() => [])
   const ids = entries
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
-    .filter((name) => agentConversationIdSchema.safeParse(name).success)
+    .filter((name) => scheduledAgentIdSchema.safeParse(name).success)
   const reads = await Promise.all(
     ids.map(async (id) => ({
       id,

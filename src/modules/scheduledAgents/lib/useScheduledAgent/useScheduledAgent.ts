@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { z } from 'zod'
 
-import { apiDelete, apiPost } from '../../../../utils/api/api/api'
+import { apiPost } from '../../../../utils/api/api/api'
 import { useApiResource } from '../../../../utils/api/useApiResource/useApiResource'
 import {
   scheduledAgentViewSchema,
@@ -13,8 +14,8 @@ const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
 /**
- * One Scheduled agent's schedule and the actions on it: pause or resume, run
- * now, and remove. Each action refreshes the view and reports its own error.
+ * One Scheduled agent's schedule and the actions on it: pause or resume, and
+ * run now. Each action refreshes the view and reports its own error.
  */
 export function useScheduledAgent(props: { agentId: string }): {
   view: ScheduledAgentView | null
@@ -22,7 +23,6 @@ export function useScheduledAgent(props: { agentId: string }): {
   busy: boolean
   setPaused: (paused: boolean) => Promise<void>
   runNow: () => Promise<string | null>
-  remove: () => Promise<void>
 } {
   const path = `/api/scheduled-agents/${props.agentId}`
   const resource = useApiResource({
@@ -58,8 +58,20 @@ export function useScheduledAgent(props: { agentId: string }): {
           apiPost<{ conversationId: string }>({ path: `${path}/run`, body: {} }),
         )
       )?.conversationId ?? null,
-    remove: async () => {
-      await act(() => apiDelete({ path, body: {} }))
-    },
   }
+}
+
+const setupLinkSchema = z.object({ agentId: z.string().nullable() }).strict()
+
+/** The Scheduled agent a setup conversation made, once it has named one. */
+export function useScheduledAgentSetup(props: { conversationId: string }): {
+  agentId: string | null
+  loaded: boolean
+} {
+  const resource = useApiResource({
+    path: `/api/scheduled-agents/setups/${props.conversationId}`,
+    events: EVENTS,
+    schema: setupLinkSchema,
+  })
+  return { agentId: resource.data?.agentId ?? null, loaded: resource.data !== null }
 }

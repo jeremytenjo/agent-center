@@ -12,7 +12,7 @@ import { resolveFeaturesRoot } from '../../../core/repositories/featureRepositor
 import { readEffectiveWritingStyleForRoot } from '../../../modules/content/core/writing/writingStyle/writingStyle'
 import { jobWorkFolder } from '../../../modules/jobs/core/jobPaths/jobPaths'
 import { readJobHabits } from '../../../modules/jobs/core/jobHabits/jobHabits'
-import { scheduledAgentGuidance } from '../../../modules/scheduledAgents/core/scheduledAgentPaths/scheduledAgentPaths'
+import { scheduledAgentGuidance } from '../../../modules/scheduledAgents/core/scheduledAgentGuidance/scheduledAgentGuidance'
 import { hqSubjectGuidance } from '../../../modules/hq/server/hqCapability/hqCapability'
 import {
   appendCapabilityPrompts,
@@ -92,6 +92,12 @@ export async function conversationInstructions(props: {
     jobId && (subject?.kind === 'job' || subject?.kind === 'recipe')
       ? `This conversation ${subject.purpose === 'setup' ? 'sets up' : 'is a scheduled run of'} the job \`${jobId}\`. Its work folder is ${jobWorkFolder({ root: props.root, id: jobId }).folder}.`
       : undefined
+  const { guidance: scheduledGuidance } = await scheduledAgentGuidance({
+    root: props.root,
+    typeId: props.typeId,
+    conversationId: props.id,
+    subject,
+  })
   const writingStyleSection =
     writingStyle && writingStyle.prompt.trim()
       ? `Writing style (${writingStyle.source === 'project' ? 'project override' : 'global'}):\n${writingStyle.prompt.trim()}`
@@ -102,12 +108,7 @@ export async function conversationInstructions(props: {
     writingStyleSection,
     habits ?? undefined,
     jobSection,
-    scheduledAgentGuidance({
-      root: props.root,
-      typeId: props.typeId,
-      conversationId: props.id,
-      subject,
-    }).guidance,
+    scheduledGuidance,
     props.runtimeGuidance?.trim(),
     props.typeId === CONTENT_AGENT_TYPE_ID
       ? `Save each post in the project repository at \`content/posts/<slug>/index.md\`, with its media files beside \`index.md\`. For a feature-owned post, use \`${featuresPath}/<feature-id>/content/posts/<slug>/index.md\` with the same media layout. When editing an existing post, update its existing file in place.`

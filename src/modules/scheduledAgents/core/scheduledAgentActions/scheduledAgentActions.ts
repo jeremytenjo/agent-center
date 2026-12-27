@@ -1,6 +1,3 @@
-import { rm } from 'node:fs/promises'
-import { join } from 'node:path'
-
 import type {
   ScheduledAgentRun,
   ScheduledAgentSchedule,
@@ -129,45 +126,30 @@ export async function setScheduledAgentPaused(props: {
   })
 }
 
-/**
- * Stops the schedule: deletes `schedule.json` and the pause state, and keeps
- * TASK.md, memory.md and the run history. The agent can schedule it again.
- */
-export async function removeScheduledAgentSchedule(props: {
-  root: string
-  id: string
-}): Promise<void> {
-  await rm(join(scheduledAgentFolder(props).folder, 'schedule.json'), { force: true })
-  await mutateScheduledAgentState({
-    root: props.root,
-    mutate: (state) => {
-      delete state.agents[props.id]
-    },
-  })
-}
-
-/** The schedule strip of one Scheduled conversation. */
+/** The schedule strip of one Scheduled agent. */
 export async function readScheduledAgentView(props: {
   root: string
   id: string
   now?: Date
 }): Promise<ScheduledAgentView> {
   const now = props.now ?? new Date()
-  const [read, { state }] = await Promise.all([
+  const [read, { state }, { relative: folder }] = await Promise.all([
     readScheduledAgentSchedule(props),
     readScheduledAgentState(props),
+    scheduledAgentFolder(props),
   ])
   const runs = state.runs
     .filter((run) => run.agentId === props.id)
     .slice(-VIEW_RUNS)
     .reverse()
-  if (!read.found) return { id: props.id, state: 'waiting', runs }
+  if (!read.found) return { id: props.id, folder, state: 'waiting', runs }
   if (!('schedule' in read))
-    return { id: props.id, state: 'invalid', problem: read.problem, runs }
+    return { id: props.id, folder, state: 'invalid', problem: read.problem, runs }
   const paused = Boolean(state.agents[props.id]?.paused)
   const { at } = nextScheduledAgentRun({ id: props.id, ...read, state, now })
   return {
     id: props.id,
+    folder,
     state: paused ? 'paused' : 'on',
     schedule: read.schedule,
     ...(at ? { nextAt: at.toISOString() } : {}),

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdir, readFile, utimes, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import test from 'node:test'
 import { createServer } from 'vite'
 
@@ -21,15 +21,16 @@ const {
   claimDueScheduledRuns,
   peekScheduledAgents,
   readScheduledAgentView,
-  removeScheduledAgentSchedule,
   setScheduledAgentPaused,
 } =
   await import('../src/modules/scheduledAgents/core/scheduledAgentActions/scheduledAgentActions')
-const { readScheduledAgentState } =
-  await import('../src/modules/scheduledAgents/core/scheduledAgentState/scheduledAgentState')
 const { SCHEDULED_AGENT_TYPE_ID } =
   await import('../src/modules/scheduledAgents/core/scheduledAgentType/scheduledAgentType')
-const { scheduledAgentFolder } =
+const {
+  resolveScheduledAgentsDirectory,
+  scheduledAgentMemoryFolder,
+  scheduledAgentSetupLinkFile,
+} =
   await import('../src/modules/scheduledAgents/core/scheduledAgentPaths/scheduledAgentPaths')
 const { startScheduledRun } =
   await import('../src/modules/scheduledAgents/server/startScheduledRun/startScheduledRun')
@@ -43,49 +44,97 @@ type Runner = Parameters<typeof startScheduledRun>[0]['conversationRunner']
 const empty = { schemaVersion: 1 as const, agents: {}, runs: [] }
 const daily = { title: 'Every day at 9:00', cron: '0 9 * * *' }
 
-/** Writes schedule.json as if the agent wrote it at `writtenAt`. */
+/** Writes the tracked schedule.json as if the agent wrote it at `writtenAt`. */
 async function writeSchedule(props: {
   root: string
   id: string
   writtenAt: Date
   schedule?: unknown
 }): Promise<void> {
-  const { folder } = scheduledAgentFolder(props)
+  const { absolute } = await resolveScheduledAgentsDirectory(props)
+  const folder = join(absolute, props.id)
   await mkdir(folder, { recursive: true })
   const file = join(folder, 'schedule.json')
   await writeFile(file, JSON.stringify(props.schedule ?? daily))
   await utimes(file, props.writtenAt, props.writtenAt)
 }
 
-async function scheduledConversation(root: string) {
-  return createAgentConversation({
-    root,
-    input: { typeId: SCHEDULED_AGENT_TYPE_ID, title: 'Morning standup' },
-  })
+async function writeSetupLink(props: {
+  root: string
+  conversationId: string
+  name: string
+}) {
+  const { file } = scheduledAgentSetupLinkFile(props)
+  await mkdir(dirname(file), { recursive: true })
+  await writeFile(file, `${props.name}\n`)
 }
 
-test('Scheduled is a built-in type whose conversations name their folder', async () => {
+const recordingRunner = () => {
+  const sent: { conversationId: string; message: string }[] = []
+  const runner = {
+    send: async (args: { conversationId: string; message: string }) => {
+      sent.push(args)
+    },
+  } as unknown as Runner
+  return { sent, runner }
+}
+
+test('Scheduled is a built-in type whose instructions name its tracked folder', async () => {
   const fixture = await createTempRepository()
   try {
+    const root = fixture.root
     const type = builtInAgentTypes().find((item) => item.id === SCHEDULED_AGENT_TYPE_ID)
     assert.equal(type?.name, 'Scheduled')
     assert.match(type?.systemPrompt ?? '', /how often it should run/)
-    const setup = await scheduledConversation(fixture.root)
+    assert.match(type?.systemPrompt ?? '', /Commit only the tracked folder/)
+    const setup = await createAgentConversation({
+      root,
+      input: { typeId: SCHEDULED_AGENT_TYPE_ID, title: 'Deps check' },
+    })
     assert.equal(setup.agentWorktree, false)
-    const { folder } = scheduledAgentFolder({ root: fixture.root, id: setup.id })
-    const setupPrompt = await conversationInstructions({ ...setup, root: fixture.root })
-    assert.match(setupPrompt, /sets up a Scheduled agent/)
-    assert.ok(setupPrompt.includes(folder))
+    const { relative } = await resolveScheduledAgentsDirectory({ root })
+    const before = await conversationInstructions({ ...setup, root })
+    assert.match(before, /sets up a new Scheduled agent/)
+    assert.ok(before.includes(`${relative}/<name>/`))
+    assert.ok(
+      before.includes(
+        scheduledAgentSetupLinkFile({ root, conversationId: setup.id }).file,
+      ),
+    )
+
+    await writeSetupLink({ root, conversationId: setup.id, name: 'deps-check' })
+    const after = await conversationInstructions({ ...setup, root })
+    assert.match(after, /set up the Scheduled agent `deps-check`/)
+    assert.ok(after.includes(`${relative}/deps-check`))
+    assert.ok(
+      after.includes(scheduledAgentMemoryFolder({ root, id: 'deps-check' }).folder),
+    )
+
     const runPrompt = await conversationInstructions({
-      root: fixture.root,
+      root,
       typeId: SCHEDULED_AGENT_TYPE_ID,
       typeName: 'Scheduled',
       systemPrompt: setup.systemPrompt,
       id: 'run-1',
-      subject: { kind: 'scheduled', agentId: setup.id, purpose: 'run' },
+      subject: { kind: 'scheduled', agentId: 'deps-check', purpose: 'run' },
     })
-    assert.match(runPrompt, /is a scheduled run/)
-    assert.ok(runPrompt.includes(folder))
+    assert.match(runPrompt, /scheduled run of the Scheduled agent `deps-check`/)
+  } finally {
+    await fixture.cleanup()
+  }
+})
+
+test('the tracked folder sits beside agent-center.config.ts, memory stays local', async () => {
+  const fixture = await createTempRepository()
+  try {
+    const { relative } = await resolveScheduledAgentsDirectory({ root: fixture.root })
+    assert.match(relative, /(^|\/)scheduled-agents$/)
+    assert.ok(!relative.includes('.agent-center'))
+    assert.ok(
+      scheduledAgentMemoryFolder({ root: fixture.root, id: 'x' }).folder.includes(
+        join('.agent-center', 'scheduled-agents'),
+      ),
+    )
   } finally {
     await fixture.cleanup()
   }
@@ -111,13 +160,12 @@ test('planScheduledAgent fires within the catch-up window and skips older runs',
   assert.equal(planScheduledAgent({ ...base, state: paused, now: at(10) }).step, null)
 })
 
-test('claiming, pausing and removing a schedule', async () => {
+test('claiming and pausing a tracked schedule', async () => {
   const fixture = await createTempRepository()
   try {
     const root = fixture.root
     const now = new Date()
-    const setup = await scheduledConversation(root)
-    const id = setup.id
+    const id = 'every-minute'
     assert.equal((await readScheduledAgentView({ root, id, now })).state, 'waiting')
 
     await writeSchedule({
@@ -131,15 +179,19 @@ test('claiming, pausing and removing a schedule', async () => {
     assert.match(invalid.problem ?? '', /cron/)
 
     const twoHoursAgo = new Date(now.getTime() - 2 * 3_600_000)
-    const everyMinute = { title: 'Every minute', cron: '* * * * *' }
-    await writeSchedule({ root, id, writtenAt: twoHoursAgo, schedule: everyMinute })
+    await writeSchedule({
+      root,
+      id,
+      writtenAt: twoHoursAgo,
+      schedule: { title: 'Every minute', cron: '* * * * *' },
+    })
     const on = await readScheduledAgentView({ root, id, now })
     assert.equal(on.state, 'on')
+    assert.match(on.folder, /scheduled-agents\/every-minute$/)
     assert.ok(on.nextAt)
 
     const peek = await peekScheduledAgents({ directories: [root], now })
     assert.deepEqual(peek.due, [root])
-    assert.equal(peek.active, true)
     const claimed = await claimDueScheduledRuns({ root, now })
     assert.deepEqual(
       claimed.runs.map((run) => run.id),
@@ -158,60 +210,41 @@ test('claiming, pausing and removing a schedule', async () => {
     await setScheduledAgentPaused({ root, id, paused: false, now: later })
     // Resuming never catches up the runs missed while paused.
     assert.equal((await claimDueScheduledRuns({ root, now: later })).runs.length, 0)
-
-    await removeScheduledAgentSchedule({ root, id })
-    assert.equal((await readScheduledAgentView({ root, id, now })).state, 'waiting')
-    const { state } = await readScheduledAgentState({ root })
-    assert.equal(state.agents[id], undefined)
   } finally {
     await fixture.cleanup()
   }
 })
 
-test('a run starts a Scheduled conversation in the project and is recorded', async () => {
+test('a run starts a Scheduled conversation without a setup conversation', async () => {
   const fixture = await createTempRepository()
   try {
     const root = fixture.root
-    const setup = await scheduledConversation(root)
-    const sent: { conversationId: string; message: string }[] = []
-    const runner = {
-      send: async (args: { conversationId: string; message: string }) => {
-        sent.push(args)
-      },
-    } as unknown as Runner
-    const now = new Date()
+    // As on another Mac: the tracked folder came from git, no setup chat here.
+    await writeSchedule({ root, id: 'deps-check', writtenAt: new Date() })
+    const { sent, runner } = recordingRunner()
     const { conversationId } = await startScheduledRun({
       root,
-      id: setup.id,
+      id: 'deps-check',
       schedule: daily,
       conversationRunner: runner,
-      now,
+      now: new Date(),
     })
     const run = await getAgentConversation({ root, id: conversationId })
     assert.deepEqual(run.subject, {
       kind: 'scheduled',
-      agentId: setup.id,
+      agentId: 'deps-check',
       purpose: 'run',
     })
     assert.equal(run.agentWorktree, false)
-    assert.match(run.title ?? '', /^Morning standup · /)
+    assert.match(run.title ?? '', /^Deps check · /)
     assert.equal(sent.length, 1)
     assert.ok(
-      sent[0]!.message.includes(scheduledAgentFolder({ root, id: setup.id }).folder),
+      sent[0]!.message.includes(
+        scheduledAgentMemoryFolder({ root, id: 'deps-check' }).folder,
+      ),
     )
-    const view = await readScheduledAgentView({ root, id: setup.id })
+    const view = await readScheduledAgentView({ root, id: 'deps-check' })
     assert.equal(view.runs[0]?.conversationId, conversationId)
-
-    const task = await createAgentConversation({ root, input: { typeId: 'task' } })
-    await assert.rejects(
-      startScheduledRun({ root, id: task.id, conversationRunner: runner, now }),
-      /no Scheduled agent/,
-    )
-    const state = JSON.parse(
-      await readFile(join(root, '.agent-center', 'scheduled-agents.json'), 'utf8'),
-    ) as { runs: { agentId: string; outcome: string }[] }
-    assert.equal(state.runs.at(-1)?.agentId, task.id)
-    assert.equal(state.runs.at(-1)?.outcome, 'failed')
   } finally {
     await fixture.cleanup()
   }
@@ -228,10 +261,11 @@ const call = async (props: {
     headers: { 'Content-Type': 'application/json', ...props.headers },
     ...(props.body === undefined ? {} : { body: JSON.stringify(props.body) }),
   })
+  // oxlint-disable-next-line typescript/no-explicit-any
   return { status: response.status, body: (await response.json()) as any }
 }
 
-test('Scheduled agent API: view, pause, remove, and host-only scheduled runs', async () => {
+test('Scheduled agent API: setup link, view, pause, and host-only scheduled runs', async () => {
   const fixture = await createTempRepository()
   const server = await createServer({
     configFile: false,
@@ -244,26 +278,44 @@ test('Scheduled agent API: view, pause, remove, and host-only scheduled runs', a
     const address = server.httpServer?.address()
     if (!address || typeof address === 'string') throw new Error('No port.')
     const base = `http://127.0.0.1:${address.port}/api/scheduled-agents`
-    const setup = await scheduledConversation(fixture.root)
-    const task = await createAgentConversation({
-      root: fixture.root,
-      input: { typeId: 'task' },
+    const root = fixture.root
+    const setup = await createAgentConversation({
+      root,
+      input: { typeId: SCHEDULED_AGENT_TYPE_ID },
+    })
+    const task = await createAgentConversation({ root, input: { typeId: 'task' } })
+
+    assert.deepEqual((await call({ url: `${base}/setups/${setup.id}` })).body, {
+      agentId: null,
+    })
+    await writeSetupLink({ root, conversationId: setup.id, name: 'deps-check' })
+    await writeSetupLink({ root, conversationId: task.id, name: 'deps-check' })
+    assert.deepEqual((await call({ url: `${base}/setups/${setup.id}` })).body, {
+      agentId: 'deps-check',
+    })
+    // Only a Scheduled setup conversation links to an agent.
+    assert.deepEqual((await call({ url: `${base}/setups/${task.id}` })).body, {
+      agentId: null,
     })
 
-    const waiting = await call({ url: `${base}/${setup.id}` })
+    const waiting = await call({ url: `${base}/deps-check` })
     assert.equal(waiting.status, 200)
     assert.equal(waiting.body.state, 'waiting')
-    assert.ok((await call({ url: `${base}/${task.id}` })).status >= 400)
-    const notReady = await call({ url: `${base}/${setup.id}/run`, body: {} })
-    assert.ok(notReady.status >= 400)
+    assert.ok((await call({ url: `${base}/deps-check/run`, body: {} })).status >= 400)
+    const early = await call({ url: `${base}/deps-check/paused`, body: { paused: true } })
+    assert.ok(early.status >= 400)
 
-    await writeSchedule({ root: fixture.root, id: setup.id, writtenAt: new Date() })
+    await writeSchedule({ root, id: 'deps-check', writtenAt: new Date() })
     const paused = await call({
-      url: `${base}/${setup.id}/paused`,
+      url: `${base}/deps-check/paused`,
       body: { paused: true },
     })
     assert.equal(paused.status, 200)
-    assert.equal((await call({ url: `${base}/${setup.id}` })).body.state, 'paused')
+    assert.equal((await call({ url: `${base}/deps-check` })).body.state, 'paused')
+    const state = JSON.parse(
+      await readFile(join(root, '.agent-center', 'scheduled-agents.json'), 'utf8'),
+    ) as { agents: Record<string, { paused?: boolean }> }
+    assert.equal(state.agents['deps-check']?.paused, true)
 
     assert.ok((await call({ url: `${base}/scheduled-runs`, body: {} })).status >= 400)
     const fired = await call({
@@ -273,10 +325,6 @@ test('Scheduled agent API: view, pause, remove, and host-only scheduled runs', a
     })
     assert.equal(fired.status, 200)
     assert.deepEqual(fired.body, { runs: [] })
-
-    const removed = await call({ url: `${base}/${setup.id}`, method: 'DELETE', body: {} })
-    assert.equal(removed.status, 200)
-    assert.equal((await call({ url: `${base}/${setup.id}` })).body.state, 'waiting')
   } finally {
     await server.close()
     await fixture.cleanup()

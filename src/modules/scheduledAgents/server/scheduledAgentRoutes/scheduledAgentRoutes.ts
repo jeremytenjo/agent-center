@@ -4,41 +4,63 @@ import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCent
 import { readBody, sendJson } from '../../../../server/api/http/http'
 import type { Route, RouteProps } from '../../../../server/api/routeContext/routeContext'
 import { isTrustedHostRequest } from '../../../handoffs/server/handoffRoutes/handoffRoutes'
+import { getAgentConversation } from '../../../../core/agents/agentConversations/agentConversations'
 import {
   claimDueScheduledRuns,
   readScheduledAgentView,
-  removeScheduledAgentSchedule,
   setScheduledAgentPaused,
 } from '../../core/scheduledAgentActions/scheduledAgentActions'
 import { readScheduledAgentSchedule } from '../../core/scheduledAgentSchedule/scheduledAgentSchedule'
-import {
-  readScheduledAgentConversation,
-  startScheduledRun,
-} from '../startScheduledRun/startScheduledRun'
+import { readScheduledAgentSetupLink } from '../../core/scheduledAgentSetupLink/scheduledAgentSetupLink'
+import { SCHEDULED_AGENT_TYPE_ID } from '../../core/scheduledAgentType/scheduledAgentType'
+import { startScheduledRun } from '../startScheduledRun/startScheduledRun'
 
 /**
- * Scheduled agent endpoints. Handlers validate, check the id names a
- * Scheduled setup conversation, call the core, and broadcast
- * `scheduled-agents-changed`. Firing schedules needs the desktop host token,
- * so an agent can't start runs in a loop.
+ * Scheduled agent endpoints, keyed by the agent's folder name. Handlers
+ * validate, call the core, and broadcast `scheduled-agents-changed`. Firing
+ * schedules needs the desktop host token, so an agent can't start runs in a
+ * loop.
  */
 
 const agentPath = (suffix = '') =>
-  new RegExp(`^/api/scheduled-agents/([A-Za-z0-9][A-Za-z0-9-]{0,79})${suffix}$`)
+  new RegExp(`^/api/scheduled-agents/([a-z0-9][a-z0-9-]{0,63})${suffix}$`)
 
 const pausedSchema = z.object({ paused: z.boolean() }).strict()
 
 const changed = (props: RouteProps) =>
   props.broadcast({ type: 'scheduled-agents-changed', at: new Date().toISOString() })
 
-/** The id in the path, once it is known to be a Scheduled setup conversation. */
+/** The agent in the path, once its tracked folder has a schedule.json. */
 async function agentId(props: RouteProps): Promise<string> {
   const id = props.match[1]
-  await readScheduledAgentConversation({ root: props.options.root, id })
+  const read = await readScheduledAgentSchedule({ root: props.options.root, id })
+  if (!read.found)
+    throw new AgentCenterError({
+      code: ERROR_CODES.selectionNotFound,
+      message: `There is no Scheduled agent ${id} in this project.`,
+    })
   return id
 }
 
 export const scheduledAgentRoutes: Route[] = [
+  {
+    method: 'GET',
+    path: /^\/api\/scheduled-agents\/setups\/([A-Za-z0-9][A-Za-z0-9-]{0,79})$/,
+    handle: async (props) => {
+      const root = props.options.root
+      const conversation = await getAgentConversation({ root, id: props.match[1] }).catch(
+        () => null,
+      )
+      const agentId =
+        conversation?.typeId === SCHEDULED_AGENT_TYPE_ID &&
+        conversation.typeBuiltIn === true &&
+        !conversation.subject
+          ? (await readScheduledAgentSetupLink({ root, conversationId: conversation.id }))
+              .agentId
+          : null
+      sendJson({ response: props.response, status: 200, body: { agentId } })
+    },
+  },
   {
     method: 'POST',
     path: '/api/scheduled-agents/scheduled-runs',
@@ -81,7 +103,8 @@ export const scheduledAgentRoutes: Route[] = [
     method: 'GET',
     path: agentPath(),
     handle: async (props) => {
-      const id = await agentId(props)
+      // Waiting until the agent writes schedule.json, so no existence check.
+      const id = props.match[1]
       sendJson({
         response: props.response,
         status: 200,
@@ -116,7 +139,7 @@ export const scheduledAgentRoutes: Route[] = [
       const id = await agentId(props)
       const root = props.options.root
       const read = await readScheduledAgentSchedule({ root, id })
-      if (!read.found || !('schedule' in read))
+      if (!('schedule' in read))
         throw new AgentCenterError({
           code: ERROR_CODES.invalidArguments,
           message: 'Finish setting this agent up before running it.',
@@ -129,16 +152,6 @@ export const scheduledAgentRoutes: Route[] = [
         now: new Date(),
       }).finally(() => changed(props))
       sendJson({ response: props.response, status: 201, body: { conversationId } })
-    },
-  },
-  {
-    method: 'DELETE',
-    path: agentPath(),
-    handle: async (props) => {
-      const id = await agentId(props)
-      await removeScheduledAgentSchedule({ root: props.options.root, id })
-      changed(props)
-      sendJson({ response: props.response, status: 200, body: {} })
     },
   },
 ]

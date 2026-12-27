@@ -2,6 +2,15 @@ import { z } from 'zod'
 
 import { agentConversationIdSchema } from './agentType.schema'
 
+/** A Scheduled agent's name and id: its folder under `scheduled-agents/`. */
+export const scheduledAgentIdSchema = z
+  .string()
+  .trim()
+  .regex(
+    /^[a-z0-9][a-z0-9-]{0,63}$/,
+    'Scheduled agent names are lowercase letters, numbers and dashes.',
+  )
+
 /**
  * What a Scheduled agent declares in its folder (`schedule.json`): when it
  * runs. The agent owns this file; Agent Center owns pausing and run history.
@@ -31,7 +40,7 @@ export const scheduledAgentRecordSchema = z
 
 export const scheduledAgentRunSchema = z
   .object({
-    agentId: agentConversationIdSchema,
+    agentId: scheduledAgentIdSchema,
     conversationId: agentConversationIdSchema.optional(),
     at: z.string(),
     /** `skipped`: came due while Agent Center was closed. `failed`: failed to start. */
@@ -46,7 +55,7 @@ export type ScheduledAgentRun = z.infer<typeof scheduledAgentRunSchema>
 export const scheduledAgentStateFileSchema = z
   .object({
     schemaVersion: z.literal(1),
-    agents: z.record(agentConversationIdSchema, scheduledAgentRecordSchema),
+    agents: z.record(scheduledAgentIdSchema, scheduledAgentRecordSchema),
     runs: z.array(scheduledAgentRunSchema),
   })
   .strict()
@@ -56,7 +65,9 @@ export type ScheduledAgentStateFile = z.infer<typeof scheduledAgentStateFileSche
 /** `GET /api/scheduled-agents/:id`: the schedule strip in a Scheduled conversation. */
 export const scheduledAgentViewSchema = z
   .object({
-    id: agentConversationIdSchema,
+    id: scheduledAgentIdSchema,
+    /** The tracked folder, relative to the project. */
+    folder: z.string(),
     /** `waiting`: no schedule.json yet. `invalid`: one that doesn't parse. */
     state: z.enum(['waiting', 'invalid', 'on', 'paused']),
     problem: z.string().optional(),

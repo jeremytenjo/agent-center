@@ -385,10 +385,13 @@ export const agentConversationSubjectSchema = z.discriminatedUnion('kind', [
       .regex(/^[a-z0-9][a-z0-9-]*(\/[a-z0-9][a-z0-9-]*)*$/)
       .optional(),
   }),
-  /** A run of a Scheduled agent, named by its setup conversation id. */
+  /** A run of a Scheduled agent, named by its folder under `scheduled-agents/`. */
   z.strictObject({
     kind: z.literal('scheduled'),
-    agentId: agentConversationIdSchema,
+    agentId: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9-]{0,63}$/)
+      .max(64),
     purpose: z.literal('run'),
   }),
   /** Legacy recipe subject kept readable for existing conversations. */
