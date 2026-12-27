@@ -172,8 +172,8 @@ export function builtInScheduledAgentType(): AgentType {
     description:
       'Runs in this project on a schedule: it asks how often to run and what to do, then Agent Center starts a run each time.',
     systemPrompt: SCHEDULED_AGENT_TYPE_PROMPT,
-    defaultModelId: defaultAgentModelSettings.defaultModelId,
-    defaultEffort: defaultAgentModelSettings.defaultEffort,
+    defaultModelId: builtInAgentTypeModels[SCHEDULED_AGENT_TYPE_ID].modelId,
+    defaultEffort: builtInAgentTypeModels[SCHEDULED_AGENT_TYPE_ID].effort,
     builtIn: true,
     instructionProfile: 'general' as const,
     requiresFeature: false,

@@ -175,6 +175,8 @@ export const PERSONAL_ASSISTANT_TYPE_PROMPT = [
 export const builtInAgentTypeModels: Record<string, { modelId: string; effort: string }> =
   {
     [CUSTOM_AGENT_CREATOR_TYPE_ID]: { modelId: 'claude-haiku-5-5', effort: 'medium' },
+    // SCHEDULED_AGENT_TYPE_ID: runs are unattended and usually routine checks.
+    scheduled: { modelId: 'claude-haiku-5-5', effort: 'low' },
   }
 
 /** The type this built-in absorbed; stored copies are dropped on read. */

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { agentTypeStartModel } from '../src/modules/providers/core/agentTypeStartModel/agentTypeStartModel'
+import { builtInAgentTypes } from '../src/core/agents/agentTypes/builtInAgentTypes/builtInAgentTypes'
+import { SCHEDULED_AGENT_TYPE_ID } from '../src/modules/scheduledAgents/core/scheduledAgentType/scheduledAgentType'
 import { CUSTOM_AGENT_CREATOR_TYPE_ID } from '../src/schemas/agentType.schema'
 
 const models = [
@@ -63,5 +65,19 @@ test('a per-type setting overrides the shipped model, and an unconnected one fal
   assert.deepEqual(
     agentTypeStartModel({ settings: settings({ enabled: false }), type: creator }).start,
     { modelId: 'gpt-6.1-terra', effort: 'high' },
+  )
+})
+
+test('Scheduled agents start on Claude Haiku 5.5 at low effort', () => {
+  const scheduled = builtInAgentTypes().find(
+    (type) => type.id === SCHEDULED_AGENT_TYPE_ID,
+  )
+  assert.ok(scheduled)
+  assert.deepEqual(
+    agentTypeStartModel({ settings: settings({}), type: scheduled }).start,
+    {
+      modelId: 'claude-haiku-5-5',
+      effort: 'low',
+    },
   )
 })

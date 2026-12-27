@@ -33,12 +33,15 @@ Scheduled conversations, setup and runs, are left out of **All agents** in the a
 
 Each run is a new Scheduled conversation in the project checkout, never an agent worktree, titled with the agent's name and the day. Its subject (`{ kind: 'scheduled', agentId: <name>, purpose: 'run' }`) names the agent, and its chat shows the same strip, so the agent can be paused or run from any Mac, even one without the setup conversation. A run reads `TASK.md` and its local `memory.md`, updates `memory.md`, and doesn't edit the tracked files or commit unless `TASK.md` says so.
 
+Scheduled conversations start on Claude Haiku 5.5 at low effort (`builtInAgentTypeModels`). The type's model on the Agent Types page changes it, and an unconnected model falls back to a connected one.
+
 Because the files are in git, every Mac running Agent Center with the project registered runs the agent. Pausing is local to each Mac. A schedule counts from its last run on that Mac, and never from before `schedule.json` was last written there (a checkout counts as written) or the agent was resumed, so neither resuming nor pulling catches up past runs.
 
 ## Scheduling
 
 Scheduled agents are a source of the shared desktop scheduler (`desktop/scheduler/scheduledAgentSource`), next to jobs and scheduled posts; see [jobs](jobs.md#the-scheduler) for how it runs in the background, fires through the project's window or a windowless server, and stays off in Agent Center Preview unless `AGENT_CENTER_SCHEDULER=1`.
 
+- `cron` is read in the Mac's own time zone (`nextCronRun` uses local time), so `0 9 * * *` runs at 9:00 on the Mac's clock, and at 9:00 local on each Mac that shares the project. The setup conversation is told the zone and its current offset (`scheduleTimeZoneNote`) so it never writes UTC times.
 - Every tick the source reads each available registered project's tracked `schedule.json` files and local state without starting a server.
 - `POST /api/scheduled-agents/scheduled-runs` needs the desktop host token, and phones can't call it (`phoneApiAccess`). It claims due runs under the local store lock before starting them, so two callers on one Mac can't fire the same run twice.
 - A run that came due while Agent Center was closed fires once on the next start if it is less than 12 hours late. Otherwise it is recorded as skipped.
