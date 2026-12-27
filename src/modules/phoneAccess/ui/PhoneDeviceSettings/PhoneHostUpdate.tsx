@@ -71,7 +71,14 @@ export function PhoneHostUpdate() {
       const next = await status.mutate().catch(() => undefined)
       if (next?.phase !== 'waiting' && next?.phase !== 'failed') setRestarting(true)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason))
+      const message = reason instanceof Error ? reason.message : String(reason)
+      // If the Mac host closes the gateway mid-request to restart, enter the
+      // restarting overlay instead of flashing a transient 502/network error.
+      if (reason instanceof TypeError || /^50[234]\b/.test(message.trim())) {
+        setRestarting(true)
+      } else {
+        setError(message)
+      }
     } finally {
       setBusy(false)
     }
@@ -104,8 +111,15 @@ export function PhoneHostUpdate() {
 
   const canTrigger = Boolean(data?.available) && !restarting && !waiting && !preparing
 
-  return (
-    <Card aria-label='Agent Center update' className='gap-2.5 rounded-2xl p-4'>
+  const card = (
+    <Card
+      aria-label='Agent Center update'
+      className={
+        restarting
+          ? 'w-full max-w-sm gap-2.5 rounded-2xl p-5 shadow-lg'
+          : 'gap-2.5 rounded-2xl p-4'
+      }
+    >
       <div className='flex items-start gap-3'>
         <span
           aria-hidden='true'
@@ -137,4 +151,18 @@ export function PhoneHostUpdate() {
       ) : null}
     </Card>
   )
+
+  if (restarting) {
+    return (
+      <div
+        role='status'
+        aria-live='polite'
+        className='fixed inset-0 z-50 flex items-center justify-center bg-background/95 p-6 backdrop-blur-sm'
+      >
+        {card}
+      </div>
+    )
+  }
+
+  return card
 }
