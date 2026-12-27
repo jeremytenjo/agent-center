@@ -1,5 +1,6 @@
 import { projectStorageKey } from '../../../../utils/project/projectStorage/projectStorage'
 import { desktopBridge } from '../../../../utils/host/host/host'
+import { readChatView, setChatView } from '../../../../utils/host/useChatView/useChatView'
 export const pendingWorkspaceBrowserUrlKey = 'agent-center-pending-browser-url'
 
 /**
@@ -10,6 +11,13 @@ export const pendingWorkspaceBrowserUrlKey = 'agent-center-pending-browser-url'
  * URL was not handed off.
  */
 export function openWorkspaceBrowser(props: { url: string }): { handled: boolean } {
+  const result = handOffToWorkspaceBrowser(props)
+  // Chat View hides the workspace, so a tab opened there would never show.
+  if (result.handled && readChatView()) setChatView(false)
+  return result
+}
+
+function handOffToWorkspaceBrowser(props: { url: string }): { handled: boolean } {
   const event = new CustomEvent('workspace-open-browser-url', {
     detail: { url: props.url },
     cancelable: true,

@@ -1,3 +1,5 @@
+import { readChatView, setChatView } from '../../../../utils/host/useChatView/useChatView'
+
 export type ChatFileLink = {
   /** Path relative to the workspace root the file tabs read from. */
   path: string
@@ -84,6 +86,8 @@ export function chatMarkdownUrlTransform(props: {
 
 /** Opens a file reference as a tab in the workspace Browser panel. */
 export function openChatFileLink(props: { link: ChatFileLink }): void {
+  // Chat View hides the workspace, so the file tab would never show.
+  if (readChatView()) setChatView(false)
   window.dispatchEvent(new CustomEvent('workspace-show-panel', { detail: 'main' }))
   window.dispatchEvent(new CustomEvent('workspace-open-file', { detail: props.link }))
 }

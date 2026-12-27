@@ -135,3 +135,19 @@ test('openGlobalBrowser ignores mailto links and non-desktop environments', () =
     webStub.restore()
   }
 })
+
+test('leaves Chat View so the opened browser tab is visible', () => {
+  const stub = stubWindow({ onOpen: (event) => event.preventDefault() })
+  const saved: boolean[] = []
+  stub.window.agentCenterDesktop = {
+    savedChatView: () => true,
+    saveChatView: async (enabled: boolean) => void saved.push(enabled),
+  }
+  try {
+    const result = openWorkspaceBrowser({ url: 'https://sonniss.com/gameaudiogdc' })
+    assert.equal(result.handled, true)
+    assert.deepEqual(saved, [false])
+  } finally {
+    stub.restore()
+  }
+})
