@@ -29,6 +29,8 @@ To change the schedule or the task, ask the setup conversation; it edits the fil
 
 ## Runs
 
+Scheduled conversations, setup and runs, are left out of **All agents** in the agents rail. Choose **Scheduled** in its filter menu to list them (`useAgentTypeFilter`); the option shows whenever there is one, even as the only type.
+
 Each run is a new Scheduled conversation in the project checkout, never an agent worktree, titled with the agent's name and the day. Its subject (`{ kind: 'scheduled', agentId: <name>, purpose: 'run' }`) names the agent, and its chat shows the same strip, so the agent can be paused or run from any Mac, even one without the setup conversation. A run reads `TASK.md` and its local `memory.md`, updates `memory.md`, and doesn't edit the tracked files or commit unless `TASK.md` says so.
 
 Because the files are in git, every Mac running Agent Center with the project registered runs the agent. Pausing is local to each Mac. A schedule counts from its last run on that Mac, and never from before `schedule.json` was last written there (a checkout counts as written) or the agent was resumed, so neither resuming nor pulling catches up past runs.

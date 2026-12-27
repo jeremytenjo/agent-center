@@ -19,16 +19,20 @@ import {
   type SidebarConversationEntry,
 } from '../../../../modules/conversations/lib/sidebarConversations/sidebarConversations'
 import { FEATURE_AGENT_TYPE_ID } from '../../../../schemas/agentType.schema'
+import { SCHEDULED_AGENT_TYPE_ID } from '../../../../modules/scheduledAgents/core/scheduledAgentType/scheduledAgentType'
 import type { ListedAgentConversation, ListedFeature } from '../../agentCenterTypes'
 
 type Entry = SidebarConversationEntry<ListedFeature, ListedAgentConversation>
+
+/** Scheduled agents and their runs stay out of All agents; they have their own option. */
+const inAllAgents = (typeId: string): boolean => typeId !== SCHEDULED_AGENT_TYPE_ID
 
 /** Which conversations the rail lists: the active ones or the settled ones. */
 export type ConversationStatusFilter = 'active' | 'settled'
 
 /**
  * Narrows the agents rail to active or settled conversations, and to one agent
- * type. Feature rows belong to the Feature
+ * type. All agents leaves out Scheduled conversations. Feature rows belong to the Feature
  * Agent type; the options are the types that have conversations, settled ones
  * included, so a type whose conversations are all settled can still be shown.
  */
@@ -65,10 +69,12 @@ export function useAgentTypeFilter(props: {
           ? active.id === FEATURE_AGENT_TYPE_ID
           : entry.conversation.typeId === active.id,
       )
-    : props.entries
+    : props.entries.filter(
+        (entry) => entry.kind === 'feature' || inAllAgents(entry.conversation.typeId),
+      )
   const settled = active
     ? props.settled.filter((conversation) => conversation.typeId === active.id)
-    : props.settled
+    : props.settled.filter((conversation) => inAllAgents(conversation.typeId))
   // With nothing settled left, the Settled view falls back to the active list.
   const shownStatus: ConversationStatusFilter = hasSettled ? status : 'active'
   return {
@@ -97,7 +103,10 @@ export function AgentTypeFilterMenu(props: {
   onStatusChange: (status: ConversationStatusFilter) => void
   hasSettled: boolean
 }) {
-  const showTypes = props.options.length >= 2
+  const scheduled = props.options.find((option) => !inAllAgents(option.id))
+  const others = props.options.filter((option) => inAllAgents(option.id))
+  // Scheduled is never in All agents, so its option always shows.
+  const showTypes = props.options.length >= 2 || Boolean(scheduled)
   if (!showTypes && !props.hasSettled) return null
   const applied = [
     ...(props.status === 'settled' ? ['Settled'] : []),
@@ -144,11 +153,19 @@ export function AgentTypeFilterMenu(props: {
               onValueChange={(value) => props.onSelect(value === 'all' ? null : value)}
             >
               <DropdownMenuRadioItem value='all'>All agents</DropdownMenuRadioItem>
-              {props.options.map((option) => (
+              {others.map((option) => (
                 <DropdownMenuRadioItem key={option.id} value={option.id}>
                   {option.label}
                 </DropdownMenuRadioItem>
               ))}
+              {scheduled ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuRadioItem value={scheduled.id}>
+                    {scheduled.label}
+                  </DropdownMenuRadioItem>
+                </>
+              ) : null}
             </DropdownMenuRadioGroup>
           </>
         ) : null}

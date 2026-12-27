@@ -65,3 +65,23 @@ test('no filter button when there is nothing to choose between', async () => {
     .element(screen.getByRole('button', { name: /Filter conversations/ }))
     .not.toBeInTheDocument()
 })
+
+test('Scheduled has its own option below the rest, even as the only type', async () => {
+  const onSelect = vi.fn()
+  const screen = await render(
+    <AgentTypeFilterMenu
+      options={[{ id: 'scheduled', label: 'Scheduled' }]}
+      active={null}
+      onSelect={onSelect}
+      status='active'
+      onStatusChange={() => undefined}
+      hasSettled={false}
+    />,
+  )
+  await userEvent.click(screen.getByRole('button', { name: 'Filter conversations' }))
+  await expect
+    .element(screen.getByRole('menuitemradio', { name: 'All agents' }))
+    .toHaveAttribute('aria-checked', 'true')
+  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Scheduled' }))
+  expect(onSelect).toHaveBeenCalledWith('scheduled')
+})

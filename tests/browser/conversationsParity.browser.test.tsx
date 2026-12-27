@@ -62,7 +62,9 @@ const feature = {
   updatedAt: '2026-12-20T08:00:00.000Z',
 }
 
-function stubApi(props: { gateway?: boolean; features?: unknown[] } = {}) {
+function stubApi(
+  props: { gateway?: boolean; features?: unknown[]; scheduled?: boolean } = {},
+) {
   const calls: Call[] = []
   let archived = false
   mockApi(async ({ url: input, init }) => {
@@ -107,6 +109,22 @@ function stubApi(props: { gateway?: boolean; features?: unknown[] } = {}) {
                 }),
               ],
             },
+            ...(props.scheduled
+              ? [
+                  {
+                    typeId: 'scheduled',
+                    typeName: 'Scheduled',
+                    archived: false,
+                    conversations: [
+                      {
+                        ...conversation({ id: 'c-3', title: 'Nightly deps check' }),
+                        typeId: 'scheduled',
+                        typeName: 'Scheduled',
+                      },
+                    ],
+                  },
+                ]
+              : []),
           ],
         },
       })
@@ -231,6 +249,17 @@ describe.each(shells)('$name conversations', (shell) => {
         )?.body,
       ).toMatchObject({ action: 'pin' }),
     )
+  })
+
+  test('Scheduled agents stay out of All agents and have their own filter option', async () => {
+    stubApi({ scheduled: true })
+    const screen = await shell.render()
+    await expect.element(screen.getByText('Fix the checkout bug')).toBeVisible()
+    expect(screen.getByText('Nightly deps check').query()).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Filter conversations' }))
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Scheduled' }))
+    await expect.element(screen.getByText('Nightly deps check')).toBeVisible()
+    expect(screen.getByText('Fix the checkout bug').query()).toBeNull()
   })
 
   test('archiving a feature from its row records the reason and drops the row', async () => {
