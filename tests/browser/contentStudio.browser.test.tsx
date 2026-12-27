@@ -369,8 +369,13 @@ test('conversations tab lists tracked conversation titles and their discovery ou
 
 test('exploring a conversation starts a Content Agent chat with the conversation attached', async () => {
   const posts: { url: string; body: Record<string, unknown> }[] = []
-  stubApi(async ({ url, body }) => {
+  const uploads: string[] = []
+  stubApi(async ({ url, body, init }) => {
     if (url === '/api/knowledge') return Response.json({ contexts: [], diagnostics: [] })
+    if (url === '/api/chat-attachments?name=conversation.md') {
+      uploads.push(await new Response(init?.body).text())
+      return Response.json({ uploadId: 'upload-1', name: 'conversation.md' })
+    }
     posts.push({ url: String(url), body })
     if (String(url).endsWith('/api/agent-conversations'))
       return Response.json({ conversation: { id: 'creator-chat' } }, { status: 201 })
@@ -425,11 +430,9 @@ test('exploring a conversation starts a Content Agent chat with the conversation
   })
   const kickoff = posts.find((post) => post.url.includes('/creator-chat/messages'))!
   expect(String(kickoff.body.message)).toContain('"Creator offer ghosting"')
+  expect(uploads).toEqual(['# Creator offer ghosting\n\n## Transcript\n'])
   expect(kickoff.body.attachments).toEqual([
-    {
-      name: 'conversation.md',
-      data: btoa('# Creator offer ghosting\n\n## Transcript\n'),
-    },
+    { uploadId: 'upload-1', name: 'conversation.md' },
   ])
   expect(window.location.hash).toContain('conversation=creator-chat')
 })
