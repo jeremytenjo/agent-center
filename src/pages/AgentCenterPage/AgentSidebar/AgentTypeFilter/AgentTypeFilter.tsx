@@ -32,7 +32,7 @@ export type ConversationStatusFilter = 'active' | 'settled'
 
 /**
  * Narrows the agents rail to active or settled conversations, and to one agent
- * type. All agents leaves out Scheduled conversations. Feature rows belong to the Feature
+ * type. All agents leaves out Scheduled conversations, which always have their own option. Feature rows belong to the Feature
  * Agent type; the options are the types that have conversations, settled ones
  * included, so a type whose conversations are all settled can still be shown.
  */
@@ -58,6 +58,8 @@ export function useAgentTypeFilter(props: {
           typeId: conversation.typeId,
           typeName: capitalizeName(conversation.typeName),
         })),
+        // Always offered: All agents leaves Scheduled out, so this is where they are.
+        { typeId: SCHEDULED_AGENT_TYPE_ID, typeName: 'Scheduled' },
       ]),
     [props.conversations, props.features],
   )

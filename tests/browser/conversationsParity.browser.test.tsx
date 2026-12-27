@@ -262,6 +262,17 @@ describe.each(shells)('$name conversations', (shell) => {
     expect(screen.getByText('Fix the checkout bug').query()).toBeNull()
   })
 
+  test('the Scheduled option is there before any Scheduled agent exists', async () => {
+    stubApi()
+    const screen = await shell.render()
+    await expect.element(screen.getByText('Fix the checkout bug')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Filter conversations' }))
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Scheduled' }))
+    await expect
+      .element(screen.getByText('No active Scheduled conversations.'))
+      .toBeVisible()
+  })
+
   test('archiving a feature from its row records the reason and drops the row', async () => {
     const api = stubApi({ features: [feature] })
     const screen = await shell.render()
