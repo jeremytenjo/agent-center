@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { z } from 'zod'
 
-import { apiPost } from '../../../../utils/api/api/api'
+import { apiDelete, apiPost } from '../../../../utils/api/api/api'
 import { useApiResource } from '../../../../utils/api/useApiResource/useApiResource'
 import {
   scheduledAgentViewSchema,
@@ -63,15 +63,56 @@ export function useScheduledAgent(props: { agentId: string }): {
 
 const setupLinkSchema = z.object({ agentId: z.string().nullable() }).strict()
 
-/** The Scheduled agent a setup conversation made, once it has named one. */
-export function useScheduledAgentSetup(props: { conversationId: string }): {
+/**
+ * The Scheduled agent a conversation belongs to: the one a setup conversation
+ * named, or the one a run ran. `null` skips the request.
+ */
+export function useScheduledAgentSetup(props: { conversationId: string | null }): {
   agentId: string | null
   loaded: boolean
 } {
   const resource = useApiResource({
-    path: `/api/scheduled-agents/setups/${props.conversationId}`,
+    path:
+      props.conversationId === null
+        ? null
+        : `/api/scheduled-agents/setups/${props.conversationId}`,
     events: EVENTS,
     schema: setupLinkSchema,
   })
   return { agentId: resource.data?.agentId ?? null, loaded: resource.data !== null }
+}
+
+const deletedSchema = z.object({ committed: z.boolean() }).strict()
+
+/**
+ * The Scheduled job a conversation belongs to, while its schedule exists, and
+ * the action that deletes it. Only Scheduled conversations ask the server.
+ */
+export function useScheduledJob(props: {
+  conversationId: string | null
+  scheduled: boolean
+}): { agentId: string | null; deleteJob: (agentId: string) => Promise<void> } {
+  const { agentId } = useScheduledAgentSetup({
+    conversationId: props.scheduled ? props.conversationId : null,
+  })
+  const view = useApiResource({
+    path: agentId ? `/api/scheduled-agents/${agentId}` : null,
+    events: EVENTS,
+    schema: scheduledAgentViewSchema,
+  })
+  const exists = Boolean(view.data && view.data.state !== 'waiting')
+  return {
+    agentId: exists ? agentId : null,
+    deleteJob: async (id) => {
+      try {
+        await apiDelete({
+          path: `/api/scheduled-agents/${id}`,
+          body: {},
+          schema: deletedSchema,
+        })
+      } finally {
+        view.refresh()
+      }
+    },
+  }
 }

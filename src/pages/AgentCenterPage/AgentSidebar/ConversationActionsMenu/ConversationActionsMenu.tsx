@@ -21,10 +21,19 @@ export function ConversationActionsMenu(props: {
   /** Shows Chat View or Exit Chat View when given. */
   chatView?: boolean
   onToggleChatView?: () => void
+  /** Shows Delete scheduled job under Delete conversation when given. */
+  onDeleteScheduledJob?: () => void
 }) {
   const canPin = Boolean(props.onTogglePin)
   const canToggleChatView = Boolean(props.onToggleChatView)
-  if (!props.canRename && !props.canDelete && !canPin && !canToggleChatView) return null
+  if (
+    !props.canRename &&
+    !props.canDelete &&
+    !canPin &&
+    !canToggleChatView &&
+    !props.onDeleteScheduledJob
+  )
+    return null
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -53,12 +62,18 @@ export function ConversationActionsMenu(props: {
             {props.chatView ? 'Exit Chat View' : 'Chat View'}
           </DropdownMenuItem>
         ) : null}
-        {(props.canRename || canPin || canToggleChatView) && props.canDelete ? (
+        {(props.canRename || canPin || canToggleChatView) &&
+        (props.canDelete || props.onDeleteScheduledJob) ? (
           <DropdownMenuSeparator />
         ) : null}
         {props.canDelete ? (
           <DropdownMenuItem variant='destructive' onSelect={props.onDelete}>
             Delete conversation
+          </DropdownMenuItem>
+        ) : null}
+        {props.onDeleteScheduledJob ? (
+          <DropdownMenuItem variant='destructive' onSelect={props.onDeleteScheduledJob}>
+            Delete scheduled job
           </DropdownMenuItem>
         ) : null}
       </DropdownMenuContent>

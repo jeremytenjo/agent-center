@@ -325,6 +325,25 @@ test('Scheduled agent API: setup link, view, pause, and host-only scheduled runs
     })
     assert.equal(fired.status, 200)
     assert.deepEqual(fired.body, { runs: [] })
+
+    // A run belongs to the agent its subject names.
+    const run = await createAgentConversation({
+      root,
+      input: {
+        typeId: SCHEDULED_AGENT_TYPE_ID,
+        subject: { kind: 'scheduled', agentId: 'deps-check', purpose: 'run' },
+      },
+    })
+    assert.deepEqual((await call({ url: `${base}/setups/${run.id}` })).body, {
+      agentId: 'deps-check',
+    })
+    // Not a git repository here, so there is nothing to commit.
+    const deleted = await call({ url: `${base}/deps-check`, method: 'DELETE' })
+    assert.equal(deleted.status, 200)
+    assert.deepEqual(deleted.body, { committed: false })
+    assert.equal((await call({ url: `${base}/deps-check` })).body.state, 'waiting')
+    const missing = await call({ url: `${base}/deps-check`, method: 'DELETE' })
+    assert.ok(missing.status >= 400)
   } finally {
     await server.close()
     await fixture.cleanup()
@@ -372,4 +391,69 @@ test('the scheduler source fires each due project and phones cannot', async () =
       .allowed,
     true,
   )
+})
+
+test('deleting a Scheduled agent commits only its folder and stops its runs', async () => {
+  const { execFileSync } = await import('node:child_process')
+  const { deleteScheduledAgent } =
+    await import('../src/modules/scheduledAgents/core/deleteScheduledAgent/deleteScheduledAgent')
+  const fixture = await createTempRepository()
+  const root = fixture.root
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-C', root, ...args], {
+      encoding: 'utf8',
+      env: Object.fromEntries(
+        Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')),
+      ),
+    })
+  try {
+    git('init', '-q')
+    git('config', 'user.name', 'Test')
+    git('config', 'user.email', 'test@example.com')
+    git('config', 'commit.gpgsign', 'false')
+    const writtenAt = new Date('2026-12-01T00:00:00.000Z')
+    await writeSchedule({ root, id: 'deps-check', writtenAt })
+    await writeSchedule({ root, id: 'other-job', writtenAt })
+    const { folder: memory } = scheduledAgentMemoryFolder({ root, id: 'deps-check' })
+    await mkdir(memory, { recursive: true })
+    await writeFile(join(memory, 'memory.md'), 'notes')
+    git('add', '-A')
+    git('commit', '-q', '-m', 'init')
+    await setScheduledAgentPaused({ root, id: 'deps-check', paused: true })
+    // Something else the person staged must not ride along.
+    await writeFile(join(root, 'staged.txt'), 'mine')
+    git('add', 'staged.txt')
+
+    const result = await deleteScheduledAgent({ root, id: 'deps-check' })
+    assert.deepEqual(result, { committed: true })
+    assert.equal(
+      git('log', '-1', '--format=%s').trim(),
+      'chore(scheduled): remove deps-check',
+    )
+    assert.deepEqual(git('show', '--name-only', '--format=', 'HEAD').trim().split('\n'), [
+      'scheduled-agents/deps-check/schedule.json',
+    ])
+    assert.equal(git('diff', '--cached', '--name-only').trim(), 'staged.txt')
+    assert.equal(
+      (await readScheduledAgentView({ root, id: 'deps-check' })).state,
+      'waiting',
+    )
+    assert.equal((await readScheduledAgentView({ root, id: 'other-job' })).state, 'on')
+    await assert.rejects(readFile(join(memory, 'memory.md')))
+    const state = JSON.parse(
+      await readFile(join(root, '.agent-center', 'scheduled-agents.json'), 'utf8'),
+    ) as { agents: Record<string, unknown> }
+    assert.equal(state.agents['deps-check'], undefined)
+    const { runs } = await claimDueScheduledRuns({
+      root,
+      // The cron is in local time.
+      now: new Date(2026, 11, 2, 9, 0),
+    })
+    assert.deepEqual(
+      runs.map((run) => run.id),
+      ['other-job'],
+    )
+  } finally {
+    await fixture.cleanup()
+  }
 })

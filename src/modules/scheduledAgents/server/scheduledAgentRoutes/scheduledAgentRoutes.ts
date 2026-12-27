@@ -10,6 +10,7 @@ import {
   readScheduledAgentView,
   setScheduledAgentPaused,
 } from '../../core/scheduledAgentActions/scheduledAgentActions'
+import { deleteScheduledAgent } from '../../core/deleteScheduledAgent/deleteScheduledAgent'
 import { readScheduledAgentSchedule } from '../../core/scheduledAgentSchedule/scheduledAgentSchedule'
 import { readScheduledAgentSetupLink } from '../../core/scheduledAgentSetupLink/scheduledAgentSetupLink'
 import { SCHEDULED_AGENT_TYPE_ID } from '../../core/scheduledAgentType/scheduledAgentType'
@@ -51,13 +52,21 @@ export const scheduledAgentRoutes: Route[] = [
       const conversation = await getAgentConversation({ root, id: props.match[1] }).catch(
         () => null,
       )
+      // A run names its agent in its subject; a setup conversation through its link file.
       const agentId =
-        conversation?.typeId === SCHEDULED_AGENT_TYPE_ID &&
-        conversation.typeBuiltIn === true &&
-        !conversation.subject
-          ? (await readScheduledAgentSetupLink({ root, conversationId: conversation.id }))
-              .agentId
-          : null
+        conversation?.typeId !== SCHEDULED_AGENT_TYPE_ID ||
+        conversation.typeBuiltIn !== true
+          ? null
+          : conversation.subject?.kind === 'scheduled'
+            ? conversation.subject.agentId
+            : !conversation.subject
+              ? (
+                  await readScheduledAgentSetupLink({
+                    root,
+                    conversationId: conversation.id,
+                  })
+                ).agentId
+              : null
       sendJson({ response: props.response, status: 200, body: { agentId } })
     },
   },
@@ -110,6 +119,17 @@ export const scheduledAgentRoutes: Route[] = [
         status: 200,
         body: await readScheduledAgentView({ root: props.options.root, id }),
       })
+    },
+  },
+  {
+    method: 'DELETE',
+    path: agentPath(),
+    handle: async (props) => {
+      const id = await agentId(props)
+      const result = await deleteScheduledAgent({ root: props.options.root, id }).finally(
+        () => changed(props),
+      )
+      sendJson({ response: props.response, status: 200, body: result })
     },
   },
   {

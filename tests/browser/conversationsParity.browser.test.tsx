@@ -67,6 +67,7 @@ function stubApi(
 ) {
   const calls: Call[] = []
   let archived = false
+  let jobDeleted = false
   mockApi(async ({ url: input, init }) => {
     if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
       return Response.json({ notifications: [], unreadCount: 0 })
@@ -128,6 +129,37 @@ function stubApi(
           ],
         },
       })
+    if (props.scheduled && url.pathname === '/api/agent-conversations/c-3')
+      return Response.json({
+        conversation: {
+          ...conversation({ id: 'c-3', title: 'Nightly deps check' }),
+          typeId: 'scheduled',
+          typeName: 'Scheduled',
+          typeBuiltIn: true,
+          subject: { kind: 'scheduled', agentId: 'nightly-deps', purpose: 'run' },
+          messages: [],
+        },
+      })
+    if (props.scheduled && url.pathname === '/api/scheduled-agents/setups/c-3')
+      return Response.json({ agentId: 'nightly-deps' })
+    if (props.scheduled && url.pathname === '/api/scheduled-agents/nightly-deps') {
+      if (init?.method === 'DELETE') {
+        jobDeleted = true
+        return Response.json({ committed: true })
+      }
+      return Response.json({
+        id: 'nightly-deps',
+        folder: 'scheduled-agents/nightly-deps',
+        runs: [],
+        ...(jobDeleted
+          ? { state: 'waiting' }
+          : {
+              state: 'on',
+              schedule: { title: 'Every day at 4:00 AM', cron: '0 4 * * *' },
+              nextAt: '2026-12-28T09:00:00.000Z',
+            }),
+      })
+    }
     if (url.pathname === '/api/agent-conversations/c-1')
       return Response.json({
         conversation: {
@@ -263,6 +295,46 @@ describe.each(shells)('$name conversations', (shell) => {
     await userEvent.click(screen.getByRole('menuitemradio', { name: /^Scheduled/ }))
     await expect.element(screen.getByText('Nightly deps check')).toBeVisible()
     expect(screen.getByText('Fix the checkout bug').query()).toBeNull()
+  })
+
+  test('only Scheduled conversations offer to delete a scheduled job', async () => {
+    stubApi({ scheduled: true })
+    const screen = await shell.render()
+    await userEvent.click(screen.getByText('Fix the checkout bug'))
+    await userEvent.click(screen.getByRole('button', { name: 'Conversation actions' }))
+    await expect
+      .element(screen.getByRole('menuitem', { name: 'Delete conversation' }))
+      .toBeVisible()
+    expect(
+      screen.getByRole('menuitem', { name: 'Delete scheduled job' }).query(),
+    ).toBeNull()
+  })
+
+  test('a Scheduled conversation offers to delete its scheduled job', async () => {
+    const api = stubApi({ scheduled: true })
+    const screen = await shell.render()
+    await expect.element(screen.getByText('Fix the checkout bug')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Filter conversations' }))
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /^Scheduled/ }))
+    await userEvent.click(screen.getByText('Nightly deps check'))
+    await expect.element(screen.getByText('Every day at 4:00 AM')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Conversation actions' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete scheduled job' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete scheduled job' }))
+    await expect.poll(() => screen.getByRole('dialog').query()).toBeNull()
+    expect(
+      api.calls.some(
+        (call) =>
+          call.method === 'DELETE' && call.path === '/api/scheduled-agents/nightly-deps',
+      ),
+    ).toBe(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Conversation actions' }))
+    await expect
+      .element(screen.getByRole('menuitem', { name: 'Delete conversation' }))
+      .toBeVisible()
+    expect(
+      screen.getByRole('menuitem', { name: 'Delete scheduled job' }).query(),
+    ).toBeNull()
   })
 
   test('the Scheduled option is there before any Scheduled agent exists', async () => {

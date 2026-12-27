@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ProviderSettingsLink } from '../ProviderSettingsLink/ProviderSettingsLink'
 import { ConversationActionsMenu } from '../ConversationActionsMenu/ConversationActionsMenu'
 import { capitalizeName } from '../../../../utils/lib/formatName/formatName'
@@ -17,6 +18,9 @@ import { NotificationPopover } from '../../../../app/shells/NotificationPopover/
 import { writeAgentCenterParams } from '../../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { cn } from 'cn'
 import { featureStatusDot } from '../../utils/agentCenterFormat'
+import { SCHEDULED_AGENT_TYPE_ID } from '../../../../modules/scheduledAgents/core/scheduledAgentType/scheduledAgentType'
+import { useScheduledJob } from '../../../../modules/scheduledAgents/lib/useScheduledAgent/useScheduledAgent'
+import { DeleteScheduledJobDialog } from '../../../../modules/scheduledAgents/ui/DeleteScheduledJobDialog/DeleteScheduledJobDialog'
 import type { AgentSidebarModel } from '../useAgentSidebarModel/useAgentSidebarModel'
 
 export function AgentSidebarHeader({ model }: { model: AgentSidebarModel }) {
@@ -169,8 +173,20 @@ function RailHeaderActions({ model }: { model: AgentSidebarModel }) {
     openNewAgent,
     conversationInbox,
   } = model
+  const scheduledJob = useScheduledJob({
+    conversationId: selectedConversationId ?? null,
+    scheduled: selectedConversation?.typeId === SCHEDULED_AGENT_TYPE_ID,
+  })
+  // Kept while the dialog is open: the job is gone once deleting it succeeds or half-fails.
+  const [pendingJob, setPendingJob] = useState<string | null>(null)
   return (
     <>
+      <DeleteScheduledJobDialog
+        agentId={pendingJob}
+        open={pendingJob !== null}
+        onClose={() => setPendingJob(null)}
+        onConfirm={() => scheduledJob.deleteJob(pendingJob ?? '')}
+      />
       {showNotificationBell ? (
         <NotificationPopover scope={{ kind: 'global' }} onOpen={openNotification} />
       ) : null}
@@ -188,6 +204,9 @@ function RailHeaderActions({ model }: { model: AgentSidebarModel }) {
             }
             chatView={props.chatView?.enabled}
             onToggleChatView={props.chatView?.toggle}
+            onDeleteScheduledJob={
+              scheduledJob.agentId ? () => setPendingJob(scheduledJob.agentId) : undefined
+            }
             onRename={() => {
               setConversationName(selectedConversation?.title ?? '')
               setConversationNameError(null)
