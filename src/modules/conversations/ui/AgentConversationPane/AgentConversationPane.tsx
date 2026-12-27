@@ -23,6 +23,7 @@ import {
 import { PaneThread } from './PaneThread/PaneThread'
 import { PaneComposer } from './PaneComposer/PaneComposer'
 import { PaneBottomCards } from './AgentConversationPaneParts/AgentConversationPaneParts'
+import { PaneScheduleStrip } from './PaneScheduleStrip/PaneScheduleStrip'
 
 export type AgentConversationPaneProps = {
   conversationId: string
@@ -140,6 +141,9 @@ export function AgentConversationPane(props: AgentConversationPaneProps) {
         onOpenSettings={openProjectSettings}
         errors={[sendState.queue.error, composerDraft.storageError, actionError]}
       />
+      {props.scope === 'global' ? null : (
+        <PaneScheduleStrip conversation={conversation} />
+      )}
 
       <div className='relative flex min-h-0 flex-1 flex-col'>
         <PaneThread

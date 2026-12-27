@@ -25,7 +25,7 @@ server.registerTool(
   {
     title: 'Ask Agent Center',
     description:
-      'Ask a question about Agent Center (Content Studio, posts and publishing, recipes, HQ, the feature workflow, agent types, agent-center.config.ts). A read-only agent reads the current Agent Center source and this project, then answers with the source files it relied on. Takes up to a few minutes.',
+      'Ask a question about Agent Center (Content Studio, posts and publishing, Personal Assistant jobs and schedules, HQ, the feature workflow, agent types, agent-center.config.ts). A read-only agent reads the current Agent Center source and this project, then answers with the source files it relied on. Takes up to a few minutes.',
     inputSchema: {
       question: z
         .string()

@@ -3,11 +3,13 @@ import type { AgentCenterBuild } from '../../buildIdentity/buildIdentity'
 import type { AppHeadlessServers } from '../../headlessServers/createAppHeadlessServers/createAppHeadlessServers'
 import { jobSource } from '../jobSource/jobSource'
 import { publishingSource } from '../publishingSource/publishingSource'
+import { scheduledAgentSource } from '../scheduledAgentSource/scheduledAgentSource'
 import { createScheduler, schedulerEnabled } from '../scheduler'
 
 /**
  * Agent Center's background scheduler with its sources: Personal Assistant
- * jobs, scheduled Content Studio posts and agent publishing plans. Fires through the open window's
+ * jobs, scheduled Content Studio posts, agent publishing plans and project
+ * Scheduled agents. Fires through the open window's
  * server for a directory when present, or the shared windowless server pool
  * otherwise. Off in Agent Center Preview unless AGENT_CENTER_SCHEDULER=1.
  */
@@ -28,6 +30,7 @@ export function createAppScheduler(props: {
     sources: [
       jobSource({ globalRoot: props.globalRoot }),
       publishingSource({ projects: props.projects, globalRoot: props.globalRoot }),
+      scheduledAgentSource({ projects: props.projects }),
     ],
     serverFor: async (directory) => {
       const window = props.windowServer(directory)

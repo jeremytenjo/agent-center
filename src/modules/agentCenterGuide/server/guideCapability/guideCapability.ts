@@ -6,7 +6,7 @@ import type { AgentMcpServerSpec } from '../../../../server/agents/agentCapabili
 export const GUIDE_MCP_SERVER_NAME = 'agent-center-guide'
 
 export const GUIDE_TOOLS_GUIDANCE =
-  'The "agent-center-guide" MCP server answers questions about Agent Center itself (Content Studio and posts, publishing, recipes and schedules, HQ, the feature workflow, agent-center.config.ts, agent types) from its current source code. Call ask_agent_center with a specific question before you guess what Agent Center can do or say that this project does not mention it. It reads code and can take a minute, so ask one complete question instead of several small ones.'
+  'The "agent-center-guide" MCP server answers questions about Agent Center itself (Content Studio and posts, publishing, Personal Assistant jobs and schedules, HQ, the feature workflow, agent-center.config.ts, agent types) from its current source code. Call ask_agent_center with a specific question before you guess what Agent Center can do or say that this project does not mention it. It reads code and can take a minute, so ask one complete question instead of several small ones.'
 
 /**
  * Paths the server needs to find the asking project's model settings and the

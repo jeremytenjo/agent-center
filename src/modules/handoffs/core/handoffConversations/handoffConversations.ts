@@ -10,6 +10,7 @@ import {
   SETUP_ASSISTANT_AGENT_TYPE_ID,
   type AgentConversation,
 } from '../../../../schemas/agentType.schema'
+import { SCHEDULED_AGENT_TYPE_ID } from '../../../scheduledAgents/core/scheduledAgentType/scheduledAgentType'
 import { invalidTransition, notFound, rejected } from '../utils/handoffStore'
 
 /**
@@ -36,6 +37,7 @@ const ineligibleBuiltInTypes = new Set([
   DATABASE_UPDATE_AGENT_TYPE_ID,
   CUSTOM_AGENT_CREATOR_TYPE_ID,
   PERSONAL_ASSISTANT_TYPE_ID,
+  SCHEDULED_AGENT_TYPE_ID,
 ])
 
 /** Reads a conversation of this project, or null when it no longer exists. */

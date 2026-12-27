@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import useSWR from 'swr'
 import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
+  CalendarClockIcon,
   BotIcon,
   BotMessageSquareIcon,
   CheckIcon,
@@ -34,6 +35,7 @@ import {
   SETUP_ASSISTANT_AGENT_TYPE_ID,
   type AgentType,
 } from '../../../../schemas/agentType.schema'
+import { SCHEDULED_AGENT_TYPE_ID } from '../../../scheduledAgents/core/scheduledAgentType/scheduledAgentType'
 import type {
   AgentModelSettingsView,
   AgentModelTypeDefault,
@@ -61,6 +63,7 @@ const agentTypeIcons: Record<string, LucideIcon> = {
   [DATABASE_UPDATE_AGENT_TYPE_ID]: DatabaseIcon,
   [CUSTOM_AGENT_CREATOR_TYPE_ID]: BotMessageSquareIcon,
   [PERSONAL_ASSISTANT_TYPE_ID]: SparklesIcon,
+  [SCHEDULED_AGENT_TYPE_ID]: CalendarClockIcon,
 }
 const iconOf = (type: AgentType | null): LucideIcon =>
   (type && agentTypeIcons[type.id]) ?? BotIcon

@@ -26,6 +26,7 @@ import {
 import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { resolveAgentTypeModelDefault } from '../agentModelSettings/agentModelSettings'
 import { readAgentTypes } from '../agentTypes/agentTypes'
+import { SCHEDULED_AGENT_TYPE_ID } from '../../../modules/scheduledAgents/core/scheduledAgentType/scheduledAgentType'
 import { readProjectConfig } from '../../repositories/projectConfig/projectConfig'
 
 import {
@@ -265,7 +266,7 @@ export async function createAgentConversation(props: {
     modelId: input.modelId ?? resolved.modelId,
     effort: input.effort ?? resolved.effort,
     // Content Agent (so Content Studio shows edits live), Database Update Agent, Custom
-    // Agent Creator, Personal Assistant, Agent Center Assistant and Task run in the checkout.
+    // Agent Creator, Personal Assistant, Scheduled, Agent Center Assistant and Task run in the checkout.
     agentWorktree:
       props.agentWorktree ??
       (input.subject ||
@@ -274,6 +275,7 @@ export async function createAgentConversation(props: {
           type.id === CONTENT_AGENT_TYPE_ID ||
           type.id === CUSTOM_AGENT_CREATOR_TYPE_ID ||
           type.id === PERSONAL_ASSISTANT_TYPE_ID ||
+          type.id === SCHEDULED_AGENT_TYPE_ID ||
           type.id === SETUP_ASSISTANT_AGENT_TYPE_ID ||
           type.id === 'task'))
         ? false

@@ -32,6 +32,7 @@ test('the built-in Task type is startable without a feature and owns the task pr
       'feature-agent',
       'manager',
       'personal-assistant',
+      'scheduled',
       'setup-assistant',
       'task',
     ])

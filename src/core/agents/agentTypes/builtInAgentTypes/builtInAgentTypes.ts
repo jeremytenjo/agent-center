@@ -18,6 +18,10 @@ import {
 } from '../../../../schemas/agentType.schema'
 import { defaultAgentModelSettings } from '../../../../modules/providers/core/agentModels/agentModels'
 import { buildManagerAgentPrompt } from '../../managerAgentPrompt/managerAgentPrompt'
+import {
+  SCHEDULED_AGENT_TYPE_ID,
+  SCHEDULED_AGENT_TYPE_PROMPT,
+} from '../../../../modules/scheduledAgents/core/scheduledAgentType/scheduledAgentType'
 
 const builtInTimestamp = '2025-01-01T00:00:00.000Z'
 
@@ -160,6 +164,24 @@ export function builtInPersonalAssistantType(): AgentType {
   })
 }
 
+/** Asks how often to run and what to do, then runs in this project on that schedule. */
+export function builtInScheduledAgentType(): AgentType {
+  return agentTypeSchema.parse({
+    id: SCHEDULED_AGENT_TYPE_ID,
+    name: 'Scheduled',
+    description:
+      'Runs in this project on a schedule: it asks how often to run and what to do, then Agent Center starts a run each time.',
+    systemPrompt: SCHEDULED_AGENT_TYPE_PROMPT,
+    defaultModelId: defaultAgentModelSettings.defaultModelId,
+    defaultEffort: defaultAgentModelSettings.defaultEffort,
+    builtIn: true,
+    instructionProfile: 'general' as const,
+    requiresFeature: false,
+    createdAt: builtInTimestamp,
+    updatedAt: builtInTimestamp,
+  })
+}
+
 export const builtInAgentTypes = (): AgentType[] => [
   builtInFeatureAgentType(),
   builtInSetupAssistantAgentType(),
@@ -169,4 +191,5 @@ export const builtInAgentTypes = (): AgentType[] => [
   builtInDatabaseUpdateAgentType(),
   builtInCustomAgentCreatorType(),
   builtInPersonalAssistantType(),
+  builtInScheduledAgentType(),
 ]

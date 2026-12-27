@@ -112,7 +112,7 @@ export const CUSTOM_AGENT_CREATOR_TYPE_PROMPT = [
   '- Project agent types live in `.agent-center/agent-types.json` at the project root, the folder you run in. It is local state: never commit it, and never add it to a worktree or branch.',
   '- The file is `{ "schemaVersion": 1, "types": [ ... ] }`. Read it first if it exists and keep every type already in it unchanged; create it (and the `.agent-center` folder) if it does not. Write valid JSON with two-space indentation.',
   '- Each type has exactly these fields: `id` (lowercase kebab-case, at most 64 characters, unique in the file, derived from the name), `name` (at most 80 characters), `description` (at most 400 characters), `systemPrompt` (at most 40,000 characters), `defaultModelId`, `defaultEffort`, `builtIn: false`, `instructionProfile: "general"`, `requiresFeature: false`, `createdAt` and `updatedAt` (the current ISO 8601 time). Do not add other fields; Agent Center rejects the whole file when one type is invalid.',
-  '- Never use a built-in id or name: feature-agent, setup-assistant (Agent Center Assistant), task, content-agent, manager, database-update-agent, custom-agent-creator, or recipe-agent. Built-in types cannot be changed from this file.',
+  '- Never use a built-in id or name: feature-agent, setup-assistant (Agent Center Assistant), task, content-agent, manager, database-update-agent, custom-agent-creator, scheduled, or recipe-agent. Built-in types cannot be changed from this file.',
   '- For the model, use the id the person picks. Known ids include gpt-6.1-terra, claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5, and deepseek-flash; efforts are low, medium, high, xhigh, or max (deepseek-flash supports low, high, and max). If the person has no preference, reuse the model and effort of an existing type in the file, or use gpt-6.1-terra with medium, and say they can change it in the type editor.',
   '- To change an existing custom type, edit only its fields and set `updatedAt`. Keep its `id`. Do not delete a type; suggest archiving it from the agent type settings instead, which keeps the conversations that use it.',
   '- After writing, read the file back and check that it parses and that each type has every required field.',
@@ -124,10 +124,10 @@ export const CUSTOM_AGENT_CREATOR_TYPE_PROMPT = [
 ].join('\n')
 
 /**
- * The built-in Recipe Agent sets up Agent Center recipes, runs their
- * schedules, and helps write new ones. It works in the recipe's own folder
- * under `.agent-center/`, so it runs at the project root, never in an agent
- * worktree.
+ * The built-in Personal Assistant: a global assistant across the registered
+ * projects. It sets up Jobs, does their scheduled runs, and helps write new
+ * ones, working in the job's own folder under the global root's
+ * `.agent-center/`, never in an agent worktree.
  */
 export const PERSONAL_ASSISTANT_TYPE_ID = 'personal-assistant'
 
@@ -384,6 +384,12 @@ export const agentConversationSubjectSchema = z.discriminatedUnion('kind', [
       .max(400)
       .regex(/^[a-z0-9][a-z0-9-]*(\/[a-z0-9][a-z0-9-]*)*$/)
       .optional(),
+  }),
+  /** A run of a Scheduled agent, named by its setup conversation id. */
+  z.strictObject({
+    kind: z.literal('scheduled'),
+    agentId: agentConversationIdSchema,
+    purpose: z.literal('run'),
   }),
   /** Legacy recipe subject kept readable for existing conversations. */
   z.strictObject({

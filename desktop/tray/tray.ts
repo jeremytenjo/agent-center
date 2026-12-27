@@ -8,7 +8,7 @@ type TrayProps = {
   openProject: (path: string) => void
   controlPreview: (key: string, action: 'start' | 'stop') => void
   quit: () => void
-  /** Set while recipes run on a schedule: what runs next. */
+  /** Set while scheduled work (jobs, posts) is running: what runs next. */
   background?: string
 }
 /** Menu data is derived from the active project server and local project registry. */
