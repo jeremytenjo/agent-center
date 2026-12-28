@@ -42,8 +42,10 @@ const catalog = {
 
 test('opens publish menu with all options checked, disables Publish when none checked, and sends only checked options', async () => {
   let postedMessage = ''
+  const catalogRequests: unknown[] = []
   stubApi(({ url, method, body }) => {
     if (method === 'POST' && url.endsWith('/api/content/publishing')) {
+      catalogRequests.push(body)
       return Response.json(catalog)
     }
     if (method === 'POST' && url.endsWith('/api/content')) {
@@ -75,6 +77,12 @@ test('opens publish menu with all options checked, disables Publish when none ch
   await userEvent.click(trigger)
 
   const xCheckbox = screen.getByRole('checkbox', { name: /X/ })
+  await expect.element(xCheckbox).toBeVisible()
+  // The menu lists only what this project may use, not every project's accounts.
+  expect(catalogRequests).toEqual([
+    expect.objectContaining({ operation: 'catalog', projectId: 'proj-1' }),
+  ])
+  expect(catalogRequests[0]).not.toHaveProperty('all')
   const liCheckbox = screen.getByRole('checkbox', { name: /LinkedIn/ })
   await expect.element(xCheckbox).toBeChecked()
   await expect.element(liCheckbox).toBeChecked()

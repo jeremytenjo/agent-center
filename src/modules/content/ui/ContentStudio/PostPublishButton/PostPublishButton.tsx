@@ -59,7 +59,9 @@ export function PostPublishButton(props: {
     setLoading(true)
     setLoadError(null)
     void publishingApi<PublishingCatalog>({
-      body: { operation: 'catalog', all: true },
+      // Only what this project may publish to: its own accounts, the global
+      // ones it selected, and the global portfolio unless it unlinked it.
+      body: { operation: 'catalog', projectId: props.reference.projectId },
     })
       .then((result) => {
         if (!active) return
@@ -82,7 +84,7 @@ export function PostPublishButton(props: {
     return () => {
       active = false
     }
-  }, [open])
+  }, [open, props.reference.projectId])
 
   const toggleAccount = (id: string): void => {
     setSelectedIds((current) =>
