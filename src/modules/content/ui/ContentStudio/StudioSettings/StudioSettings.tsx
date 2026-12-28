@@ -7,12 +7,9 @@ import {
   TabsTrigger,
 } from '../../../../../components/ui/tabs'
 import type { StudioProject } from '../studioApi'
-import type { GenerationTarget } from '../ContentGeneration'
-import { DevelopmentContext } from '../DevelopmentContext'
 import { ContentConversations } from '../ContentConversations'
 import { PublishingAccounts } from '../Publishing/PublishingAccounts'
 import { WritingStyleSettings } from '../../SocialAccounts/WritingStyleSettings'
-import { StudioSubsection } from '../StudioSectionBar/StudioSectionBar'
 
 const sections = [
   { id: 'publishing', label: 'Publishing Accounts' },
@@ -26,12 +23,9 @@ export function StudioSettings(props: {
   projectId?: string
   projects: StudioProject[]
   onBack: () => void
-  onGenerate: (target: GenerationTarget) => void
 }) {
   const [section, setSection] = useState('publishing')
-  const [sourceView, setSourceView] = useState('knowledge')
-  const view = section === 'sources' ? sourceView : section
-  const shown = (value: string) => props.active && view === value
+  const shown = (value: string) => props.active && section === value
   return (
     <div className='flex h-full min-h-0 flex-col'>
       <div className='flex shrink-0 items-center gap-2 border-b px-4 py-2 @xl:px-6'>
@@ -53,43 +47,13 @@ export function StudioSettings(props: {
             ))}
           </TabsList>
         </div>
-        <StudioSubsection
-          section='sources'
-          label='Source type'
-          options={[
-            ['knowledge', 'Development Context'],
-            ['conversations', 'Conversations'],
-          ]}
-          active={section === 'sources'}
-          value={sourceView}
-          onChange={setSourceView}
-        >
-          <TabsContent
-            value='knowledge'
-            forceMount
-            hidden={view !== 'knowledge'}
-            className='min-h-0 overflow-auto data-[state=inactive]:hidden'
-          >
-            <DevelopmentContext
-              active={shown('knowledge')}
-              currentProjectId={props.projectId}
-              projects={props.projects}
-              onGenerate={(context) =>
-                props.onGenerate({
-                  projectId: context.projectId,
-                  sources: { contextIds: [context.id] },
-                })
-              }
-            />
-          </TabsContent>
-          <TabsContent value='conversations' className='min-h-0 overflow-auto'>
-            <ContentConversations
-              active={shown('conversations')}
-              currentProjectId={props.projectId}
-              projects={props.projects}
-            />
-          </TabsContent>
-        </StudioSubsection>
+        <TabsContent value='sources' className='min-h-0 overflow-auto'>
+          <ContentConversations
+            active={shown('sources')}
+            currentProjectId={props.projectId}
+            projects={props.projects}
+          />
+        </TabsContent>
         <TabsContent value='writing' className='min-h-0 overflow-auto p-4 @xl:p-6'>
           <div className='mx-auto max-w-3xl'>
             <WritingStyleSettings

@@ -359,7 +359,6 @@ test('conversations tab lists tracked conversation titles and their discovery ou
   )
   await screen.getByRole('button', { name: 'Settings', exact: true }).click()
   await screen.getByRole('tab', { name: 'Sources' }).click()
-  await screen.getByRole('tab', { name: 'Conversations' }).click()
   await expect
     .element(screen.getByText('Add offline support to the sync pipeline'))
     .toBeVisible()
@@ -418,7 +417,6 @@ test('exploring a conversation starts a Content Agent chat with the conversation
   )
   await screen.getByRole('button', { name: 'Settings', exact: true }).click()
   await screen.getByRole('tab', { name: 'Sources' }).click()
-  await screen.getByRole('tab', { name: 'Conversations' }).click()
   await screen.getByRole('button', { name: 'Explore Creator offer ghosting' }).click()
   await expect
     .poll(() => posts.some((post) => post.url.includes('/creator-chat/messages')))

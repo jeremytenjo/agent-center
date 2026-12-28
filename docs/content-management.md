@@ -22,8 +22,7 @@ page. Its views are **Posts** and **Opportunities**.
   menu, between Draft, In review, Approved and Archived. Scheduled and Published
   are set by publishing (see [Content Studio publishing](content-publishing.md)), so
   they are not drop targets and their posts can only be archived.
-- **Content Studio Settings** holds **Sources** (Development Context and
-  Conversations), **Writing Settings** (Writing Profiles and Content Strategies) and
+- **Content Studio Settings** holds **Sources** (Conversations), **Writing Settings** (Writing Profiles and Content Strategies) and
   **Publishing Accounts**.
 - An open post shows its editor, its publishing section and a **Content Agent**
   chat. Each post has one conversation, always of the built-in Content Agent type.

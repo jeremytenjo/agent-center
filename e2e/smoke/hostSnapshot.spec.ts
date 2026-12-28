@@ -659,16 +659,6 @@ if (process.argv[2] === 'auth') {
     await shot('05-posts-board')
     await page.getByRole('tab', { name: 'Table', exact: true }).click()
     await page.getByRole('button', { name: 'Settings', exact: true }).click()
-    await page.getByRole('tab', { name: 'Development Context', exact: true }).click()
-    await page.getByRole('button', { name: /Keyboard navigation evidence/ }).click()
-    await expect(page.getByText(/Knowledge records/)).toBeVisible()
-    await shot('06-development-context')
-    await page.getByRole('button', { name: 'Preview snapshot' }).click()
-    await expect(
-      page.getByRole('textbox', { name: 'Exact snapshot Markdown' }),
-    ).toBeVisible()
-    await page.getByRole('button', { name: 'Persist reviewed snapshot' }).click()
-    await expect(page.getByText('Reviewed snapshot persisted.')).toBeVisible()
     await page.getByRole('tab', { name: 'Writing Style', exact: true }).click()
     await measure('writing style override', async () => {
       await page.getByRole('switch', { name: 'Override global writing style' }).click()

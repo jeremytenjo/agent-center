@@ -183,7 +183,6 @@ export function ContentStudio(props: {
             projectId={currentProjectId}
             projects={projects}
             onBack={() => setPage('posts')}
-            onGenerate={setGeneration}
           />
         </SectionErrorBoundary>
       ) : page === 'opportunities' ? (
