@@ -92,6 +92,8 @@ function stubApi(
       archived = true
       return Response.json({ featureId: 'project-onboarding', status: 'archived' })
     }
+    if (url.pathname === '/api/agents/search')
+      return Response.json({ results: [], conversationResults: [] })
     if (url.pathname === '/api/agents/sidebar')
       return Response.json({
         features: archived ? [] : (props.features ?? []),
