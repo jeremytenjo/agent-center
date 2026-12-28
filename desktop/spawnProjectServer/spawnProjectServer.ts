@@ -2,6 +2,8 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import path from 'node:path'
 import type { Writable } from 'node:stream'
 
+import { hostNodeEnvMarker } from '../../src/core/runtime/hostNodeEnv/hostNodeEnv'
+
 /**
  * Starts a project's Agent Center server (Vite dev or preview). The desktop
  * host token is written to an inherited pipe (fd 3), not the environment: a
@@ -40,6 +42,8 @@ export function spawnProjectServer(props: {
       env: {
         ...process.env,
         ...props.env,
+        // Vite replaces NODE_ENV in the server; the server restores this one.
+        ...hostNodeEnvMarker({ env: process.env }).marker,
         ELECTRON_RUN_AS_NODE: '1',
         AC_ROOT: props.directory,
         AGENT_CENTER_HOME: props.home,

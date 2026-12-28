@@ -1,3 +1,4 @@
+import { restoreHostNodeEnv } from '../core/runtime/hostNodeEnv/hostNodeEnv'
 import { scheduleActivityReconciliation } from '../core/activity/reconcileActivity/reconcileActivity'
 import { createAgentPreviews } from './agents/agentPreviews/agentPreviews'
 import { createDevServers } from './workspaces/devServers'
@@ -169,6 +170,10 @@ export function agentCenterApiPlugin(props: AgentCenterApiOptions): Plugin & {
   }
   return {
     name: 'agent-center-api',
+    // Vite has set NODE_ENV by now; what the server starts gets the host's.
+    configResolved() {
+      restoreHostNodeEnv({ env: process.env })
+    },
     async configureServer(server) {
       bindAgentCenterUrl({ server: server.httpServer, port: server.config.server.port })
       attach((handle) => server.middlewares.use(handle))

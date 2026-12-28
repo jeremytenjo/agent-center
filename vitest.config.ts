@@ -10,6 +10,12 @@ import { defineConfig } from 'vitest/config'
  * (`npm run test`); this config is only for `tests/browser`. It does not load
  * `vite.config.ts`, which starts the Agent Center API server.
  */
+// React ships `act` only in its development build, and vitest-browser-react's
+// `render` waits on `act`. Vite picks React's build from NODE_ENV, which it
+// reads after loading this file, so a shell with NODE_ENV=production would
+// otherwise serve the production build and every render would look empty.
+process.env.NODE_ENV = 'test'
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   optimizeDeps: {
