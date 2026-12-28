@@ -35,7 +35,7 @@ export async function publishingAccountRequest(
             adapter.label,
             request.target,
             request.ownership === 'personal'
-              ? 'Available across projects'
+              ? 'Global: each project chooses whether to use it'
               : 'Restricted to this project',
             'Keychain item ' + request.credential,
           ]
@@ -60,7 +60,7 @@ export async function publishingAccountRequest(
           detail: [
             adapter.label,
             request.ownership === 'personal'
-              ? 'Available across projects'
+              ? 'Global: each project chooses whether to use it'
               : 'Restricted to this project',
             'The key is saved in macOS Keychain.',
           ].join('\n'),
@@ -92,7 +92,7 @@ export async function publishingAccountRequest(
             handle,
             request.profileUrl,
             request.ownership === 'personal'
-              ? 'Available across projects'
+              ? 'Global: each project chooses whether to use it'
               : 'Restricted to this project',
           ]
             .filter(Boolean)
@@ -117,37 +117,72 @@ export async function publishingAccountRequest(
             site.siteUrl,
             site.path,
             'Content Agents will write published posts into this repository.',
+            request.ownership === 'personal'
+              ? 'Global: each project chooses whether to use it'
+              : 'Used by this project instead of your global portfolio',
           ].join('\n'),
         },
       }
-    return accounts.connectPortfolio({ site })
+    return accounts.connectPortfolio({ site, ownership: request.ownership })
   }
-  if ('accountId' in request) {
-    const { account } = accounts.find({ id: request.accountId, active: true })
-    if (props.describe)
-      return {
-        confirmation: {
-          title:
-            request.operation === 'disconnect'
-              ? 'Disconnect publishing account?'
-              : 'Check publishing account?',
-          detail:
-            account.displayName +
-            ' · ' +
-            (defaultPublishingRegistry.get(account.destination)?.label ??
-              account.destination),
-        },
-      }
-    if (request.operation === 'disconnect') return accounts.disconnect({ id: account.id })
-    return {
-      account: (
-        await accounts.credentials({
-          id: account.id,
-          adapter: adapterFor(account.destination),
-          project,
-        })
-      ).account,
-    }
-  }
+  if ('accountId' in request) return existingAccountRequest({ ...scope, request })
   return contentError({ message: 'Unknown publishing request.' })
+}
+
+/** Disconnects or checks an account, or selects it for or removes it from this project. */
+async function existingAccountRequest(
+  scope: PublishingScope<
+    RequestFor<
+      'disconnect' | 'check-account' | 'select-for-project' | 'remove-from-project'
+    >
+  >,
+) {
+  const { request, project, accounts, adapterFor } = scope
+  const { account } = accounts.find({
+    id: request.accountId,
+    active: true,
+    // Account management also reaches global accounts this project did not select.
+    anyPersonal: request.operation !== 'check-account',
+  })
+  const name =
+    account.displayName +
+    ' · ' +
+    (defaultPublishingRegistry.get(account.destination)?.label ?? account.destination)
+  if (scope.describe)
+    return {
+      confirmation:
+        request.operation === 'select-for-project'
+          ? { title: 'Use this account in this project?', detail: name }
+          : request.operation === 'remove-from-project'
+            ? {
+                title: 'Remove account from this project?',
+                detail: [
+                  name,
+                  account.projectId
+                    ? 'This account belongs to this project and will be disconnected.'
+                    : 'It stays available in your other projects and in Agent Center settings.',
+                ].join('\n'),
+              }
+            : {
+                title:
+                  request.operation === 'disconnect'
+                    ? 'Disconnect publishing account?'
+                    : 'Check publishing account?',
+                detail: name,
+              },
+    }
+  if (request.operation === 'disconnect') return accounts.disconnect({ id: account.id })
+  if (request.operation === 'remove-from-project')
+    return accounts.removeFromProject({ id: account.id })
+  if (request.operation === 'select-for-project')
+    return accounts.selectForProject({ id: account.id })
+  return {
+    account: (
+      await accounts.credentials({
+        id: account.id,
+        adapter: adapterFor(account.destination),
+        project,
+      })
+    ).account,
+  }
 }

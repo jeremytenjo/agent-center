@@ -1,5 +1,3 @@
-import { useState } from 'react'
-import useSWR from 'swr'
 import { PlusIcon } from 'lucide-react'
 import { Badge } from '../../../../components/ui/badge'
 import { Button } from '../../../../components/ui/button'
@@ -12,16 +10,14 @@ import {
 } from '../../../../components/ui/card'
 import { Skeleton } from '../../../../components/ui/skeleton'
 import { StudioError } from '../ContentStudio/StudioControls'
-import {
-  confirmPublishing,
-  publishingApi,
-  type PublishingCatalog,
-} from '../ContentStudio/Publishing/publishingApi'
+import type { PublishingCatalog } from '../ContentStudio/Publishing/publishingApi'
+import { useSocialAccounts } from './useSocialAccounts/useSocialAccounts'
 import { SOCIAL_PLATFORMS } from './socialPlatforms/socialPlatforms'
 import { SocialAccountRow } from './SocialAccountRow/SocialAccountRow'
 import { SocialAccountForm } from './SocialAccountForm/SocialAccountForm'
 import { DiscordSettings } from './DiscordSettings/DiscordSettings'
 import { ConnectedCheck } from './ConnectedCheck/ConnectedCheck'
+import { GlobalAccountOptions } from './GlobalAccountOptions/GlobalAccountOptions'
 import { DISCORD_DESTINATION } from './DiscordSettings/DiscordChannelSummary/DiscordChannelSummary'
 
 type ConnectedAccount = PublishingCatalog['accounts'][number]
@@ -82,81 +78,38 @@ function SocialPlatformSkeleton() {
 }
 
 /**
- * Social accounts every project's Content Studio can publish through. Supports
- * adding accounts by username for computer-use posting, alongside any
- * API-connected accounts. Discord connects per project: `projectId` limits it
- * to one project, and app settings pick the project when connecting.
+ * Social accounts Content Studio can publish through. Supports adding accounts
+ * by username for computer-use posting, alongside any API-connected accounts.
+ * Without `projectId` (app settings) it manages the global accounts. A global
+ * account is never used by a project until that project selects it: with
+ * `projectId` each platform offers the global accounts to select, and the
+ * project can add its own. Removing a selected global account there only
+ * deselects it; the global account stays as it is. Discord connects per
+ * project: `projectId` limits it to one project, and app settings pick the
+ * project when connecting.
  */
 export function SocialAccountsSettings(props: { projectId?: string } = {}) {
-  const catalog = useSWR<PublishingCatalog>(['publishing-accounts', 'all'], () =>
-    publishingApi({ body: { operation: 'catalog', all: true } }),
-  )
-  const [addingFor, setAddingFor] = useState<string | null>(null)
-  const [username, setUsername] = useState('')
-  const [profileUrl, setProfileUrl] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [actionError, setActionError] = useState<unknown>()
-
-  // Personal accounts are listed by every project, so one account can repeat.
-  const accounts = [
-    ...new Map((catalog.data?.accounts ?? []).map((item) => [item.id, item])).values(),
-  ].filter((item) => item.connected)
-
-  const openAdd = (destination: string) => {
-    setAddingFor(destination)
-    setUsername('')
-    setProfileUrl('')
-    setActionError(undefined)
-  }
-
-  const saveAccount = async (destination: string) => {
-    if (busy || !username.trim()) return
-    setBusy(true)
-    setActionError(undefined)
-    try {
-      const trimmedUrl = profileUrl.trim()
-      const { result } = await confirmPublishing({
-        request: {
-          operation: 'connect-browser',
-          destination,
-          username: username.trim(),
-          ...(trimmedUrl ? { profileUrl: trimmedUrl } : {}),
-          ownership: 'personal',
-        },
-      })
-      if (!result.cancelled) {
-        setAddingFor(null)
-        setUsername('')
-        setProfileUrl('')
-        await catalog.mutate()
-      }
-    } catch (failure) {
-      setActionError(failure)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const removeAccount = async (accountId: string) => {
-    if (busy) return
-    setBusy(true)
-    setActionError(undefined)
-    try {
-      const { result } = await confirmPublishing({
-        request: { operation: 'disconnect', accountId },
-      })
-      if (!result.cancelled) await catalog.mutate()
-    } catch (failure) {
-      setActionError(failure)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const orderedEntries = orderPlatformEntries({
+  const projectId = props.projectId
+  const {
+    catalog,
     accounts,
-    projectId: props.projectId,
-  })
+    addingFor,
+    setAddingFor,
+    username,
+    setUsername,
+    profileUrl,
+    setProfileUrl,
+    busy,
+    actionError,
+    setActionError,
+    openAdd,
+    saveAccount,
+    removeAccount,
+    selectAccount,
+    selectable,
+  } = useSocialAccounts({ projectId })
+
+  const orderedEntries = orderPlatformEntries({ accounts, projectId })
 
   return (
     <div className='flex flex-col gap-4'>
@@ -166,12 +119,12 @@ export function SocialAccountsSettings(props: { projectId?: string } = {}) {
           {SOCIAL_PLATFORMS.map((platform) => (
             <SocialPlatformSkeleton key={platform.id} />
           ))}
-          <DiscordSettings projectId={props.projectId} />
+          <DiscordSettings projectId={projectId} />
         </>
       ) : (
         orderedEntries.map((entry) => {
           if (entry.kind === 'discord') {
-            return <DiscordSettings key='discord' projectId={props.projectId} />
+            return <DiscordSettings key='discord' projectId={projectId} />
           }
           const { platform, connected } = entry
           const isAdding = addingFor === platform.destination
@@ -200,6 +153,8 @@ export function SocialAccountsSettings(props: { projectId?: string } = {}) {
                 <CardDescription className='text-pretty'>
                   Add your username so agents can verify the signed-in browser account
                   before posting.
+                  {projectId &&
+                    ' Add an account for this project, or use one of your global accounts here. Removing a global account only stops this project using it.'}
                 </CardDescription>
               </CardHeader>
               <CardContent className='flex flex-col gap-3 text-sm'>
@@ -211,6 +166,7 @@ export function SocialAccountsSettings(props: { projectId?: string } = {}) {
                         account={item}
                         platformLabel={platform.label}
                         busy={busy}
+                        scopeLabel={projectId && !item.projectId ? 'Global' : undefined}
                         onRemove={(accountId) => void removeAccount(accountId)}
                       />
                     ))}
@@ -218,6 +174,14 @@ export function SocialAccountsSettings(props: { projectId?: string } = {}) {
                 ) : (
                   !isAdding && <p className='text-muted-foreground'>No accounts added.</p>
                 )}
+                <GlobalAccountOptions
+                  accounts={selectable.filter(
+                    (item) => item.destination === platform.destination,
+                  )}
+                  platformLabel={platform.label}
+                  busy={busy}
+                  onSelect={(accountId) => void selectAccount(accountId)}
+                />
                 {isAdding && (
                   <SocialAccountForm
                     platform={platform}

@@ -1,14 +1,16 @@
 import { dialog } from 'electron'
 import { z } from 'zod'
 import { appRoute } from '../appWindows/appWindow'
+import { publishingNeedsConfirmation } from '../../src/modules/content/core/publishing/publishingConfirmation/publishingConfirmation'
 
 const NOT_FOCUSED = 'Open and focus Agent Center to confirm publication.'
 const PROJECT_CHANGED = 'The project changed before publication could be confirmed.'
 
 /**
  * Publishing asks the project server what an action will do, shows that in a
- * native dialog, and runs it only after the person confirms. The host token
- * never reaches the page.
+ * native dialog, and runs it only after the person confirms. Account setup
+ * actions (`publishingNeedsConfirmation`) run without the dialog. The host
+ * token never reaches the page.
  */
 export const publishingConfirmRoute = appRoute({
   channel: 'publishing:confirm',
@@ -46,6 +48,7 @@ export const publishingConfirmRoute = appRoute({
         throw new Error(result.error?.message ?? 'Publishing action failed.')
       return result
     }
+    if (!publishingNeedsConfirmation(input)) return request('execute')
     const { confirmation } = await request('describe')
     if (!confirmation?.title || typeof confirmation.detail !== 'string')
       throw new Error('Invalid publishing confirmation.')

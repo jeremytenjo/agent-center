@@ -100,17 +100,33 @@ function PortfolioSkeleton() {
 /**
  * The portfolio website Content Studio publishes to alongside the social
  * accounts: a local website repository with a `publishing.json` manifest that
- * Content Agents write published posts into.
+ * Content Agents write published posts into. Without `projectId` (app
+ * settings) it manages the global portfolio. With `projectId`, linking a
+ * folder sets that project's own portfolio, which replaces the global one
+ * there, and unlinking never touches the global portfolio: it disconnects the
+ * project's own or hides the global one in that project.
  */
-export function PortfolioSettings() {
-  const catalog = useSWR<PublishingCatalog>(['publishing-accounts', 'all'], () =>
-    publishingApi({ body: { operation: 'catalog', all: true } }),
+export function PortfolioSettings(props: { projectId?: string } = {}) {
+  const projectId = props.projectId
+  const catalog = useSWR<PublishingCatalog>(
+    ['publishing-accounts', projectId ?? 'all'],
+    () =>
+      publishingApi({
+        body: projectId
+          ? { operation: 'catalog', projectId }
+          : { operation: 'catalog', all: true },
+      }),
   )
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<unknown>()
+  // The server lists a project's own portfolio in place of the global one.
   const portfolio = (catalog.data?.accounts ?? []).find(
-    (item) => item.connected && item.destination === PORTFOLIO_DESTINATION,
+    (item) =>
+      item.connected &&
+      item.destination === PORTFOLIO_DESTINATION &&
+      (projectId ? !item.projectId || item.projectId === projectId : !item.projectId),
   )
+  const isGlobalInProject = Boolean(projectId && portfolio && !portfolio.projectId)
 
   const run = async (work: () => Promise<void>) => {
     if (busy) return
@@ -132,7 +148,9 @@ export function PortfolioSettings() {
       const path = await choose()
       if (!path) return
       const { result } = await confirmPublishing({
-        request: { operation: 'connect-portfolio', path },
+        request: projectId
+          ? { operation: 'connect-portfolio', path, projectId, ownership: 'project' }
+          : { operation: 'connect-portfolio', path, ownership: 'personal' },
       })
       if (!result.cancelled) await catalog.mutate()
     })
@@ -140,7 +158,9 @@ export function PortfolioSettings() {
   const unlink = (accountId: string) =>
     run(async () => {
       const { result } = await confirmPublishing({
-        request: { operation: 'disconnect', accountId },
+        request: projectId
+          ? { operation: 'remove-from-project', accountId, projectId }
+          : { operation: 'disconnect', accountId },
       })
       if (!result.cancelled) await catalog.mutate()
     })
@@ -161,11 +181,16 @@ export function PortfolioSettings() {
             <CardTitle className='flex items-center gap-2'>
               Portfolio website
               <Badge variant='secondary'>Local repository</Badge>
+              {isGlobalInProject && <Badge variant='secondary'>Global</Badge>}
               <ConnectedCheck />
             </CardTitle>
             <CardDescription className='text-pretty'>
               When you publish a post, its Content Agent also writes it into this
               repository, following the site’s publishing.json.
+              {projectId &&
+                (isGlobalInProject
+                  ? ' Changing the folder sets a portfolio for this project only, and unlinking hides the global one here without unlinking it elsewhere.'
+                  : ' This portfolio is used by this project only.')}
             </CardDescription>
           </CardHeader>
           <CardContent className='flex flex-col gap-3 text-sm'>

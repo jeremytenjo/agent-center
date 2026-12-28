@@ -20,6 +20,8 @@ import { FieldGroup } from '../../../../../components/ui/field'
 import type { PublishingRequest } from '../../../../../schemas/publishing.schema'
 import { PortfolioSettings } from '../../SocialAccounts/PortfolioSettings'
 import { SocialAccountsSettings } from '../../SocialAccounts/SocialAccountsSettings'
+import { GlobalAccountOptions } from '../../SocialAccounts/GlobalAccountOptions/GlobalAccountOptions'
+import { SOCIAL_PLATFORMS } from '../../SocialAccounts/socialPlatforms/socialPlatforms'
 import { StudioError, StudioSelect, StudioText } from '../StudioControls'
 import { confirmPublishing, publishingApi, type PublishingCatalog } from './publishingApi'
 import { desktopBridge } from '../../../../../utils/host/host/host'
@@ -42,10 +44,15 @@ export function PublishingAccounts(props: { active: boolean; projectId?: string 
       item.destination !== 'discord' &&
       (!item.projectId || item.projectId === projectId),
   )
+  // Global API accounts the social cards do not offer, for this project to select.
+  const socialDestinations = new Set(SOCIAL_PLATFORMS.map((item) => item.destination))
+  const selectable = (catalog.data?.selectableAccounts ?? []).filter(
+    (item) => item.mode !== 'browser' && !socialDestinations.has(item.destination),
+  )
 
   return (
     <div className='flex flex-col gap-6'>
-      <PortfolioSettings />
+      <PortfolioSettings projectId={projectId} />
       <SocialAccountsSettings projectId={projectId} />
       <Collapsible>
         <CollapsibleTrigger asChild>
@@ -83,6 +90,18 @@ export function PublishingAccounts(props: { active: boolean; projectId?: string 
                   publishing={publishing}
                 />
               ))}
+              <GlobalAccountOptions
+                accounts={selectable}
+                platformLabel='API publishing'
+                busy={publishing.working}
+                onSelect={(accountId) =>
+                  void publishing.action({
+                    operation: 'select-for-project',
+                    accountId,
+                    projectId,
+                  })
+                }
+              />
               {catalog.data && !accounts.length && (
                 <p className='text-sm text-muted-foreground'>
                   No publishing accounts yet.

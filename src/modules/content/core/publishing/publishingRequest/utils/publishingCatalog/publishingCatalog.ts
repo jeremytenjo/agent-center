@@ -2,6 +2,7 @@ import { manageExternalSchedule } from '../../../../../../../core/activity/exter
 import { loadContent } from '../../../../content/contentIndex/contentIndex'
 import { contentError } from '../../../../content/contentRepository/utils/contentFiles'
 import { publishingAccounts } from '../../../publishingAccounts/publishingAccounts'
+import { PORTFOLIO_DESTINATION } from '../../../portfolioSite/portfolioSite'
 import { defaultPublishingRegistry } from '../../../defaultPublishingRegistry/defaultPublishingRegistry'
 import { publishingQueue } from '../../../publishingQueue/publishingQueue'
 import {
@@ -39,10 +40,26 @@ function publishingSchedulerStatus() {
 /** Destinations, accounts, jobs and schedules for the publishing views. */
 export async function publishingCatalog(scope: PublishingScope<RequestFor<'catalog'>>) {
   const { request, project, projects, currentProjectId, all, projectId } = scope
-  const scopes = all && !projectId ? projects : [project]
+  const everyProject = all && !projectId
+  const scopes = everyProject ? projects : [project]
+  // App settings list every personal account; a project lists what it may use.
   const accountList = scopes.flatMap(
-    (item) => publishingAccounts({ project: item }).list().accounts,
+    (item) =>
+      publishingAccounts({ project: item }).list({ anyPersonal: everyProject }).accounts,
   )
+  const usable = new Set(accountList.map((account) => account.id))
+  // Global social accounts this project has not selected yet, to choose from.
+  const selectableAccounts = everyProject
+    ? []
+    : publishingAccounts({ project })
+        .list({ anyPersonal: true })
+        .accounts.filter(
+          (account) =>
+            !account.projectId &&
+            account.connected &&
+            account.destination !== PORTFOLIO_DESTINATION &&
+            !usable.has(account.id),
+        )
   return {
     projects: projects.map((item) => ({ projectId: item.projectId, name: item.name })),
     currentProjectId,
@@ -58,6 +75,7 @@ export async function publishingCatalog(scope: PublishingScope<RequestFor<'catal
       accountTargetScope: adapter.accountTargetScope ?? 'project',
     })),
     accounts: [...new Map(accountList.map((account) => [account.id, account])).values()],
+    selectableAccounts,
     scheduler: await publishingSchedulerStatus().status,
     preferences: readPublishingPreferences(publishingPreferencesRoot()).preferences,
     // Portfolio publishes run through the post's agent, not the queue.

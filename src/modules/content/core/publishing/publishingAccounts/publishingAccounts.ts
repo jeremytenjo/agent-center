@@ -15,6 +15,10 @@ import {
 } from '../publishingCredentials/publishingCredentials'
 import { exchangePublishingOAuth } from '../publishingOAuth/publishingOAuth'
 import { PORTFOLIO_DESTINATION, type PortfolioSite } from '../portfolioSite/portfolioSite'
+import {
+  availableInProject,
+  projectAccountChoices,
+} from '../projectAccountChoices/projectAccountChoices'
 
 export function publishingAccounts(props: {
   project: ActivityProject
@@ -37,7 +41,7 @@ export function publishingAccounts(props: {
     find,
   })
   function disconnect(props: { id: string }) {
-    find({ id: props.id, active: true })
+    find({ id: props.id, active: true, anyPersonal: true })
     const { changes } = database
       .prepare(
         'UPDATE publishing_accounts SET connected = 0 WHERE id = ? AND connected = 1',
@@ -45,6 +49,12 @@ export function publishingAccounts(props: {
       .run(props.id)
     return { disconnected: Boolean(changes) }
   }
+  const { selectForProject, removeFromProject } = projectAccountChoices({
+    database,
+    projectId,
+    findAny: (id) => find({ id, active: true, anyPersonal: true }),
+    disconnect,
+  })
   return {
     list,
     find,
@@ -53,6 +63,8 @@ export function publishingAccounts(props: {
     connectPortfolio,
     credentials,
     disconnect,
+    selectForProject,
+    removeFromProject,
   }
 }
 
@@ -190,7 +202,7 @@ function adapterConnections({
               'UPDATE publishing_accounts SET reference = ?, metadata = ? WHERE id = ?',
             )
             .run(props.reference, JSON.stringify(metadata), id)
-          return find({ id })
+          return find({ id, anyPersonal: true })
         }
         const id = randomUUID()
         database
@@ -206,7 +218,7 @@ function adapterConnections({
             props.reference,
             JSON.stringify(metadata),
           )
-        return find({ id })
+        return find({ id, anyPersonal: true })
       },
     })
     return { account: result.account }
@@ -302,7 +314,7 @@ function localConnections({ database, projectId, find }: AccountStore) {
               'UPDATE publishing_accounts SET reference = ?, metadata = ? WHERE id = ?',
             )
             .run(reference, JSON.stringify(metadata), id)
-          return find({ id })
+          return find({ id, anyPersonal: true })
         }
         const id = randomUUID()
         database
@@ -318,18 +330,23 @@ function localConnections({ database, projectId, find }: AccountStore) {
             reference,
             JSON.stringify(metadata),
           )
-        return find({ id })
+        return find({ id, anyPersonal: true })
       },
     })
     return { account: result.account }
   }
   /**
-   * Links the personal portfolio website: a local repository that agents write
-   * posts into. Linking another folder replaces the current one, so there is at
-   * most one portfolio.
+   * Links a portfolio website: a local repository that agents write posts
+   * into. A personal portfolio serves every project; a project's own replaces
+   * it in that project. Linking another folder replaces the current one in the
+   * same scope, so each scope has at most one portfolio.
    */
-  function connectPortfolio(props: { site: PortfolioSite }) {
+  function connectPortfolio(props: {
+    site: PortfolioSite
+    ownership?: 'personal' | 'project'
+  }) {
     const site = props.site
+    const owner = props.ownership === 'project' ? projectId : null
     const externalId = 'portfolio:' + site.path
     const metadata = {
       externalId,
@@ -348,36 +365,37 @@ function localConnections({ database, projectId, find }: AccountStore) {
         database
           .prepare(`
           UPDATE publishing_accounts SET connected = 0
-          WHERE destination = ? AND project_id IS NULL AND external_id != ? AND connected = 1
+          WHERE destination = ? AND project_id IS ? AND external_id != ? AND connected = 1
         `)
-          .run(PORTFOLIO_DESTINATION, externalId)
+          .run(PORTFOLIO_DESTINATION, owner, externalId)
         const existing = database
           .prepare(`
           SELECT id FROM publishing_accounts
-          WHERE destination = ? AND external_id = ? AND project_id IS NULL AND connected = 1
+          WHERE destination = ? AND external_id = ? AND project_id IS ? AND connected = 1
         `)
-          .get(PORTFOLIO_DESTINATION, externalId)
+          .get(PORTFOLIO_DESTINATION, externalId, owner)
         if (existing) {
           const id = String(existing.id)
           database
             .prepare('UPDATE publishing_accounts SET metadata = ? WHERE id = ?')
             .run(JSON.stringify(metadata), id)
-          return find({ id })
+          return find({ id, anyPersonal: true })
         }
         const id = randomUUID()
         database
           .prepare(`
           INSERT INTO publishing_accounts(id, destination, external_id, project_id, reference, metadata)
-          VALUES (?, ?, ?, NULL, ?, ?)
+          VALUES (?, ?, ?, ?, ?, ?)
         `)
           .run(
             id,
             PORTFOLIO_DESTINATION,
             externalId,
+            owner,
             externalId,
             JSON.stringify(metadata),
           )
-        return find({ id })
+        return find({ id, anyPersonal: true })
       },
     })
     return { account: result.account }
@@ -414,13 +432,25 @@ function accountQueries({
     }
     return { account }
   }
-  function find(props: { id: string; active?: boolean }) {
+  /**
+   * `anyPersonal` also finds personal accounts this project has not selected,
+   * for account management; publishing uses only what the project may use.
+   */
+  function find(props: { id: string; active?: boolean; anyPersonal?: boolean }) {
     const row = database
       .prepare(`
       SELECT * FROM publishing_accounts WHERE id = ? AND (project_id IS NULL OR project_id = ?)
-        AND (? = 0 OR connected = 1)
+        AND (? = 0 OR connected = 1) AND (? = 1 OR ${availableInProject})
     `)
-      .get(props.id, projectId, props.active ? 1 : 0) as AccountRow | undefined
+      .get(
+        props.id,
+        projectId,
+        props.active ? 1 : 0,
+        props.anyPersonal ? 1 : 0,
+        projectId,
+        projectId,
+        projectId,
+      ) as AccountRow | undefined
     if (!row)
       throw new PublishingFailure(
         'auth',
@@ -428,12 +458,21 @@ function accountQueries({
       )
     return { row, ...view({ row }) }
   }
-  function list() {
+  /** The accounts this project may use, or with `anyPersonal` every personal one too. */
+  function list(props: { anyPersonal?: boolean } = {}) {
     const rows = database
-      .prepare(
-        'SELECT * FROM publishing_accounts WHERE project_id IS NULL OR project_id = ? ORDER BY connected DESC, id LIMIT 100',
-      )
-      .all(projectId) as AccountRow[]
+      .prepare(`
+      SELECT * FROM publishing_accounts WHERE (project_id IS NULL OR project_id = ?)
+        AND (? = 1 OR ${availableInProject})
+      ORDER BY connected DESC, id LIMIT 100
+    `)
+      .all(
+        projectId,
+        props.anyPersonal ? 1 : 0,
+        projectId,
+        projectId,
+        projectId,
+      ) as AccountRow[]
     return { accounts: rows.map((row) => view({ row }).account) }
   }
   return { list, find }

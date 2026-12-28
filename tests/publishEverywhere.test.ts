@@ -50,6 +50,9 @@ async function fixture(props: { t: TestContext }) {
     reference: 'reddit',
     ownership: 'personal',
   })
+  // Global accounts are used only by projects that select them.
+  accounts.selectForProject({ id: devTo.account.id })
+  accounts.selectForProject({ id: reddit.account.id })
   const selection = (destination: string, accountId: string, options = {}) => ({
     projectId: project.projectId,
     contentId: created.entry!.id,

@@ -3,12 +3,16 @@ import { Badge } from '../../../../../components/ui/badge'
 import { Button } from '../../../../../components/ui/button'
 import type { PublishingCatalog } from '../../ContentStudio/Publishing/publishingApi'
 
-/** One connected account on a platform, with its profile link and a remove action. */
+/**
+ * One connected account on a platform, with its profile link and a remove
+ * action. Without `onRemove` the row is read-only.
+ */
 export function SocialAccountRow(props: {
   account: PublishingCatalog['accounts'][number]
   platformLabel: string
   busy: boolean
-  onRemove: (accountId: string) => void
+  onRemove?: (accountId: string) => void
+  scopeLabel?: string
 }) {
   const { account: item, busy } = props
   const handle = item.username ? '@' + item.username : item.displayName
@@ -23,6 +27,7 @@ export function SocialAccountRow(props: {
         <Badge variant='outline'>
           {item.mode === 'browser' ? 'Computer use' : 'API'}
         </Badge>
+        {props.scopeLabel && <Badge variant='secondary'>{props.scopeLabel}</Badge>}
         {item.profileUrl && (
           <a
             href={item.profileUrl}
@@ -35,17 +40,19 @@ export function SocialAccountRow(props: {
           </a>
         )}
       </div>
-      <Button
-        type='button'
-        variant='ghost'
-        size='xs'
-        disabled={busy}
-        aria-label={`Remove ${handle} from ${props.platformLabel}`}
-        onClick={() => props.onRemove(item.id)}
-      >
-        <Trash2Icon data-icon='inline-start' />
-        Remove
-      </Button>
+      {props.onRemove && (
+        <Button
+          type='button'
+          variant='ghost'
+          size='xs'
+          disabled={busy}
+          aria-label={`Remove ${handle} from ${props.platformLabel}`}
+          onClick={() => props.onRemove?.(item.id)}
+        >
+          <Trash2Icon data-icon='inline-start' />
+          Remove
+        </Button>
+      )}
     </li>
   )
 }

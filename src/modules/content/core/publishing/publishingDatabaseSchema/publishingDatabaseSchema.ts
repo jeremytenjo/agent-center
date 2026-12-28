@@ -55,5 +55,17 @@ export const publishingDatabaseSchema: DatabaseSchema = {
         WHERE status NOT IN ('cancelled', 'removed');
     `,
     },
+    {
+      version: 4,
+      name: 'Publishing accounts each project chooses from the global ones',
+      sql: `
+      CREATE TABLE publishing_account_projects (
+        account_id TEXT NOT NULL REFERENCES publishing_accounts(id),
+        project_id TEXT NOT NULL,
+        selected INTEGER NOT NULL,
+        PRIMARY KEY(account_id, project_id)
+      ) STRICT;
+    `,
+    },
   ],
 }

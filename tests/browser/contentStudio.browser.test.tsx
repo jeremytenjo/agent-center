@@ -825,8 +825,17 @@ test('Content Studio Settings holds sources, writing settings and publishing acc
   await expect
     .element(screen.getByRole('heading', { name: 'Content Studio Settings' }))
     .toBeVisible()
-  for (const name of ['Sources', 'Writing Style', 'Publishing Accounts'])
+  for (const name of ['Publishing Accounts', 'Sources', 'Writing Style'])
     await expect.element(screen.getByRole('tab', { name })).toBeVisible()
+  expect(
+    screen
+      .getByRole('tab')
+      .elements()
+      .map((tab) => tab.textContent),
+  ).toEqual(['Publishing Accounts', 'Sources', 'Writing Style'])
+  await expect
+    .element(screen.getByRole('tab', { name: 'Publishing Accounts' }))
+    .toHaveAttribute('aria-selected', 'true')
   await screen.getByRole('button', { name: 'Back to posts' }).click()
   await expect
     .element(screen.getByRole('heading', { name: 'Content Studio', exact: true }))

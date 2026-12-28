@@ -551,6 +551,17 @@ test('account isolation, connection expiry and known rate limits gate execution'
     reference: 'personal-fixture',
     ownership: 'personal',
   })
+  // A global account is usable in another project once that project selects it.
+  assert.throws(
+    () => publishingAccounts({ project: other.project }).find({ id: second.account.id }),
+    /unavailable/,
+  )
+  publishingAccounts({ project: other.project }).selectForProject({
+    id: second.account.id,
+  })
+  publishingAccounts({ project: result.project }).selectForProject({
+    id: second.account.id,
+  })
   assert.equal(
     publishingAccounts({ project: other.project }).find({ id: second.account.id }).account
       .id,

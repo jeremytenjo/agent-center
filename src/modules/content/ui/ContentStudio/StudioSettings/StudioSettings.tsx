@@ -16,12 +16,12 @@ import { WritingStyleSettings } from '../../SocialAccounts/WritingStyleSettings'
 import { StudioSubsection } from '../StudioSectionBar/StudioSectionBar'
 
 const sections = [
+  { id: 'publishing', label: 'Publishing Accounts' },
   { id: 'sources', label: 'Sources' },
   { id: 'writing', label: 'Writing Style' },
-  { id: 'publishing', label: 'Publishing Accounts' },
 ]
 
-/** Content Studio Settings: sources, writing settings and publishing accounts. */
+/** Content Studio Settings: publishing accounts, sources and writing settings. */
 export function StudioSettings(props: {
   active: boolean
   projectId?: string
@@ -29,7 +29,7 @@ export function StudioSettings(props: {
   onBack: () => void
   onGenerate: (target: GenerationTarget) => void
 }) {
-  const [section, setSection] = useState('sources')
+  const [section, setSection] = useState('publishing')
   const [sourceView, setSourceView] = useState('knowledge')
   const view = section === 'sources' ? sourceView : section
   const shown = (value: string) => props.active && view === value

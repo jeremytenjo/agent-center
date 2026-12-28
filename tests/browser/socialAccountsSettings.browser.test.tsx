@@ -1,5 +1,5 @@
 import { stubApi, expectEveryRequestMocked } from './utils/stubApi'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
 import { SWRConfig } from 'swr'
@@ -13,6 +13,7 @@ type Account = {
   username?: string
   mode: 'browser' | 'api'
   profileUrl?: string
+  projectId?: string
 }
 
 const xAccount: Account = {
@@ -222,4 +223,166 @@ test('outside the desktop app, adding an account explains where to confirm it', 
       ),
     )
     .not.toBeInTheDocument()
+})
+
+test('app settings list only global accounts, not ones a project added', async () => {
+  stubCatalog({
+    requests: [],
+    accounts: () => [
+      xAccount,
+      {
+        id: 'devto-browser-project',
+        destination: 'dev-to',
+        connected: true,
+        displayName: 'proj',
+        username: 'proj',
+        mode: 'browser',
+        projectId: 'project-one',
+      },
+    ],
+  })
+  const screen = await mountSettings()
+  await expect.element(screen.getByText('@ada')).toBeVisible()
+  expect(screen.getByText('@proj').elements()).toHaveLength(0)
+})
+
+describe('inside a project', () => {
+  const projectAccount: Account = {
+    id: 'devto-browser-proj',
+    destination: 'dev-to',
+    connected: true,
+    displayName: 'proj',
+    username: 'proj',
+    mode: 'browser',
+    projectId: 'project-one',
+  }
+
+  function stubProjectCatalog(props: {
+    accounts: () => Account[]
+    selectable?: () => Account[]
+    requests: unknown[]
+  }) {
+    stubApi(async ({ url, body }) => {
+      if (url !== '/api/content/publishing') return
+      props.requests.push(body)
+      if (body.operation === 'catalog' && body.projectId === 'project-one')
+        return Response.json({
+          currentProjectId: 'project-one',
+          projects: [],
+          accounts: props.accounts(),
+          selectableAccounts: props.selectable?.() ?? [],
+          destinations: [],
+          jobs: [],
+        })
+    })
+  }
+
+  const mountProject = () =>
+    render(
+      <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
+        <SocialAccountsSettings projectId='project-one' />
+      </SWRConfig>,
+    )
+
+  test("lists selected global accounts with a badge, and hides other projects' accounts", async () => {
+    const requests: unknown[] = []
+    stubProjectCatalog({
+      requests,
+      accounts: () => [
+        xAccount,
+        projectAccount,
+        { ...projectAccount, id: 'other-project', username: 'other', projectId: 'two' },
+      ],
+    })
+    const screen = await mountProject()
+    await expect.element(screen.getByText('@ada')).toBeVisible()
+    await expect.element(screen.getByText('Global')).toBeVisible()
+    await expect
+      .element(screen.getByRole('button', { name: 'Remove @ada from Twitter (X)' }))
+      .toBeVisible()
+    await expect
+      .element(screen.getByRole('button', { name: 'Remove @proj from Dev.to' }))
+      .toBeVisible()
+    expect(screen.getByText('@other').elements()).toHaveLength(0)
+    expect(requests).toEqual([{ operation: 'catalog', projectId: 'project-one' }])
+  })
+
+  test('global accounts are not used until the project selects one', async () => {
+    let selected: Account[] = []
+    stubProjectCatalog({
+      requests: [],
+      accounts: () => selected,
+      selectable: () => (selected.length ? [] : [xAccount]),
+    })
+    const confirmPublishing = vi.fn(async (request: { operation: string }) => {
+      selected = request.operation === 'select-for-project' ? [xAccount] : []
+      return {}
+    })
+    vi.stubGlobal('agentCenterDesktop', { confirmPublishing })
+    const screen = await mountProject()
+    const use = screen.getByRole('button', {
+      name: 'Use @ada on Twitter (X) in this project',
+    })
+    await expect.element(use).toBeVisible()
+    // Offered, not used: every platform still has no account.
+    expect(screen.getByText('No accounts added.').elements()).toHaveLength(5)
+    expect(screen.getByText('Global').elements()).toHaveLength(0)
+
+    await use.click()
+    await expect.poll(() => confirmPublishing.mock.calls.length).toBe(1)
+    expect(confirmPublishing).toHaveBeenLastCalledWith({
+      operation: 'select-for-project',
+      accountId: xAccount.id,
+      projectId: 'project-one',
+    })
+    await expect.element(screen.getByText('Global')).toBeVisible()
+    await expect.element(use).not.toBeInTheDocument()
+
+    // Removing it only deselects it in this project; it is offered again.
+    await screen.getByRole('button', { name: 'Remove @ada from Twitter (X)' }).click()
+    await expect.poll(() => confirmPublishing.mock.calls.length).toBe(2)
+    expect(confirmPublishing).toHaveBeenLastCalledWith({
+      operation: 'remove-from-project',
+      accountId: xAccount.id,
+      projectId: 'project-one',
+    })
+    await expect
+      .element(
+        screen.getByRole('button', { name: 'Use @ada on Twitter (X) in this project' }),
+      )
+      .toBeVisible()
+  })
+
+  test('adding and removing an account stay in the project', async () => {
+    let accounts: Account[] = []
+    stubProjectCatalog({ requests: [], accounts: () => accounts })
+    const confirmPublishing = vi.fn(async (request: { operation: string }) => {
+      accounts = request.operation === 'remove-from-project' ? [] : [projectAccount]
+      return {}
+    })
+    vi.stubGlobal('agentCenterDesktop', { confirmPublishing })
+    const screen = await mountProject()
+    const addDevTo = screen.getByRole('button', { name: 'Add account' }).nth(4)
+    await addDevTo.click()
+    const card = page.elementLocator(
+      addDevTo.element().closest('[data-slot="card"]') as HTMLElement,
+    )
+    await card.getByRole('textbox', { name: 'Username / handle' }).fill('proj')
+    await card.getByRole('button', { name: 'Add account' }).click()
+    await expect.poll(() => confirmPublishing.mock.calls.length).toBe(1)
+    expect(confirmPublishing).toHaveBeenLastCalledWith({
+      operation: 'connect-browser',
+      destination: 'dev-to',
+      username: 'proj',
+      projectId: 'project-one',
+      ownership: 'project',
+    })
+    await screen.getByRole('button', { name: 'Remove @proj from Dev.to' }).click()
+    await expect.poll(() => confirmPublishing.mock.calls.length).toBe(2)
+    expect(confirmPublishing).toHaveBeenLastCalledWith({
+      operation: 'remove-from-project',
+      accountId: projectAccount.id,
+      projectId: 'project-one',
+    })
+  })
 })
