@@ -296,7 +296,7 @@ test('feature projection preserves superseded decisions, verified revisions, and
   })
   const featureDirectory = join(fixture.root, 'plans/work', fixture.featureId)
   const entry = join(featureDirectory, 'feature.ts')
-  const stateFile = join(featureDirectory, '.agent-center/state.json')
+  const stateFile = join(featureDirectory, 'state.json')
   const authored = await readFile(entry, 'utf8')
   const superseded = authored.replace(
     '"status": "approved"',

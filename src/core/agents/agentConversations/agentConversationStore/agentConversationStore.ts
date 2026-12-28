@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../../storage/projectDataDirectory/projectDataDirectory'
 import { join } from 'node:path'
 import type { z } from 'zod'
 import { AgentCenterError, ERROR_CODES } from '../../../errors/AgentCenterError'
@@ -11,7 +12,7 @@ import { randomUUID } from 'node:crypto'
 export const messageLimit = 200
 
 export const conversationsDirectory = (props: { root: string }): string =>
-  join(props.root, '.agent-center', 'conversations')
+  join(projectDataDirectory({ root: props.root }), 'conversations')
 
 export const conversationFile = (props: { root: string; id: string }): string =>
   join(conversationsDirectory(props), `${props.id}.json`)

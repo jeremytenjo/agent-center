@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 
+import { projectIdFor, registryEntry } from './projectRegistry'
+
 import { readProjectAgentCounts } from '../../src/core/agents/projectAgentCounts/projectAgentCounts'
 import { ping } from '../../src/server/agents/runtimeRecovery/utils/supervisorSocket/supervisorSocket'
 
@@ -149,18 +151,15 @@ function registerProject(props: ProjectInput) {
     file: props.file,
     legacyFile: props.legacyFile,
   }).projects
-  const pinned = existing.find((item) => item.path === directory)?.pinned
+  const previous = existing.find((item) => item.path === directory)
   const projects = existing
     .filter((item) => item.path !== directory)
-    .map((item) => ({
-      name: item.name,
-      path: item.path,
-      ...(item.pinned ? { pinned: true } : {}),
-    }))
+    .map((item) => registryEntry(item))
   projects.unshift({
+    id: projectIdFor({ file: props.file, directory, id: previous?.id }),
     path: directory,
     name: path.basename(directory),
-    ...(pinned ? { pinned: true } : {}),
+    ...(previous?.pinned ? { pinned: true } : {}),
   })
   fs.writeFileSync(props.file, JSON.stringify({ projects }, null, 2))
   return { project: projects[0] }
@@ -208,13 +207,12 @@ function setProjectPinned(props: Files & { directory: string; pinned: boolean })
     props.file,
     JSON.stringify(
       {
-        projects: projects.map((item) => ({
-          name: item.name,
-          path: item.path,
-          ...((item.path === props.directory ? props.pinned : item.pinned)
-            ? { pinned: true }
-            : {}),
-        })),
+        projects: projects.map((item) =>
+          registryEntry({
+            ...item,
+            pinned: item.path === props.directory ? props.pinned : item.pinned,
+          }),
+        ),
       },
       null,
       2,
@@ -235,11 +233,7 @@ function removeProject(props: Files & { directory: string }) {
       {
         projects: projects
           .filter((item) => item.path !== props.directory)
-          .map((item) => ({
-            name: item.name,
-            path: item.path,
-            ...(item.pinned ? { pinned: true } : {}),
-          })),
+          .map((item) => registryEntry(item)),
       },
       null,
       2,

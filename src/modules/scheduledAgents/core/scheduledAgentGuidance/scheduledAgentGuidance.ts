@@ -2,7 +2,6 @@ import {
   scheduledAgentFolder,
   scheduledAgentMemoryFolder,
   resolveScheduledAgentsDirectory,
-  scheduledAgentSetupLinkFile,
 } from '../scheduledAgentPaths/scheduledAgentPaths'
 import { readScheduledAgentSetupLink } from '../scheduledAgentSetupLink/scheduledAgentSetupLink'
 import { SCHEDULED_AGENT_TYPE_ID } from '../scheduledAgentType/scheduledAgentType'
@@ -31,20 +30,24 @@ export function scheduleTimeZoneNote(props: { now?: Date } = {}): { note: string
 
 /**
  * The part of a Scheduled conversation's instructions that names its folders:
- * a run's agent, or for setup where to create one and the link file that ties
- * this conversation to it.
+ * a run's agent, or for setup where to create one.
  */
 export async function scheduledAgentGuidance(props: {
   root: string
   typeId: string
   conversationId?: string
-  subject?: { kind: string; agentId?: string }
+  subject?: { kind: string; agentId?: string; purpose?: string }
 }): Promise<{ guidance: string | undefined }> {
-  if (props.subject?.kind === 'scheduled' && props.subject.agentId)
+  const { subject } = props
+  if (subject?.kind === 'scheduled' && subject.agentId && subject.purpose !== 'setup')
     return {
-      guidance: `This conversation is a scheduled run of the Scheduled agent \`${props.subject.agentId}\`. ${await foldersOf({ root: props.root, id: props.subject.agentId })}`,
+      guidance: `This conversation is a scheduled run of the Scheduled agent \`${subject.agentId}\`. ${await foldersOf({ root: props.root, id: subject.agentId })}`,
     }
-  if (props.typeId !== SCHEDULED_AGENT_TYPE_ID || !props.conversationId || props.subject)
+  if (
+    props.typeId !== SCHEDULED_AGENT_TYPE_ID ||
+    !props.conversationId ||
+    (props.subject && subject?.kind !== 'scheduled')
+  )
     return { guidance: undefined }
   const { agentId } = await readScheduledAgentSetupLink({
     root: props.root,
@@ -55,11 +58,7 @@ export async function scheduledAgentGuidance(props: {
       guidance: `This conversation set up the Scheduled agent \`${agentId}\`. ${await foldersOf({ root: props.root, id: agentId })} ${scheduleTimeZoneNote().note}`,
     }
   const { relative, absolute } = await resolveScheduledAgentsDirectory(props)
-  const { file } = scheduledAgentSetupLinkFile({
-    root: props.root,
-    conversationId: props.conversationId,
-  })
   return {
-    guidance: `This conversation sets up a new Scheduled agent. Create its tracked folder at \`${relative}/<name>/\` (${absolute}/<name>), and once you have chosen the name write just that name to ${file} so Agent Center shows its schedule in this chat. ${scheduleTimeZoneNote().note}`,
+    guidance: `This conversation sets up a new Scheduled agent. Create its tracked folder at \`${relative}/<name>/\` (${absolute}/<name>) with its TASK.md and schedule.json; Agent Center links this chat to the agent whose folder it creates and shows its schedule here. To pause it on every Mac, set \`"paused": true\` in schedule.json. ${scheduleTimeZoneNote().note}`,
   }
 }

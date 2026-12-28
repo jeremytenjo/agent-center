@@ -38,10 +38,13 @@ export async function startProjectServer(props: {
   hostToken: string
   ready: Promise<boolean>
 }> {
-  const settingsRoot = prepareProjectSettings({
-    userData: props.userData,
-    directory: props.directory,
-  }).root
+  const settingsRoot = (
+    await prepareProjectSettings({
+      userData: props.userData,
+      directory: props.directory,
+      moveData: process.env.AGENT_CENTER_BUILD !== 'dev',
+    })
+  ).root
   const hostToken = randomBytes(32).toString('hex')
   const port = await freePort()
   const debugId = randomUUID()
@@ -66,7 +69,7 @@ export async function startProjectServer(props: {
       AGENT_CENTER_DEBUG_REGISTRY_DIRECTORY: debugDirectory,
       AGENT_CENTER_SETTINGS_ROOT: settingsRoot,
       AGENT_CENTER_GLOBAL_SETTINGS_ROOT: props.globalSettingsRoot,
-      AGENT_CENTER_PROJECT_SETTINGS_DIR: path.join(props.userData, 'project-settings'),
+      AGENT_CENTER_PROJECT_SETTINGS_DIR: path.join(props.userData, 'projects'),
       AGENT_CENTER_PROJECTS_FILE: path.join(props.userData, 'projects.json'),
       AGENT_CENTER_PROVIDER_SCOPE: props.isHome ? 'global' : 'project',
       ...props.env,

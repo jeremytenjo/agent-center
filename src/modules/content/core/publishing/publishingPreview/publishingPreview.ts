@@ -34,8 +34,11 @@ export function publicationHash(props: { value: unknown }) {
 export function publishingEditorialRevision(props: {
   entry: Awaited<ReturnType<typeof loadContent>>['entry']
 }) {
+  // The publication history and the planned sends change as sends go out, so a
+  // queued send of the same post stays valid when another one is recorded.
   const {
     publications: _history,
+    schedule: _planned,
     updatedAt: _lastEdit,
     ...editorial
   } = props.entry.metadata

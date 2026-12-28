@@ -1,6 +1,7 @@
+import { projectDataDirectory } from '../../../../core/storage/projectDataDirectory/projectDataDirectory'
 import { createHash, randomUUID } from 'node:crypto'
-import { lstat, mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
-import { dirname, isAbsolute, join, relative } from 'node:path'
+import { lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 
 /**
  * The runtime journal: one small file per agent that records which runtime
@@ -25,8 +26,7 @@ const digest = (value: string): string =>
 
 export const journalFor = (root: string, featureId: string, agentId: string): string =>
   join(
-    root,
-    '.agent-center',
+    projectDataDirectory({ root: root }),
     'agent-runtime',
     `${digest(`${featureId}/${agentId}`)}.json`,
   )
@@ -46,21 +46,14 @@ async function checkJournalBoundary(props: {
   root: string
   create: boolean
 }): Promise<boolean> {
-  const base = join(props.root, '.agent-center')
+  const base = projectDataDirectory({ root: props.root })
   try {
     if (props.create) await mkdir(base, { recursive: true, mode: 0o700 })
     const info = await lstat(base)
+    // The project's data folder (app data, or `.agent-center/` for the global
+    // settings root) must be a real directory, never a link elsewhere.
     if (!info.isDirectory() || info.isSymbolicLink())
-      throw new Error(
-        'Agent runtime storage must be a real directory inside the repository.',
-      )
-    const relativePath = relative(await realpath(props.root), await realpath(base))
-    if (
-      relativePath === '..' ||
-      relativePath.startsWith('../') ||
-      isAbsolute(relativePath)
-    )
-      throw new Error('Agent runtime storage is outside the repository.')
+      throw new Error('Agent runtime storage must be a real directory.')
     return true
   } catch (error) {
     if (!props.create && (error as NodeJS.ErrnoException).code === 'ENOENT') return false

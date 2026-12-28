@@ -36,8 +36,8 @@ page. Its views are **Posts** and **Opportunities**.
   Its id is derived from the post's content id on the server, so the post file
   never stores a local conversation id. The conversation runs at the repository
   root with full access to the post's file and media; it leaves editorial status
-  and publishing to the person. Like other conversations it is local state in
-  `.agent-center/conversations/` and is not committed.
+  and publishing to the person. Like other conversations it is local state in the project's app data folder
+  (`conversations/`) and is not committed.
 
 ## Ownership and synchronization
 

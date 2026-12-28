@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../storage/projectDataDirectory/projectDataDirectory'
 import { createHash } from 'node:crypto'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
 
@@ -65,7 +66,11 @@ export async function inspectFeatureRemoval(props: { root: string; featureId: st
     }),
   )
   const listed = await listProjectWorkspaces({ root: props.root })
-  const managedRoot = resolve(props.root, '.agent-center', 'worktrees', props.featureId)
+  const managedRoot = resolve(
+    projectDataDirectory({ root: props.root }),
+    'worktrees',
+    props.featureId,
+  )
   const worktrees = await Promise.all(
     listed.workspaces
       .filter((item) => {

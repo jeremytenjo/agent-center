@@ -172,7 +172,7 @@ export async function createTempRepository(
     `import { defineFeature } from '@agent-center/schemas/define'\n\nexport default defineFeature(${JSON.stringify(feature, null, 2)})\n`,
     'utf8',
   )
-  const stateFile = join(featureDirectory, '.agent-center', 'state.json')
+  const stateFile = join(featureDirectory, 'state.json')
   const version = computePlanVersion({ feature })
   if (props.approved !== false) {
     let state: FeatureState = {
@@ -227,7 +227,6 @@ export async function createTempRepository(
       revision: 2,
       updatedAt: FIXED_TIME,
     })
-    await mkdir(join(featureDirectory, '.agent-center'), { recursive: true })
     await writeFile(stateFile, `${JSON.stringify(state, null, 2)}\n`, 'utf8')
   }
 

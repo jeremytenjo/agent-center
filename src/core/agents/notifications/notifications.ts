@@ -1,4 +1,6 @@
-import { createHash, randomUUID } from 'node:crypto'
+import { notificationIdForKey } from './notificationId/notificationId'
+import { projectDataDirectory } from '../../storage/projectDataDirectory/projectDataDirectory'
+import { randomUUID } from 'node:crypto'
 import { mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -100,7 +102,7 @@ export type NotificationListView = {
 }
 
 const localDirectory = (props: { root: string }): string =>
-  join(props.root, '.agent-center')
+  projectDataDirectory({ root: props.root })
 const storeFile = (props: { root: string }): string =>
   join(localDirectory(props), 'notifications.json')
 
@@ -210,9 +212,7 @@ async function writeStore(props: {
   await rename(temporary, target)
 }
 
-export function notificationIdForKey(props: { dedupeKey: string }): string {
-  return `ntf-${createHash('sha1').update(props.dedupeKey).digest('hex').slice(0, 16)}`
-}
+export { notificationIdForKey }
 
 const matchesScope = (props: {
   notification: AgentNotification

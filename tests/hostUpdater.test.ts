@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../src/core/storage/projectDataDirectory/projectDataDirectory'
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -108,7 +109,10 @@ test('nothing restarts for an unfinished snapshot, the running one, or Agent Cen
 test('a running agent journal with a live owner holds the restart', async () => {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'ac-agents-')))
   try {
-    const runtime = join(base, 'demo', '.agent-center', 'agent-runtime')
+    const runtime = join(
+      projectDataDirectory({ root: join(base, 'demo') }),
+      'agent-runtime',
+    )
     await mkdir(runtime, { recursive: true })
     await writeFile(
       join(runtime, 'done.json'),

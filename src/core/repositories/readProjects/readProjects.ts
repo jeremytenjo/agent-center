@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 type Project = {
+  /** Stable id the desktop host assigns at registration; names the project's app data folder. */
+  id?: string
   name: string
   path: string
   /** Legacy: logos now live only in agent-center.config.ts; ignored on read. */

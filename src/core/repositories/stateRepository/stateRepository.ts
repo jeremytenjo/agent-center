@@ -7,8 +7,27 @@ import {
   validateProjectedActivity,
 } from '../../activity/activityProjection/activityProjection'
 import { randomUUID } from 'node:crypto'
-import { mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
-import { dirname, relative, sep } from 'node:path'
+import {
+  mkdir,
+  open,
+  readFile,
+  readdir,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  unlink,
+  writeFile,
+} from 'node:fs/promises'
+import { dirname, join, relative, sep } from 'node:path'
+
+import { resolveFeaturesRoot } from '../featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
+import { featureAttachmentsDirectory } from '../../storage/projectDataDirectory/projectDataDirectory'
+import { mergeMove } from '../../storage/migrateProjectData/migrateProjectData'
+import {
+  featureLocalStatePaths,
+  splitFeatureState,
+} from './featureStateFiles/featureStateFiles'
 
 import {
   featureStateSchema,
@@ -42,14 +61,26 @@ export function createEmptyFeatureState(props: { featureId: string }): FeatureSt
   } satisfies FeatureStateInput)
 }
 
+const readText = (file: string): Promise<string | null> =>
+  readFile(file, 'utf8').catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw error
+  })
+
+/**
+ * Reads a feature's state: the committed `state.json` (or the legacy
+ * `.agent-center/state.json` beside it until the first write moves it) merged
+ * with the machine-local agent fields from the project's app data folder.
+ */
 export async function readFeatureState(props: {
   featureId: string
   stateFile: string
 }): Promise<{ state: FeatureState; exists: boolean }> {
-  const raw = await readFile(props.stateFile, 'utf8').catch((error: unknown) => {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-    throw error
-  })
+  const paths = featureLocalStatePaths(props)
+  // Until the project's storage moved, the legacy file is the one every build writes.
+  const raw = paths.split
+    ? ((await readText(props.stateFile)) ?? (await readText(paths.legacyFile)))
+    : ((await readText(paths.legacyFile)) ?? (await readText(props.stateFile)))
   if (raw === null) {
     return {
       state: createEmptyFeatureState({ featureId: props.featureId }),
@@ -66,6 +97,21 @@ export async function readFeatureState(props: {
       message: `Feature state at ${props.stateFile} is not valid JSON: ${(error as Error).message}`,
       details: { stateFile: props.stateFile },
     })
+  }
+
+  const localRaw = paths.split ? await readText(paths.localFile) : null
+  if (localRaw !== null && parsed && typeof parsed === 'object') {
+    try {
+      const local = splitFeatureState(
+        JSON.parse(localRaw) as Record<string, unknown>,
+      ).local
+      parsed = {
+        ...splitFeatureState(parsed as Record<string, unknown>).committed,
+        ...local,
+      }
+    } catch {
+      // Unreadable local agent records leave the committed state usable.
+    }
   }
 
   const result = featureStateSchema.safeParse(parsed)
@@ -90,15 +136,36 @@ export async function readFeatureState(props: {
   return { state: result.data, exists: true }
 }
 
+const writeJson = async (file: string, value: unknown): Promise<void> => {
+  await mkdir(dirname(file), { recursive: true })
+  const tempFile = `${file}.${process.pid}.${randomUUID()}.tmp`
+  await writeFile(tempFile, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
+  await rename(tempFile, file)
+}
+
+/**
+ * Writes the committed part to `state.json` and the agent fields to the local
+ * file, or, until the project's storage moved, the whole state to the legacy file.
+ */
 async function writeStateFile(props: {
   stateFile: string
   state: FeatureState
 }): Promise<void> {
-  const directory = dirname(props.stateFile)
-  await mkdir(directory, { recursive: true })
-  const tempFile = `${props.stateFile}.${process.pid}.${randomUUID()}.tmp`
-  await writeFile(tempFile, `${JSON.stringify(props.state, null, 2)}\n`, 'utf8')
-  await rename(tempFile, props.stateFile)
+  const paths = featureLocalStatePaths({
+    stateFile: props.stateFile,
+    featureId: props.state.featureId,
+  })
+  if (!paths.split) {
+    await writeJson(paths.legacyFile, props.state)
+    return
+  }
+  const { committed, local } = splitFeatureState(props.state)
+  await writeJson(props.stateFile, committed)
+  if (Object.keys(local).length) await writeJson(paths.localFile, local)
+  else await rm(paths.localFile, { force: true })
+  await rm(paths.legacyFile, { force: true })
+  await rm(join(dirname(paths.legacyFile), 'state.lock'), { force: true })
+  await rmdir(dirname(paths.legacyFile)).catch(() => undefined)
 }
 
 async function delay(ms: number): Promise<void> {
@@ -148,8 +215,8 @@ export async function mutateFeatureState<TResult>(props: {
     | Promise<{ state: FeatureState; result: TResult }>
     | { state: FeatureState; result: TResult }
 }): Promise<{ state: FeatureState; result: TResult }> {
-  const lockFile = `${dirname(props.stateFile)}/state.lock`
-  const release = await acquireLock({ lockFile })
+  const paths = featureLocalStatePaths(props)
+  const release = await acquireLock({ lockFile: paths.lockFile })
   try {
     const current = await readFeatureState({
       featureId: props.featureId,
@@ -175,8 +242,9 @@ export async function mutateFeatureState<TResult>(props: {
       revision: current.state.revision + 1,
       updatedAt: nowIso(),
     })
+    // Recorded activity keeps the key of the file feature state was first kept in.
     const sourceKey = props.activityRoot
-      ? relative(props.activityRoot, props.stateFile).split(sep).join('/')
+      ? relative(props.activityRoot, paths.legacyFile).split(sep).join('/')
       : undefined
     if (props.activityRoot && sourceKey) {
       const before = projectFeatureActivity({
@@ -243,4 +311,44 @@ export async function mutateFeatureState<TResult>(props: {
   } finally {
     await release()
   }
+}
+
+/**
+ * Moves every feature's legacy `.agent-center/state.json` to the committed
+ * `state.json` beside its feature file (agent fields to the local file) and its
+ * chat attachments to the project's app data folder.
+ */
+export async function migrateLegacyFeatureStates(props: {
+  root: string
+}): Promise<{ migrated: string[] }> {
+  const { featuresRoot } = await resolveFeaturesRoot({ root: props.root })
+  const entries = await readdir(featuresRoot, { withFileTypes: true }).catch(() => [])
+  const migrated: string[] = []
+  for (const entry of entries.filter((item) => item.isDirectory())) {
+    const legacy = join(featuresRoot, entry.name, '.agent-center')
+    const info = await stat(legacy).catch(() => null)
+    if (!info?.isDirectory()) continue
+    const stateFile = join(featuresRoot, entry.name, 'state.json')
+    const { lockFile } = featureLocalStatePaths({ stateFile, featureId: entry.name })
+    const release = await acquireLock({ lockFile })
+    try {
+      const { state, exists } = await readFeatureState({
+        featureId: entry.name,
+        stateFile,
+      })
+      if (exists) await writeStateFile({ stateFile, state })
+    } finally {
+      await release()
+    }
+    const attachments = featureAttachmentsDirectory({
+      root: props.root,
+      featureId: entry.name,
+    })
+    await mkdir(dirname(attachments), { recursive: true, mode: 0o700 })
+    await mergeMove({ source: join(legacy, 'attachments'), target: attachments })
+    await rm(join(legacy, 'state.lock'), { force: true })
+    await rmdir(legacy).catch(() => undefined)
+    migrated.push(entry.name)
+  }
+  return { migrated }
 }

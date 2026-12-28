@@ -1,13 +1,21 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 
 import { resolveActivityProject } from '../src/core/activity/projectActivity/projectActivity'
 import { getDatabase } from '../src/core/database/databaseConnection/databaseConnection'
-import { mutateContent } from '../src/modules/content/core/content/contentIndex/contentIndex'
+import type { ActivityProject } from '../src/core/activity/projectActivity/projectActivity'
+import {
+  loadContent,
+  mutateContent,
+} from '../src/modules/content/core/content/contentIndex/contentIndex'
+import {
+  addScheduledSends,
+  removeScheduledSends,
+} from '../src/modules/content/core/publishing/postSchedule/postSchedule'
 import { publishingAccounts } from '../src/modules/content/core/publishing/publishingAccounts/publishingAccounts'
 import { devToAdapter } from '../src/modules/content/core/publishing/publishingAdapters/devTo/devTo'
 import { publishingRequest } from '../src/modules/content/core/publishing/publishingRequest/publishingRequest'
@@ -71,12 +79,19 @@ const jobCount = (props: { root: string; projectId: string }) =>
     )
     .get(props.projectId)?.count
 
-const writePlan = async (props: { root: string; plan: unknown }) => {
-  await mkdir(join(props.root, '.agent-center'), { recursive: true })
-  await writeFile(
-    join(props.root, '.agent-center', 'publishing-plan.json'),
-    typeof props.plan === 'string' ? props.plan : JSON.stringify(props.plan),
-  )
+/** Plans sends the way agents do: in each post's front matter `schedule`. */
+const writePlan = async (props: {
+  project: ActivityProject
+  plan: { items: { contentId: string; destination: string; scheduledAt: string }[] }
+}) => {
+  for (const contentId of new Set(props.plan.items.map((item) => item.contentId)))
+    await addScheduledSends({
+      project: props.project,
+      contentId,
+      sends: props.plan.items
+        .filter((item) => item.contentId === contentId)
+        .map(({ destination, scheduledAt }) => ({ destination, scheduledAt })),
+    })
 }
 
 test('a batch checks every post, confirms once listing each send, then schedules them all', async (t) => {
@@ -95,16 +110,15 @@ test('a batch checks every post, confirms once listing each send, then schedules
   const request = { operation: 'authorize-batch', selections: approved }
   const scope = { root: result.root, projectId: result.project.projectId }
   await writePlan({
-    root: result.root,
+    project: result.project,
     plan: {
-      schemaVersion: 1,
       items: [
         ...result.selections.map((selection) => ({
           contentId: selection.contentId,
           destination: 'dev-to',
           scheduledAt: selection.scheduledAt,
         })),
-        { contentId: result.posts[0], destination: 'x', scheduledAt: inDays(5) },
+        { contentId: result.posts[0]!, destination: 'x', scheduledAt: inDays(5) },
       ],
     },
   })
@@ -146,7 +160,7 @@ test('a batch checks every post, confirms once listing each send, then schedules
   assert.equal(executed.queued, 2)
   assert.equal(jobCount(scope), 2)
 
-  // The scheduled sends leave the plan; the unscheduled one stays for review.
+  // The sends queued here leave the plan; the unscheduled one stays for review.
   const plan = await publishingRequest({
     root: result.root,
     request: { operation: 'plan' },
@@ -156,9 +170,28 @@ test('a batch checks every post, confirms once listing each send, then schedules
     plan.plan.items.map((item) => item.destination),
     ['x'],
   )
+
+  const before = await publishingRequest({
+    root: result.root,
+    request: { operation: 'preview', selection: result.selections[0]! },
+  })
+  assert.ok('preview' in before && before.preview)
+  // Removing another planned send (as recording its publication does) keeps the
+  // queued sends' approved previews valid.
+  await removeScheduledSends({
+    project: result.project,
+    contentId: result.posts[0]!,
+    sends: plan.plan.items,
+  })
+  const again = await publishingRequest({
+    root: result.root,
+    request: { operation: 'preview', selection: result.selections[0]! },
+  })
+  assert.ok('preview' in again && again.preview)
+  assert.equal(again.preview.fingerprint, before.preview.fingerprint)
 })
 
-test('the plan reads as empty when missing, reports a broken file, and can be discarded', async (t) => {
+test('the plan reads as empty when nothing is planned, and discarding clears the posts', async (t) => {
   const result = await fixture({ t })
   const read = async () => {
     const response = await publishingRequest({
@@ -170,23 +203,22 @@ test('the plan reads as empty when missing, reports a broken file, and can be di
   }
   assert.deepEqual((await read()).plan.items, [])
 
-  await writePlan({ root: result.root, plan: '{ not json' })
-  assert.match((await read()).problem ?? '', /not valid JSON/)
-
+  const scheduledAt = inDays(2)
   await writePlan({
-    root: result.root,
+    project: result.project,
     plan: {
-      schemaVersion: 1,
-      items: [{ contentId: result.posts[0], destination: 'dev-to' }],
+      items: [{ contentId: result.posts[0]!, destination: 'dev-to', scheduledAt }],
     },
   })
-  assert.match((await read()).problem ?? '', /scheduledAt/)
+  assert.deepEqual(
+    (await read()).plan.items.map((item) => [item.contentId, item.destination]),
+    [[result.posts[0], 'dev-to']],
+  )
 
   await publishingRequest({ root: result.root, request: { operation: 'discard-plan' } })
-  await assert.rejects(
-    readFile(join(result.root, '.agent-center', 'publishing-plan.json')),
-    /ENOENT/,
-  )
+  assert.deepEqual((await read()).plan.items, [])
+  const { entry } = await loadContent({ project: result.project, id: result.posts[0]! })
+  assert.deepEqual(entry.metadata.schedule, [])
 })
 
 test('a batch needs a time for every send and each post once per account', () => {

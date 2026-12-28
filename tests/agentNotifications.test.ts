@@ -65,13 +65,7 @@ async function setAgentActivity(props: {
 }): Promise<void> {
   await mutateFeatureState({
     featureId: props.featureId,
-    stateFile: join(
-      props.fixture.root,
-      'features',
-      props.featureId,
-      '.agent-center',
-      'state.json',
-    ),
+    stateFile: join(props.fixture.root, 'features', props.featureId, 'state.json'),
     mutate: (state) => ({
       state: {
         ...state,

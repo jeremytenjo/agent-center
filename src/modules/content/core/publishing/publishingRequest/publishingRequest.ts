@@ -11,6 +11,10 @@ import {
   readPublishingPlan,
 } from '../publishingBatch/publishingBatch'
 import {
+  readPublishesHere,
+  setPublishesHere,
+} from '../publishingPublisher/publishingPublisher'
+import {
   publishingPreferencesRoot,
   readPublishingPreferences,
   setAutoSchedulePlans,
@@ -97,7 +101,11 @@ export async function publishingRequest(props: {
 type PublishingResult =
   | Awaited<ReturnType<typeof setAutoSchedulePlans>>
   | Awaited<ReturnType<typeof publishingCatalog>>
-  | (Awaited<ReturnType<typeof readPublishingPlan>> & { autoSchedule: boolean })
+  | Awaited<ReturnType<typeof setPublishesHere>>
+  | (Awaited<ReturnType<typeof readPublishingPlan>> & {
+      autoSchedule: boolean
+      publishesHere: boolean
+    })
   | Awaited<ReturnType<typeof discardPublishingPlan>>
   | Awaited<ReturnType<typeof cancelPortfolioRequest>>
   | Awaited<ReturnType<typeof authorizePublishingBatch>>
@@ -183,7 +191,15 @@ async function handlePublishingRequest(props: {
       ...(await readPublishingPlan({ project })),
       autoSchedule: readPublishingPreferences(publishingPreferencesRoot()).preferences
         .autoSchedulePlans,
+      publishesHere: readPublishesHere({ repositoryRoot: project.repositoryRoot })
+        .publishes,
     }
+  if (request.operation === 'set-publisher')
+    return setPublishesHere({
+      repositoryRoot: project.repositoryRoot,
+      enabled: request.enabled,
+      describe: props.describe,
+    })
   if (request.operation === 'discard-plan') return discardPublishingPlan({ project })
   if (request.operation === 'cancel-portfolio')
     return cancelPortfolioRequest({ ...scope, request })

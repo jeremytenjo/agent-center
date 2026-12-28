@@ -661,7 +661,7 @@ only, never titles, scopes or transcripts.
   tools) are published after each coordinator cycle, and every tool call that
   changes state starts a cycle:
   the supervisor compares the newest `handoff_events.sequence` with the last
-  one it wrote to `.agent-center/handoffs/changes.json` and, only when events
+  one it wrote to `handoffs/changes.json` in the project's data folder and, only when events
   advanced, rewrites that file atomically with the ids those events touched.
   The API's project file watcher sees the file and broadcasts it.
 - The API remembers the last sequence it announced per project, so the same
@@ -686,7 +686,7 @@ coordinates both autonomous handoffs and manually initiated conversations:
   the shared checkout (`dispatch_waiting` with the blocker reason).
 - A manually initiated turn sent to a shared-checkout conversation while
   another conversation or handoff owns that checkout is durably queued in
-  `.agent-center/agent-runtime/workspace-queue.json` (with a visible waiting
+  `agent-runtime/workspace-queue.json` in the project's data folder (with a visible waiting
   reason) and drains automatically once the checkout becomes free or after
   supervisor recovery. Archiving or deleting a queued conversation removes its
   queued turns cleanly.

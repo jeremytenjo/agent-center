@@ -2,6 +2,7 @@ import type {
   PublicationSelection,
   PublishingPlan,
 } from '../../../../../schemas/publishing.schema'
+import { matchesAccountKey } from '../accountKey/accountKey'
 
 type Post = {
   id: string | null
@@ -13,6 +14,7 @@ type Account = {
   destination: string
   connected: boolean
   displayName: string
+  username?: string
 }
 type Catalog<A extends Account> = {
   destinations: {
@@ -66,10 +68,16 @@ export function plannedSends<A extends Account>(props: {
     const accounts = props.catalog.accounts.filter(
       (account) => account.connected && account.destination === item.destination,
     )
+    // A committed account name means exactly that account; it never falls back to another.
+    const named = item.account
+      ? accounts.find((account) => matchesAccountKey({ key: item.account!, account }))?.id
+      : undefined
     const accountId =
       item.accountId ??
-      props.chosen[item.destination] ??
-      (accounts.length === 1 ? accounts[0]!.id : undefined)
+      (item.account
+        ? named
+        : (props.chosen[item.destination] ??
+          (accounts.length === 1 ? accounts[0]!.id : undefined)))
     const account = accounts.find((entry) => entry.id === accountId)
     const base = {
       key: index + '\n' + item.contentId + '\n' + item.destination,

@@ -7,13 +7,23 @@ import {
   type KeyboardShortcutOverrides,
 } from '../../../schemas/keyboardShortcut.schema'
 
+/**
+ * Shortcuts are personal: one set in Agent Center's global settings, the same
+ * in every project. `root` is only the fallback when no global settings root is
+ * configured (tests, the CLI outside the desktop app).
+ */
+function shortcutsDirectory(props: { root: string }): string {
+  const globalRoot = process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT?.trim()
+  return join(globalRoot || props.root, '.agent-center')
+}
+
 function shortcutsFile(props: { root: string }): string {
-  return join(props.root, '.agent-center', 'keyboard-shortcuts.json')
+  return join(shortcutsDirectory(props), 'keyboard-shortcuts.json')
 }
 
 /**
- * Keyboard shortcuts are per project. Missing or unreadable files fall back to
- * the app defaults so a broken settings file cannot block the project.
+ * Missing or unreadable files fall back to the app defaults so a broken
+ * settings file cannot block the project.
  */
 export async function readKeyboardShortcuts(props: {
   root: string
@@ -32,7 +42,7 @@ export async function writeKeyboardShortcuts(props: {
   shortcuts: KeyboardShortcutOverrides
 }): Promise<{ shortcuts: KeyboardShortcutOverrides }> {
   const body = keyboardShortcutsResponseSchema.parse({ shortcuts: props.shortcuts })
-  const directory = join(props.root, '.agent-center')
+  const directory = shortcutsDirectory(props)
   await mkdir(directory, { recursive: true, mode: 0o700 })
   const file = shortcutsFile(props)
   const temporary = `${file}.${randomUUID()}.tmp`

@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../../../core/storage/projectDataDirectory/projectDataDirectory'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -84,8 +85,7 @@ const conversationItemRoutes: Route[] = [
           message: 'Attachment not found.',
         })
       const path = join(
-        options.root,
-        '.agent-center',
+        projectDataDirectory({ root: options.root }),
         'conversation-attachments',
         conversation.id,
         attachment.id,

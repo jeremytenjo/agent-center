@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../src/core/storage/projectDataDirectory/projectDataDirectory'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import {
@@ -11,7 +12,7 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { createServer } from 'node:net'
 import test from 'node:test'
 
@@ -524,7 +525,10 @@ test('failed responses are reported as failed and journal excludes messages and 
         (await runtime.inspectFeature({ featureId: fixture.featureId })).run.status ===
         'failed',
     })
-    const journalDirectory = join(fixture.root, '.agent-center', 'agent-runtime')
+    const journalDirectory = join(
+      projectDataDirectory({ root: fixture.root }),
+      'agent-runtime',
+    )
     const entries = await readdir(journalDirectory)
     assert.equal(entries.length, 1)
     const journal = await readFile(join(journalDirectory, entries[0]), 'utf8')
@@ -575,7 +579,10 @@ test('a failed Codex feature turn records the reason and settles the journal as 
       null,
     )
 
-    const journalDirectory = join(fixture.root, '.agent-center', 'agent-runtime')
+    const journalDirectory = join(
+      projectDataDirectory({ root: fixture.root }),
+      'agent-runtime',
+    )
     await waitFor({
       check: async () => {
         const entries = await readdir(journalDirectory).catch(() => [] as string[])
@@ -594,13 +601,16 @@ test('a failed Codex feature turn records the reason and settles the journal as 
   }
 })
 
-test('refuses a runtime journal directory redirected outside the repository', async () => {
+test('refuses a runtime journal directory redirected elsewhere by a link', async () => {
   const fixture = await createTempRepository()
   const outside = await mkdtemp(join(tmpdir(), 'runtime-outside-'))
   const executable = join(fixture.root, 'fake-boundary-dsh')
   await writeFile(executable, fakeDsh)
   await chmod(executable, 0o755)
-  await symlink(outside, join(fixture.root, '.agent-center'))
+  const dataDirectory = projectDataDirectory({ root: fixture.root })
+  await mkdir(dirname(dataDirectory), { recursive: true })
+  await rm(dataDirectory, { recursive: true, force: true })
+  await symlink(outside, dataDirectory)
   const priorKey = process.env.DEEPSEEK_API_KEY
   process.env.DEEPSEEK_API_KEY = 'test-runtime-key'
   const runtime = createRuntimeSupervisor({ root: fixture.root, dshCommand: executable })

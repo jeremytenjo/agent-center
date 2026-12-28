@@ -1,7 +1,10 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 
-import { createAgentConversation } from '../../../../core/agents/agentConversations/agentConversations'
+import {
+  createAgentConversation,
+  setAgentConversationSubject,
+} from '../../../../core/agents/agentConversations/agentConversations'
 import { runModelPrompt } from '../../../../core/agents/runModelPrompt/runModelPrompt'
 import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCenterError'
 import { PERSONAL_ASSISTANT_TYPE_ID } from '../../../../schemas/agentType.schema'
@@ -362,15 +365,22 @@ export const emailRoutes: Route[] = [
       const title = input.subject?.trim()
         ? `Email: ${input.subject.trim()}`.slice(0, 120)
         : 'Email conversation'
+      const root = emailRoot(props)
+      const subject = { kind: 'email' as const, accountId: input.accountId, threadId }
       const conversation = await createAgentConversation({
-        root: emailRoot(props),
+        root,
         id,
         input: {
           typeId: PERSONAL_ASSISTANT_TYPE_ID,
           title,
+          subject,
         },
       })
-      send(props, { conversation })
+      send(props, {
+        conversation: conversation.subject
+          ? conversation
+          : await setAgentConversationSubject({ root, id, subject }),
+      })
     },
   },
   {

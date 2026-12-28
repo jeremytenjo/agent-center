@@ -12,12 +12,14 @@ import {
   FEATURE_AGENT_TYPE_ID,
 } from '../../../../schemas/agentType.schema'
 import { builtInAgentTypes } from '../builtInAgentTypes/builtInAgentTypes'
-import { mkdir, chmod, writeFile, rename, readFile } from 'node:fs/promises'
+import { mkdir, chmod, writeFile, rename, readFile, rm } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { globalProviderRoot } from '../../providerSource/providerSource'
 import { resolveUserDataDirectory } from '../../../storage/resolveUserDataDirectory/resolveUserDataDirectory'
 import { readProjects } from '../../../repositories/readProjects/readProjects'
 import type { AgentTypeLayer } from '../agentTypes'
+import { projectDataDirectory } from '../../../storage/projectDataDirectory/projectDataDirectory'
+import { readAgentTypeFiles, writeAgentTypeFiles } from '../agentTypeFiles/agentTypeFiles'
 
 const settingsDirectory = (props: { root: string }): string =>
   join(props.root, '.agent-center')
@@ -87,6 +89,15 @@ const keepCustom = (props: {
   })
 }
 
+/**
+ * A settings root inside Agent Center's app data (the global settings root)
+ * keeps its types in `.agent-center/agent-types.json`. A project keeps them as
+ * tracked files in `agent-types/` beside agent-center.config.ts.
+ */
+const storesTypesInApp = (props: { root: string }): boolean =>
+  projectDataDirectory({ root: props.root }) ===
+  join(resolve(props.root), '.agent-center')
+
 export const writeTypesFile = async (props: {
   root: string
   types: AgentType[]
@@ -95,6 +106,17 @@ export const writeTypesFile = async (props: {
     schemaVersion: 1,
     types: customTypes({ types: props.types }),
   })
+  if (!storesTypesInApp(props)) {
+    const globalRoot = globalTypesRoot(props)
+    const globalIds = new Set(
+      globalRoot
+        ? (await readStoredTypes({ root: globalRoot })).map((type) => type.id)
+        : [],
+    )
+    await writeAgentTypeFiles({ root: props.root, types: parsed.types, globalIds })
+    await rm(typesFile(props), { force: true })
+    return
+  }
   const directory = settingsDirectory(props)
   await mkdir(directory, { recursive: true, mode: 0o700 })
   await chmod(directory, 0o700).catch(() => undefined)
@@ -107,6 +129,19 @@ export const writeTypesFile = async (props: {
 
 /** The custom types one settings root stores, or none when it has no file. */
 export async function readStoredTypes(props: { root: string }): Promise<AgentType[]> {
+  if (!storesTypesInApp(props)) {
+    const files = await readAgentTypeFiles(props)
+    // Types still in the legacy JSON file are read until the next save moves them.
+    const legacy = await readJsonTypes(props)
+    const ids = new Set(files.map((type) => type.id))
+    return customTypes({
+      types: [...files, ...legacy.filter((type) => !ids.has(type.id))],
+    })
+  }
+  return readJsonTypes(props)
+}
+
+async function readJsonTypes(props: { root: string }): Promise<AgentType[]> {
   const file = typesFile(props)
   let raw: string
   try {

@@ -1,9 +1,12 @@
 import path from 'node:path'
 import { shell } from 'electron'
 
+import { projectDataDirectory } from '../../src/core/storage/projectDataDirectory/projectDataDirectory'
+
 /**
  * Opens a project's folder, or highlights a specific file inside it in Finder /
- * Explorer. Refuses paths outside the project root.
+ * Explorer. Agent worktrees live in the project's app data folder, so a path
+ * there is allowed too; anything else outside the project is refused.
  */
 export async function revealProjectPath(props: {
   projectRoot: string
@@ -16,7 +19,10 @@ export async function revealProjectPath(props: {
   }
   const root = path.resolve(props.projectRoot)
   const target = path.resolve(root, props.relativePath.trim())
-  if (target !== root && !target.startsWith(root + path.sep))
+  const data = path.resolve(projectDataDirectory({ root }))
+  const within = (parent: string) =>
+    target === parent || target.startsWith(parent + path.sep)
+  if (!within(root) && !within(data))
     throw new Error('Cannot reveal a path outside the project.')
   shell.showItemInFolder(target)
 }

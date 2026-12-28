@@ -6,7 +6,7 @@ import { projectRelativePath } from '../src/pages/WorkspacePage/utils/revealWork
 const workspaces = [
   { id: 'main', path: '/repo', main: true },
   { id: 'wt', path: '/repo/.agent-center/worktrees/f/a', main: false },
-  { id: 'outside', path: '/elsewhere/a', main: false },
+  { id: 'app-data', path: '/data/projects/p1/worktrees/f/a', main: false },
 ]
 
 test('main workspace files reveal at their own path', () => {
@@ -23,10 +23,15 @@ test('worktree files reveal inside the worktree folder', () => {
   )
 })
 
-test('a worktree outside the project or a missing one is refused', () => {
-  assert.throws(() =>
-    projectRelativePath({ path: 'a.ts', workspaceId: 'outside', workspaces }),
+test("a worktree in the project's app data reveals by its absolute path", () => {
+  // The desktop host checks it lies in that project's app data folder.
+  assert.equal(
+    projectRelativePath({ path: 'a.ts', workspaceId: 'app-data', workspaces }),
+    '/data/projects/p1/worktrees/f/a/a.ts',
   )
+})
+
+test('a missing worktree is refused', () => {
   assert.throws(() =>
     projectRelativePath({ path: 'a.ts', workspaceId: 'gone', workspaces }),
   )

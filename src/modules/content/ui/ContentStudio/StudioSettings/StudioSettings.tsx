@@ -10,6 +10,7 @@ import type { StudioProject } from '../studioApi'
 import { ContentConversations } from '../ContentConversations'
 import { PublishingAccounts } from '../Publishing/PublishingAccounts'
 import { VideoStyleSettings } from '../../SocialAccounts/VideoStyleSettings'
+import { SchedulingSettings } from '../../SocialAccounts/SchedulingSettings'
 import { WritingStyleSettings } from '../../SocialAccounts/WritingStyleSettings'
 
 const sections = [
@@ -17,9 +18,10 @@ const sections = [
   { id: 'sources', label: 'Sources' },
   { id: 'writing', label: 'Writing Style' },
   { id: 'video', label: 'Video Style' },
+  { id: 'scheduling', label: 'Scheduling' },
 ]
 
-/** Content Studio Settings: publishing accounts, sources, and writing and video styles. */
+/** Content Studio Settings: publishing accounts, sources, writing and video styles, and scheduling. */
 export function StudioSettings(props: {
   active: boolean
   projectId?: string
@@ -72,6 +74,13 @@ export function StudioSettings(props: {
               projectId={props.projectId}
               active={shown('video')}
             />
+          </div>
+        </TabsContent>
+        <TabsContent value='scheduling' className='min-h-0 overflow-auto p-4 @xl:p-6'>
+          <div className='mx-auto max-w-3xl'>
+            {shown('scheduling') ? (
+              <SchedulingSettings projectId={props.projectId} />
+            ) : null}
           </div>
         </TabsContent>
         <TabsContent value='publishing' className='min-h-0 overflow-auto'>

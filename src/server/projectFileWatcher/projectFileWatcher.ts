@@ -1,5 +1,5 @@
 import { watch, type FSWatcher } from 'node:fs'
-import { sep } from 'node:path'
+import { join, sep } from 'node:path'
 
 // Folders whose churn no file view shows: git internals, installed packages,
 // and Agent Center's own state. Agent worktrees are watched, since an agent's
@@ -23,6 +23,12 @@ const ignored = (path: string): boolean => {
  */
 export function createProjectFileWatcher(props: {
   root: string
+  /**
+   * Prepended to every reported path. The project's app data folder is watched
+   * with `.agent-center`, the name its conversations, worktrees and handoff
+   * signal had inside the project, so listeners match one set of paths.
+   */
+  prefix?: string
   onChange: (change: { paths: string[]; structural: boolean }) => void
   settleMs?: number
   maxWaitMs?: number
@@ -45,7 +51,7 @@ export function createProjectFileWatcher(props: {
   try {
     watcher = watch(props.root, { recursive: true }, (event, filename) => {
       if (!filename) return
-      const path = String(filename)
+      const path = props.prefix ? join(props.prefix, String(filename)) : String(filename)
       if (ignored(path)) return
       if (pending.size === 0) since = Date.now()
       pending.add(path.split(sep).join('/'))

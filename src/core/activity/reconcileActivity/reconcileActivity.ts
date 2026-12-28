@@ -1,10 +1,13 @@
+import { activitySourceKey } from '../activitySourceKey/activitySourceKey'
+import { projectDataDirectory } from '../../storage/projectDataDirectory/projectDataDirectory'
 import {
   discoverContentOpportunities,
   reconcileContent,
 } from '../../../modules/content/core/coreHooks'
 import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { readdir, realpath, stat } from 'node:fs/promises'
-import { isAbsolute, join, relative, sep } from 'node:path'
+import { join, relative, sep } from 'node:path'
 
 import {
   projectGitFeatureEvidence,
@@ -18,6 +21,7 @@ import { loadFeatureDefinition } from '../../loading/loadFeatureDefinition/loadF
 import { resolveFeatureDirectory } from '../../repositories/featureRepository/resolveFeatureDirectory/resolveFeatureDirectory'
 import { resolveFeaturesRoot } from '../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { readFeatureState } from '../../repositories/stateRepository/stateRepository'
+import { featureLocalStatePaths } from '../../repositories/stateRepository/featureStateFiles/featureStateFiles'
 import { flushActivityQueue, reportActivityFailure } from '../activityQueue/activityQueue'
 import {
   conversationMessageKey,
@@ -44,9 +48,10 @@ async function sourceStamp(props: {
     throw error
   })
   if (!resolved) return {}
-  const path = relative(props.root, resolved)
-  if (!path || path === '..' || path.startsWith(`..${sep}`) || isAbsolute(path))
-    throw new Error('Activity source escapes the project')
+  const path =
+    activitySourceKey({ root: props.root, path: resolved }) ??
+    activitySourceKey({ root: props.root, path: props.path })
+  if (!path) throw new Error('Activity source escapes the project')
   const info = await stat(resolved, { bigint: true })
   return { cursor: [path, info.ino, info.size, info.mtimeNs, info.ctimeNs].join(':') }
 }
@@ -102,12 +107,10 @@ export async function reconcileActivity(props: {
       .map((row) => String(row.source_key)),
   )
   const relativePaths = props.paths?.flatMap((path) => {
-    const canonical = relative(project.repositoryRoot, path)
-    const alias = relative(props.root, path)
-    const child = [canonical, alias].find(
-      (item) => item && !item.split(sep).includes('..') && !isAbsolute(item),
-    )
-    return child ? [child.split(sep).join('/')] : []
+    const child =
+      activitySourceKey({ root: project.repositoryRoot, path }) ??
+      activitySourceKey({ root: props.root, path })
+    return child ? [child] : []
   })
   const knownSources = new Set<string>()
   let scanComplete = true
@@ -142,21 +145,7 @@ export async function reconcileActivity(props: {
       importSource,
       database,
     })
-    if (!boundFeature)
-      await importSource({
-        path: join(project.repositoryRoot, '.agent-center', 'merge-reviews.json'),
-        projectEvents: async () => {
-          const { readMergeReviewStore } =
-            await import('../../agents/mergeReview/mergeReviewStore/mergeReviewStore')
-          const { reviews } = await readMergeReviewStore({ root: project.repositoryRoot })
-          return {
-            events: [],
-            sessions: [],
-            gitEvidence: projectGitMergeEvidence({ reviews, featureId: boundFeature })
-              .evidence,
-          }
-        },
-      })
+    if (!boundFeature) await reconcileMergeReviews({ project, entries, importSource })
     const features = await resolveFeaturesRoot({ root: project.repositoryRoot }).catch(
       () => {
         scanComplete = false
@@ -197,6 +186,55 @@ export async function reconcileActivity(props: {
   }
 }
 
+/**
+ * Merge approvals and merges, from each feature's committed `merge-reviews.json`
+ * and from the legacy project file until its first write moves them.
+ */
+async function reconcileMergeReviews({
+  project,
+  entries,
+  importSource,
+}: {
+  project: ActivityProject
+  entries: (args: { directory: string }) => Promise<Dirent<string>[]>
+  importSource: ReturnType<typeof createSourceImporter>
+}) {
+  // Reviews still in the legacy project file, until the first write moves them.
+  await importSource({
+    path: join(project.repositoryRoot, '.agent-center', 'merge-reviews.json'),
+    projectEvents: async () => {
+      const { readMergeReviewStore } =
+        await import('../../agents/mergeReview/mergeReviewStore/mergeReviewStore')
+      const { reviews } = await readMergeReviewStore({ root: project.repositoryRoot })
+      return {
+        events: [],
+        sessions: [],
+        gitEvidence: projectGitMergeEvidence({ reviews, featureId: undefined }).evidence,
+      }
+    },
+  })
+  const { featuresRoot } = await resolveFeaturesRoot({ root: project.repositoryRoot })
+  const features = await entries({ directory: featuresRoot }).catch(() => [])
+  for (const feature of features.filter((item) => item.isDirectory()))
+    await importSource({
+      path: join(featuresRoot, feature.name, 'merge-reviews.json'),
+      projectEvents: async () => {
+        const { listMergeReviews } =
+          await import('../../agents/mergeReview/mergeReviewStore/mergeReviewStore')
+        const reviews = await listMergeReviews({
+          root: project.repositoryRoot,
+          featureId: feature.name,
+        })
+        return {
+          events: [],
+          sessions: [],
+          gitEvidence: projectGitMergeEvidence({ reviews, featureId: undefined })
+            .evidence,
+        }
+      },
+    })
+}
+
 async function reconcileConversations({
   boundFeature,
   project,
@@ -213,7 +251,10 @@ async function reconcileConversations({
   database: DatabaseSync
 }) {
   if (!boundFeature) {
-    const directory = join(project.repositoryRoot, '.agent-center', 'conversations')
+    const directory = join(
+      projectDataDirectory({ root: project.repositoryRoot }),
+      'conversations',
+    )
     const conversations = relativePaths
       ? relativePaths
           .filter((path) => /^\.agent-center\/conversations\/[^/]+\.json$/.test(path))
@@ -281,9 +322,16 @@ async function reconcileFeatures({
     const candidates = relativePaths
       ? [
           ...new Set(
-            relativePaths
+            ...relativePaths
               .filter((path) => path.startsWith(featurePrefix))
               .map((path) => path.slice(featurePrefix.length).split('/')[0]!),
+            // A feature's local agent records: `.agent-center/features/<id>/agents.json`.
+            ...relativePaths
+              .map(
+                (path) =>
+                  /^\.agent-center\/features\/([^/]+)\/agents\.json$/.exec(path)?.[1],
+              )
+              .filter((id): id is string => Boolean(id)),
           ),
         ]
       : (await entries({ directory: features.featuresRoot }))
@@ -298,8 +346,19 @@ async function reconcileFeatures({
         featureId: candidate,
       }).catch(() => null)
       if (!feature) continue
+      const local = featureLocalStatePaths({
+        stateFile: feature.stateFile,
+        featureId: candidate,
+      })
+      const keyOf = (path: string): string =>
+        activitySourceKey({ root: project.repositoryRoot, path }) ??
+        relative(project.repositoryRoot, path).split(sep).join('/')
       await importSource({
-        path: feature.stateFile,
+        // Feature state moved out of `.agent-center/`; its recorded activity keeps the old key.
+        path: existsSync(feature.stateFile) ? feature.stateFile : local.legacyFile,
+        extraPaths: [local.localFile],
+        sourceKey: keyOf(local.legacyFile),
+        watchedKeys: [keyOf(feature.stateFile), keyOf(local.localFile)],
         projectEvents: async (sourceKey) => {
           const { state, exists } = await readFeatureState(feature)
           return exists
@@ -362,6 +421,12 @@ function createSourceImporter({
 }) {
   return async (args: {
     path: string
+    /** Other files whose changes also change this source. */
+    extraPaths?: string[]
+    /** A key kept stable when the source's file moved. */
+    sourceKey?: string
+    /** Changed paths that refresh this source, besides its own key. */
+    watchedKeys?: string[]
     projectEvents: (sourceKey: string) => Promise<
       | (ReturnType<typeof validateProjectedActivity> & {
           gitEvidence?: GitFeatureEvidence[]
@@ -369,13 +434,24 @@ function createSourceImporter({
       | undefined
     >
   }): Promise<void> => {
-    const sourceKey = relative(project.repositoryRoot, args.path).split(sep).join('/')
-    if (relativePaths && !relativePaths.some((path) => path === sourceKey)) return
+    const sourceKey =
+      args.sourceKey ??
+      activitySourceKey({ root: project.repositoryRoot, path: args.path }) ??
+      relative(project.repositoryRoot, args.path).split(sep).join('/')
+    const watched = [sourceKey, ...(args.watchedKeys ?? [])]
+    if (relativePaths && !relativePaths.some((path) => watched.includes(path))) return
+    const stamp = async (): Promise<{ cursor?: string }> => {
+      const parts = await Promise.all(
+        [args.path, ...(args.extraPaths ?? [])].map((path) =>
+          sourceStamp({ root: project.repositoryRoot, path }),
+        ),
+      )
+      return parts[0]!.cursor
+        ? { cursor: parts.map((part) => part.cursor ?? '-').join('|') }
+        : {}
+    }
     try {
-      const { cursor } = await sourceStamp({
-        root: project.repositoryRoot,
-        path: args.path,
-      })
+      const { cursor } = await stamp()
       if (!cursor) return
       knownSources.add(sourceKey)
       if (checkpoints.get(sourceKey) === cursor && !unavailableSources.has(sourceKey)) {
@@ -384,7 +460,7 @@ function createSourceImporter({
       }
       const batch = await args.projectEvents(sourceKey)
       if (!batch) return
-      const current = await sourceStamp({ root: project.repositoryRoot, path: args.path })
+      const current = await stamp()
       const time = Date.now()
       if (
         !database

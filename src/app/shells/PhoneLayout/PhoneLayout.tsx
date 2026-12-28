@@ -118,7 +118,11 @@ function PhoneFrame(props: PhoneLayoutProps) {
       ) : null}
       <div
         data-phone-content
-        className='flex min-h-0 flex-1 flex-col pt-(--phone-top-inset) pb-(--phone-bottom-inset) has-data-phone-scroll-under:py-0'
+        className={cn(
+          'flex min-h-0 flex-1 flex-col pt-(--phone-top-inset) pb-(--phone-bottom-inset)',
+          // An email thread stays mounted behind its chat and still marks itself as a scroller.
+          !props.hideNavigation && 'has-data-phone-scroll-under:py-0',
+        )}
       >
         {props.children}
       </div>

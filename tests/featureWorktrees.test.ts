@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../src/core/storage/projectDataDirectory/projectDataDirectory'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { access, mkdir, readFile } from 'node:fs/promises'
@@ -61,11 +62,7 @@ test('a feature branch lives beside its agents and keeps its own checkout', asyn
 
     const registered = await git(fixture.root, ['worktree', 'list', '--porcelain'])
     assert.match(registered, /refs\/heads\/ac\/sample-feature\/feature/)
-    assert.ok(
-      registered.includes(
-        join('.agent-center', 'worktrees', fixture.featureId, 'feature'),
-      ),
-    )
+    assert.ok(registered.includes(join('worktrees', fixture.featureId, 'feature')))
     // Agent branches can coexist in the same ref namespace.
     await git(fixture.root, [
       'worktree',
@@ -73,8 +70,7 @@ test('a feature branch lives beside its agents and keeps its own checkout', asyn
       '-b',
       `ac/${fixture.featureId}/agent-example`,
       join(
-        fixture.root,
-        '.agent-center',
+        projectDataDirectory({ root: fixture.root }),
         'worktrees',
         fixture.featureId,
         'agent-example',

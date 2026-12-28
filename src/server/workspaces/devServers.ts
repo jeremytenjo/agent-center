@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../core/storage/projectDataDirectory/projectDataDirectory'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -56,7 +57,7 @@ export function createDevServers(props: { root: string; basePort: number }) {
   const servers = new Map<string, DevServer>()
   const pending = new Map<string, Promise<DevServerView>>()
   let allocation: Promise<void> = Promise.resolve()
-  const directory = join(props.root, '.agent-center', 'dev-servers')
+  const directory = join(projectDataDirectory({ root: props.root }), 'dev-servers')
   const persist = (): void =>
     saveDevServers({ directory, servers: [...servers.values()] })
   const view = (server: DevServer): DevServerView => {

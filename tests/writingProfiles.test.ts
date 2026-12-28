@@ -774,7 +774,10 @@ test('global writing style applies across projects with optional per-project ove
     CONTENT_AGENT_TYPE_PROMPT,
     /ask the person before running against production/,
   )
-  assert.match(CONTENT_AGENT_TYPE_PROMPT, /\.agent-center\/videos\/<post folder name>\//)
+  assert.match(
+    CONTENT_AGENT_TYPE_PROMPT,
+    /`<post folder name>\/` inside the video work folder named in these instructions/,
+  )
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /npm run post-video/)
   assert.match(
     CONTENT_AGENT_TYPE_PROMPT,
@@ -786,10 +789,14 @@ test('global writing style applies across projects with optional per-project ove
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /at most 280 characters/)
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /Leave out internal names/)
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /every video in the post folder is in `media`/)
-  assert.match(CONTENT_AGENT_TYPE_PROMPT, /\.agent-center\/publishing-plan\.json/)
-  assert.match(CONTENT_AGENT_TYPE_PROMPT, /schedules the plan automatically/)
+  assert.match(
+    CONTENT_AGENT_TYPE_PROMPT,
+    /add entries to the `schedule` list in its `index\.md` front matter/,
+  )
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /`x:@SocialSeedHQ`/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /removes the entry once it is sent/)
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /Do not ask the person to confirm it/)
-  assert.match(CONTENT_AGENT_TYPE_PROMPT, /Do not edit Agent Center's schedule files/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /Never edit Agent Center's publishing queue/)
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /`destination` is `portfolio`/)
   assert.match(
     CONTENT_AGENT_TYPE_PROMPT,
@@ -806,5 +813,5 @@ test('global writing style applies across projects with optional per-project ove
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /`content\/x\/<post-folder-name>\.txt`/)
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /keep the text body under 255 characters/)
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /Never post X text without the post's video/)
-  assert.match(CONTENT_AGENT_TYPE_PROMPT, /Never edit Agent Center's schedule files/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /Never edit Agent Center's publishing queue/)
 })

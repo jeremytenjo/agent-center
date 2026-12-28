@@ -66,11 +66,12 @@ Projects configure Agent Center with one declarative `agent-center.config.ts`, f
     │   ├── evaluations.ts
     │   └── production-evaluations.ts
     ├── decisions/decisions.ts
-    └── .agent-center/state.json
+    ├── state.json
+    └── merge-reviews.json
 ```
 
 - Feature definitions are declarative TypeScript.
-- `.agent-center/state.json` holds execution state, human approvals, and append-only evaluation history.
+- `state.json` holds execution state, human approvals, and append-only evaluation history, and `merge-reviews.json` the feature's merge reviews. Both are committed. The feature's agents and chat history are machine-local, in the project's app data folder.
 - `<features.path>/user-onboarding/` is a realistic example. Its approval record is **seeded demo data** (`Example reviewer (seeded demo)`), not a real product approval. Replace it before using the example as an implementation contract.
 - `<features.path>/test-lab/` is an intentionally unapproved, high-risk fixture for testing approval, risk, scope, and model inversion. Approve it only after reviewing it as a human; it is not a production feature.
 
@@ -210,7 +211,7 @@ Approval is tied to a computed `planVersion`. Any planning change invalidates it
 
 ### Decision drafts
 
-Agents and humans propose decisions as drafts. A draft is stored in `.agent-center/state.json` and does not change the plan version, so proposing cannot invalidate the approval it depends on.
+Agents and humans propose decisions as drafts. A draft is stored in the feature's `state.json` and does not change the plan version, so proposing cannot invalidate the approval it depends on.
 
 ```bash
 cat draft.json | npm run ac -- decision propose agent-center --input - --agent Planner --json
@@ -379,7 +380,7 @@ decision_propose, decision_supersede, decision_withdraw
 question_open, question_propose_answer
 ```
 
-Decision proposals are drafts in `.agent-center/state.json`; they do not change the plan version. The person accepts a draft (`ac decision accept ... --confirm-human`, or the chat buttons), and accepting also approves it unless `--no-approve` is passed. An agent may accept with `--agent-approved` only when the project allows it. Approval mutations are intentionally absent from MCP.
+Decision proposals are drafts in the feature's `state.json`; they do not change the plan version. The person accepts a draft (`ac decision accept ... --confirm-human`, or the chat buttons), and accepting also approves it unless `--no-approve` is passed. An agent may accept with `--agent-approved` only when the project allows it. Approval mutations are intentionally absent from MCP.
 
 ### Autonomy and pending actions
 
@@ -524,7 +525,7 @@ Agent Center runs two kinds of conversation:
 - **Feature agents** belong to one feature and resolve to the built-in `feature-agent` type (Feature Agent). They keep the generated feature briefing, the `$AC_CLI` decision and approval surface, and their plan scope.
 - **Agent conversations** start from a saved custom type in the Agents sidebar and run at the repository root with the normal shell and file tools. Both kinds share one conversation list: feature conversations sit under their features, and agent conversations follow, grouped by type. Selecting a feature opens its agents; selecting an agent conversation opens its chat.
 
-Types and conversations are local and are not committed: types live in `.agent-center/agent-types.json`, conversations in `.agent-center/conversations/<id>.json`. Editing a type is forward-only — a conversation stores the type name, prompt, model, and effort it started with, so an edit only affects conversations created afterward. A type referenced by a conversation can be archived but not deleted, and the built-in Agent Center type can never be edited, archived, or deleted.
+A project's custom types are committed, one file each: `agent-types/<id>.md` beside `agent-center.config.ts`, with the name, description and an optional model and effort in front matter and the prompt as the body. A type whose model you have not connected starts conversations on your default model. Conversations are local and never committed: they live in the project's app data folder (`conversations/<id>.json`). Editing a type is forward-only — a conversation stores the type name, prompt, model, and effort it started with, so an edit only affects conversations created afterward. Archiving a project type deletes its file (Git keeps the history) and its conversations keep working from their snapshot; the built-in Agent Center type can never be edited, archived, or deleted.
 
 The built-in Manager type (`manager`) plans and coordinates delegated work. Only conversations started from it can originate initiatives and handoffs, which are stored in the local database rather than in conversation files. See [Agent handoffs](./agent-handoffs.md) for the domain, the API, the trust boundary, and what is not automated yet.
 

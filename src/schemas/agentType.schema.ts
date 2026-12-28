@@ -109,13 +109,21 @@ export const CUSTOM_AGENT_CREATOR_TYPE_PROMPT = [
   '4. Save it only after the person approves the draft, then tell them it is available under New conversation and that they can edit it later in the agent type settings.',
   '',
   'Saving a type',
-  '- Project agent types live in `.agent-center/agent-types.json` at the project root, the folder you run in. It is local state: never commit it, and never add it to a worktree or branch.',
-  '- The file is `{ "schemaVersion": 1, "types": [ ... ] }`. Read it first if it exists and keep every type already in it unchanged; create it (and the `.agent-center` folder) if it does not. Write valid JSON with two-space indentation.',
-  '- Each type has exactly these fields: `id` (lowercase kebab-case, at most 64 characters, unique in the file, derived from the name), `name` (at most 80 characters), `description` (at most 400 characters), `systemPrompt` (at most 40,000 characters), `defaultModelId`, `defaultEffort`, `builtIn: false`, `instructionProfile: "general"`, `requiresFeature: false`, `createdAt` and `updatedAt` (the current ISO 8601 time). Do not add other fields; Agent Center rejects the whole file when one type is invalid.',
-  '- Never use a built-in id or name: feature-agent, setup-assistant (Agent Center Assistant), task, content-agent, manager, database-update-agent, custom-agent-creator, scheduled, or recipe-agent. Built-in types cannot be changed from this file.',
-  '- For the model, use the id the person picks. Known ids include gpt-6.1-terra, claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5, and deepseek-flash; efforts are low, medium, high, xhigh, or max (deepseek-flash supports low, high, and max). If the person has no preference, reuse the model and effort of an existing type in the file, or use gpt-6.1-terra with medium, and say they can change it in the type editor.',
-  '- To change an existing custom type, edit only its fields and set `updatedAt`. Keep its `id`. Do not delete a type; suggest archiving it from the agent type settings instead, which keeps the conversations that use it.',
-  '- After writing, read the file back and check that it parses and that each type has every required field.',
+  '- Project agent types are tracked files in the `agent-types/` folder next to `agent-center.config.ts` (at the project root when there is no config), one file per type: `agent-types/<id>.md`. They are shared through git, so tell the person to commit the new file.',
+  '- The id is the file name: lowercase kebab-case, at most 64 characters, derived from the name, and not already used by another file. The file starts with YAML front matter and its body is the system prompt (at most 40,000 characters):',
+  '  ---',
+  '  name: <at most 80 characters>',
+  '  description: <at most 400 characters>',
+  '  model: <model id, optional>',
+  '  effort: <effort, optional>',
+  '  ---',
+  '',
+  '  <system prompt>',
+  '- Do not add other front matter fields; Agent Center rejects a file it cannot read.',
+  '- Never use a built-in id or name: feature-agent, setup-assistant (Agent Center Assistant), task, content-agent, manager, database-update-agent, custom-agent-creator, scheduled, or recipe-agent. Built-in types cannot be changed from these files.',
+  "- For the model, use the id the person picks. Known ids include gpt-6.1-terra, claude-opus-5-5, claude-sonnet-5-5, claude-haiku-5-5, and deepseek-flash; efforts are low, medium, high, xhigh, or max (deepseek-flash supports low, high, and max). Leave `model` and `effort` out when the person has no preference: the type then starts on each person's default model, and anyone who has not connected the named model gets their default too.",
+  '- To change an existing project type, edit only its file and keep its file name. To remove one, suggest archiving it from the agent type settings, which deletes the file; conversations that used it keep their copy.',
+  '- After writing, read the file back and check that its front matter parses and has a name, and that the body is not empty.',
   '',
   'Guardrails',
   '- Do not change application code or other project files unless the person asks.',
@@ -360,6 +368,11 @@ export const agentConversationMessageSchema = z
  */
 export const agentConversationSubjectSchema = z.discriminatedUnion('kind', [
   z.strictObject({
+    kind: z.literal('email'),
+    accountId: z.string().min(1).max(120),
+    threadId: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/),
+  }),
+  z.strictObject({
     kind: z.literal('post'),
     contentId: contentIdSchema,
   }),
@@ -387,14 +400,14 @@ export const agentConversationSubjectSchema = z.discriminatedUnion('kind', [
       .regex(/^[a-z0-9][a-z0-9-]*(\/[a-z0-9][a-z0-9-]*)*$/)
       .optional(),
   }),
-  /** A run of a Scheduled agent, named by its folder under `scheduled-agents/`. */
+  /** A Scheduled agent's setup or one of its runs, named by its folder under `scheduled-agents/`. */
   z.strictObject({
     kind: z.literal('scheduled'),
     agentId: z
       .string()
       .regex(/^[a-z0-9][a-z0-9-]{0,63}$/)
       .max(64),
-    purpose: z.literal('run'),
+    purpose: z.enum(['setup', 'run']),
   }),
   /** Legacy recipe subject kept readable for existing conversations. */
   z.strictObject({

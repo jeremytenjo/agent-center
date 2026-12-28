@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../storage/projectDataDirectory/projectDataDirectory'
 import { relative, resolve, sep } from 'node:path'
 
 import { runGitOrThrow } from '../../git/runGit/runGit'
@@ -19,7 +20,7 @@ export async function removeProjectWorktree(props: {
   if (!workspace) throw conflict('This workspace is no longer available.')
   if (workspace.main) throw conflict('The main project checkout cannot be removed.')
   const managed = relative(
-    resolve(props.root, '.agent-center', 'worktrees'),
+    resolve(projectDataDirectory({ root: props.root }), 'worktrees'),
     resolve(workspace.path),
   )
   if (managed && managed !== '..' && !managed.startsWith(`..${sep}`)) {

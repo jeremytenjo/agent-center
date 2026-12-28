@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../../storage/projectDataDirectory/projectDataDirectory'
 import type {
   AgentModelConfig,
   AgentModelSettings,
@@ -112,7 +113,7 @@ export function resolveDshHome(props: { root: string }): string {
   }
   return dshHomeProbe.writable
     ? configured
-    : join(props.root, '.agent-center', 'dsh-home')
+    : join(projectDataDirectory({ root: props.root }), 'dsh-home')
 }
 
 export function isCommandAvailable(props: { command: string }): boolean {

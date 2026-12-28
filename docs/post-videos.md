@@ -24,8 +24,10 @@ every agent runtime. The Content Agent's prompt carries the rules
 - The product is shown with real footage: recordings or screenshots of the
   running app with fictional data. HyperFrames adds the titles, captions,
   callouts, zooms and transitions around it; it never recreates the product UI.
-- The HyperFrames project lives in `.agent-center/videos/<post folder name>/`
-  (local, not committed) and the rendered MP4 goes into the post folder.
+- The HyperFrames project lives in `<post folder name>/` in the project's video
+  work folder, `videos/` in its app data folder (local, never committed; the
+  Content Agent's instructions name the path), and the rendered MP4 goes into
+  the post folder.
 
 ## Captioned clips (the default style)
 

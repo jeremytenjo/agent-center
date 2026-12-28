@@ -96,6 +96,24 @@ export const contentFieldsSchema = z
       )
       .max(32)
       .default([]),
+    /**
+     * Sends planned for this post, committed with it so every Mac sees them.
+     * `account` names the account as `destination:handle` (`x:@SocialSeedHQ`),
+     * never a local id. The Mac chosen to publish the project schedules each
+     * one and removes it once the publication is recorded.
+     */
+    schedule: z
+      .array(
+        z.strictObject({
+          destination: name,
+          account: z.string().trim().min(3).max(240).optional(),
+          scheduledAt: timestamp,
+          timeZone: z.string().max(100).optional(),
+          media: z.array(mediaNameSchema).max(32).optional(),
+        }),
+      )
+      .max(32)
+      .default([]),
     generation: z
       .strictObject({
         id: z.uuid(),

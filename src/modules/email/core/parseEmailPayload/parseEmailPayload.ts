@@ -78,6 +78,7 @@ const uint8ToBase64 = (content: string | ArrayBuffer | Uint8Array): string => {
  * attachment metadata from a Gmail API message payload or raw RFC 822 MIME data.
  */
 export async function parseEmailPayload(props: {
+  fullText?: boolean
   payload?: GmailPart
   raw?: string
   /**
@@ -124,7 +125,7 @@ export async function parseEmailPayload(props: {
     const plainText = parsed.text?.trim() || (resolvedHtml ? stripHtml(resolvedHtml) : '')
 
     return {
-      body: plainText.slice(0, MAX_PLAIN_BODY_LENGTH),
+      body: props.fullText ? plainText : plainText.slice(0, MAX_PLAIN_BODY_LENGTH),
       ...(resolvedHtml ? { html: resolvedHtml.slice(0, MAX_HTML_BODY_LENGTH) } : {}),
       attachments,
     }
@@ -216,7 +217,7 @@ export async function parseEmailPayload(props: {
       : ''
 
   return {
-    body: plainText.slice(0, MAX_PLAIN_BODY_LENGTH),
+    body: props.fullText ? plainText : plainText.slice(0, MAX_PLAIN_BODY_LENGTH),
     ...(resolvedHtml ? { html: resolvedHtml.slice(0, MAX_HTML_BODY_LENGTH) } : {}),
     attachments,
   }

@@ -147,6 +147,7 @@ export function nextContentState(props: {
         Object.entries(request.fields ?? {}).some(
           ([key, value]) =>
             key !== 'publications' &&
+            key !== 'schedule' &&
             JSON.stringify(value ?? undefined) !==
               JSON.stringify(document.metadata[key as keyof typeof document.metadata]),
         ))

@@ -245,4 +245,25 @@ test('hiding the bottom bar keeps a header the page renders', async () => {
   expect(screen.getByRole('navigation', { name: 'Main navigation' }).query()).toBeNull()
 })
 
+test('an email chat clears the status bar with its email thread still mounted', async () => {
+  pairedProject()
+  await page.viewport(390, 844)
+  const screen = await render(
+    <PhoneLayout tab='email' hideNavigation>
+      <header>Email agent chat</header>
+      <div hidden>
+        <section {...phoneScrollUnder(true)}>Email thread</section>
+      </div>
+    </PhoneLayout>,
+  )
+  const phoneContent = document.querySelector('[data-phone-content]') as HTMLElement
+  // Chromium's desktop runner has no status bar, so simulate its inset.
+  phoneContent.style.setProperty('--phone-top-inset', '59px')
+  await expect.element(screen.getByText('Email agent chat')).toBeVisible()
+  expect(getComputedStyle(phoneContent).paddingTop).toBe('59px')
+  expect(
+    screen.getByText('Email agent chat').element().getBoundingClientRect().top,
+  ).toBeGreaterThanOrEqual(59)
+})
+
 afterEach(expectEveryRequestMocked)

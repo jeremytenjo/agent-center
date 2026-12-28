@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../../../../core/storage/projectDataDirectory/projectDataDirectory'
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -17,7 +18,7 @@ const DEFAULTS: PublishingPreferences = { autoSchedulePlans: true }
  * global settings so Agent Center and Agent Center Preview share them.
  */
 const preferencesFile = (props: { root: string }) =>
-  join(props.root, '.agent-center', 'publishing-preferences.json')
+  join(projectDataDirectory({ root: props.root }), 'publishing-preferences.json')
 
 /** The global settings root this process was started with, if any. */
 export const publishingPreferencesRoot = () => globalProviderRoot()
@@ -43,7 +44,7 @@ export function writePublishingPreferences(props: {
   preferences: PublishingPreferences
 }): { preferences: PublishingPreferences } {
   const preferences = publishingPreferencesSchema.parse(props.preferences)
-  mkdirSync(join(props.root, '.agent-center'), { recursive: true, mode: 0o700 })
+  mkdirSync(projectDataDirectory({ root: props.root }), { recursive: true, mode: 0o700 })
   const file = preferencesFile({ root: props.root })
   const temporary = `${file}.${process.pid}.tmp`
   writeFileSync(temporary, `${JSON.stringify(preferences, null, 2)}\n`, { mode: 0o600 })

@@ -32,6 +32,7 @@ const header = (headers: GmailHeader[] | undefined, name: string): string =>
   headers?.find((item) => item.name?.toLowerCase() === name.toLowerCase())?.value ?? ''
 
 export async function toEmailMessage(props: {
+  fullText?: boolean
   message: GmailApiMessage
   account?: EmailStoredAccount
 }): Promise<{
@@ -43,7 +44,8 @@ export async function toEmailMessage(props: {
   const extracted = await parseEmailPayload({
     payload: raw.payload,
     raw: raw.raw,
-    ...(account
+    fullText: props.fullText,
+    ...(account && !props.fullText
       ? {
           fetchAttachment: async (attachmentId: string) =>
             (

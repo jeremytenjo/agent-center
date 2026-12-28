@@ -81,7 +81,12 @@ async function authorizePlannedSends(props: {
 /** The proposed plan, and the destinations and posts its sends refer to. */
 function usePublishingPlan(props: { active: boolean; projectId?: string }) {
   const { projectId } = props
-  const plan = useSWR<{ plan: PublishingPlan; problem?: string; autoSchedule?: boolean }>(
+  const plan = useSWR<{
+    plan: PublishingPlan
+    problem?: string
+    autoSchedule?: boolean
+    publishesHere?: boolean
+  }>(
     props.active && projectId ? ['publishing-plan', projectId] : null,
     () => publishingApi({ body: { operation: 'plan', projectId } }),
     { refreshInterval: 10_000, revalidateOnFocus: false },
@@ -156,10 +161,12 @@ function PlannedSendsTable(props: {
 }
 
 /**
- * The schedule an agent proposed in `.agent-center/publishing-plan.json`.
- * With automatic scheduling on, Agent Center schedules what it can and only
- * sends it could not schedule remain here. Otherwise nothing is sent until the
- * person reviews it and confirms the whole batch once in the native dialog.
+ * Sends planned in the posts' front matter `schedule` that this Mac has not
+ * scheduled yet. With automatic scheduling on, the Mac chosen to publish the
+ * project schedules what it can and only sends it could not schedule remain
+ * here. Otherwise nothing is sent until the person reviews it and confirms
+ * the whole batch once in the native dialog. On another Mac they are shown as
+ * scheduled on the publishing Mac.
  */
 export function PlannedSchedule(props: {
   active: boolean
@@ -247,10 +254,13 @@ export function PlannedSchedule(props: {
           Planned schedule
         </CardTitle>
         <CardDescription className='text-pretty'>
-          An agent proposed {items.length} {items.length === 1 ? 'send' : 'sends'}.{' '}
-          {plan.data?.autoSchedule && native
-            ? 'Agent Center schedules them automatically; anything still listed here needs your attention.'
-            : 'Nothing is published until you confirm them all at once.'}
+          {items.length} planned {items.length === 1 ? 'send' : 'sends'} in this
+          project&apos;s posts.{' '}
+          {plan.data?.publishesHere === false
+            ? 'Another Mac publishes this project’s scheduled posts; change it in Content Studio settings > Scheduling.'
+            : plan.data?.autoSchedule && native
+              ? 'Agent Center schedules them automatically; anything still listed here needs your attention.'
+              : 'Nothing is published until you confirm them all at once.'}
         </CardDescription>
         <CardAction className='flex gap-2'>
           <Button

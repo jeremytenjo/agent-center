@@ -7,6 +7,7 @@ import { AgentCenterError, ERROR_CODES } from '../../errors/AgentCenterError'
 import { agentTypeConversationCounts } from '../agentConversations/agentConversationGroups/agentConversationGroups'
 
 import { builtInAgentTypes } from './builtInAgentTypes/builtInAgentTypes'
+import { projectAgentTypesDirectory } from './agentTypeFiles/agentTypeFiles'
 import {
   settingsRootFor,
   readStoredTypes,
@@ -72,7 +73,7 @@ export async function readAgentTypes(props: {
   projectOnly.forEach((type) => (origins[type.id] = { origin: 'project' }))
   return {
     types: [...builtIns, ...inherited, ...projectOnly],
-    file: typesFile(props),
+    file: (await projectAgentTypesDirectory(props)).directory,
     origins,
   }
 }

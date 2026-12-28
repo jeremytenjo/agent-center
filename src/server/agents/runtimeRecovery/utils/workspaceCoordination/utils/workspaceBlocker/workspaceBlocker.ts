@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../../../../../../core/storage/projectDataDirectory/projectDataDirectory'
 import { existsSync, realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { getAgentConversation } from '../../../../../../../core/agents/agentConversations/agentConversations'
@@ -39,8 +40,7 @@ export function canonicalWorkspaceKey(props: {
   const hasGit = existsSync(join(props.root, '.git'))
   if (props.conversation.agentWorktree !== false && hasGit) {
     const worktreePath = join(
-      canonicalRoot,
-      '.agent-center',
+      projectDataDirectory({ root: canonicalRoot }),
       'worktrees',
       'conversations',
       props.conversation.id,

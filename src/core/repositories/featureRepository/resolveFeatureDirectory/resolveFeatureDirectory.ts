@@ -66,7 +66,7 @@ export async function resolveFeatureDirectory(props: {
   return {
     featureDirectory,
     featureId: props.featureId,
-    stateDirectory: join(featureDirectory, '.agent-center'),
-    stateFile: join(featureDirectory, '.agent-center', 'state.json'),
+    stateDirectory: featureDirectory,
+    stateFile: join(featureDirectory, 'state.json'),
   }
 }

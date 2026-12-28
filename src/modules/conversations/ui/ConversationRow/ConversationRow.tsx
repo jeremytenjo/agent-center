@@ -171,6 +171,7 @@ export function ConversationRow(props: ConversationRowProps) {
     <li>
       <SwipeActionRow
         enabled={phone && Boolean(props.onToggleSettled) && !props.settling}
+        exitOnSwipe={!(working && !props.settled)}
         label={props.settled ? 'Un-settle' : 'Settle'}
         icon={
           props.settled ? (

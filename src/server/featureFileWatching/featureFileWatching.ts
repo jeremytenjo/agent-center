@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../core/storage/projectDataDirectory/projectDataDirectory'
 import { watch, type FSWatcher } from 'node:fs'
 import { realpath, stat } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
@@ -71,7 +72,7 @@ export async function watchDevServerFeatures(
     featuresDirectory: featuresRoot ?? null,
     sourceDirectory: props.schemasPackageDirectory,
   }).catch(() => null)
-  const conversationDirectory = resolve(root, '.agent-center/conversations')
+  const conversationDirectory = resolve(projectDataDirectory({ root }), 'conversations')
   props.watcher.add(conversationDirectory)
   if (featuresRoot) props.watcher.add(featuresRoot)
   if (configPath) props.watcher.add(configPath)

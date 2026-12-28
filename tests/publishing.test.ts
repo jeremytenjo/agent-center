@@ -7,6 +7,15 @@ import test, { type TestContext } from 'node:test'
 
 import { resolveActivityProject } from '../src/core/activity/projectActivity/projectActivity'
 import {
+  assertTestIsolation,
+  isPrimaryDataFile,
+  primaryUserDataDirectory,
+} from '../src/core/database/databaseIsolation/databaseIsolation'
+import {
+  databaseFileName,
+  resolveDatabasePath,
+} from '../src/core/database/resolveDatabasePath/resolveDatabasePath'
+import {
   loadContent,
   mutateContent,
 } from '../src/modules/content/core/content/contentIndex/contentIndex'
@@ -33,6 +42,25 @@ import {
   syncEditorialStatus,
 } from '../src/modules/content/core/publishing/syncEditorialStatus/syncEditorialStatus'
 import { publicationSelection } from '../src/schemas/publishing.schema'
+
+// These tests connect fixture accounts ("Fixture account", `future-destination`).
+// Before the isolation guard, a run wrote them into the installation's database;
+// they must only ever reach this run's own database.
+test('publishing tests write only to an isolated database', () => {
+  const { databasePath } = resolveDatabasePath({})
+  assert.equal(
+    isPrimaryDataFile({ target: databasePath, fileName: databaseFileName }).primary,
+    false,
+  )
+  assert.throws(
+    () =>
+      assertTestIsolation({ target: primaryDatabasePath(), fileName: databaseFileName }),
+    /isolated database/,
+  )
+})
+
+const primaryDatabasePath = () =>
+  join(primaryUserDataDirectory({}).userDataDirectory, databaseFileName)
 
 const token = 'mock-access-token'
 const credential = async () => ({ credential: { accessToken: token } })

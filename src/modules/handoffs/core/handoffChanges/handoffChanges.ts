@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../../../core/storage/projectDataDirectory/projectDataDirectory'
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -26,7 +27,7 @@ export type HandoffChangeSignal = {
   at: string
 }
 
-/** Where the signal lives, relative to the project root. */
+/** How file watchers report the signal: the project's app data folder is reported as `.agent-center/`. */
 export const HANDOFF_CHANGE_SIGNAL_PATH = '.agent-center/handoffs/changes.json'
 
 const MAX_IDS = 100
@@ -40,8 +41,9 @@ const signalSchema = z.object({
   at: z.string().max(40),
 })
 
+/** On disk the signal lives in the project's app data folder; watchers report it as HANDOFF_CHANGE_SIGNAL_PATH. */
 const signalFile = (props: { root: string }): string =>
-  join(props.root, HANDOFF_CHANGE_SIGNAL_PATH)
+  join(projectDataDirectory({ root: props.root }), 'handoffs', 'changes.json')
 
 export async function readHandoffChangeSignal(props: {
   root: string

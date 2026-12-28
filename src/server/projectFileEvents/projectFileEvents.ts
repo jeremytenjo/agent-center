@@ -1,4 +1,7 @@
+import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
+
+import { projectDataDirectory } from '../../core/storage/projectDataDirectory/projectDataDirectory'
 import { clearProjectConfigCache } from '../../core/repositories/projectConfig/projectConfig'
 import { HANDOFF_CHANGE_SIGNAL_PATH } from '../../modules/handoffs/core/handoffChanges/handoffChanges'
 import { announceHandoffChangeSignal } from '../../modules/handoffs/server/handoffChangeEvents/handoffChangeEvents'
@@ -17,43 +20,55 @@ export function watchProjectFileEvents(props: {
   activityChanged: (path: string) => void
 }): { close: () => void } {
   const { root, broadcast } = props
-  return createProjectFileWatcher({
-    root,
-    onChange: (change) => {
-      const conversationChanged = change.paths.some((path) =>
+  const onChange = (change: { paths: string[]; structural: boolean }): void => {
+    const conversationChanged = change.paths.some(
+      (path) =>
         /^\.agent-center\/(conversations(?:\/[^/]+\.json)?|agent-types\.json)$/.test(
           path,
+        ) || /(?:^|\/)agent-types(?:\/[^/]+\.md)?$/.test(path),
+    )
+    if (conversationChanged)
+      broadcast({ type: 'agent-conversations-changed', at: new Date().toISOString() })
+    if (change.paths.includes(HANDOFF_CHANGE_SIGNAL_PATH))
+      void announceHandoffChangeSignal({ root, broadcast }).catch(() => undefined)
+    const paths = change.paths.filter(
+      (path) =>
+        !/^\.agent-center\/(conversations(?:\/|$)|agent-types\.json$|handoffs\/)/.test(
+          path,
         ),
-      )
-      if (conversationChanged)
-        broadcast({ type: 'agent-conversations-changed', at: new Date().toISOString() })
-      if (change.paths.includes(HANDOFF_CHANGE_SIGNAL_PATH))
-        void announceHandoffChangeSignal({ root, broadcast }).catch(() => undefined)
-      const paths = change.paths.filter(
+    )
+    if (
+      paths.some((path) => path.endsWith('agent-center.config.ts')) ||
+      change.structural
+    )
+      clearProjectConfigCache({ root })
+    if (paths.length === 0) return
+    paths
+      .filter(
         (path) =>
-          !/^\.agent-center\/(conversations(?:\/|$)|agent-types\.json$|handoffs\/)/.test(
-            path,
-          ),
+          !path.startsWith('.agent-center/') &&
+          /(?:^|\/)content(?:\/|$)|(?:^|\/)agent-center\.config\.ts$/.test(path),
       )
-      if (
-        paths.some((path) => path.endsWith('agent-center.config.ts')) ||
-        change.structural
-      )
-        clearProjectConfigCache({ root })
-      if (paths.length === 0) return
-      paths
-        .filter(
-          (path) =>
-            !path.startsWith('.agent-center/') &&
-            /(?:^|\/)content(?:\/|$)|(?:^|\/)agent-center\.config\.ts$/.test(path),
-        )
-        .forEach((path) => props.activityChanged(resolve(root, path)))
-      broadcast({
-        type: 'project-files-changed',
-        paths,
-        structural: change.structural,
-        at: new Date().toISOString(),
-      })
-    },
+      .forEach((path) => props.activityChanged(resolve(root, path)))
+    broadcast({
+      type: 'project-files-changed',
+      paths,
+      structural: change.structural,
+      at: new Date().toISOString(),
+    })
+  }
+  const project = createProjectFileWatcher({ root, onChange })
+  const data = projectDataDirectory({ root })
+  mkdirSync(data, { recursive: true, mode: 0o700 })
+  const local = createProjectFileWatcher({
+    root: data,
+    prefix: '.agent-center',
+    onChange,
   })
+  return {
+    close: () => {
+      project.close()
+      local.close()
+    },
+  }
 }

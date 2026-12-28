@@ -13,7 +13,7 @@ export const scheduledAgentIdSchema = z
 
 /**
  * What a Scheduled agent declares in its folder (`schedule.json`): when it
- * runs. The agent owns this file; Agent Center owns pausing and run history.
+ * runs, and whether it is paused on every Mac. Run history stays local.
  */
 export const scheduledAgentScheduleSchema = z
   .object({
@@ -23,14 +23,17 @@ export const scheduledAgentScheduleSchema = z
     cron: z.string().trim().min(1).max(120),
     /** The first message of each run. Defaults to reading TASK.md. */
     message: z.string().trim().min(1).max(4_000).optional(),
+    /** Committed with the schedule, so pausing stops the agent on every Mac. */
+    paused: z.boolean().optional(),
   })
   .strict()
 
 export type ScheduledAgentSchedule = z.infer<typeof scheduledAgentScheduleSchema>
 
-/** What Agent Center keeps about one Scheduled agent, keyed by its conversation id. */
+/** What Agent Center keeps on this Mac about one Scheduled agent. */
 export const scheduledAgentRecordSchema = z
   .object({
+    /** Legacy: pausing is `paused` in schedule.json now; the settings migration moves it. */
     paused: z.boolean().optional(),
     /** Schedules count from here: first seen, or last resumed. Never catches up before it. */
     countsFrom: z.string().optional(),
@@ -51,7 +54,7 @@ export const scheduledAgentRunSchema = z
 
 export type ScheduledAgentRun = z.infer<typeof scheduledAgentRunSchema>
 
-/** `.agent-center/scheduled-agents.json`: local state, never committed. */
+/** `scheduled-agents.json` in the project's app data folder: local state, never committed. */
 export const scheduledAgentStateFileSchema = z
   .object({
     schemaVersion: z.literal(1),

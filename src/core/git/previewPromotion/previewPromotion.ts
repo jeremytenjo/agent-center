@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../storage/projectDataDirectory/projectDataDirectory'
 import { existsSync } from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
@@ -10,7 +11,12 @@ const git = (root: string, args: string[]) =>
 export async function agentTrees(root: string) {
   if (!existsSync(join(root, '.git'))) return []
   const listing = await git(root, ['worktree', 'list', '--porcelain', '-z'])
-  const parent = join(await realpath(root), '.agent-center', 'worktrees')
+  // Git lists worktrees by their real path; app data may sit behind a link.
+  const parentPath = join(
+    projectDataDirectory({ root: await realpath(root) }),
+    'worktrees',
+  )
+  const parent = await realpath(parentPath).catch(() => parentPath)
   return listing.split('\0\0').flatMap((record) => {
     const [location, head, branch] = record.split('\0')
     const path = location.slice('worktree '.length)

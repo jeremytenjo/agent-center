@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
+import { listAgentConversations } from '../../../../core/agents/agentConversations/agentConversations'
 import { withLocalStoreLock } from '../../../../core/agents/notifications/notifications'
 import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCenterError'
 import {
@@ -19,7 +20,41 @@ export const emptyScheduledAgentState = (): ScheduledAgentStateFile => ({
   runs: [],
 })
 
-/** The project's Scheduled agent state; a missing file is an empty state. */
+/**
+ * Run history and last-run times aren't committed: on a Mac without this
+ * project's local state they are rebuilt from its Scheduled run conversations,
+ * so a schedule doesn't fire again for a run that already happened.
+ */
+async function rebuildScheduledAgentState(props: {
+  root: string
+}): Promise<ScheduledAgentStateFile> {
+  const state = emptyScheduledAgentState()
+  const { conversations } = await listAgentConversations({ root: props.root }).catch(
+    () => ({
+      conversations: [],
+    }),
+  )
+  const runs = conversations
+    .flatMap((conversation) =>
+      conversation.subject?.kind === 'scheduled' && conversation.subject.purpose === 'run'
+        ? [
+            {
+              agentId: conversation.subject.agentId,
+              conversationId: conversation.id,
+              at: conversation.createdAt,
+            },
+          ]
+        : [],
+    )
+    .sort((left, right) => left.at.localeCompare(right.at))
+  for (const run of runs) {
+    state.runs.push({ ...run, outcome: 'started' })
+    state.agents[run.agentId] = { lastRunAt: run.at }
+  }
+  return scheduledAgentStateFileSchema.parse(state)
+}
+
+/** The project's Scheduled agent state; a missing file is rebuilt from run conversations. */
 export async function readScheduledAgentState(props: {
   root: string
 }): Promise<{ state: ScheduledAgentStateFile }> {
@@ -28,7 +63,7 @@ export async function readScheduledAgentState(props: {
     if (error.code === 'ENOENT') return null
     throw error
   })
-  if (text === null) return { state: emptyScheduledAgentState() }
+  if (text === null) return { state: await rebuildScheduledAgentState(props) }
   let value: unknown
   try {
     value = JSON.parse(text)

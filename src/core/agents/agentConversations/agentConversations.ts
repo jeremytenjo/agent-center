@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../storage/projectDataDirectory/projectDataDirectory'
 import {
   permanentlyDeleteActivityContext,
   queueActivity,
@@ -385,10 +386,17 @@ export async function deleteAgentConversation(props: {
   }
   await permanentlyDeleteActivityContext({ root: props.root, conversationId: props.id })
   await rm(conversationFile({ root: props.root, id: props.id }), { force: true })
-  await rm(join(props.root, '.agent-center', 'conversation-attachments', props.id), {
-    recursive: true,
-    force: true,
-  }).catch(() => undefined)
+  await rm(
+    join(
+      projectDataDirectory({ root: props.root }),
+      'conversation-attachments',
+      props.id,
+    ),
+    {
+      recursive: true,
+      force: true,
+    },
+  ).catch(() => undefined)
   return { id: props.id }
 }
 

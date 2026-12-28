@@ -12,6 +12,7 @@ export async function getEmailThread(props: {
   root: string
   accountId: string
   threadId: string
+  fullText?: boolean
 }): Promise<{ messages: EmailMessage[] }> {
   const { account } = await findEmailAccount({
     root: props.root,
@@ -20,7 +21,8 @@ export async function getEmailThread(props: {
   const raw = await readFullThread({ account, threadId: props.threadId })
   const messages = await Promise.all(
     (raw.messages ?? []).map(
-      async (message) => (await toEmailMessage({ message, account })).message,
+      async (message) =>
+        (await toEmailMessage({ message, account, fullText: props.fullText })).message,
     ),
   )
   return { messages }

@@ -7,11 +7,16 @@ import { runGit } from '../../../core/git/runGit/runGit'
 import type { ProviderActivity } from '../../../schemas/providerEvent.schema'
 
 /**
- * Agent Center writes its own state (conversations, runtime records, feature
- * state) under `.agent-center/` while an agent works. Those are not the agent's
- * edits, so the per-turn summary leaves them out.
+ * Agent Center writes its own records while an agent works: anything left in a
+ * legacy `.agent-center/` folder, and each feature's committed `state.json` and
+ * `merge-reviews.json`. Those are not the agent's edits, so the per-turn
+ * summary leaves them out.
  */
-const agentCenterStatePathspec = ':(exclude,glob)**/.agent-center/**'
+const agentCenterStatePathspecs = [
+  ':(exclude,glob)**/.agent-center/**',
+  ':(exclude,glob)**/features/*/state.json',
+  ':(exclude,glob)**/features/*/merge-reviews.json',
+]
 
 export type GitChange = {
   path: string
@@ -81,7 +86,7 @@ async function readUntrackedChanges(root: string): Promise<GitChange[]> {
       '-z',
       '--',
       '.',
-      agentCenterStatePathspec,
+      ...agentCenterStatePathspecs,
     ],
     maxBuffer: diffBuffer,
   })
@@ -110,7 +115,7 @@ export async function readGitChanges(props: {
       props.revision ?? 'HEAD',
       '--',
       '.',
-      agentCenterStatePathspec,
+      ...agentCenterStatePathspecs,
     ],
     trim: false,
     maxBuffer: diffBuffer,

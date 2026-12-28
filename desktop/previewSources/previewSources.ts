@@ -1,10 +1,19 @@
 import { existsSync, watch, type FSWatcher } from 'node:fs'
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { withWorktreeSnapshot } from '../../src/core/git/worktreeSnapshot/worktreeSnapshot'
 import { agentTrees } from '../../src/core/git/previewPromotion/previewPromotion'
 import { runGitOrThrow } from '../../src/core/git/runGit/runGit'
+import { removeLegacyPreviewSources } from '../../src/core/storage/migrateProjectData/migrateProjectData'
 
 const directories = ['src', 'desktop', 'public', 'packages']
 const files = ['index.html', 'vite.config.ts', 'tsconfig.json', 'package.json']
@@ -195,13 +204,19 @@ export async function refreshPreviewSources(props: {
 }
 
 export async function watchPreviewSources(props: { root: string }) {
-  const parent = join(props.root, '.agent-center')
-  await mkdir(parent, { recursive: true })
-  const destination = await mkdtemp(join(parent, 'preview-'))
-  // Resolve dependencies from the checkout above us. Linking node_modules
-  // here would make Tailwind scan the entire dependency tree.
-  await mkdir(join(destination, 'node_modules'))
-  await writeFile(join(destination, '.gitignore'), 'node_modules/\n')
+  // A temporary folder outside the project, removed on close. Dependencies
+  // resolve through a link to the checkout's node_modules; the ignore entry has
+  // no trailing slash so it also matches the link, which keeps Tailwind from
+  // scanning the dependency tree.
+  const destination = await mkdtemp(join(tmpdir(), 'agent-center-preview-'))
+  // Earlier Previews staged inside the checkout's `.agent-center/`.
+  await removeLegacyPreviewSources({ root: props.root }).catch(() => undefined)
+  await symlink(
+    join(props.root, 'node_modules'),
+    join(destination, 'node_modules'),
+    'dir',
+  )
+  await writeFile(join(destination, '.gitignore'), 'node_modules\n')
   let previous: Map<string, Buffer> | undefined
   let watchers: FSWatcher[] = []
   let signature = ''

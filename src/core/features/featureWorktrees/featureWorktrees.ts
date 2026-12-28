@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../storage/projectDataDirectory/projectDataDirectory'
 import { access, mkdir } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 
@@ -37,8 +38,7 @@ export function featureWorktreeBranch(props: { featureId: string }): string {
 
 export function featureWorktreePath(props: { root: string; featureId: string }): string {
   return join(
-    resolve(props.root),
-    '.agent-center',
+    projectDataDirectory({ root: resolve(props.root) }),
     'worktrees',
     props.featureId,
     'feature',

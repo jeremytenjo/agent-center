@@ -8,7 +8,7 @@ export async function readFeaturePlanDiff(props: {
 }): Promise<{ baseCommit: string | null; diff: string }> {
   const { featuresPath } = await resolveFeaturesRoot({ root: props.root })
   const featurePath = `${featuresPath}/${props.featureId}`
-  const exclude = `:(exclude)${featurePath}/.agent-center/state.json`
+  const exclude = `:(exclude)${featurePath}/state.json`
 
   let baseCommit: string | null = null
   if (props.approvedAt) {

@@ -1,3 +1,4 @@
+import { isFeatureRecordPath } from '../../repositories/stateRepository/featureStateFiles/featureStateFiles'
 import { runGitSync } from '../../git/runGit/runGit'
 import { isEditorialContentPath } from '../../../modules/content/core/coreHooks'
 import type { FeatureDefinition } from '../../../schemas/feature.schema'
@@ -78,6 +79,9 @@ export function inspectTaskScope(props: {
           .editorial,
     )
     .filter((file) => !file.includes('.agent-center/'))
+    .filter(
+      (file) => !isFeatureRecordPath({ path: file, featuresPath: props.featuresPath }),
+    )
     .filter((file) => !evidencePrefix || !file.startsWith(evidencePrefix))
     .filter((file) => !baseline.has(file))
     .sort()

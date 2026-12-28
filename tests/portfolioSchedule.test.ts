@@ -1,6 +1,7 @@
+import { projectDataDirectory } from '../src/core/storage/projectDataDirectory/projectDataDirectory'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test, { type TestContext } from 'node:test'
@@ -10,6 +11,8 @@ import {
   loadContent,
   mutateContent,
 } from '../src/modules/content/core/content/contentIndex/contentIndex'
+import { addScheduledSends } from '../src/modules/content/core/publishing/postSchedule/postSchedule'
+import { setPublishesHere } from '../src/modules/content/core/publishing/publishingPublisher/publishingPublisher'
 import { autoSchedulePublishingPlan } from '../src/modules/content/core/publishing/autoSchedulePlan/autoSchedulePlan'
 import { publishingAccounts } from '../src/modules/content/core/publishing/publishingAccounts/publishingAccounts'
 import {
@@ -237,7 +240,7 @@ test('the scheduler peek reports due and next publishes once per checkout', asyn
   assert.ok(
     JSON.parse(
       await readFile(
-        join(result.root, '.agent-center', 'portfolio-schedule.json'),
+        join(projectDataDirectory({ root: result.root }), 'portfolio-schedule.json'),
         'utf8',
       ),
     ),
@@ -270,17 +273,29 @@ test('automatic scheduling applies an agent plan without a confirmation and keep
     else process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT = previous
     await rm(settings, { recursive: true, force: true })
   })
-  const planFile = join(result.root, '.agent-center', 'publishing-plan.json')
+  // Agents plan sends in the post's committed front matter `schedule`.
   const later = inMinutes(60)
-  const plan = {
-    schemaVersion: 1,
-    items: [
-      { contentId: result.contentId, destination: 'portfolio', scheduledAt: later },
-      { contentId: 'missing-post', destination: 'portfolio', scheduledAt: later },
+  await addScheduledSends({
+    project: result.project,
+    contentId: result.contentId,
+    sends: [
+      { destination: 'portfolio', scheduledAt: later },
+      // Names an account this project does not publish to: it cannot be sent.
+      {
+        destination: 'portfolio',
+        account: 'portfolio:@someone-else',
+        scheduledAt: inMinutes(90),
+      },
     ],
+  })
+  const planned = async () => {
+    const response = await publishingRequest({
+      root: result.root,
+      request: { operation: 'plan' },
+    })
+    assert.ok('plan' in response)
+    return response.plan.items
   }
-  await mkdir(join(result.root, '.agent-center'), { recursive: true })
-  await writeFile(planFile, JSON.stringify(plan))
 
   // Off: nothing is scheduled and the plan waits for the person.
   writePublishingPreferences({
@@ -299,12 +314,14 @@ test('automatic scheduling applies an agent plan without a confirmation and keep
   )
 
   writePublishingPreferences({ root: settings, preferences: { autoSchedulePlans: true } })
+  // Only the Mac chosen to publish the project schedules its posts.
+  setPublishesHere({ repositoryRoot: result.project.repositoryRoot, enabled: false })
+  assert.equal((await autoSchedulePublishingPlan({ root: result.root })).enabled, false)
+  setPublishesHere({ repositoryRoot: result.project.repositoryRoot, enabled: true })
+
   const applied = await autoSchedulePublishingPlan({ root: result.root })
   assert.equal(applied.scheduled, 1)
-  assert.deepEqual(
-    applied.skipped.map((item) => item.problem),
-    ['This post no longer exists.'],
-  )
+  assert.equal(applied.skipped.length, 1)
   const { items } = await readPortfolioSchedule({
     repositoryRoot: result.project.repositoryRoot,
   })
@@ -314,10 +331,9 @@ test('automatic scheduling applies an agent plan without a confirmation and keep
   )
   const { entry } = await loadContent({ project: result.project, id: result.contentId })
   assert.equal(entry.metadata.status, 'scheduled')
-  // The scheduled send left the plan; the one it could not send stays.
-  const left = JSON.parse(await readFile(planFile, 'utf8'))
+  // The send queued here left the plan; the one it could not send stays.
   assert.deepEqual(
-    left.items.map((item: { contentId: string }) => item.contentId),
-    ['missing-post'],
+    (await planned()).map((item) => item.account),
+    ['portfolio:@someone-else'],
   )
 })

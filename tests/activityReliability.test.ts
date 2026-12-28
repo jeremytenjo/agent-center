@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../src/core/storage/projectDataDirectory/projectDataDirectory'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { cp, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
@@ -284,7 +285,11 @@ test('preserves evicted and oversized append messages once, and explicit deletio
       0,
     )
 
-    const source = join(root, '.agent-center', 'conversations', `${conversation.id}.json`)
+    const source = join(
+      projectDataDirectory({ root: root }),
+      'conversations',
+      `${conversation.id}.json`,
+    )
     await writeFile(source, JSON.stringify(retained))
     await reconcileActivity({ root, paths: [source] })
     assert.equal(
@@ -492,7 +497,11 @@ test('external source changes update completeness without reprocessing unchanged
       id: conversation.id,
       messages: [{ role: 'agent', text: 'A retained transcript' }],
     })
-    const source = join(root, '.agent-center', 'conversations', `${conversation.id}.json`)
+    const source = join(
+      projectDataDirectory({ root: root }),
+      'conversations',
+      `${conversation.id}.json`,
+    )
     await reconcileActivity({ root })
     assert.deepEqual(await reconcileActivity({ root }), {
       imported: 0,

@@ -26,7 +26,7 @@ export function createApiEvents() {
   }
 
   const scheduleBroadcast = (path: string): void => {
-    if (path.includes('.agent-center/state.lock') || path.endsWith('.tmp')) return
+    if (path.endsWith('state.lock') || path.endsWith('.tmp')) return
     if (pendingPaths.size === 0) pendingSince = Date.now()
     pendingPaths.add(path)
     if (debounce) clearTimeout(debounce)

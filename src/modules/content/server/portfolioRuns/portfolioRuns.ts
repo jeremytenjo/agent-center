@@ -8,6 +8,8 @@ import {
   recordPortfolioRun,
 } from '../../core/publishing/portfolioSchedule/portfolioSchedule'
 import { buildPublishMessage } from '../../core/publishing/publishMessage/publishMessage'
+import { removeScheduledSends } from '../../core/publishing/postSchedule/postSchedule'
+import { PORTFOLIO_DESTINATION } from '../../core/publishing/portfolioSite/portfolioSite'
 import { syncEditorialStatus } from '../../core/publishing/syncEditorialStatus/syncEditorialStatus'
 
 /**
@@ -55,6 +57,13 @@ export async function runDuePortfolioPublishes(props: {
         id: item.id,
         conversationId: conversation.id,
       })
+      // The Content Agent now owns this send and records its publication, so
+      // the post's committed schedule entry is done.
+      await removeScheduledSends({
+        project: props.project,
+        contentId: item.contentId,
+        sends: [{ destination: PORTFOLIO_DESTINATION, scheduledAt: item.scheduledAt }],
+      }).catch(() => undefined)
       started.push({ id: item.id, conversationId: conversation.id })
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)

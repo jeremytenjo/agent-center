@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../src/core/storage/projectDataDirectory/projectDataDirectory'
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -42,7 +43,7 @@ const createTempRoot = async (): Promise<{
 }
 
 const conversationsDirectory = (root: string): string =>
-  join(root, '.agent-center', 'conversations')
+  join(projectDataDirectory({ root: root }), 'conversations')
 const conversationPath = (root: string, id: string): string =>
   join(conversationsDirectory(root), `${id}.json`)
 
@@ -367,9 +368,10 @@ test('rejects unknown, archived, and feature-bound types', async () => {
       id: 'release-notes',
       archived: true,
     })
+    // Archiving a project type deletes its file, so it can no longer start conversations.
     await assert.rejects(
       createAgentConversation({ root: fixture.root, input: { typeId: 'release-notes' } }),
-      /archived/i,
+      /no longer exists/i,
     )
   } finally {
     await fixture.cleanup()
@@ -580,8 +582,7 @@ test('deletes a conversation and its attachments, but not while it is working', 
       input: { typeId: type.id },
     })
     const attachments = join(
-      fixture.root,
-      '.agent-center',
+      projectDataDirectory({ root: fixture.root }),
       'conversation-attachments',
       conversation.id,
     )
@@ -847,11 +848,14 @@ test('groups conversations by type and keeps archived type groups visible', asyn
     const { conversations } = await listAgentConversations({ root: fixture.root })
     assert.equal(conversations.length, 3)
 
+    // The archived type's file is gone; its conversations form an archived group
+    // from their snapshots, after the types that still exist.
     const groups = groupAgentConversationsByType({ types, conversations })
     assert.deepEqual(
       groups.map((group) => group.typeId),
-      ['release-notes', 'docs-helper'],
+      ['docs-helper', 'release-notes'],
     )
+    groups.reverse()
     assert.equal(groups[0].typeName, 'Release notes')
     assert.equal(groups[0].archived, true)
     assert.deepEqual(

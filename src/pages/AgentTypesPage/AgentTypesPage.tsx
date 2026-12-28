@@ -6,6 +6,7 @@ import { Button } from '../../components/ui/button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage/ErrorMessage'
 import type { AgentType } from '../../schemas/agentType.schema'
 import { AgentTypeModelDefault } from './AgentTypeModelDefault/AgentTypeModelDefault'
+import { customTypeModel } from './customTypeModel/customTypeModel'
 import {
   useAgentTypeResources,
   useTypeFlags,
@@ -109,10 +110,7 @@ export function AgentTypesPage(props: {
               key={type.id}
               scope={scope}
               type={type}
-              modelLabel={
-                models.find((candidate) => candidate.id === type.defaultModelId)?.label ??
-                type.defaultModelId
-              }
+              {...customTypeModel({ type, models })}
               busy={pendingId === type.id}
               inherited={inherited(type)}
               overrides={overrides(type)}

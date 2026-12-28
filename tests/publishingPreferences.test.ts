@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../src/core/storage/projectDataDirectory/projectDataDirectory'
 import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -23,7 +24,7 @@ test('automatic scheduling of agent plans is on until the person turns it off', 
     assert.deepEqual(
       JSON.parse(
         await readFile(
-          join(root, '.agent-center', 'publishing-preferences.json'),
+          join(projectDataDirectory({ root: root }), 'publishing-preferences.json'),
           'utf8',
         ),
       ),

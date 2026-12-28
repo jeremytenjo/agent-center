@@ -106,12 +106,18 @@ export const publishingRequestSchema = z.discriminatedUnion('operation', [
         'Choose a connected account for each post, once per post.',
       ),
   }),
-  // The schedule an agent proposed in `.agent-center/publishing-plan.json`.
+  // The sends planned in posts' front matter `schedule` that this Mac has not scheduled yet.
   z.strictObject({ operation: z.literal('plan'), ...scope }),
   z.strictObject({ operation: z.literal('discard-plan'), ...scope }),
   // Whether agent plans are scheduled without a confirmation (app-wide).
   z.strictObject({
     operation: z.literal('set-auto-schedule'),
+    ...scope,
+    enabled: z.boolean(),
+  }),
+  // Whether this Mac publishes the project's scheduled posts (per project, local).
+  z.strictObject({
+    operation: z.literal('set-publisher'),
     ...scope,
     enabled: z.boolean(),
   }),
@@ -207,6 +213,8 @@ export const publishingPlanSchema = z.strictObject({
       z.strictObject({
         contentId: contentIdSchema,
         destination: destinationId,
+        /** The account as `destination:handle`, as a post's committed schedule names it. */
+        account: z.string().max(240).optional(),
         /** Optional when the destination has exactly one connected account. */
         accountId: z.uuid().optional(),
         scheduledAt: z.iso.datetime({ offset: true }),

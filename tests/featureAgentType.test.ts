@@ -18,10 +18,17 @@ import {
 } from '../src/core/agents/agentTypes/agentTypeMutations/agentTypeMutations'
 import { FEATURE_AGENT_TYPE_ID } from '../src/schemas/agentType.schema'
 
+import { featureLocalStatePaths } from '../src/core/repositories/stateRepository/featureStateFiles/featureStateFiles'
 import { createTempRepository } from './helpers/fixtures'
 
+/** Feature agents are machine-local: they live in the project's app data, not state.json. */
 const readStateJson = async (stateFile: string): Promise<any> =>
-  JSON.parse(await readFile(stateFile, 'utf8'))
+  JSON.parse(
+    await readFile(
+      featureLocalStatePaths({ stateFile, featureId: 'sample-feature' }).localFile,
+      'utf8',
+    ),
+  )
 
 const setStoredTypeId = async (props: {
   fixture: Awaited<ReturnType<typeof createTempRepository>>

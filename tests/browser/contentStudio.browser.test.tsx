@@ -799,13 +799,14 @@ test('the posts calendar shows published posts and scheduled sends on their days
   localStorage.removeItem('agent-center:content-studio:posts-layout')
 })
 
-test('Content Studio Settings holds sources, writing settings and publishing accounts', async () => {
+test('Content Studio Settings holds sources, writing settings, publishing accounts and scheduling', async () => {
   stubApi(async ({ url, body }) => {
     if (url === '/api/knowledge') return Response.json({ contexts: [], diagnostics: [] })
     if (String(url).includes('/api/content/publishing'))
       return Response.json({
         ...studioCatalog,
         plan: { items: [] },
+        publishesHere: true,
         accounts: [],
         destinations: [],
         jobs: [],
@@ -823,17 +824,38 @@ test('Content Studio Settings holds sources, writing settings and publishing acc
   await expect
     .element(screen.getByRole('heading', { name: 'Content Studio Settings' }))
     .toBeVisible()
-  for (const name of ['Publishing Accounts', 'Sources', 'Writing Style', 'Video Style'])
+  for (const name of [
+    'Publishing Accounts',
+    'Sources',
+    'Writing Style',
+    'Video Style',
+    'Scheduling',
+  ])
     await expect.element(screen.getByRole('tab', { name })).toBeVisible()
   expect(
     screen
       .getByRole('tab')
       .elements()
       .map((tab) => tab.textContent),
-  ).toEqual(['Publishing Accounts', 'Sources', 'Writing Style', 'Video Style'])
+  ).toEqual([
+    'Publishing Accounts',
+    'Sources',
+    'Writing Style',
+    'Video Style',
+    'Scheduling',
+  ])
   await expect
     .element(screen.getByRole('tab', { name: 'Publishing Accounts' }))
     .toHaveAttribute('aria-selected', 'true')
+  // Each Mac chooses whether it publishes this project's scheduled posts.
+  await screen.getByRole('tab', { name: 'Scheduling' }).click()
+  await expect
+    .element(
+      screen.getByRole('switch', {
+        name: 'Publish this project’s scheduled posts from this Mac',
+      }),
+    )
+    .toHaveAttribute('aria-checked', 'true')
   // The title goes back too, not only the arrow.
   await screen.getByText('Content Studio Settings', { exact: true }).click()
   await expect

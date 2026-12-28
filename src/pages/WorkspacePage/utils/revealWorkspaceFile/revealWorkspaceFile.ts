@@ -10,9 +10,10 @@ export function revealFileLabel(): string | null {
 }
 
 /**
- * Turns a workspace-relative file path into one relative to the project root,
- * which is what the desktop host reveals. Worktrees live inside the project
- * (`.agent-center/worktrees/…`); one outside it cannot be revealed.
+ * Turns a workspace-relative file path into what the desktop host reveals: a
+ * path relative to the project root, or the absolute path of a file in an
+ * agent worktree, which lives in the project's app data folder. The host
+ * refuses anything outside both.
  */
 export function projectRelativePath(props: {
   path: string
@@ -25,9 +26,9 @@ export function projectRelativePath(props: {
   if (workspace.main) return props.path
   const main = props.workspaces.find((item) => item.main)
   const root = main?.path.replace(/\/+$/, '')
-  if (!root || !workspace.path.startsWith(`${root}/`))
-    throw new Error('This workspace is outside the project folder.')
-  return `${workspace.path.slice(root.length + 1)}/${props.path}`
+  if (root && workspace.path.startsWith(`${root}/`))
+    return `${workspace.path.slice(root.length + 1)}/${props.path}`
+  return `${workspace.path.replace(/\/+$/, '')}/${props.path}`
 }
 
 /** Highlights a workspace file in Finder / Explorer through the desktop host. */

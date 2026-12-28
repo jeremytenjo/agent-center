@@ -52,21 +52,13 @@ export const scheduledAgentRoutes: Route[] = [
       const conversation = await getAgentConversation({ root, id: props.match[1] }).catch(
         () => null,
       )
-      // A run names its agent in its subject; a setup conversation through its link file.
+      // Setup and run conversations both name their agent in their subject.
       const agentId =
         conversation?.typeId !== SCHEDULED_AGENT_TYPE_ID ||
         conversation.typeBuiltIn !== true
           ? null
-          : conversation.subject?.kind === 'scheduled'
-            ? conversation.subject.agentId
-            : !conversation.subject
-              ? (
-                  await readScheduledAgentSetupLink({
-                    root,
-                    conversationId: conversation.id,
-                  })
-                ).agentId
-              : null
+          : (await readScheduledAgentSetupLink({ root, conversationId: conversation.id }))
+              .agentId
       sendJson({ response: props.response, status: 200, body: { agentId } })
     },
   },

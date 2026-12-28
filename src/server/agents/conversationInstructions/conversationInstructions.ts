@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../../core/storage/projectDataDirectory/projectDataDirectory'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
@@ -28,13 +29,14 @@ const STYLE_SOURCE_LABEL = {
 } as const
 
 /** Where Agent Center's own video tools live: its install, not the project. */
-function contentVideoToolsLine(): string {
+function contentVideoToolsLine(props: { root: string }): string {
   const tools = join(
     process.env.AGENT_CENTER_HOME ?? process.cwd(),
     'scripts',
     'contentVideos',
   )
-  return `Agent Center's video tools: \`${join(tools, 'frameRecorder.mjs')}\` (frame recorder) and \`${join(tools, 'captionedClip.html')}\` (captioned clip template).`
+  const work = join(projectDataDirectory({ root: props.root }), 'videos')
+  return `Agent Center's video tools: \`${join(tools, 'frameRecorder.mjs')}\` (frame recorder) and \`${join(tools, 'captionedClip.html')}\` (captioned clip template). Video work folder (local, never committed): \`${work}\`.`
 }
 
 /** Registered projects from the desktop host's projects.json, for Personal Assistant. */
@@ -125,7 +127,7 @@ export async function conversationInstructions(props: {
       ? `Writing style (${writingStyle.source === 'project' ? 'project override' : 'global'}):\n${writingStyle.prompt.trim()}`
       : undefined
   const videoStyleSection = videoStyle?.prompt.trim()
-    ? `Video style (${STYLE_SOURCE_LABEL[videoStyle.source]}):\n${videoStyle.prompt.trim()}\n\n${contentVideoToolsLine()}`
+    ? `Video style (${STYLE_SOURCE_LABEL[videoStyle.source]}):\n${videoStyle.prompt.trim()}\n\n${contentVideoToolsLine({ root: props.root })}`
     : undefined
   return [
     appendCapabilityPrompts({ basePrompt, capabilities }).prompt,

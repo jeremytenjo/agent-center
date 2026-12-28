@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../src/core/storage/projectDataDirectory/projectDataDirectory'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
@@ -14,7 +15,7 @@ async function fixture(t: TestContext) {
   const root = await mkdtemp(join(await realpath(tmpdir()), 'preview-test-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   const destination = join(root, 'preview')
-  const path = join(root, '.agent-center/worktrees/conversations/a')
+  const path = join(projectDataDirectory({ root }), 'worktrees/conversations/a')
   const git = (...args: string[]) => runGitOrThrow({ root, args, isolateEnv: true })
   await git('init', '-b', 'main')
   await git('config', 'user.name', 'Test')
@@ -57,12 +58,15 @@ test('Preview skips a conflicting worktree as a unit and excludes migrations', a
   await writeFile(join(root, 'src/app.ts'), 'checkout\n')
   await writeFile(join(path, 'src/new.ts'), 'new')
   const first = await refreshPreviewSources({ root, destination })
-  assert.deepEqual(first.skipped, [path])
+  // Git reports the worktree by its real path.
+  assert.deepEqual(first.skipped, [await realpath(path)])
   assert.equal(await readFile(join(destination, 'src/app.ts'), 'utf8'), 'checkout\n')
   assert.equal(existsSync(join(destination, 'src/new.ts')), false)
   await writeFile(join(root, 'src/app.ts'), 'original\n')
   await writeFile(join(path, 'src/exampleDatabaseSchema.ts'), 'migration')
-  assert.deepEqual((await refreshPreviewSources({ root, destination })).skipped, [path])
+  assert.deepEqual((await refreshPreviewSources({ root, destination })).skipped, [
+    await realpath(path),
+  ])
 })
 
 test('running Preview picks up worktree edits and removal', async (t) => {

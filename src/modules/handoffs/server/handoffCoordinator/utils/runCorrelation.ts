@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../../../../core/storage/projectDataDirectory/projectDataDirectory'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -12,8 +13,7 @@ export function resolveConversationWorkspaceDir(props: {
 }): { directory: string; worktree: boolean } {
   if (props.conversation && props.conversation.agentWorktree !== false) {
     const worktreePath = join(
-      props.root,
-      '.agent-center',
+      projectDataDirectory({ root: props.root }),
       'worktrees',
       'conversations',
       props.conversation.id,

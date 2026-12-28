@@ -4,6 +4,7 @@ import { loadContent, mutateContent } from '../../../../content/contentIndex/con
 import { contentError } from '../../../../content/contentRepository/utils/contentFiles'
 import type { PublicationReceipt } from '../../../publishingAdapters/publishingAdapters'
 import type { Job } from '../../publishingJob/publishingJob'
+import { sameSend } from '../../../postSchedule/postSchedule'
 
 /** Writes a finished job's receipts into the entry's publication history, then closes the job. */
 export async function recordPublication(props: {
@@ -20,7 +21,16 @@ export async function recordPublication(props: {
   const status = primary.draft ? 'draft' : 'published'
   if (!entry.token)
     contentError({ message: 'The repository content has no current revision token.' })
+  // The post's committed schedule entry is done once its publication is recorded.
+  const schedule = entry.metadata.schedule.filter(
+    (send) =>
+      !sameSend(send, {
+        destination: props.row.destination,
+        scheduledAt: new Date(props.row.due_at).toISOString(),
+      }),
+  )
   if (
+    schedule.length !== entry.metadata.schedule.length ||
     previous?.verification !== primary.verification ||
     previous.fingerprint !== props.row.fingerprint ||
     previous.status !== status ||
@@ -33,6 +43,7 @@ export async function recordPublication(props: {
         id: entry.id,
         expected: entry.token,
         fields: {
+          ...(schedule.length !== entry.metadata.schedule.length ? { schedule } : {}),
           publications: [
             ...publications.filter((item) => item.id !== props.row.id),
             {

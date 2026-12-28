@@ -32,6 +32,7 @@ export const contentEditFieldsSchema = contentFieldsSchema
     relatedPosts: contentFieldsSchema.shape.relatedPosts.unwrap(),
     media: contentFieldsSchema.shape.media.unwrap(),
     publications: contentFieldsSchema.shape.publications.unwrap(),
+    schedule: contentFieldsSchema.shape.schedule.unwrap(),
     description: contentFieldsSchema.shape.description.nullable(),
     writingProfile: contentFieldsSchema.shape.writingProfile.nullable(),
     writingProfileVersion: contentFieldsSchema.shape.writingProfileVersion.nullable(),

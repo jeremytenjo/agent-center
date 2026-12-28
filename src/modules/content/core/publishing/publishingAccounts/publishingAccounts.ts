@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto'
+import { join, resolve } from 'node:path'
+
+import { projectDataDirectory } from '../../../../../core/storage/projectDataDirectory/projectDataDirectory'
 import type { ActivityProject } from '../../../../../core/activity/projectActivity/projectActivity'
 import { runTransaction } from '../../../../../core/database/runTransaction/runTransaction'
 import { getDatabase } from '../../../../../core/database/databaseConnection/databaseConnection'
@@ -15,6 +18,11 @@ import {
 } from '../publishingCredentials/publishingCredentials'
 import { exchangePublishingOAuth } from '../publishingOAuth/publishingOAuth'
 import { PORTFOLIO_DESTINATION, type PortfolioSite } from '../portfolioSite/portfolioSite'
+import {
+  accountHandle,
+  adoptCommittedAccounts,
+  writeCommittedAccounts,
+} from '../committedAccounts/committedAccounts'
 import {
   availableInProject,
   projectAccountChoices,
@@ -55,16 +63,45 @@ export function publishingAccounts(props: {
     findAny: (id) => find({ id, active: true, anyPersonal: true }),
     disconnect,
   })
+  const { repositoryRoot } = props.project
+  const committed = { database, projectId, repositoryRoot }
+  /** Every change to the project's accounts rewrites its committed `content/accounts.json`. */
+  const recording =
+    <A extends unknown[], R>(change: (...args: A) => R) =>
+    (...args: A): R => {
+      const result = change(...args)
+      // The global settings root lives in app data and has no committed files.
+      const inApp =
+        projectDataDirectory({ root: repositoryRoot }) ===
+        join(resolve(repositoryRoot), '.agent-center')
+      const record = () =>
+        inApp ||
+        writeCommittedAccounts({
+          repositoryRoot,
+          accounts: list()
+            .accounts.filter((account) => account.connected)
+            .map((account) => ({
+              destination: account.destination,
+              handle: accountHandle(account),
+            })),
+        })
+      if (result instanceof Promise) return result.then((value) => (record(), value)) as R
+      record()
+      return result
+    }
   return {
-    list,
+    list: (options?: Parameters<typeof list>[0]) => {
+      adoptCommittedAccounts(committed)
+      return list(options)
+    },
     find,
-    connect,
-    connectBrowser,
-    connectPortfolio,
+    connect: recording(connect),
+    connectBrowser: recording(connectBrowser),
+    connectPortfolio: recording(connectPortfolio),
     credentials,
-    disconnect,
-    selectForProject,
-    removeFromProject,
+    disconnect: recording(disconnect),
+    selectForProject: recording(selectForProject),
+    removeFromProject: recording(removeFromProject),
   }
 }
 

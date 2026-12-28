@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../../../../../core/storage/projectDataDirectory/projectDataDirectory'
 import type { RuntimeActivity } from '../../../../runtimeActivity/runtimeActivity'
 import type { sendConversationTurn } from '../../sendConversationTurn'
 import { type ConversationRunnerState } from '../../../conversationRunnerState/conversationRunnerState'
@@ -33,8 +34,7 @@ export async function recordUserTurn(props: {
   const attachments: { id: string; name: string; path: string }[] = []
   const incoming = args.attachments ?? []
   const directory = join(
-    root,
-    '.agent-center',
+    projectDataDirectory({ root: root }),
     'conversation-attachments',
     args.conversationId,
   )

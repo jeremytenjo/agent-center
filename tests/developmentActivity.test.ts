@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../src/core/storage/projectDataDirectory/projectDataDirectory'
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -129,7 +130,7 @@ test('reconciliation imports retained records incrementally and preserves durabl
   const fixture = await createTempRepository()
   const { project } = await resolveActivityProject({ root: fixture.root })
   const id = 'd042640e-6ada-4ed7-83db-0a5eb8a03442'
-  const directory = join(fixture.root, '.agent-center', 'conversations')
+  const directory = join(projectDataDirectory({ root: fixture.root }), 'conversations')
   try {
     const original = agentConversationSchema.parse({
       schemaVersion: 1,

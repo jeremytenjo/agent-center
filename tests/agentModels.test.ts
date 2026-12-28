@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../src/core/storage/projectDataDirectory/projectDataDirectory'
 import { flushActivityQueue } from '../src/core/activity/activityQueue/activityQueue'
 import { resolveActivityProject } from '../src/core/activity/projectActivity/projectActivity'
 import { listActivityEvents } from '../src/core/activity/activityStorage/activityStorage'
@@ -144,7 +145,10 @@ test('a dsh home falls back into the repository when the configured home is read
     const blocker = join(root, 'blocker')
     await writeFile(blocker, 'not a directory')
     process.env.DSH_HOME = join(blocker, 'home')
-    assert.equal(resolveDshHome({ root }), join(root, '.agent-center', 'dsh-home'))
+    assert.equal(
+      resolveDshHome({ root }),
+      join(projectDataDirectory({ root: root }), 'dsh-home'),
+    )
 
     const writable = join(root, 'writable-home')
     process.env.DSH_HOME = writable

@@ -16,6 +16,7 @@ import { SETUP_ASSISTANT_AGENT_TYPE_PROMPT } from '../../../../schemas/agentType
 import { createAgentModelConnection } from '../../../../core/agents/agentModelSettings/agentModelSettings'
 import { CodexSignInRequiredError } from '../utils/startCodexClient/startCodexClient'
 import type { PendingAttachment } from '../../attachments/attachments'
+import { getEmailTurnContext } from '../../../../modules/email/core/getEmailTurnContext/getEmailTurnContext'
 import { recordUserTurn } from './utils/recordUserTurn/recordUserTurn'
 
 export async function sendConversationTurn(
@@ -157,12 +158,20 @@ export async function dispatchConversationTurn(
       commandOverride: props.command,
       dshCommandOverride: props.dshCommand,
     })
+    const subject = resolved.conversation.subject
+    const { context } =
+      subject?.kind === 'email'
+        ? await getEmailTurnContext({ root: props.root, subject })
+        : {}
+    const message = context
+      ? `${context}\n\nUser request:\n${args.message}`
+      : args.message
     if (resolved.model.runtime !== 'codex') {
       return await sendDsh({
         activity,
         conversation: resolved.conversation,
         model: resolved.model,
-        message: args.message,
+        message,
         connection,
         attachmentDirectory: args.attachmentDirectory,
       })
@@ -171,7 +180,7 @@ export async function dispatchConversationTurn(
       activity,
       conversation: resolved.conversation,
       model: resolved.model,
-      message: args.message,
+      message,
       connection,
     })
   } catch (error) {

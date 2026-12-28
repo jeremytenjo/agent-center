@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../src/core/storage/projectDataDirectory/projectDataDirectory'
 import {
   connectClaudeProvider,
   setCommitMessageModel,
@@ -37,7 +38,7 @@ async function fixture(t: TestContext) {
   await git('commit', '-m', 'base')
   const main = await git('rev-parse', 'HEAD')
   const agent = async (id: string, file: string) => {
-    const path = join(repo, '.agent-center/worktrees', id)
+    const path = join(projectDataDirectory({ root: repo }), 'worktrees', id)
     const branch = 'ac/' + id
     await git('worktree', 'add', '-b', branch, path)
     await writeFile(join(path, file), id + '\n')

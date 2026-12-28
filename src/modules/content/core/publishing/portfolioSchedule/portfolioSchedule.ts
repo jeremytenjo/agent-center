@@ -4,6 +4,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import { contentIdSchema } from '../../../../../schemas/content.schema'
+import { projectDataDirectory } from '../../../../../core/storage/projectDataDirectory/projectDataDirectory'
 
 /**
  * How late a scheduled portfolio publish may still start, matching the
@@ -33,12 +34,13 @@ export type PortfolioScheduleItem = z.output<typeof portfolioScheduleItem>
 /**
  * Portfolio publishes the person authorized for a later time. The portfolio
  * is written by the post's Content Agent, not a publishing API, so these live
- * beside the checkout's local state instead of the publishing queue. Only
+ * in the project's local app data instead of the publishing queue; the post's
+ * committed `schedule` is what every Mac sees. Only
  * desktop-confirmed or automatically scheduled batches add to it; the
  * scheduler starts each one.
  */
 export const portfolioSchedulePath = (props: { repositoryRoot: string }) =>
-  join(props.repositoryRoot, '.agent-center', 'portfolio-schedule.json')
+  join(projectDataDirectory({ root: props.repositoryRoot }), 'portfolio-schedule.json')
 
 export async function readPortfolioSchedule(props: {
   repositoryRoot: string

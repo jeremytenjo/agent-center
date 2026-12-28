@@ -33,8 +33,12 @@ const createTempRoot = async (): Promise<{
   return { root, cleanup: async () => rm(root, { recursive: true, force: true }) }
 }
 
+/** The legacy JSON file, still read until the next save moves its types. */
 const typesPath = (root: string): string =>
   join(root, '.agent-center', 'agent-types.json')
+
+/** Project types are tracked files, one per type, beside agent-center.config.ts. */
+const typesDirectory = (root: string): string => join(root, 'agent-types')
 
 const typeInput = (
   overrides: Partial<{
@@ -57,7 +61,7 @@ test('seeds the built-in Agent Center type when the types file is missing', asyn
   const fixture = await createTempRoot()
   try {
     const { types, file } = await readAgentTypes({ root: fixture.root })
-    assert.equal(file, typesPath(fixture.root))
+    assert.equal(file, typesDirectory(fixture.root))
     assert.equal(types.length, 9)
     const builtIn = types[0]
     assert.equal(builtIn.id, FEATURE_AGENT_TYPE_ID)
@@ -67,7 +71,7 @@ test('seeds the built-in Agent Center type when the types file is missing', asyn
     assert.equal(builtIn.requiresFeature, true)
     assert.equal(builtIn.archivedAt, undefined)
     // Reading is side-effect free; the seed is written on the first change.
-    await assert.rejects(stat(typesPath(fixture.root)), { code: 'ENOENT' })
+    await assert.rejects(stat(typesDirectory(fixture.root)), { code: 'ENOENT' })
     const listed = await listAgentTypes({ root: fixture.root })
     assert.deepEqual(
       listed.types.map((type) => type.id),
@@ -169,14 +173,15 @@ test('creates, lists, and reloads a custom type from local storage', async () =>
       ],
     )
 
-    const fileStat = await stat(typesPath(fixture.root))
-    assert.equal(fileStat.mode & 0o777, 0o600)
-    const stored = JSON.parse(await readFile(typesPath(fixture.root), 'utf8')) as {
-      schemaVersion: number
-      types: { id: string }[]
-    }
-    assert.equal(stored.schemaVersion, 1)
-    assert.ok(stored.types.some((type) => type.id === 'release-notes'))
+    const stored = await readFile(
+      join(typesDirectory(fixture.root), 'release-notes.md'),
+      'utf8',
+    )
+    assert.match(stored, /^---\nname: Release notes\n/)
+    assert.match(
+      stored,
+      /You write concise release notes from the repository history\.\n$/,
+    )
 
     // A fresh read simulates a server restart.
     const reloaded = await getAgentType({ root: fixture.root, id: 'release-notes' })
@@ -209,7 +214,7 @@ test('rejects empty names and prompts instead of saving a type', async () => {
       /model/i,
     )
     // Nothing was written, so the built-in seed is the only visible type.
-    await assert.rejects(stat(typesPath(fixture.root)), { code: 'ENOENT' })
+    await assert.rejects(stat(typesDirectory(fixture.root)), { code: 'ENOENT' })
     assert.equal((await listAgentTypes({ root: fixture.root })).types.length, 9)
   } finally {
     await fixture.cleanup()
@@ -262,17 +267,15 @@ test('archives a referenced type but keeps its conversations and refuses deletio
     })
     assert.ok(archived.type.archivedAt)
 
-    // Archived types disappear from the picker-facing list but stay visible in settings.
-    const active = await listAgentTypes({ root: fixture.root })
-    assert.equal(
-      active.types.some((candidate) => candidate.id === type.id),
-      false,
-    )
+    // Archiving a project type removes its file from `agent-types/`; Git keeps its history.
     const all = await listAgentTypes({ root: fixture.root, includeArchived: true })
     assert.equal(
       all.types.some((candidate) => candidate.id === type.id),
-      true,
+      false,
     )
+    await assert.rejects(stat(join(typesDirectory(fixture.root), `${type.id}.md`)), {
+      code: 'ENOENT',
+    })
 
     // The conversation still opens and keeps its snapshot.
     const reopened = await getAgentConversation({
@@ -281,22 +284,6 @@ test('archives a referenced type but keeps its conversations and refuses deletio
     })
     assert.equal(reopened.typeId, type.id)
     assert.equal(reopened.systemPrompt, typeInput().systemPrompt)
-
-    await assert.rejects(
-      deleteAgentType({ root: fixture.root, id: type.id }),
-      /Archive it instead/i,
-    )
-    assert.equal(
-      (await getAgentType({ root: fixture.root, id: type.id })).archivedAt !== undefined,
-      true,
-    )
-
-    const restored = await setAgentTypeArchived({
-      root: fixture.root,
-      id: type.id,
-      archived: false,
-    })
-    assert.equal(restored.type.archivedAt, undefined)
   } finally {
     await fixture.cleanup()
   }

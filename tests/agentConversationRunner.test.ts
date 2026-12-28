@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../src/core/storage/projectDataDirectory/projectDataDirectory'
 import assert from 'node:assert/strict'
 import {
   chmod,
@@ -484,8 +485,7 @@ test('attaches an image Codex generated to the agent reply', async () => {
     assert.equal(reply?.attachments?.length, 1)
     assert.equal(reply?.attachments?.[0]?.name, 'logo.png')
     const stored = join(
-      fixture.root,
-      '.agent-center',
+      projectDataDirectory({ root: fixture.root }),
       'conversation-attachments',
       conversation.id,
       reply?.attachments?.[0]?.id ?? '',
@@ -872,8 +872,7 @@ for (const provider of ['dsh', 'codex'] as const) {
       const attachment = saved.messages[0].attachments?.[0]
       assert.ok(attachment)
       const path = join(
-        fixture.root,
-        '.agent-center',
+        projectDataDirectory({ root: fixture.root }),
         'conversation-attachments',
         conversation.id,
         attachment.id,
@@ -1132,8 +1131,7 @@ test('a conversation saved before the worktree setting keeps its isolated worktr
       modelId: 'gpt-6.1-terra',
     })
     const file = join(
-      fixture.root,
-      '.agent-center',
+      projectDataDirectory({ root: fixture.root }),
       'conversations',
       `${conversation.id}.json`,
     )
@@ -1154,7 +1152,12 @@ test('a conversation saved before the worktree setting keeps its isolated worktr
     const started = await readJson(join(recordDir, 'thread-start.json'))
     assert.equal(
       started.params.cwd,
-      join(fixture.root, '.agent-center', 'worktrees', 'conversations', conversation.id),
+      join(
+        projectDataDirectory({ root: fixture.root }),
+        'worktrees',
+        'conversations',
+        conversation.id,
+      ),
     )
   } finally {
     runner.close()
@@ -1216,8 +1219,7 @@ test('resumes an existing Codex conversation in its new isolated Git worktree', 
     })
     const resumed = await readJson(join(recordDir, 'thread-resume.json'))
     const worktree = join(
-      fixture.root,
-      '.agent-center',
+      projectDataDirectory({ root: fixture.root }),
       'worktrees',
       'conversations',
       conversation.id,
@@ -1284,8 +1286,7 @@ test('resumes an existing DeepSeek session from its new Git worktree', async () 
     })
     const record = await readJson(recordPath)
     const worktree = join(
-      fixture.root,
-      '.agent-center',
+      projectDataDirectory({ root: fixture.root }),
       'worktrees',
       'conversations',
       conversation.id,

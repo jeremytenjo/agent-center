@@ -1,3 +1,4 @@
+import { featureAttachmentsLocation } from '../../../../../../core/repositories/stateRepository/featureStateFiles/featureStateFiles'
 import {
   decodeInlineAttachment,
   moveStagedAttachment,
@@ -6,7 +7,6 @@ import {
 import { writeDshPatch } from '../../../../turnEngine/writeDshPatch/writeDshPatch'
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import { resolveFeaturesRoot } from '../../../../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import type { AgentModelConfig } from '../../../../../../schemas/agentModel.schema'
 import {
   type Client,
@@ -26,8 +26,10 @@ export async function writeMessageAttachments(args: {
     for (const attachment of args.attachments ?? []) {
       validateAttachmentName(attachment.name)
       if (!directory) {
-        const { featuresRoot } = await resolveFeaturesRoot({ root: args.root })
-        const parent = join(featuresRoot, args.featureId, '.agent-center', 'attachments')
+        const parent = await featureAttachmentsLocation({
+          root: args.root,
+          featureId: args.featureId,
+        })
         await mkdir(parent, { recursive: true, mode: 0o700 })
         directory = await mkdtemp(join(parent, 'message-'))
       }

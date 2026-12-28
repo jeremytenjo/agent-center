@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../../../../../../core/storage/projectDataDirectory/projectDataDirectory'
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -18,7 +19,7 @@ const QUEUE_FILE = 'workspace-queue.json'
 const MAX_QUEUED_TURNS = 100
 
 const queuePathFor = (root: string): string =>
-  join(root, '.agent-center', 'agent-runtime', QUEUE_FILE)
+  join(projectDataDirectory({ root: root }), 'agent-runtime', QUEUE_FILE)
 
 export async function readWorkspaceQueue(props: {
   root: string

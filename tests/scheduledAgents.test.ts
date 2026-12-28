@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdir, readFile, utimes, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import test from 'node:test'
 import { createServer } from 'vite'
 
@@ -9,8 +9,10 @@ import { createTempRepository } from './helpers/fixtures'
 const hostToken = 'test-host-token-scheduled-0123456789'
 process.env.AGENT_CENTER_PUBLISHING_HOST_TOKEN = hostToken
 const { agentCenterApiPlugin } = await import('../src/server/agentCenterApi')
-const { createAgentConversation, getAgentConversation } =
+const { createAgentConversation, getAgentConversation, setAgentConversationSubject } =
   await import('../src/core/agents/agentConversations/agentConversations')
+const { projectDataDirectory } =
+  await import('../src/core/storage/projectDataDirectory/projectDataDirectory')
 const { builtInAgentTypes } =
   await import('../src/core/agents/agentTypes/builtInAgentTypes/builtInAgentTypes')
 const { conversationInstructions } =
@@ -26,11 +28,7 @@ const {
   await import('../src/modules/scheduledAgents/core/scheduledAgentActions/scheduledAgentActions')
 const { SCHEDULED_AGENT_TYPE_ID } =
   await import('../src/modules/scheduledAgents/core/scheduledAgentType/scheduledAgentType')
-const {
-  resolveScheduledAgentsDirectory,
-  scheduledAgentMemoryFolder,
-  scheduledAgentSetupLinkFile,
-} =
+const { resolveScheduledAgentsDirectory, scheduledAgentMemoryFolder } =
   await import('../src/modules/scheduledAgents/core/scheduledAgentPaths/scheduledAgentPaths')
 const { startScheduledRun } =
   await import('../src/modules/scheduledAgents/server/startScheduledRun/startScheduledRun')
@@ -59,14 +57,29 @@ async function writeSchedule(props: {
   await utimes(file, props.writtenAt, props.writtenAt)
 }
 
+/** Links a setup conversation to the agent it made: its subject names the agent. */
 async function writeSetupLink(props: {
   root: string
   conversationId: string
   name: string
 }) {
-  const { file } = scheduledAgentSetupLinkFile(props)
-  await mkdir(dirname(file), { recursive: true })
-  await writeFile(file, `${props.name}\n`)
+  await setAgentConversationSubject({
+    root: props.root,
+    id: props.conversationId,
+    subject: { kind: 'scheduled', agentId: props.name, purpose: 'setup' },
+  })
+}
+
+/** The committed `paused` flag in an agent's schedule.json. */
+async function readPaused(props: {
+  root: string
+  id: string
+}): Promise<boolean | undefined> {
+  const { absolute } = await resolveScheduledAgentsDirectory(props)
+  const schedule = JSON.parse(
+    await readFile(join(absolute, props.id, 'schedule.json'), 'utf8'),
+  ) as { paused?: boolean }
+  return schedule.paused
 }
 
 const recordingRunner = () => {
@@ -96,14 +109,10 @@ test('Scheduled is a built-in type whose instructions name its tracked folder', 
     const before = await conversationInstructions({ ...setup, root })
     assert.match(before, /sets up a new Scheduled agent/)
     assert.ok(before.includes(`${relative}/<name>/`))
-    assert.ok(
-      before.includes(
-        scheduledAgentSetupLinkFile({ root, conversationId: setup.id }).file,
-      ),
-    )
 
     await writeSetupLink({ root, conversationId: setup.id, name: 'deps-check' })
-    const after = await conversationInstructions({ ...setup, root })
+    const linked = await getAgentConversation({ root, id: setup.id })
+    const after = await conversationInstructions({ ...linked, root })
     assert.match(after, /set up the Scheduled agent `deps-check`/)
     assert.ok(after.includes(`${relative}/deps-check`))
     assert.ok(
@@ -131,8 +140,8 @@ test('the tracked folder sits beside agent-center.config.ts, memory stays local'
     assert.match(relative, /(^|\/)scheduled-agents$/)
     assert.ok(!relative.includes('.agent-center'))
     assert.ok(
-      scheduledAgentMemoryFolder({ root: fixture.root, id: 'x' }).folder.includes(
-        join('.agent-center', 'scheduled-agents'),
+      scheduledAgentMemoryFolder({ root: fixture.root, id: 'x' }).folder.startsWith(
+        join(projectDataDirectory({ root: fixture.root }), 'scheduled-agents'),
       ),
     )
   } finally {
@@ -156,8 +165,9 @@ test('planScheduledAgent fires within the catch-up window and skips older runs',
   assert.equal(late?.kind, 'skip')
   const ran = { ...empty, agents: { a1: { lastRunAt: at(9).toISOString() } } }
   assert.equal(planScheduledAgent({ ...base, state: ran, now: at(10) }).step, null)
-  const paused = { ...empty, agents: { a1: { paused: true } } }
-  assert.equal(planScheduledAgent({ ...base, state: paused, now: at(10) }).step, null)
+  // A pause is committed in the agent's schedule.json.
+  const paused = { ...base, schedule: { ...daily, paused: true } }
+  assert.equal(planScheduledAgent({ ...paused, state: empty, now: at(10) }).step, null)
 })
 
 test('claiming and pausing a tracked schedule', async () => {
@@ -312,10 +322,7 @@ test('Scheduled agent API: setup link, view, pause, and host-only scheduled runs
     })
     assert.equal(paused.status, 200)
     assert.equal((await call({ url: `${base}/deps-check` })).body.state, 'paused')
-    const state = JSON.parse(
-      await readFile(join(root, '.agent-center', 'scheduled-agents.json'), 'utf8'),
-    ) as { agents: Record<string, { paused?: boolean }> }
-    assert.equal(state.agents['deps-check']?.paused, true)
+    assert.equal(await readPaused({ root, id: 'deps-check' }), true)
 
     assert.ok((await call({ url: `${base}/scheduled-runs`, body: {} })).status >= 400)
     const fired = await call({
@@ -440,10 +447,6 @@ test('deleting a Scheduled agent commits only its folder and stops its runs', as
     )
     assert.equal((await readScheduledAgentView({ root, id: 'other-job' })).state, 'on')
     await assert.rejects(readFile(join(memory, 'memory.md')))
-    const state = JSON.parse(
-      await readFile(join(root, '.agent-center', 'scheduled-agents.json'), 'utf8'),
-    ) as { agents: Record<string, unknown> }
-    assert.equal(state.agents['deps-check'], undefined)
     const { runs } = await claimDueScheduledRuns({
       root,
       // The cron is in local time.

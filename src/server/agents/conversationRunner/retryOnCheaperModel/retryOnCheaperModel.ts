@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../../../core/storage/projectDataDirectory/projectDataDirectory'
 import { join } from 'node:path'
 
 import {
@@ -108,8 +109,7 @@ export async function retryOnCheaperModel(
     },
   })
   const attachmentDirectory = join(
-    props.root,
-    '.agent-center',
+    projectDataDirectory({ root: props.root }),
     'conversation-attachments',
     moved.id,
   )

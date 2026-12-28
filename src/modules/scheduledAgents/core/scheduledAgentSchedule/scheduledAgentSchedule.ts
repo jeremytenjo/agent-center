@@ -103,7 +103,7 @@ export function planScheduledAgent(props: {
   state: ScheduledAgentStateFile
   now: Date
 }): { step: ScheduledAgentStep | null } {
-  if (props.state.agents[props.id]?.paused) return { step: null }
+  if (props.schedule.paused) return { step: null }
   const { after } = countsFrom(props)
   const { at: first } = nextCronRun({ cron: props.schedule.cron, after })
   if (!first || first.getTime() > props.now.getTime()) return { step: null }
@@ -124,7 +124,7 @@ export function nextScheduledAgentRun(props: {
   state: ScheduledAgentStateFile
   now: Date
 }): { at: Date | null } {
-  if (props.state.agents[props.id]?.paused) return { at: null }
+  if (props.schedule.paused) return { at: null }
   const { after } = countsFrom(props)
   return nextCronRun({
     cron: props.schedule.cron,

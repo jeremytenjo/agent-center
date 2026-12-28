@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 
@@ -172,11 +172,14 @@ test('a stored custom type that used the manager id is kept under a new id', asy
         defaultEffort: 'low',
       },
     })
-    const stored = JSON.parse(await readFile(join(directory, 'agent-types.json'), 'utf8'))
-    assert.deepEqual(
-      stored.types.map((type: { id: string }) => type.id),
-      [RELOCATED_CUSTOM_MANAGER_TYPE_ID, 'reviewer'],
-    )
+    // Saving moves the legacy file's types into tracked files, one per type.
+    assert.deepEqual((await readdir(join(fixture.root, 'agent-types'))).sort(), [
+      `${RELOCATED_CUSTOM_MANAGER_TYPE_ID}.md`,
+      'reviewer.md',
+    ])
+    await assert.rejects(readFile(join(directory, 'agent-types.json')), {
+      code: 'ENOENT',
+    })
   } finally {
     await fixture.cleanup()
   }

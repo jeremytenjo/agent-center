@@ -1,5 +1,3 @@
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import type { ActivityProject } from '../../../../../core/activity/projectActivity/projectActivity'
 import {
   publishingPlanSchema,
@@ -11,7 +9,12 @@ import { contentError } from '../../content/contentRepository/utils/contentFiles
 import type { PublishingAdapter } from '../publishingAdapters/publishingAdapters'
 import { publishingAccounts } from '../publishingAccounts/publishingAccounts'
 import { PORTFOLIO_DESTINATION } from '../portfolioSite/portfolioSite'
-import { schedulePortfolioPublishes } from '../portfolioSchedule/portfolioSchedule'
+import {
+  readPortfolioSchedule,
+  schedulePortfolioPublishes,
+} from '../portfolioSchedule/portfolioSchedule'
+import { readPostSchedules, removeScheduledSends } from '../postSchedule/postSchedule'
+import { getDatabase } from '../../../../../core/database/databaseConnection/databaseConnection'
 import { publishingPreview } from '../publishingPreview/publishingPreview'
 import type { publishingQueue } from '../publishingQueue/publishingQueue'
 import { runPublishingWorker } from '../runPublishingWorker/runPublishingWorker'
@@ -19,66 +22,80 @@ import { runPublishingWorker } from '../runPublishingWorker/runPublishingWorker'
 type Preview = Awaited<ReturnType<typeof publishingPreview>>['preview']
 type Approved = { selection: PublicationSelection; fingerprint?: string }
 
-/** Where an agent proposes a schedule: local state, never committed. */
-export const publishingPlanPath = (props: { project: ActivityProject }) =>
-  join(props.project.repositoryRoot, '.agent-center', 'publishing-plan.json')
+/**
+ * Sends in the posts' committed schedules that this Mac has already handed to
+ * its publishing queue or its portfolio schedule (and not cancelled).
+ */
+async function queuedHere(props: { project: ActivityProject }) {
+  const { database } = getDatabase({ repositoryRoot: props.project.repositoryRoot })
+  const jobs = database
+    .prepare(`
+    SELECT content_id, destination, due_at FROM publishing_jobs
+    WHERE project_id = ? AND checkout = ? AND status != 'cancelled'
+  `)
+    .all(props.project.projectId, props.project.repositoryRoot) as {
+    content_id: string
+    destination: string
+    due_at: number
+  }[]
+  const { items } = await readPortfolioSchedule({
+    repositoryRoot: props.project.repositoryRoot,
+  }).catch(() => ({ items: [] }))
+  const keys = new Set([
+    ...jobs.map((job) => [job.content_id, job.destination, job.due_at].join('\n')),
+    ...items
+      .filter((item) => item.status !== 'cancelled')
+      .map((item) =>
+        [item.contentId, PORTFOLIO_DESTINATION, Date.parse(item.scheduledAt)].join('\n'),
+      ),
+  ])
+  return (send: { contentId: string; destination: string; scheduledAt: string }) =>
+    keys.has([send.contentId, send.destination, Date.parse(send.scheduledAt)].join('\n'))
+}
 
-/** The proposed schedule, or why it cannot be read. A missing file is an empty plan. */
+/**
+ * The plan: sends planned in the posts' front matter `schedule` that this Mac
+ * has not scheduled yet. Sends already queued here stay in the posts (other
+ * Macs show them as scheduled) until their publication is recorded.
+ */
 export async function readPublishingPlan(props: { project: ActivityProject }): Promise<{
   plan: PublishingPlan
   problem?: string
 }> {
-  const empty: PublishingPlan = { schemaVersion: 1, items: [] }
-  const text = await readFile(publishingPlanPath(props), 'utf8').catch(
-    (error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') return undefined
-      throw error
-    },
-  )
-  if (text === undefined) return { plan: empty }
-  try {
-    const parsed = publishingPlanSchema.safeParse(JSON.parse(text))
-    if (parsed.success) return { plan: parsed.data }
-    return {
-      plan: empty,
-      problem:
-        'The publishing plan is invalid. ' +
-        parsed.error.issues
-          .map((issue) => issue.path.join('.') + ' ' + issue.message)
-          .join(' '),
-    }
-  } catch {
-    return { plan: empty, problem: 'The publishing plan is not valid JSON.' }
+  const { sends } = await readPostSchedules(props)
+  const queued = await queuedHere(props)
+  const items = sends
+    .filter((send) => !queued(send))
+    .slice(0, 64)
+    .map((send) => ({
+      contentId: send.contentId,
+      destination: send.destination,
+      ...(send.account ? { account: send.account } : {}),
+      scheduledAt: send.scheduledAt,
+      ...(send.timeZone ? { timeZone: send.timeZone } : {}),
+      ...(send.media ? { media: send.media } : {}),
+    }))
+  const parsed = publishingPlanSchema.safeParse({ schemaVersion: 1, items })
+  if (parsed.success) return { plan: parsed.data }
+  return {
+    plan: { schemaVersion: 1, items: [] },
+    problem:
+      'A post schedule is invalid. ' +
+      parsed.error.issues
+        .map((issue) => issue.path.join('.') + ' ' + issue.message)
+        .join(' '),
   }
 }
 
+/** Discards the planned sends this Mac has not scheduled, removing them from their posts. */
 export async function discardPublishingPlan(props: { project: ActivityProject }) {
-  await rm(publishingPlanPath(props), { force: true })
+  const { plan } = await readPublishingPlan(props)
+  const byPost = new Map<string, { destination: string; scheduledAt: string }[]>()
+  for (const item of plan.items)
+    byPost.set(item.contentId, [...(byPost.get(item.contentId) ?? []), item])
+  for (const [contentId, sends] of byPost)
+    await removeScheduledSends({ project: props.project, contentId, sends })
   return { discarded: true }
-}
-
-/** Drops the planned sends a batch just scheduled, keeping the rest of the plan. */
-async function removeScheduledFromPlan(props: {
-  project: ActivityProject
-  scheduled: PublicationSelection[]
-}) {
-  const { plan, problem } = await readPublishingPlan(props)
-  if (problem || !plan.items.length) return
-  const done = new Set(
-    props.scheduled.map(
-      (selection) => selection.contentId + '\n' + selection.destination,
-    ),
-  )
-  const items = plan.items.filter(
-    (item) => !done.has(item.contentId + '\n' + item.destination),
-  )
-  if (items.length === plan.items.length) return
-  if (!items.length) return void (await discardPublishingPlan(props))
-  const file = publishingPlanPath(props)
-  await mkdir(join(props.project.repositoryRoot, '.agent-center'), { recursive: true })
-  const temporary = file + '.' + process.pid + '.tmp'
-  await writeFile(temporary, JSON.stringify({ ...plan, items }, null, 2) + '\n')
-  await rename(temporary, file)
 }
 
 /**
@@ -240,10 +257,6 @@ export async function authorizePublishingBatch(props: {
       timeZone: selection.timeZone,
     })),
   })
-  await removeScheduledFromPlan({
-    project: props.project,
-    scheduled: props.selections.map((item) => item.selection),
-  }).catch(() => undefined)
   if (results.length)
     void runPublishingWorker({ project: props.project }).catch(() => undefined)
   return { queued: results.length + scheduled.length, results, portfolio: scheduled }

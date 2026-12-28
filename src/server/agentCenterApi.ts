@@ -1,3 +1,4 @@
+import { convertProjectSettings } from './convertProjectSettings/convertProjectSettings'
 import { restoreHostNodeEnv } from '../core/runtime/hostNodeEnv/hostNodeEnv'
 import { scheduleActivityReconciliation } from '../core/activity/reconcileActivity/reconcileActivity'
 import { createAgentPreviews } from './agents/agentPreviews/agentPreviews'
@@ -144,6 +145,7 @@ export function agentCenterApiPlugin(props: AgentCenterApiOptions): Plugin & {
       port: options.server.config.preview.port,
     })
     attach(options.mount)
+    void convertProjectSettings({ root: props.root })
     const activityReconciliation = scheduleActivityReconciliation({
       root: props.root,
       initialDelayMs: 750,
@@ -177,6 +179,7 @@ export function agentCenterApiPlugin(props: AgentCenterApiOptions): Plugin & {
     async configureServer(server) {
       bindAgentCenterUrl({ server: server.httpServer, port: server.config.server.port })
       attach((handle) => server.middlewares.use(handle))
+      void convertProjectSettings({ root: props.root })
       const activityReconciliation = scheduleActivityReconciliation({ root: props.root })
       await watchDevServerFeatures({
         root: props.root,

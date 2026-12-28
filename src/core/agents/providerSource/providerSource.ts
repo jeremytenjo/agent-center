@@ -1,8 +1,9 @@
-import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { chmod, mkdir, rename, writeFile } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { z } from 'zod'
+
+import { projectSettingsRoot } from '../../storage/projectDataDirectory/projectDataDirectory'
 
 /**
  * Where a project's AI provider accounts come from: the Agent Center global
@@ -28,8 +29,9 @@ export function globalProviderRoot(): { root: string | null } {
 
 /**
  * The directory that holds a root's private settings. The desktop app keeps
- * each project's settings in app data, keyed by the project path, so another
- * project's settings can be found when it shares its accounts.
+ * each project's settings in its app data folder (named by the registered
+ * project id), so another project's settings can be found when it shares its
+ * accounts.
  */
 export function settingsRootFor(props: { root: string }): { settingsRoot: string } {
   const global = globalProviderRoot().root
@@ -38,11 +40,8 @@ export function settingsRootFor(props: { root: string }): { settingsRoot: string
   const projectRoot = process.env.AC_ROOT
   if (own && projectRoot && samePath({ a: props.root, b: projectRoot }))
     return { settingsRoot: own }
-  const projects = process.env.AGENT_CENTER_PROJECT_SETTINGS_DIR
-  if (projects)
-    return {
-      settingsRoot: join(projects, createHash('sha256').update(props.root).digest('hex')),
-    }
+  if (process.env.AGENT_CENTER_PROJECT_SETTINGS_DIR)
+    return { settingsRoot: projectSettingsRoot({ root: props.root }) }
   return { settingsRoot: own || props.root }
 }
 

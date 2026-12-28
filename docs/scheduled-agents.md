@@ -6,26 +6,28 @@ For recurring work that isn't tied to a project, use a Personal Assistant [job](
 
 ## Where it is saved
 
-| What                     | Where                                                        | In git |
-| ------------------------ | ------------------------------------------------------------ | ------ |
-| What each run does       | `scheduled-agents/<name>/TASK.md`                            | Yes    |
-| When it runs             | `scheduled-agents/<name>/schedule.json`                      | Yes    |
-| Notes runs keep          | `.agent-center/scheduled-agents/<name>/memory.md`            | No     |
-| Which chat set it up     | `.agent-center/scheduled-agent-setups/<conversation id>.txt` | No     |
-| Pause state, run history | `.agent-center/scheduled-agents.json`                        | No     |
+| What                      | Where                                                         | In git |
+| ------------------------- | ------------------------------------------------------------- | ------ |
+| What each run does        | `scheduled-agents/<name>/TASK.md`                             | Yes    |
+| When it runs, and a pause | `scheduled-agents/<name>/schedule.json`                       | Yes    |
+| Notes runs keep           | `<project data>/scheduled-agents/<name>/memory.md`            | No     |
+| Run history, last run     | `<project data>/scheduled-agents.json`, rebuilt from the runs | No     |
+| Which chat set it up      | the setup conversation's subject                              | No     |
+
+`<project data>` is the project's folder in Agent Center's app data, `~/Library/Application Support/agent-center/projects/<project id>/` (`projectDataDirectory`).
 
 `scheduled-agents/` sits next to `agent-center.config.ts`, wherever the project keeps it, like `hq/` (`resolveScheduledAgentsDirectory`). The folder name is the agent's name and id: lowercase letters, numbers and dashes.
 
-`schedule.json` is `{ "title": "Weekdays at 9:00", "cron": "0 9 * * 1-5" }`. `cron` has five fields in the local time of the Mac that runs it. An optional `message` replaces each run's first message, which defaults to "Read TASK.md in this folder and do it."
+`schedule.json` is `{ "title": "Weekdays at 9:00", "cron": "0 9 * * 1-5" }`, with `"paused": true` while it is paused. `cron` has five fields in the local time of the Mac that runs it. An optional `message` replaces each run's first message, which defaults to "Read TASK.md in this folder and do it."
 
 ## Setting one up
 
 1. The setup conversation asks how often and what each run does.
-2. It picks a name, creates `scheduled-agents/<name>/` with `TASK.md` and `schedule.json`, and writes the name to its setup link file. Its instructions name both paths (`scheduledAgentGuidance`).
+2. It picks a name and creates `scheduled-agents/<name>/` with `TASK.md` and `schedule.json`. Its instructions name the folder (`scheduledAgentGuidance`). The first time Agent Center looks after the turn created those files, the conversation takes the agent as its subject (`{ kind: 'scheduled', agentId: <name>, purpose: 'setup' }`, `readScheduledAgentSetupLink`).
 3. It commits only that folder's files and doesn't push.
-4. The strip above the chat (`ScheduledAgentBar`) finds the agent through the link and shows its folder, schedule, next run and last run, with a switch to pause it on this Mac and **Run now**. Until then it says the agent isn't scheduled yet.
+4. The strip above the chat (`ScheduledAgentBar`) finds the agent through the subject and shows its folder, schedule, next run and last run, with a switch to pause it and **Run now**. Until then it says the agent isn't scheduled yet.
 
-To change the schedule or the task, ask the setup conversation; it edits the files and commits them. To remove an agent, choose **Delete scheduled job** under **Delete conversation** in the actions menu of its setup conversation or any of its runs. After you confirm, `deleteScheduledAgent` deletes the tracked folder and commits only that deletion (`chore(scheduled): remove <name>`), so the agent stops on every Mac that pulls. It also clears the agent's local `memory.md` and pause state. The conversation and run history stay. You can also ask the setup conversation to delete the folder and commit it.
+To change the schedule or the task, ask the setup conversation; it edits the files and commits them. To remove an agent, choose **Delete scheduled job** under **Delete conversation** in the actions menu of its setup conversation or any of its runs. After you confirm, `deleteScheduledAgent` deletes the tracked folder and commits only that deletion (`chore(scheduled): remove <name>`), so the agent stops on every Mac that pulls. It also clears the agent's local `memory.md`. The conversation and run history stay. You can also ask the setup conversation to delete the folder and commit it.
 
 ## Runs
 
@@ -35,7 +37,7 @@ Each run is a new Scheduled conversation in the project checkout, never an agent
 
 Scheduled conversations start on Claude Haiku 5.5 at low effort (`builtInAgentTypeModels`). The type's model on the Agent Types page changes it, and an unconnected model falls back to a connected one.
 
-Because the files are in git, every Mac running Agent Center with the project registered runs the agent. Pausing is local to each Mac. A schedule counts from its last run on that Mac, and never from before `schedule.json` was last written there (a checkout counts as written) or the agent was resumed, so neither resuming nor pulling catches up past runs.
+Because the files are in git, every Mac running Agent Center with the project registered runs the agent. Pausing writes `"paused": true` into `schedule.json`; commit it so every Mac stops. A schedule counts from its last run on that Mac, and never from before `schedule.json` was last written there (a checkout counts as written) or the agent was resumed, so neither resuming nor pulling catches up past runs.
 
 ## Scheduling
 

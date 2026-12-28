@@ -1,3 +1,4 @@
+import { isFeatureRecordPath } from '../../../../../core/repositories/stateRepository/featureStateFiles/featureStateFiles'
 import { runGit } from '../../../../../core/git/runGit/runGit'
 import { resolveFeaturesRoot } from '../../../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 
@@ -25,5 +26,10 @@ export const planFileChanges = async (props: {
   return result.stdout
     .split('\n')
     .map((line) => line.slice(3).trim())
-    .filter((path) => path && !path.includes('/.agent-center/'))
+    .filter(
+      (path) =>
+        path &&
+        !path.includes('/.agent-center/') &&
+        !isFeatureRecordPath({ path, featuresPath }),
+    )
 }

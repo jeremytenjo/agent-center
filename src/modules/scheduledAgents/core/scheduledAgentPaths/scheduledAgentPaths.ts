@@ -2,6 +2,7 @@ import { realpath } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 
 import { readProjectConfig } from '../../../../core/repositories/projectConfig/projectConfig'
+import { projectDataDirectory } from '../../../../core/storage/projectDataDirectory/projectDataDirectory'
 
 /** The tracked folder of a project's Scheduled agents, beside agent-center.config.ts. */
 export const SCHEDULED_AGENTS_FOLDER_NAME = 'scheduled-agents'
@@ -38,28 +39,29 @@ export async function scheduledAgentFolder(props: {
 export function scheduledAgentMemoryFolder(props: { root: string; id: string }): {
   folder: string
 } {
-  return { folder: join(props.root, '.agent-center', 'scheduled-agents', props.id) }
-}
-
-/**
- * The local file a setup conversation writes its agent's name to, so its chat
- * shows that agent's schedule. Conversations are local, so the link is too.
- */
-export function scheduledAgentSetupLinkFile(props: {
-  root: string
-  conversationId: string
-}): { file: string } {
   return {
-    file: join(
-      props.root,
-      '.agent-center',
-      'scheduled-agent-setups',
-      `${props.conversationId}.txt`,
+    folder: join(
+      projectDataDirectory({ root: props.root }),
+      'scheduled-agents',
+      props.id,
     ),
   }
 }
 
-/** What Agent Center keeps about the project's Scheduled agents and their runs. */
+/** What Agent Center keeps on this Mac about the project's Scheduled agents and their runs. */
 export function scheduledAgentStateFile(props: { root: string }): { file: string } {
-  return { file: join(props.root, '.agent-center', 'scheduled-agents.json') }
+  return {
+    file: join(projectDataDirectory({ root: props.root }), 'scheduled-agents.json'),
+  }
+}
+
+/** The legacy local files the settings migration converts. */
+export function legacyScheduledAgentFiles(props: { root: string }): {
+  state: string
+  setupLinks: string
+} {
+  return {
+    state: join(props.root, '.agent-center', 'scheduled-agents.json'),
+    setupLinks: join(props.root, '.agent-center', 'scheduled-agent-setups'),
+  }
 }

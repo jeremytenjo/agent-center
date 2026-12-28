@@ -1,3 +1,4 @@
+import { featureAttachmentsLocation } from '../../../../../core/repositories/stateRepository/featureStateFiles/featureStateFiles'
 import type { Route } from '../../../routeContext/routeContext'
 import {
   AgentCenterError,
@@ -8,7 +9,6 @@ import { ensureAgentWorktree } from '../../../../../core/agents/agentWorktrees/a
 import { isAbsolute, join, relative, extname, basename } from 'node:path'
 import { stat, realpath, readdir } from 'node:fs/promises'
 import { createReadStream } from 'node:fs'
-import { resolveFeaturesRoot } from '../../../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { handleSourceControl } from '../../../handleSourceControl/handleSourceControl'
 import { serveAttachmentFile } from '../../../http/serveAttachmentFile'
 
@@ -90,8 +90,10 @@ export const featureAgentMediaRoutes: Route[] = [
           code: ERROR_CODES.invalidArguments,
           message: 'Missing attachment name.',
         })
-      const { featuresRoot } = await resolveFeaturesRoot({ root: options.root })
-      const parent = join(featuresRoot, featureId, '.agent-center', 'attachments')
+      const parent = await featureAttachmentsLocation({
+        root: options.root,
+        featureId: featureId,
+      })
       const ref = url.searchParams.get('ref')
       let found: { path: string; mtimeMs: number; size: number } | null = null
       if (ref) {

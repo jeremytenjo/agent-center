@@ -153,7 +153,7 @@ Options: Copy it | Add more detail
 ## Each run
 
 1. Find the last work day. For each project named in TASK.md, read \`git log --since\` from then, including other branches (\`--all\`), filtered by author if TASK.md names one.
-2. Skim conversations in \`.agent-center/conversations/\` updated since then in those projects.
+2. Skim conversations updated since then in each project's local data folder, \`~/Library/Application Support/agent-center/projects/<project id>/conversations/\` (the ids are in \`~/Library/Application Support/agent-center/projects.json\`).
 3. Draft Yesterday, Today and Blocked in the person's voice. Keep it as short as TASK.md asks. Leave out anything private or secret.
 4. If nothing happened, say so in one line.
 5. Save each project's part in its HQ with \`hq_write_entry\` (kind \`standup\`): one entry per project, only that project's work.
@@ -211,7 +211,7 @@ Options: Apply both | Apply #1 only | Skip tonight
 
 ## Each run
 
-1. Across the projects in TASK.md, read conversations in \`.agent-center/conversations/\` updated today.
+1. Across the projects in TASK.md, read conversations updated today in each project's local data folder, \`~/Library/Application Support/agent-center/projects/<project id>/conversations/\` (the ids are in \`~/Library/Application Support/agent-center/projects.json\`).
 2. Look for moments where the person had to correct an agent, repeat a preference, or undo a mistake.
 3. Check the project's existing instruction files so you never propose a duplicate rule.
 4. Propose at most 3 concrete, one-sentence rules with the file each belongs in. If nothing stood out today, say "nothing needed".

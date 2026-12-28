@@ -1,5 +1,5 @@
+import { projectSettingsRoot } from '../src/core/storage/projectDataDirectory/projectDataDirectory'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -540,8 +540,7 @@ test('projects with saved providers use Agent Center until they choose their own
     // Forget the choice, as for a project set up before Agent Center accounts.
     await rm(
       join(
-        process.env.AGENT_CENTER_PROJECT_SETTINGS_DIR ?? '',
-        createHash('sha256').update(props.first).digest('hex'),
+        projectSettingsRoot({ root: props.first }),
         '.agent-center',
         'provider-source.json',
       ),

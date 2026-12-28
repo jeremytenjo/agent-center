@@ -1,3 +1,9 @@
+import { randomUUID } from 'node:crypto'
+import { readFile, rename, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+
+import { AgentCenterError, ERROR_CODES } from '../../../../core/errors/AgentCenterError'
+import { scheduledAgentScheduleSchema } from '../../../../schemas/scheduledAgent.schema'
 import type {
   ScheduledAgentRun,
   ScheduledAgentSchedule,
@@ -44,7 +50,7 @@ export async function peekScheduledAgents(props: {
       return {
         root,
         due,
-        active: agents.some((agent) => !state.agents[agent.id]?.paused),
+        active: agents.some((agent) => !agent.schedule.paused),
         next,
       }
     }),
@@ -107,7 +113,10 @@ export async function recordScheduledRun(props: {
   })
 }
 
-/** Pauses or resumes. Resuming never catches up runs missed while paused. */
+/**
+ * Pauses or resumes, in the agent's committed schedule.json so it applies on
+ * every Mac. Resuming never catches up runs missed while paused.
+ */
 export async function setScheduledAgentPaused(props: {
   root: string
   id: string
@@ -115,15 +124,33 @@ export async function setScheduledAgentPaused(props: {
   now?: Date
 }): Promise<void> {
   const now = (props.now ?? new Date()).toISOString()
-  await mutateScheduledAgentState({
-    root: props.root,
-    mutate: (state) => {
-      const current = state.agents[props.id] ?? {}
-      state.agents[props.id] = props.paused
-        ? { ...current, paused: true }
-        : { ...current, paused: false, countsFrom: now }
-    },
-  })
+  const file = join((await scheduledAgentFolder(props)).folder, 'schedule.json')
+  const text = await readFile(file, 'utf8').catch(() => null)
+  let value: unknown = null
+  try {
+    value = text === null ? null : JSON.parse(text)
+  } catch {
+    value = null
+  }
+  const parsed = scheduledAgentScheduleSchema.safeParse(value)
+  if (!parsed.success)
+    throw new AgentCenterError({
+      code: ERROR_CODES.invalidArguments,
+      message: 'This Scheduled agent has no valid schedule.json to pause or resume.',
+    })
+  const { paused: _previous, ...schedule } = parsed.data
+  const next = props.paused ? { ...schedule, paused: true } : schedule
+  const temporary = `${file}.${randomUUID()}.tmp`
+  await writeFile(temporary, `${JSON.stringify(next, null, 2)}\n`)
+  await rename(temporary, file)
+  if (!props.paused)
+    await mutateScheduledAgentState({
+      root: props.root,
+      mutate: (state) => {
+        const { paused: _legacy, ...current } = state.agents[props.id] ?? {}
+        state.agents[props.id] = { ...current, countsFrom: now }
+      },
+    })
 }
 
 /** The schedule strip of one Scheduled agent. */
@@ -145,7 +172,7 @@ export async function readScheduledAgentView(props: {
   if (!read.found) return { id: props.id, folder, state: 'waiting', runs }
   if (!('schedule' in read))
     return { id: props.id, folder, state: 'invalid', problem: read.problem, runs }
-  const paused = Boolean(state.agents[props.id]?.paused)
+  const paused = Boolean(read.schedule.paused)
   const { at } = nextScheduledAgentRun({ id: props.id, ...read, state, now })
   return {
     id: props.id,

@@ -54,7 +54,7 @@ type Index = { database: DatabaseSync; project: ActivityProject; layout: Content
  * reconcile; v4 added publication facets for list views, v5 their schedule and
  * publication times for the calendar.
  */
-const indexVersion = 'studio-v5:'
+const indexVersion = 'studio-v6:'
 
 async function openIndex(props: { project: ActivityProject }): Promise<Index> {
   const layout = await resolveFeaturesRoot({ root: props.project.repositoryRoot })
@@ -151,6 +151,9 @@ function reconcile(props: Index & { featureId?: string; rebuild?: boolean }) {
             publishedAt: publication.publishedAt,
           }),
         ),
+      )
+      metadata?.schedule.forEach((send) =>
+        facet.run(...key, 'schedule', JSON.stringify(send)),
       )
       if (metadata && (metadata.revisions.length || metadata.knowledgeRecords.length))
         facet.run(...key, 'evidence', 'present')

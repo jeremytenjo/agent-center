@@ -21,7 +21,12 @@ export async function publishingAccountRequest(
       | { jobId: string }
       | { selections: unknown }
       | RequestFor<
-          'set-auto-schedule' | 'catalog' | 'plan' | 'discard-plan' | 'cancel-portfolio'
+          | 'set-auto-schedule'
+          | 'set-publisher'
+          | 'catalog'
+          | 'plan'
+          | 'discard-plan'
+          | 'cancel-portfolio'
         >
     >
   >,

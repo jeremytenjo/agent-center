@@ -1,9 +1,13 @@
 import { z } from 'zod'
 import { featureIdSchema } from '../../../../schemas/ids'
-import { join } from 'node:path'
-import { readFile, mkdir, writeFile, rename } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { mkdir, readFile, readdir, rm, writeFile, rename } from 'node:fs/promises'
 import { AgentCenterError, ERROR_CODES } from '../../../errors/AgentCenterError'
 import { randomUUID } from 'node:crypto'
+
+import { resolveFeaturesRoot } from '../../../repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
+import { notificationIdForKey } from '../../notifications/notificationId/notificationId'
+import { projectStorageMoved } from '../../../storage/projectDataDirectory/projectDataDirectory'
 
 /**
  * A merge review is the durable bridge between a verified revision set and an
@@ -95,11 +99,16 @@ export type MergeReviewActionResult = {
 
 export const targetBranch = 'main'
 
-const localDirectory = (props: { root: string }): string =>
-  join(props.root, '.agent-center')
+const legacyStoreFile = (props: { root: string }): string =>
+  join(props.root, '.agent-center', 'merge-reviews.json')
 
-const reviewStoreFile = (props: { root: string }): string =>
-  join(localDirectory(props), 'merge-reviews.json')
+/** One feature's committed reviews. The notification id is derived, so it is not stored. */
+const featureFileSchema = z
+  .object({
+    schemaVersion: z.literal(storeSchemaVersion),
+    reviews: z.array(mergeReviewSchema.extend({ notificationId: z.string().optional() })),
+  })
+  .strict()
 
 const emptyStore = (): MergeReviewStore => ({
   schemaVersion: storeSchemaVersion,
@@ -109,26 +118,33 @@ const emptyStore = (): MergeReviewStore => ({
 const byNewest = (left: MergeReview, right: MergeReview): number =>
   right.createdAt.localeCompare(left.createdAt) || right.id.localeCompare(left.id)
 
-export async function readMergeReviewStore(props: {
-  root: string
-}): Promise<MergeReviewStore> {
-  const file = reviewStoreFile({ root: props.root })
+/** The merge review notification's id, the same on every machine. */
+export const mergeReviewNotificationId = (props: {
+  featureId: string
+  planVersion: string
+  revisionKey: string
+}): string =>
+  notificationIdForKey({
+    dedupeKey: `merge-review:${props.featureId}:${props.planVersion}:${props.revisionKey}`,
+  })
+
+async function readReviewFile(file: string): Promise<MergeReview[]> {
   const raw = await readFile(file, 'utf8').catch((error: unknown) => {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
     throw error
   })
-  if (raw === null) return emptyStore()
+  if (raw === null) return []
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
   } catch (error) {
     throw new AgentCenterError({
       code: ERROR_CODES.internal,
-      message: `Merge reviews at ${file} are not valid JSON. Fix or remove .agent-center/merge-reviews.json before retrying.`,
+      message: `Merge reviews at ${file} are not valid JSON. Fix or remove it before retrying.`,
       details: { file, cause: (error as Error).message },
     })
   }
-  const result = mergeReviewStoreSchema.safeParse(parsed)
+  const result = featureFileSchema.safeParse(parsed)
   if (!result.success) {
     throw new AgentCenterError({
       code: ERROR_CODES.internal,
@@ -139,23 +155,83 @@ export async function readMergeReviewStore(props: {
       details: { file },
     })
   }
-  return result.data
+  // Reviews from the legacy file keep the notification id they were stored with.
+  return result.data.reviews.map((review) => ({
+    ...review,
+    notificationId: review.notificationId ?? mergeReviewNotificationId(review),
+  }))
 }
 
+const featureReviewFile = (props: { featuresRoot: string; featureId: string }): string =>
+  join(props.featuresRoot, props.featureId, 'merge-reviews.json')
+
+async function featureIds(featuresRoot: string): Promise<string[]> {
+  const entries = await readdir(featuresRoot, { withFileTypes: true }).catch(() => [])
+  return entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name)
+}
+
+/**
+ * Every feature's merge reviews: each feature folder keeps its own committed
+ * `merge-reviews.json`. Reviews still in the legacy `.agent-center/` file are
+ * included until the next write moves them.
+ */
+export async function readMergeReviewStore(props: {
+  root: string
+}): Promise<MergeReviewStore> {
+  const { featuresRoot } = await resolveFeaturesRoot({ root: props.root })
+  const reviews = new Map<string, MergeReview>()
+  for (const review of await readReviewFile(legacyStoreFile(props)))
+    reviews.set(review.id, review)
+  for (const featureId of await featureIds(featuresRoot))
+    for (const review of await readReviewFile(
+      featureReviewFile({ featuresRoot, featureId }),
+    ))
+      reviews.set(review.id, review)
+  return reviews.size
+    ? { schemaVersion: storeSchemaVersion, reviews: [...reviews.values()] }
+    : emptyStore()
+}
+
+/**
+ * Writes each feature's reviews into its folder; a feature with none has no
+ * file. Reviews of a feature whose folder is gone are dropped.
+ */
 export async function writeReviewStore(props: {
   root: string
   store: MergeReviewStore
 }): Promise<void> {
-  const directory = localDirectory({ root: props.root })
-  await mkdir(directory, { recursive: true, mode: 0o700 })
-  const target = reviewStoreFile({ root: props.root })
-  const temporary = `${target}.${process.pid}.${randomUUID()}.tmp`
-  await writeFile(
-    temporary,
-    `${JSON.stringify(mergeReviewStoreSchema.parse(props.store), null, 2)}\n`,
-    { mode: 0o600 },
-  )
-  await rename(temporary, target)
+  const store = mergeReviewStoreSchema.parse(props.store)
+  // Until the project's storage moved, every build shares the legacy file.
+  if (!projectStorageMoved({ root: props.root })) {
+    const target = legacyStoreFile(props)
+    const temporary = `${target}.${process.pid}.${randomUUID()}.tmp`
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(temporary, `${JSON.stringify(store, null, 2)}\n`)
+    await rename(temporary, target)
+    return
+  }
+  const { featuresRoot } = await resolveFeaturesRoot({ root: props.root })
+  const byFeature = new Map<string, MergeReview[]>()
+  for (const review of store.reviews)
+    byFeature.set(review.featureId, [...(byFeature.get(review.featureId) ?? []), review])
+  for (const featureId of await featureIds(featuresRoot)) {
+    const target = featureReviewFile({ featuresRoot, featureId })
+    const reviews = byFeature.get(featureId) ?? []
+    if (!reviews.length) {
+      await rm(target, { force: true })
+      continue
+    }
+    const temporary = `${target}.${process.pid}.${randomUUID()}.tmp`
+    const body = {
+      schemaVersion: storeSchemaVersion,
+      reviews: [...reviews]
+        .sort(byNewest)
+        .map(({ notificationId: _derived, ...review }) => review),
+    }
+    await writeFile(temporary, `${JSON.stringify(body, null, 2)}\n`)
+    await rename(temporary, target)
+  }
+  await rm(legacyStoreFile(props), { force: true })
 }
 
 export async function listMergeReviews(props: {

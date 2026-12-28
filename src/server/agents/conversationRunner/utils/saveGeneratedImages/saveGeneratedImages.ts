@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../../../../core/storage/projectDataDirectory/projectDataDirectory'
 import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir, stat } from 'node:fs/promises'
 import { basename, extname, isAbsolute, join } from 'node:path'
@@ -40,8 +41,7 @@ export async function saveGeneratedImages(props: {
   paths: string[]
 }): Promise<{ attachments: { id: string; name: string }[] }> {
   const directory = join(
-    props.root,
-    '.agent-center',
+    projectDataDirectory({ root: props.root }),
     'conversation-attachments',
     props.conversationId,
   )

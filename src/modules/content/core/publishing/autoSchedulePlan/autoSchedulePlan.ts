@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type {
   PublicationSelection,
@@ -8,6 +8,7 @@ import { contentRequest } from '../../content/contentRequest/contentRequest'
 import { plannedSends } from '../plannedSends/plannedSends'
 import { repositoryRootOf } from '../portfolioSchedule/portfolioSchedule'
 import { publishingRequest } from '../publishingRequest/publishingRequest'
+import { readPublishesHere } from '../publishingPublisher/publishingPublisher'
 import type { publishingCatalog } from '../publishingRequest/utils/publishingCatalog/publishingCatalog'
 import type { publishingSelectionRequest } from '../publishingRequest/utils/publishingSelection/publishingSelection'
 import {
@@ -47,6 +48,10 @@ export async function autoSchedulePublishingPlan(props: {
 }): Promise<AutoScheduleResult> {
   const { preferences } = readPublishingPreferences(publishingPreferencesRoot())
   if (!preferences.autoSchedulePlans) return { enabled: false, scheduled: 0, skipped: [] }
+  // Post schedules are committed; only the Mac chosen to publish the project schedules them.
+  const repositoryRoot = repositoryRootOf(props.root) ?? props.root
+  if (!readPublishesHere({ repositoryRoot }).publishes)
+    return { enabled: false, scheduled: 0, skipped: [] }
   const { plan, problem } = (await publishingRequest({
     root: props.root,
     request: { operation: 'plan' },
@@ -98,10 +103,34 @@ export async function autoSchedulePublishingPlan(props: {
   return { enabled: true, scheduled: ready.length, skipped }
 }
 
+/** The post files of a checkout: `content/posts/<slug>/index.md`, also inside feature folders. */
+function postFiles(repositoryRoot: string): string[] {
+  const posts = (root: string) => {
+    try {
+      return readdirSync(join(root, 'content', 'posts'), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => join(root, 'content', 'posts', entry.name, 'index.md'))
+    } catch {
+      return []
+    }
+  }
+  const features = (() => {
+    try {
+      return readdirSync(join(repositoryRoot, 'features'), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => join(repositoryRoot, 'features', entry.name))
+    } catch {
+      return []
+    }
+  })()
+  return [repositoryRoot, ...features].flatMap(posts)
+}
+
 /**
- * Registered projects with a pending publishing plan, and when each plan last
- * changed. Reads only file metadata, so it never starts a server. One project
- * per checkout reports it, preferring the project at the repository root.
+ * Registered projects whose posts plan sends (a front matter `schedule`) and
+ * that this Mac publishes, with when those posts last changed. Reads only the
+ * post files, so it never starts a server. One project per checkout reports
+ * it, preferring the project at the repository root.
  */
 export function peekPublishingPlans(props: { directories: string[] }): {
   plans: { directory: string; modifiedAt: number }[]
@@ -114,14 +143,18 @@ export function peekPublishingPlans(props: { directories: string[] }): {
     if (!known || directory === repositoryRoot) checkouts.set(repositoryRoot, directory)
   }
   const plans = [...checkouts].flatMap(([repositoryRoot, directory]) => {
-    try {
-      const stats = statSync(
-        join(repositoryRoot, '.agent-center', 'publishing-plan.json'),
-      )
-      return stats.size > 0 ? [{ directory, modifiedAt: stats.mtimeMs }] : []
-    } catch {
-      return []
+    if (!readPublishesHere({ repositoryRoot }).publishes) return []
+    let modifiedAt = 0
+    for (const file of postFiles(repositoryRoot)) {
+      try {
+        if (!/^schedule:/m.test(readFileSync(file, 'utf8').split(/^---$/m)[1] ?? ''))
+          continue
+        modifiedAt = Math.max(modifiedAt, statSync(file).mtimeMs)
+      } catch {
+        // A post that disappears mid-scan has nothing to schedule.
+      }
     }
+    return modifiedAt ? [{ directory, modifiedAt }] : []
   })
   return { plans }
 }

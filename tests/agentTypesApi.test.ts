@@ -1,5 +1,6 @@
+import { projectDataDirectory } from '../src/core/storage/projectDataDirectory/projectDataDirectory'
 import assert from 'node:assert/strict'
-import { chmod, readFile, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 import { createServer } from 'vite'
@@ -117,7 +118,7 @@ const typeBody = (overrides: Record<string, unknown> = {}) => ({
 })
 
 const conversationDirectory = (root: string): string =>
-  join(root, '.agent-center', 'conversations')
+  join(projectDataDirectory({ root: root }), 'conversations')
 
 test('agent type endpoints create, validate, update, archive, and delete locally', async () => {
   const fixture = await createTempRepository()
@@ -180,12 +181,14 @@ test('agent type endpoints create, validate, update, archive, and delete locally
           active.body.types.some((type: { id: string }) => type.id === 'release-notes'),
           false,
         )
+        // Archiving a project type removes its file, so it is not listed at all.
         const all = await getJson(`${base}/api/agent-types?includeArchived=1`)
         assert.equal(
           all.body.types.some((type: { id: string }) => type.id === 'release-notes'),
-          true,
+          false,
         )
 
+        assert.equal((await postJson(`${base}/api/agent-types`, typeBody())).status, 201)
         const deleted = await requestJson(
           `${base}/api/agent-types/release-notes`,
           'DELETE',
@@ -696,16 +699,17 @@ test('missing conversations and corrupt files are reported without hiding valid 
 
         // A corrupt types file must not take down the sidebar; conversations group
         // by their snapshot and the actionable error is surfaced.
-        const typesFile = join(fixture.root, '.agent-center', 'agent-types.json')
+        const typesFile = join(fixture.root, 'agent-types', 'broken.md')
+        await mkdir(join(fixture.root, 'agent-types'), { recursive: true })
         await writeFile(typesFile, '{ broken types', 'utf8')
         const resilient = await getJson(`${base}/api/agents`)
         assert.equal(resilient.status, 200)
-        assert.match(resilient.body.agentConversations.typesError, /not valid JSON/i)
+        assert.match(resilient.body.agentConversations.typesError, /needs front matter/i)
         assert.equal(resilient.body.agentConversations.groups[0].conversations.length, 1)
 
         const types = await getJson(`${base}/api/agent-types`)
         assert.equal(types.status, 500)
-        assert.match(types.body.error.message, /not valid JSON/i)
+        assert.match(types.body.error.message, /needs front matter/i)
         assert.equal(await readFile(typesFile, 'utf8'), '{ broken types')
       },
     })
@@ -746,8 +750,9 @@ test('a referenced type cannot be deleted, but it can be archived while conversa
         const rejectedNew = await postJson(`${base}/api/agent-conversations`, {
           typeId: 'release-notes',
         })
-        assert.equal(rejectedNew.status, 400)
-        assert.match(rejectedNew.body.error.message, /archived/i)
+        // The archived type's file is gone, so it cannot start new conversations.
+        assert.equal(rejectedNew.status, 404)
+        assert.match(rejectedNew.body.error.message, /no longer exists/i)
       },
     })
   } finally {

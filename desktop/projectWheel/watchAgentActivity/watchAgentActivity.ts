@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../../src/core/storage/projectDataDirectory/projectDataDirectory'
 import { watch, type FSWatcher } from 'node:fs'
 import path from 'node:path'
 
@@ -18,7 +19,10 @@ export function watchAgentActivity(props: {
   }
   const watchers = props.roots.flatMap((root): FSWatcher[] => {
     try {
-      const watcher = watch(path.join(root, '.agent-center', 'agent-runtime'), changed)
+      const watcher = watch(
+        path.join(projectDataDirectory({ root: root }), 'agent-runtime'),
+        changed,
+      )
       watcher.on('error', () => watcher.close())
       return [watcher]
     } catch {

@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../../storage/projectDataDirectory/projectDataDirectory'
 import { lstat, readdir, realpath } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { readProjects } from '../../../repositories/readProjects/readProjects'
@@ -104,14 +105,10 @@ export async function resolveExternalPermission(props: {
     return direct
   const ownerRoot = dirname(props.common)
   const relative = withinDirectory({
-    directory: ownerRoot,
+    directory: join(projectDataDirectory({ root: ownerRoot }), 'worktrees'),
     path: props.location.root,
   }).relativePath
-  if (
-    props.common !== join(ownerRoot, '.git') ||
-    !relative?.startsWith('.agent-center/worktrees/')
-  )
-    return {}
+  if (props.common !== join(ownerRoot, '.git') || !relative) return {}
   const owner = await findExternalCheckout({ cwd: ownerRoot, explicit: true })
   if (!owner.location || !owner.location.checkoutWitness || owner.common !== props.common)
     return {}
@@ -188,7 +185,7 @@ export async function listExternalPolicyProjects(props: {
         .filter(
           (path) =>
             withinDirectory({
-              directory: join(root, '.agent-center', 'worktrees'),
+              directory: join(projectDataDirectory({ root: root }), 'worktrees'),
               path,
             }).relativePath,
         )

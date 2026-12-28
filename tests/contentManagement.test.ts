@@ -370,7 +370,7 @@ test('custom feature ownership includes archived features and preserves implemen
     root,
     source: 'export default { features: { path: "plans" } }',
   })
-  const stateFile = join(root, 'plans', featureId, '.agent-center/state.json')
+  const stateFile = join(root, 'plans', featureId, 'state.json')
   const state = JSON.parse(await readFile(stateFile, 'utf8'))
   state.archive = {
     archivedAt: FIXED_TIME,

@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../src/core/storage/projectDataDirectory/projectDataDirectory'
 import { promotionCandidates } from '../../src/core/git/previewPromotion/previewPromotion'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -44,7 +45,7 @@ const pidAlive = (pid: number): boolean => {
  * still starting or running with a live owner is a running agent.
  */
 export function runningAgentCount(props: { root: string }): { count: number } {
-  const directory = path.join(props.root, '.agent-center', 'agent-runtime')
+  const directory = path.join(projectDataDirectory({ root: props.root }), 'agent-runtime')
   let files: string[] = []
   try {
     files = readdirSync(directory).filter((file) => file.endsWith('.json'))

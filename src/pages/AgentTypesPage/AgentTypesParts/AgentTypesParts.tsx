@@ -159,6 +159,8 @@ export function CustomTypeCard(props: {
   scope: AgentTypeScope
   type: AgentType
   modelLabel: string
+  /** Why this person's new conversations start on another model, if they do. */
+  modelNote?: string
   busy: boolean
   inherited: boolean
   overrides: boolean
@@ -197,6 +199,9 @@ export function CustomTypeCard(props: {
             {props.modelLabel} · {effortLabel(type.defaultEffort)} effort
           </p>
         )}
+        {props.modelNote ? (
+          <p className='text-xs text-pretty text-muted-foreground'>{props.modelNote}</p>
+        ) : null}
         <p className='line-clamp-2 font-mono text-xs text-muted-foreground'>
           {type.systemPrompt}
         </p>

@@ -1,3 +1,4 @@
+import { projectDataDirectory } from '../../../core/storage/projectDataDirectory/projectDataDirectory'
 import { randomUUID } from 'node:crypto'
 import { constants as fsConstants, createWriteStream } from 'node:fs'
 import { copyFile, mkdir, rename, rm } from 'node:fs/promises'
@@ -23,7 +24,7 @@ export const pendingAttachmentSchema = z.union([
 export type PendingAttachment = z.infer<typeof pendingAttachmentSchema>
 
 export function stagedAttachmentsDirectory(props: { root: string }): string {
-  return join(props.root, '.agent-center', 'staged-attachments')
+  return join(projectDataDirectory({ root: props.root }), 'staged-attachments')
 }
 
 export function validateAttachmentName(name: string): void {
