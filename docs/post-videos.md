@@ -13,7 +13,8 @@ every agent runtime. The Content Agent's prompt carries the rules
   (`npx skills add heygen-com/hyperframes --all`).
 - The look comes from the Video style setting: a global style in Agent Center
   settings > Content Studio > Video Style, which every project uses, and an
-  optional override in a project's Content Studio settings > Video Style.
+  optional override in a project's Content Studio settings > Video Style,
+  saved in the project as `content/video-style.md`.
   Without either, Agent Center's default applies (`DEFAULT_VIDEO_STYLE` in
   `src/modules/content/core/videoStyle/defaultVideoStyle.ts`): captioned
   walkthrough clips, one per user task, the format Social Seed's former

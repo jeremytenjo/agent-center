@@ -24,6 +24,13 @@ page. Its views are **Posts** and **Opportunities**.
   they are not drop targets and their posts can only be archived.
 - **Content Studio Settings** holds **Sources** (Conversations), **Writing Settings** (Writing Profiles and Content Strategies) and
   **Publishing Accounts**.
+- **Writing Style** and **Video Style** each have a global style (Agent Center
+  settings > Content Studio, stored in the local database) and an optional
+  project override. The override is a tracked file in the project,
+  `content/writing-style.md` or `content/video-style.md`: the file existing means
+  the project overrides the global style, saving from settings writes it
+  atomically, and **Use global style** deletes it. Editing the file directly
+  works too. A link or folder in its place is ignored and refused on save.
 - An open post shows its editor, its publishing section and a **Content Agent**
   chat. Each post has one conversation, always of the built-in Content Agent type.
   Its id is derived from the post's content id on the server, so the post file

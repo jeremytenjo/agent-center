@@ -92,7 +92,7 @@ export function StyleSettings(props: {
               <CardDescription className='text-pretty'>
                 {isProject
                   ? currentOverride
-                    ? `This project uses its own ${kind.noun} instead of the global default.`
+                    ? `This project uses its own ${kind.noun}, saved in ${kind.projectFile}.`
                     : `This project uses your global ${kind.noun} from Agent Center settings.`
                   : kind.globalDescription}
               </CardDescription>

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -87,6 +87,17 @@ test('video style is global with a per-project override and reaches the Content 
   const otherStillGlobal = await call({ operation: 'videoStyle.get' }, other)
   assert.equal(otherStillGlobal.style.effective.source, 'global')
 
+  // The override is a tracked file in the project, and editing it directly applies.
+  const file = join(root, 'content', 'video-style.md')
+  assert.equal(await readFile(file, 'utf8'), 'Vertical, 15 seconds.\n')
+  await writeFile(file, 'Square, 10 seconds.\n')
+  const edited = await call({ operation: 'videoStyle.get' })
+  assert.deepEqual(edited.style.effective, {
+    source: 'project',
+    prompt: 'Square, 10 seconds.',
+  })
+  assert.equal(edited.style.project.override, true)
+
   const reverted = await call({
     operation: 'videoStyle.save',
     scope: 'project',
@@ -94,6 +105,7 @@ test('video style is global with a per-project override and reaches the Content 
     prompt: '',
   })
   assert.equal(reverted.style.effective.source, 'global')
+  assert.equal(existsSync(file), false)
 
   const reset = await call({ operation: 'videoStyle.save', scope: 'global', prompt: '' })
   assert.equal(reset.style.effective.source, 'default')
@@ -105,4 +117,40 @@ test('video style is global with a per-project override and reaches the Content 
     systemPrompt: 'Help.',
   })
   assert.doesNotMatch(task, /Video style \(/)
+})
+
+test('project style overrides are files in content/ and refuse links', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'ac-style-file-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const root = join(directory, 'project')
+  await mkdir(root)
+  execFileSync('git', ['init', '-q', root])
+  const call = async (request: Record<string, unknown>) =>
+    (await writingRequest({ root, request })) as VideoStyle
+
+  await call({
+    operation: 'style.save',
+    scope: 'project',
+    override: true,
+    prompt: 'Short and plain.',
+  })
+  assert.equal(
+    await readFile(join(root, 'content', 'writing-style.md'), 'utf8'),
+    'Short and plain.\n',
+  )
+  assert.equal((await call({ operation: 'style.get' })).style.effective.source, 'project')
+
+  // An override file that is a link is ignored on read and refused on save.
+  const outside = join(directory, 'outside.md')
+  await writeFile(outside, 'Elsewhere.')
+  await symlink(outside, join(root, 'content', 'video-style.md'))
+  assert.equal(
+    (await call({ operation: 'videoStyle.get' })).style.project.override,
+    false,
+  )
+  await assert.rejects(
+    call({ operation: 'videoStyle.save', scope: 'project', override: true, prompt: 'x' }),
+    /must be a regular file/,
+  )
+  assert.equal(await readFile(outside, 'utf8'), 'Elsewhere.')
 })
