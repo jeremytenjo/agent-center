@@ -3,6 +3,7 @@ import { mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { installApplicationMenu } from './applicationMenu/applicationMenu'
 import { appWindowRoutes, createAppWindow } from './appWindows/createAppWindow'
+import { unloadPagesAndFlush } from './appWindows/unloadPages'
 import { createWindowRegistry } from './appWindows/windowRegistry'
 import { createBackgroundServices } from './backgroundServices/createBackgroundServices'
 import {
@@ -44,7 +45,6 @@ import { createProjectWindows } from './projectWindows/projectWindows'
 import { startPromoteTray } from './promoteTray/promoteTray'
 import { publishingRoutes } from './publishingRoutes/publishingRoutes'
 import { takeReloadWindows } from './reloadWindows/reloadWindows'
-import { flushWebSession } from './sessionPersistence/sessionPersistence'
 import { systemPermissionRoutes } from './systemPermissions/systemPermissions'
 import { createAppTray } from './tray/createAppTray/createAppTray'
 import { syncDockVisibility } from './dockVisibility/dockVisibility'
@@ -422,9 +422,10 @@ app.on('before-quit', (event) => {
     backgroundServices.dispose(),
     launcherSocket.close(),
     browserControlServer.close(),
-    ...[session.defaultSession, ...previewSessions].map((current) =>
-      flushWebSession({ session: current }),
-    ),
+    unloadPagesAndFlush({
+      targets: windows.live(),
+      sessions: [session.defaultSession, ...previewSessions],
+    }),
   ]).finally(() => app.quit())
 })
 process.on('SIGTERM', quitForReal)

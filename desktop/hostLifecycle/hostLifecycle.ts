@@ -17,7 +17,7 @@ import {
 import { readProjects } from '../projects/projects'
 import type { ProjectFiles } from '../projectWindows/projectWindows'
 import { saveReloadWindows } from '../reloadWindows/reloadWindows'
-import { flushWebSession } from '../sessionPersistence/sessionPersistence'
+import { unloadPagesAndFlush } from '../appWindows/unloadPages'
 
 /** Whether Agent Center is quitting, and whether its sessions are already flushing. */
 export type QuitState = { quitting: boolean; sessionFlushStarted: boolean }
@@ -65,13 +65,12 @@ export function createHostLifecycle(props: {
     setTimeout(() => {
       quit.quitting = true
       quit.sessionFlushStarted = true
-      for (const item of windows.live()) releasePage(item)
-      void Promise.all(
-        [session.defaultSession, ...props.previewSessions].map((current) =>
-          flushWebSession({ session: current }),
-        ),
-      )
+      void unloadPagesAndFlush({
+        targets: windows.live(),
+        sessions: [session.defaultSession, ...props.previewSessions],
+      })
         .catch(() => undefined)
+        .then(() => windows.live().forEach(releasePage))
         .then(() =>
           Promise.all([
             ...windows.all().map((item) => stopServer(item)),

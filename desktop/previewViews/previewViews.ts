@@ -22,11 +22,27 @@ export function createPreviewContents(props: {
   })
 }
 
+/**
+ * Closes a page the way a browser closes a tab: its beforeunload, pagehide
+ * and unload handlers run first. Sites save state there; Discord, for one,
+ * writes its login token back to localStorage only when the page unloads, so
+ * a page destroyed without unloading (a plain `close()`) signs the person out
+ * on the next launch. A page that asks to stay open is closed anyway.
+ */
+export function closePageContents(contents: Electron.WebContents): Promise<void> {
+  if (contents.isDestroyed()) return Promise.resolve()
+  return new Promise((resolve) => {
+    contents.once('destroyed', () => resolve())
+    contents.on('will-prevent-unload', (event) => event.preventDefault())
+    contents.close({ waitForBeforeUnload: true })
+  })
+}
+
 export function closeViews(target: AppWindow): void {
   target.views.forEach((view) => {
     cancelPreviewHide(view)
     if (!target.window.isDestroyed()) target.window.contentView.removeChildView(view)
-    view.webContents.close()
+    void closePageContents(view.webContents)
   })
   target.views.clear()
   target.previewEmulations.clear()
@@ -39,7 +55,7 @@ export function removePreview(target: AppWindow, id: string): void {
   if (!view) return
   cancelPreviewHide(view)
   window.contentView.removeChildView(view)
-  view.webContents.close()
+  void closePageContents(view.webContents)
   views.delete(id)
 }
 

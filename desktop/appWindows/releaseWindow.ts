@@ -1,5 +1,5 @@
 import { stopProjectServer } from '../startProjectServer/startProjectServer'
-import { closeViews } from '../previewViews/previewViews'
+import { closePageContents, closeViews } from '../previewViews/previewViews'
 import { clearLaunchCover, clearProjectTransition } from '../windowCovers/windowCovers'
 import type { AppWindow } from './appWindow'
 
@@ -13,7 +13,7 @@ import type { AppWindow } from './appWindow'
 export function releasePage(target: AppWindow): void {
   closeViews(target)
   for (const popup of target.pendingPopups.values())
-    if (!popup.webContents.isDestroyed()) popup.webContents.close()
+    void closePageContents(popup.webContents)
   target.pendingPopups.clear()
   clearProjectTransition(target)
   clearLaunchCover(target)
