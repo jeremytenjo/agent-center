@@ -41,13 +41,16 @@ export function projectAccountChoices(props: {
     `)
       .run(id, projectId, selected)
 
-  /** Lets this project use a global social account. */
+  /**
+   * Lets this project use a global account. For the global portfolio this
+   * undoes an earlier unlink in the project.
+   */
   function selectForProject(input: { id: string }) {
     const { row } = props.findAny(input.id)
-    if (row.project_id || row.destination === PORTFOLIO_DESTINATION)
+    if (row.project_id)
       throw new PublishingFailure(
         'rejected',
-        'Only a global social account can be selected for a project.',
+        'Only a global account can be selected for a project.',
       )
     choose(row.id, 1)
     return { selectedForProject: true }

@@ -1,5 +1,8 @@
 import { randomBytes } from 'node:crypto'
-import { readPortfolioSite } from '../../../portfolioSite/portfolioSite'
+import {
+  PORTFOLIO_DESTINATION,
+  readPortfolioSite,
+} from '../../../portfolioSite/portfolioSite'
 import {
   deletePublishingCredential,
   writePublishingCredential,
@@ -152,7 +155,13 @@ async function existingAccountRequest(
     return {
       confirmation:
         request.operation === 'select-for-project'
-          ? { title: 'Use this account in this project?', detail: name }
+          ? {
+              title:
+                account.destination === PORTFOLIO_DESTINATION
+                  ? 'Use the global portfolio in this project?'
+                  : 'Use this account in this project?',
+              detail: name,
+            }
           : request.operation === 'remove-from-project'
             ? {
                 title: 'Remove account from this project?',

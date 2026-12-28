@@ -61,7 +61,7 @@ test('a global account is used only by the projects that select it', async (t) =
   )
 })
 
-test('only global social accounts can be selected for a project', async (t) => {
+test('only global accounts can be selected for a project', async (t) => {
   const first = await project(t)
   const inFirst = publishingAccounts({ project: first })
   const own = inFirst.connectBrowser({
@@ -69,12 +69,34 @@ test('only global social accounts can be selected for a project', async (t) => {
     username: 'ada-own',
     ownership: 'project',
   }).account
-  assert.throws(() => inFirst.selectForProject({ id: own.id }), /global social account/)
-  const portfolio = inFirst.connectPortfolio({ site: site('/sites/global-only') }).account
-  assert.throws(
-    () => inFirst.selectForProject({ id: portfolio.id }),
-    /global social account/,
-  )
+  assert.throws(() => inFirst.selectForProject({ id: own.id }), /global account/)
+  const ownPortfolio = inFirst.connectPortfolio({
+    site: site('/sites/own-only'),
+    ownership: 'project',
+  }).account
+  assert.throws(() => inFirst.selectForProject({ id: ownPortfolio.id }), /global account/)
+})
+
+test('a project can use the global portfolio again after unlinking it', async (t) => {
+  const first = await project(t)
+  const second = await project(t)
+  const inFirst = publishingAccounts({ project: first })
+  const inSecond = publishingAccounts({ project: second })
+  const portfolios = (
+    accounts: { destination: string; connected: boolean; id: string }[],
+  ) =>
+    accounts
+      .filter((item) => item.destination === 'portfolio' && item.connected)
+      .map((item) => item.id)
+  const global = inSecond.connectPortfolio({ site: site('/sites/global-again') }).account
+
+  inFirst.removeFromProject({ id: global.id })
+  assert.deepEqual(portfolios(inFirst.list().accounts), [])
+  assert.deepEqual(inFirst.selectForProject({ id: global.id }), {
+    selectedForProject: true,
+  })
+  assert.deepEqual(portfolios(inFirst.list().accounts), [global.id])
+  assert.deepEqual(portfolios(inSecond.list().accounts), [global.id])
 })
 
 test('removing a project account from its project disconnects it', async (t) => {

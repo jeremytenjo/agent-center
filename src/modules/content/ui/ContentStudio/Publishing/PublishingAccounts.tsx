@@ -44,10 +44,13 @@ export function PublishingAccounts(props: { active: boolean; projectId?: string 
       item.destination !== 'discord' &&
       (!item.projectId || item.projectId === projectId),
   )
-  // Global API accounts the social cards do not offer, for this project to select.
+  // Global API accounts the social and portfolio cards do not offer, to select.
   const socialDestinations = new Set(SOCIAL_PLATFORMS.map((item) => item.destination))
   const selectable = (catalog.data?.selectableAccounts ?? []).filter(
-    (item) => item.mode !== 'browser' && !socialDestinations.has(item.destination),
+    (item) =>
+      item.mode !== 'browser' &&
+      item.destination !== 'portfolio' &&
+      !socialDestinations.has(item.destination),
   )
 
   return (

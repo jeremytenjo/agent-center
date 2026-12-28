@@ -48,7 +48,12 @@ export async function publishingCatalog(scope: PublishingScope<RequestFor<'catal
       publishingAccounts({ project: item }).list({ anyPersonal: everyProject }).accounts,
   )
   const usable = new Set(accountList.map((account) => account.id))
-  // Global social accounts this project has not selected yet, to choose from.
+  // A project with a portfolio of its own is not offered the global one.
+  const hasPortfolio = accountList.some(
+    (account) => account.destination === PORTFOLIO_DESTINATION && account.connected,
+  )
+  // Global accounts this project does not use yet, to choose from: social
+  // accounts it never selected, and the global portfolio once it unlinked it.
   const selectableAccounts = everyProject
     ? []
     : publishingAccounts({ project })
@@ -57,8 +62,8 @@ export async function publishingCatalog(scope: PublishingScope<RequestFor<'catal
           (account) =>
             !account.projectId &&
             account.connected &&
-            account.destination !== PORTFOLIO_DESTINATION &&
-            !usable.has(account.id),
+            !usable.has(account.id) &&
+            (account.destination !== PORTFOLIO_DESTINATION || !hasPortfolio),
         )
   return {
     projects: projects.map((item) => ({ projectId: item.projectId, name: item.name })),

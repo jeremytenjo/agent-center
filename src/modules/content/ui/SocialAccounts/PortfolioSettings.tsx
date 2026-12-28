@@ -1,6 +1,12 @@
 import { useState } from 'react'
 import useSWR from 'swr'
-import { ExternalLinkIcon, FolderOpenIcon, GlobeIcon, Unlink2Icon } from 'lucide-react'
+import {
+  ExternalLinkIcon,
+  FolderOpenIcon,
+  GlobeIcon,
+  Link2Icon,
+  Unlink2Icon,
+} from 'lucide-react'
 import { Badge } from '../../../../components/ui/badge'
 import { Button } from '../../../../components/ui/button'
 import {
@@ -98,13 +104,59 @@ function PortfolioSkeleton() {
 }
 
 /**
+ * Shown when no portfolio is in use. A project that unlinked the global
+ * portfolio is offered it back; otherwise it links a folder.
+ */
+function PortfolioEmptyState(props: {
+  unlinkedGlobal?: PortfolioAccount
+  busy: boolean
+  onUseGlobal: (accountId: string) => void
+  onLinkFolder: () => void
+}) {
+  const { unlinkedGlobal, busy } = props
+  if (unlinkedGlobal)
+    return (
+      <EmptyState
+        icon={<GlobeIcon />}
+        title='Global portfolio unlinked here'
+        body={`This project doesn’t publish to ${unlinkedGlobal.displayName}. Use the global portfolio again, then change its folder if this project needs its own.`}
+        action={
+          <Button
+            type='button'
+            size='sm'
+            disabled={busy}
+            onClick={() => props.onUseGlobal(unlinkedGlobal.id)}
+          >
+            <Link2Icon data-icon='inline-start' />
+            Use global portfolio
+          </Button>
+        }
+      />
+    )
+  return (
+    <EmptyState
+      icon={<GlobeIcon />}
+      title='No portfolio linked'
+      body='Link your portfolio website’s repository so published posts go there too. The folder needs a publishing.json at its root.'
+      action={
+        <Button type='button' size='sm' disabled={busy} onClick={props.onLinkFolder}>
+          <FolderOpenIcon data-icon='inline-start' />
+          Link folder
+        </Button>
+      }
+    />
+  )
+}
+
+/**
  * The portfolio website Content Studio publishes to alongside the social
  * accounts: a local website repository with a `publishing.json` manifest that
  * Content Agents write published posts into. Without `projectId` (app
  * settings) it manages the global portfolio. With `projectId`, linking a
  * folder sets that project's own portfolio, which replaces the global one
  * there, and unlinking never touches the global portfolio: it disconnects the
- * project's own or hides the global one in that project.
+ * project's own or hides the global one in that project, which the empty
+ * state then offers back.
  */
 export function PortfolioSettings(props: { projectId?: string } = {}) {
   const projectId = props.projectId
@@ -127,6 +179,12 @@ export function PortfolioSettings(props: { projectId?: string } = {}) {
       (projectId ? !item.projectId || item.projectId === projectId : !item.projectId),
   )
   const isGlobalInProject = Boolean(projectId && portfolio && !portfolio.projectId)
+  // The global portfolio this project unlinked, offered back in the empty state.
+  const unlinkedGlobal = projectId
+    ? catalog.data?.selectableAccounts?.find(
+        (item) => item.connected && item.destination === PORTFOLIO_DESTINATION,
+      )
+    : undefined
 
   const run = async (work: () => Promise<void>) => {
     if (busy) return
@@ -161,6 +219,14 @@ export function PortfolioSettings(props: { projectId?: string } = {}) {
         request: projectId
           ? { operation: 'remove-from-project', accountId, projectId }
           : { operation: 'disconnect', accountId },
+      })
+      if (!result.cancelled) await catalog.mutate()
+    })
+
+  const useGlobal = (accountId: string) =>
+    run(async () => {
+      const { result } = await confirmPublishing({
+        request: { operation: 'select-for-project', accountId, projectId },
       })
       if (!result.cancelled) await catalog.mutate()
     })
@@ -220,21 +286,11 @@ export function PortfolioSettings(props: { projectId?: string } = {}) {
           </CardFooter>
         </Card>
       ) : (
-        <EmptyState
-          icon={<GlobeIcon />}
-          title='No portfolio linked'
-          body='Link your portfolio website’s repository so published posts go there too. The folder needs a publishing.json at its root.'
-          action={
-            <Button
-              type='button'
-              size='sm'
-              disabled={busy}
-              onClick={() => void linkFolder()}
-            >
-              <FolderOpenIcon data-icon='inline-start' />
-              Link folder
-            </Button>
-          }
+        <PortfolioEmptyState
+          unlinkedGlobal={unlinkedGlobal}
+          busy={busy}
+          onUseGlobal={(accountId) => void useGlobal(accountId)}
+          onLinkFolder={() => void linkFolder()}
         />
       )}
     </div>

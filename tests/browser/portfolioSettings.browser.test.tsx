@@ -33,7 +33,11 @@ const projectPortfolio: Account = {
   projectId: 'project-one',
 }
 
-function stubCatalog(props: { accounts: () => Account[]; requests: unknown[] }) {
+function stubCatalog(props: {
+  accounts: () => Account[]
+  selectable?: () => Account[]
+  requests: unknown[]
+}) {
   stubApi(async ({ url, body }) => {
     if (url !== '/api/content/publishing') return
     props.requests.push(body)
@@ -42,6 +46,7 @@ function stubCatalog(props: { accounts: () => Account[]; requests: unknown[] }) 
         currentProjectId: 'project-one',
         projects: [],
         accounts: props.accounts(),
+        selectableAccounts: props.selectable?.() ?? [],
         destinations: [],
         jobs: [],
       })
@@ -102,4 +107,31 @@ test('in a project, the global portfolio is badged and changes stay in the proje
     projectId: 'project-one',
   })
   await expect.element(screen.getByText('No portfolio linked')).toBeVisible()
+})
+
+test('a project that unlinked the global portfolio can use it again', async () => {
+  let unlinked = true
+  const requests: unknown[] = []
+  stubCatalog({
+    requests,
+    accounts: () => (unlinked ? [] : [globalPortfolio]),
+    selectable: () => (unlinked ? [globalPortfolio] : []),
+  })
+  const confirmPublishing = vi.fn(async () => {
+    unlinked = false
+    return {}
+  })
+  vi.stubGlobal('agentCenterDesktop', { confirmPublishing })
+  const screen = await mount('project-one')
+  await expect.element(screen.getByText('Global portfolio unlinked here')).toBeVisible()
+
+  await screen.getByRole('button', { name: 'Use global portfolio' }).click()
+  await expect.poll(() => confirmPublishing.mock.calls.length).toBe(1)
+  expect(confirmPublishing).toHaveBeenLastCalledWith({
+    operation: 'select-for-project',
+    accountId: globalPortfolio.id,
+    projectId: 'project-one',
+  })
+  await expect.element(screen.getByText('global.example.com')).toBeVisible()
+  await expect.element(screen.getByText('Global')).toBeVisible()
 })
