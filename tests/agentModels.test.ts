@@ -301,6 +301,29 @@ test('removes a provider and reassigns defaults to a remaining provider', async 
   }
 })
 
+test('reconnects a removed provider from its built-in model template', async () => {
+  const fixture = await createTempRepository()
+  try {
+    await setProviderDefaultAgentModel({ root: fixture.root, id: 'gpt-6.1-terra' })
+    await setProviderDefaultAgentModel({ root: fixture.root, id: 'deepseek-flash' })
+    await deleteAgentProvider({ root: fixture.root, providerName: 'OpenAI' })
+    const reconnected = await importProviderModel({
+      root: fixture.root,
+      providerName: 'OpenAI',
+      modelId: 'gpt-6.1-terra',
+      label: 'GPT-6.1 Terra',
+      makeDefault: true,
+    })
+    const model = reconnected.models.find((candidate) => candidate.id === 'gpt-6.1-terra')
+    assert.equal(model?.providerName, 'OpenAI')
+    assert.equal(model?.runtime, 'codex')
+    assert.equal(reconnected.providerDefaults.OpenAI, 'gpt-6.1-terra')
+    assert.ok(reconnected.configuredProviders.includes('OpenAI'))
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true })
+  }
+})
+
 test('saves a provider API key for all of its API-key models without exposing it', async () => {
   const fixture = await createTempRepository()
   try {

@@ -1,4 +1,7 @@
-import { agentModelShortName } from '../../../modules/providers/core/agentModels/agentModels'
+import {
+  agentModelShortName,
+  defaultAgentModelSettings,
+} from '../../../modules/providers/core/agentModels/agentModels'
 import { addConfiguredProvider } from './utils/addConfiguredProvider/addConfiguredProvider'
 import {
   agentModelConfigSchema,
@@ -271,7 +274,12 @@ export async function importProviderModel(props: {
     settings.models.find(
       (model) => model.providerName === props.providerName && model.enabled,
     ) ??
-    settings.models.find((model) => model.providerName === props.providerName)
+    settings.models.find((model) => model.providerName === props.providerName) ??
+    // A removed provider has no models left; reconnecting it starts from the
+    // built-in template, as a fresh install does.
+    defaultAgentModelSettings.models.find(
+      (model) => model.providerName === props.providerName,
+    )
   if (!source) throw new Error('Configure a model for this provider first.')
   const existing = settings.models.find(
     (model) =>
