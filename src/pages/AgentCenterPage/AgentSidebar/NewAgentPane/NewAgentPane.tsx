@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react'
-import { ArrowLeftIcon } from 'lucide-react'
 
 import { NewAgentComposer } from '../../../../modules/conversations/ui/NewAgentComposer/NewAgentComposer'
-import { Button } from '../../../../components/ui/button'
+import { BackTitleButton } from '../../../../components/ui/BackTitleButton/BackTitleButton'
 
 export type NewAgentPaneProps = {
   onStarted: (props: { conversationId: string }) => void
@@ -45,16 +44,11 @@ export function NewAgentPane(props: NewAgentPaneProps) {
 /** The rail header while the new-agent pane is open. */
 export function NewAgentHeader(props: { onBack: () => void }) {
   return (
-    <Button
-      variant='ghost'
-      size='sm'
-      className='-ml-2 h-auto min-w-0 max-w-full flex-1 shrink items-center justify-start gap-1.5 px-2 py-1 text-left'
-      onClick={props.onBack}
-      title='Back to agent conversations'
-    >
-      <ArrowLeftIcon aria-hidden='true' className='size-4 shrink-0' />
-      <span className='sr-only'>Back to agent conversations: </span>
-      <span className='max-w-full truncate'>New agent</span>
-    </Button>
+    <BackTitleButton
+      backLabel='Back to agent conversations'
+      title='New agent'
+      className='flex-1 shrink'
+      onBack={props.onBack}
+    />
   )
 }

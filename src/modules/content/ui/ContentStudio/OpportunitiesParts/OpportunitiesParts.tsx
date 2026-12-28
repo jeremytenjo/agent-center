@@ -1,6 +1,5 @@
 import { EmptyState } from '../../../../../components/ui/Ui'
 import {
-  ArrowLeftIcon,
   BinocularsIcon,
   CheckSquareIcon,
   EllipsisIcon,
@@ -20,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from '../../../../../components/ui/dropdown-menu'
 import { Checkbox } from '../../../../../components/ui/checkbox'
+import { BackTitleButton } from '../../../../../components/ui/BackTitleButton/BackTitleButton'
 import { Button } from '../../../../../components/ui/button'
 import {
   Card,
@@ -65,17 +65,18 @@ export function OpportunityFilters(props: {
   return (
     <Collapsible className='flex flex-col gap-2'>
       <div className='flex flex-wrap items-center gap-2'>
-        {props.onBack && (
-          <Button
-            size='icon-sm'
-            variant='ghost'
-            onClick={props.onBack}
-            aria-label='Back to posts'
-          >
-            <ArrowLeftIcon />
-          </Button>
+        {props.onBack ? (
+          <BackTitleButton
+            heading='h2'
+            backLabel='Back to posts'
+            title='Opportunities'
+            titleClassName='text-base font-semibold'
+            className='mr-1'
+            onBack={props.onBack}
+          />
+        ) : (
+          <h2 className='mr-1 text-base font-semibold'>Opportunities</h2>
         )}
-        <h2 className='mr-1 text-base font-semibold'>Opportunities</h2>
         <div className='w-32'>
           <StudioSelect
             label='Opportunity status'

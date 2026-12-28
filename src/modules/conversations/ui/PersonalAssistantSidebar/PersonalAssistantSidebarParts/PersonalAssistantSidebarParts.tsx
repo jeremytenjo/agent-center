@@ -1,7 +1,7 @@
 import { AgentConversationPane } from '../../AgentConversationPane/AgentConversationPane'
 import { ConversationSearchInput } from '../../ConversationSearchInput/ConversationSearchInput'
 import type { ComponentProps, Dispatch, ReactNode, SetStateAction } from 'react'
-import { ArrowLeftIcon, PlusIcon } from 'lucide-react'
+import { PlusIcon } from 'lucide-react'
 import { ConversationRow } from '../../ConversationRow/ConversationRow'
 import { usePhoneShareImport } from '../../../../phoneAccess/ui/phoneShareImport/phoneShareImport'
 import { agentConversationTimestamp } from '../../../lib/sidebarConversations/sidebarConversations'
@@ -15,6 +15,7 @@ import {
   type ConversationStatusFilter,
 } from '../../../../../pages/AgentCenterPage/AgentSidebar/AgentTypeFilter/AgentTypeFilter'
 import { ConversationActionsMenu } from '../../../../../pages/AgentCenterPage/AgentSidebar/ConversationActionsMenu/ConversationActionsMenu'
+import { BackTitleButton } from '../../../../../components/ui/BackTitleButton/BackTitleButton'
 import { Button } from '../../../../../components/ui/button'
 import { cn } from 'cn'
 import type { ListedAgentConversation } from '../../../../../pages/AgentCenterPage/agentCenterTypes'
@@ -74,20 +75,13 @@ export function SelectedConversationHeader(props: {
   const selectedConversation = props.conversation
   return (
     <div className='flex shrink-0 items-center justify-between gap-2'>
-      <Button
-        type='button'
-        variant='ghost'
-        size='sm'
-        className='-ml-2 min-w-0 flex-1 shrink justify-start gap-1.5 px-2 text-left'
-        title='Back to agents'
-        onClick={props.onBack}
-      >
-        <ArrowLeftIcon aria-hidden='true' className='size-4 shrink-0' />
-        <span className='sr-only'>Back to agents: </span>
-        <span className='truncate text-sm font-medium'>
-          {selectedConversation?.title ?? 'Personal Assistant'}
-        </span>
-      </Button>
+      <BackTitleButton
+        backLabel='Back to agents'
+        title={selectedConversation?.title ?? 'Personal Assistant'}
+        titleClassName='text-sm font-medium'
+        className='flex-1 shrink'
+        onBack={props.onBack}
+      />
       <div className='flex shrink-0 items-center gap-1'>
         {typeof window !== 'undefined' ? (
           <NativeShareButton

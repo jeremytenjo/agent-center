@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ArrowLeftIcon, Loader2Icon, PlusIcon, SearchIcon } from 'lucide-react'
+import { Loader2Icon, PlusIcon, SearchIcon } from 'lucide-react'
+import { BackTitleButton } from '../../../components/ui/BackTitleButton/BackTitleButton'
 import { Popover as PopoverPrimitive } from 'radix-ui'
 import { Input } from '../../../components/ui/input'
 import { ProviderLogo } from '../../../modules/providers/ui/ProviderLogo/ProviderLogo'
@@ -90,18 +91,18 @@ export function AddModelDropdown(props: {
     >
       <div className='flex items-center gap-1 px-2 py-2'>
         {props.onBack ? (
-          <button
-            type='button'
-            aria-label='Back to providers'
-            onClick={props.onBack}
-            className='rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
-          >
-            <ArrowLeftIcon className='size-3.5' />
-          </button>
-        ) : null}
-        <p className='text-xs font-medium text-muted-foreground'>
-          {props.title ?? 'Add from a provider'}
-        </p>
+          <BackTitleButton
+            backLabel='Back to providers'
+            title={props.title ?? 'Add from a provider'}
+            titleClassName='text-xs font-medium'
+            className='ml-0 px-1 text-muted-foreground hover:text-foreground'
+            onBack={props.onBack}
+          />
+        ) : (
+          <p className='text-xs font-medium text-muted-foreground'>
+            {props.title ?? 'Add from a provider'}
+          </p>
+        )}
       </div>
       <div className='px-2 pb-2'>
         <div className='relative'>

@@ -836,7 +836,8 @@ test('Content Studio Settings holds sources, writing settings and publishing acc
   await expect
     .element(screen.getByRole('tab', { name: 'Publishing Accounts' }))
     .toHaveAttribute('aria-selected', 'true')
-  await screen.getByRole('button', { name: 'Back to posts' }).click()
+  // The title goes back too, not only the arrow.
+  await screen.getByText('Content Studio Settings', { exact: true }).click()
   await expect
     .element(screen.getByRole('heading', { name: 'Content Studio', exact: true }))
     .toBeVisible()
