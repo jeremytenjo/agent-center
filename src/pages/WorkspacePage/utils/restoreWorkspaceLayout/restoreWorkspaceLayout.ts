@@ -9,6 +9,7 @@ import { projectStorageKey } from '../../../../utils/project/projectStorage/proj
 import { readWorkspaceLayout } from '../workspaceLayout'
 import { desktopBridge } from '../../../../utils/host/host/host'
 import type { WebsiteParams } from '../../WebsitePanel/WebsitePanel'
+import { keepPinnedTabsLeft } from '../alignPinnedTabs/alignPinnedTabs'
 
 /** Loads the saved dock layout, repairs its project panel and reopens pending tabs and files. */
 export function restoreWorkspaceLayout(
@@ -94,6 +95,7 @@ export function restoreWorkspaceLayout(
         })
       }
       syncProjectPanel()
+      keepPinnedTabsLeft({ api: event.api })
       event.api.onDidRemovePanel((panel) => {
         if (!layoutReady.current) return
         try {

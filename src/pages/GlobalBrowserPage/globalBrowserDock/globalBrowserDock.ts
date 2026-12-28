@@ -12,6 +12,10 @@ import { readWorkspaceLayout } from '../../WorkspacePage/utils/workspaceLayout'
 import { closePanel } from '../../WorkspacePage/workspaceDockContext'
 import { desktopBridge } from '../../../utils/host/host/host'
 import { tabToClose } from '../../../modules/browser/lib/browserNewTab/browserNewTab'
+import {
+  alignPinnedTabs,
+  keepPinnedTabsLeft,
+} from '../../WorkspacePage/utils/alignPinnedTabs/alignPinnedTabs'
 import type { MutableRefObject, RefObject } from 'react'
 
 export const GLOBAL_WORKSPACE_ID = 'global'
@@ -241,6 +245,7 @@ function togglePinnedTab(props: { refs: BrowserDockRefs; panel: IDockviewPanel }
     ...params,
     pinned: params.pinned === true ? undefined : true,
   })
+  if (props.refs.dock.current) alignPinnedTabs({ api: props.refs.dock.current })
   saveBrowserLayout({ refs: props.refs })
 }
 
@@ -343,6 +348,7 @@ export async function restoreBrowserLayout(props: {
     }
   }
   if (event.api.panels.length === 0) addBlankTab(event.api)
+  keepPinnedTabsLeft({ api: event.api })
   event.api.onDidRemovePanel((panel) => {
     if (!refs.layoutReady.current) return
     rememberClosedTab({ refs, panel })

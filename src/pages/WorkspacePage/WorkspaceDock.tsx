@@ -197,7 +197,7 @@ export function WorkspaceDock(props: {
   }
 
   const togglePin = (props: { panel: IDockviewPanel }): void => {
-    togglePinned(props.panel)
+    if (dock.current) togglePinned({ api: dock.current, panel: props.panel })
     save()
   }
 

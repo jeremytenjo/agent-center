@@ -11,6 +11,7 @@ import { desktopBridge } from '../../../../utils/host/host/host'
 import { closePanel } from '../../workspaceDockContext'
 import type { ClosedTab } from '../workspaceDockTypes/workspaceDockTypes'
 import { isMarkdownPath } from '../../FilePanel/utils/isMarkdownPath/isMarkdownPath'
+import { alignPinnedTabs } from '../alignPinnedTabs/alignPinnedTabs'
 import {
   revealFileLabel,
   revealWorkspaceFile,
@@ -182,12 +183,14 @@ export function takePendingBrowserUrl(): URL | null {
   return url
 }
 
-export function togglePinned(panel: IDockviewPanel): void {
-  const params = (panel.params ?? {}) as { pinned?: boolean }
-  panel.api.updateParameters({
+/** Pins or unpins a tab and moves it so the pinned tabs stay at the left. */
+export function togglePinned(props: { api: DockviewApi; panel: IDockviewPanel }): void {
+  const params = (props.panel.params ?? {}) as { pinned?: boolean }
+  props.panel.api.updateParameters({
     ...params,
     pinned: params.pinned === true ? undefined : true,
   })
+  alignPinnedTabs({ api: props.api })
 }
 
 /** Switches a Markdown file tab between its rendered preview and its source. */
