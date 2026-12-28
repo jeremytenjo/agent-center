@@ -12,6 +12,8 @@ import {
 import Markdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { openWorkspaceBrowser } from '../../../../workspace/lib/workspaceBrowser/workspaceBrowser'
+import { usePhoneLayout } from '../../../../../utils/host/host/usePhoneLayout'
+import { ChatFileDialog } from '../../ChatFileDialog/ChatFileDialog'
 
 const imageSource = (src: string, featureId: string, agentId: string | null): string => {
   const value = src.trim()
@@ -115,14 +117,18 @@ function useFileLinkRoots(): { root?: string; roots: string[] } {
  * word. `anywhere` lets a long path wrap inside the button instead of widening
  * the thread into a horizontal scroll.
  */
-function FileLinkCode(props: { link: ChatFileLink; children?: ReactNode }) {
+function FileLinkCode(props: {
+  link: ChatFileLink
+  onOpen: (link: ChatFileLink) => void
+  children?: ReactNode
+}) {
   const label = `Open ${props.link.path}${props.link.line ? `:${props.link.line}` : ''} in the browser panel`
   return (
     <button
       type='button'
       title={label}
       className='inline max-w-full cursor-pointer rounded align-baseline [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-      onClick={() => openChatFileLink({ link: props.link })}
+      onClick={() => props.onOpen(props.link)}
     >
       <code className='underline decoration-muted-foreground/50 underline-offset-2 transition-colors hover:bg-foreground/15 hover:decoration-foreground'>
         {props.children}
@@ -141,6 +147,13 @@ export const MessageText = memo(function MessageText(props: {
   agentId: string | null
 }) {
   const { root, roots } = useFileLinkRoots()
+  // The phone layout has no Browser panel beside the chat, so files open in a modal.
+  const phone = usePhoneLayout()
+  const [dialogLink, setDialogLink] = useState<ChatFileLink | null>(null)
+  const openFile = (link: ChatFileLink): void => {
+    if (phone) setDialogLink(link)
+    else openChatFileLink({ link })
+  }
   return (
     <div className='chat-markdown min-w-0 max-w-full [overflow-wrap:anywhere]'>
       <Markdown
@@ -166,7 +179,12 @@ export const MessageText = memo(function MessageText(props: {
               !className && !text.includes('\n')
                 ? chatFileLink({ value: text, root, roots })
                 : null
-            if (link) return <FileLinkCode link={link}>{children}</FileLinkCode>
+            if (link)
+              return (
+                <FileLinkCode link={link} onOpen={openFile}>
+                  {children}
+                </FileLinkCode>
+              )
             return <code className={className}>{children}</code>
           },
           a: ({ href, children }) => {
@@ -191,12 +209,12 @@ export const MessageText = memo(function MessageText(props: {
                   // default behaviour.
                   if (!href || isFileUrl) {
                     event.preventDefault()
-                    if (fileLink) openChatFileLink({ link: fileLink })
+                    if (fileLink) openFile(fileLink)
                     return
                   }
                   if (fileLink) {
                     event.preventDefault()
-                    openChatFileLink({ link: fileLink })
+                    openFile(fileLink)
                     return
                   }
                   if (!/^https?:/i.test(href) || !isPlainClick(event)) return
@@ -211,6 +229,9 @@ export const MessageText = memo(function MessageText(props: {
       >
         {props.text}
       </Markdown>
+      {phone ? (
+        <ChatFileDialog link={dialogLink} onClose={() => setDialogLink(null)} />
+      ) : null}
     </div>
   )
 })
