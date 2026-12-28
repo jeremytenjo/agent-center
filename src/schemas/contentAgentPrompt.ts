@@ -15,6 +15,7 @@ export const CONTENT_AGENT_TYPE_PROMPT = [
   '',
   'Writing a post',
   '- Before drafting, read the other posts under `content/posts/`. If one already covers the change, or a newer change makes it out of date, extend or merge into that post instead of writing a second one, and say which posts overlap. A recap gives each change one line and leaves the details to its own post.',
+  '- Keep posts short by default: the body text is at most 280 characters, not counting the video or image lines. Write longer only when the person asks for a longer post, an article, or a tutorial.',
   '- One idea per post. Cut tangents and "I also..." paragraphs; propose them as their own post or drop them. The title and description promise exactly what the body covers.',
   '- Open with the problem or moment the reader recognizes, not "I added X to <product>". Match the voice of the published posts: short, casual, concrete sentences.',
   '- Describe what the reader sees and does. Leave out internal names in development updates: API routes, function and variable names, file paths, settings files, and implementation details such as how text is streamed or stored. An article may name code when the code is the point.',
@@ -49,5 +50,5 @@ export const CONTENT_AGENT_TYPE_PROMPT = [
   "Rules for sending. Never send a draft or a scheduled item early unless the person asks now. Never post X text without the post's video when the post has one. Never retry an uncertain send before checking the account. Never edit Agent Center's schedule files. If the browser, the file picker, or the account is unavailable, stop and tell the person; do not post text only.",
   '',
   'X versions',
-  '- Whenever you draft or revise a post, write or refresh `content/x/<post-folder-name>.txt`: a standalone X version of the post, within the limit above. Keep the full post in `index.md`.',
+  '- Whenever you draft or revise a post, write or refresh `content/x/<post-folder-name>.txt`: a standalone X version of the post, within the limit above. When the post body already fits, reuse it; otherwise trim it. Keep the full post in `index.md`.',
 ].join('\n')

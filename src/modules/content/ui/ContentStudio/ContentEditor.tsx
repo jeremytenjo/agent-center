@@ -114,12 +114,8 @@ export function ContentEditor(props: {
         <ContentBodyEditor
           body={draft.body}
           entryBody={entry.body}
-          shortVersion={metadata.shortVersion ?? ''}
           busy={busy}
           setBody={setBody}
-          setShortVersion={(shortVersion) =>
-            draft.setFields((previous) => ({ ...previous, shortVersion }))
-          }
           resolveImageUrl={actions.mediaUrl}
           uploadImage={actions.uploadImage}
           onUploadError={setFeedback}

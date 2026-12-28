@@ -77,6 +77,8 @@ export function readMarkdown(props: { bytes: Buffer; category: ContentCategory }
         'Invalid YAML frontmatter. ' +
         (yaml.errors[0] ?? yaml.warnings[0])!.message.split('\n')[0],
     })
+  // Posts no longer have a separate short version; the next save drops it.
+  yaml.delete('shortVersion')
   const metadata = validateMetadata({
     value: yaml.toJS({ maxAliasCount: 0 }),
     category: props.category,

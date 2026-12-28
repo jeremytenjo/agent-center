@@ -770,6 +770,7 @@ test('global writing style applies across projects with optional per-project ove
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /Writing a post/)
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /read the other posts under `content\/posts\/`/)
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /One idea per post/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /at most 280 characters/)
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /Leave out internal names/)
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /every video in the post folder is in `media`/)
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /\.agent-center\/publishing-plan\.json/)

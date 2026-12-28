@@ -702,43 +702,37 @@ test(
   },
 )
 
-test('shortVersion saves in post frontmatter, enforces 280-character max, and clears on null', async (t) => {
-  const fixture = await createTempRepository()
-  t.after(fixture.cleanup)
-  const { project } = await resolveActivityProject({ root: fixture.root })
-  const post = await create({ project })
-
-  const saved = await saveContent({
-    project,
-    request: {
-      action: 'update',
-      id: post.id,
-      expected: post.token,
-      fields: { shortVersion: 'Compact 280-char post summary.' },
-    },
-  })
-  assert.equal(saved.entry?.metadata.shortVersion, 'Compact 280-char post summary.')
-
+test('a post with a legacy shortVersion still loads, rejects new ones, and drops it on save', async (t) => {
+  const { root, project } = await projectFixture({ t })
+  const folder = join(root, 'content/posts/legacy-short')
+  await mkdir(folder, { recursive: true })
+  const document = join(folder, 'index.md')
+  await writeFile(
+    document,
+    `---\nschemaVersion: 1\nid: legacy-short\ntitle: Legacy short\ntype: reflection\ncreatedAt: ${FIXED_TIME}\nupdatedAt: ${FIXED_TIME}\nshortVersion: Old summary.\n---\nBody.\n`,
+  )
+  await reconcileContent({ project })
+  const { entry } = await loadContent({ project, id: 'legacy-short' })
+  assert.equal('shortVersion' in entry.metadata, false)
   await assert.rejects(() =>
     saveContent({
       project,
       request: {
         action: 'update',
-        id: post.id,
-        expected: saved.entry!.token!,
-        fields: { shortVersion: 'x'.repeat(281) },
+        id: entry.id,
+        expected: entry.token!,
+        fields: { shortVersion: 'New summary.' } as never,
       },
     }),
   )
-
-  const cleared = await saveContent({
+  await saveContent({
     project,
     request: {
       action: 'update',
-      id: post.id,
-      expected: saved.entry!.token!,
-      fields: { shortVersion: null },
+      id: entry.id,
+      expected: entry.token!,
+      fields: { title: 'Legacy short, renamed' },
     },
   })
-  assert.equal(cleared.entry?.metadata.shortVersion, undefined)
+  assert.doesNotMatch(await readFile(document, 'utf8'), /shortVersion/)
 })

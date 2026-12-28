@@ -33,7 +33,6 @@ export const contentEditFieldsSchema = contentFieldsSchema
     media: contentFieldsSchema.shape.media.unwrap(),
     publications: contentFieldsSchema.shape.publications.unwrap(),
     description: contentFieldsSchema.shape.description.nullable(),
-    shortVersion: contentFieldsSchema.shape.shortVersion.nullable(),
     writingProfile: contentFieldsSchema.shape.writingProfile.nullable(),
     writingProfileVersion: contentFieldsSchema.shape.writingProfileVersion.nullable(),
     contentStrategy: contentFieldsSchema.shape.contentStrategy.nullable(),
