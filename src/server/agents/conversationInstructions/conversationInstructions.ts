@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { basename } from 'node:path'
+import { basename, join } from 'node:path'
 
 import {
   CONTENT_AGENT_TYPE_ID,
@@ -10,6 +10,7 @@ import {
 import { buildAgentPrompt } from '../../../core/agents/agentPrompt/buildAgentPrompt'
 import { resolveFeaturesRoot } from '../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { readEffectiveWritingStyleForRoot } from '../../../modules/content/core/writing/writingStyle/writingStyle'
+import { readEffectiveVideoStyleForRoot } from '../../../modules/content/core/videoStyle/videoStyle'
 import { jobWorkFolder } from '../../../modules/jobs/core/jobPaths/jobPaths'
 import { readJobHabits } from '../../../modules/jobs/core/jobHabits/jobHabits'
 import { scheduledAgentGuidance } from '../../../modules/scheduledAgents/core/scheduledAgentGuidance/scheduledAgentGuidance'
@@ -18,6 +19,23 @@ import {
   appendCapabilityPrompts,
   resolveAgentCapabilities,
 } from '../agentCapabilities/resolveAgentCapabilities/resolveAgentCapabilities'
+
+const STYLE_SOURCE_LABEL = {
+  project: 'project override',
+  global: 'global',
+  default: 'Agent Center default',
+  none: 'none',
+} as const
+
+/** Where Agent Center's own video tools live: its install, not the project. */
+function contentVideoToolsLine(): string {
+  const tools = join(
+    process.env.AGENT_CENTER_HOME ?? process.cwd(),
+    'scripts',
+    'contentVideos',
+  )
+  return `Agent Center's video tools: \`${join(tools, 'frameRecorder.mjs')}\` (frame recorder) and \`${join(tools, 'captionedClip.html')}\` (captioned clip template).`
+}
 
 /** Registered projects from the desktop host's projects.json, for Personal Assistant. */
 async function readRegisteredProjectsSection(): Promise<string | undefined> {
@@ -73,6 +91,10 @@ export async function conversationInstructions(props: {
     props.typeId === CONTENT_AGENT_TYPE_ID
       ? await readEffectiveWritingStyleForRoot({ root: props.root })
       : null
+  const videoStyle =
+    props.typeId === CONTENT_AGENT_TYPE_ID
+      ? await readEffectiveVideoStyleForRoot({ root: props.root })
+      : null
   const habitsRoot = process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT?.trim() || props.root
   const { prompt: habits } = await readJobHabits({ root: habitsRoot }).catch(() => ({
     prompt: null,
@@ -102,10 +124,14 @@ export async function conversationInstructions(props: {
     writingStyle && writingStyle.prompt.trim()
       ? `Writing style (${writingStyle.source === 'project' ? 'project override' : 'global'}):\n${writingStyle.prompt.trim()}`
       : undefined
+  const videoStyleSection = videoStyle?.prompt.trim()
+    ? `Video style (${STYLE_SOURCE_LABEL[videoStyle.source]}):\n${videoStyle.prompt.trim()}\n\n${contentVideoToolsLine()}`
+    : undefined
   return [
     appendCapabilityPrompts({ basePrompt, capabilities }).prompt,
     projectsSection,
     writingStyleSection,
+    videoStyleSection,
     habits ?? undefined,
     jobSection,
     scheduledGuidance,

@@ -134,5 +134,12 @@ export const writingOperationSchema = z.discriminatedUnion('operation', [
     prompt: z.string().max(writingTextLimit),
     override: z.boolean().optional(),
   }),
+  z.strictObject({ operation: z.literal('videoStyle.get') }),
+  z.strictObject({
+    operation: z.literal('videoStyle.save'),
+    scope: z.enum(['global', 'project']),
+    prompt: z.string().max(writingTextLimit),
+    override: z.boolean().optional(),
+  }),
 ])
 export type WritingOperation = z.output<typeof writingOperationSchema>

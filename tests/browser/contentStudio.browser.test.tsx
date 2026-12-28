@@ -823,14 +823,14 @@ test('Content Studio Settings holds sources, writing settings and publishing acc
   await expect
     .element(screen.getByRole('heading', { name: 'Content Studio Settings' }))
     .toBeVisible()
-  for (const name of ['Publishing Accounts', 'Sources', 'Writing Style'])
+  for (const name of ['Publishing Accounts', 'Sources', 'Writing Style', 'Video Style'])
     await expect.element(screen.getByRole('tab', { name })).toBeVisible()
   expect(
     screen
       .getByRole('tab')
       .elements()
       .map((tab) => tab.textContent),
-  ).toEqual(['Publishing Accounts', 'Sources', 'Writing Style'])
+  ).toEqual(['Publishing Accounts', 'Sources', 'Writing Style', 'Video Style'])
   await expect
     .element(screen.getByRole('tab', { name: 'Publishing Accounts' }))
     .toHaveAttribute('aria-selected', 'true')

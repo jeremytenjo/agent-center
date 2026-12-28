@@ -8,13 +8,15 @@ import { withAgentCenterParams } from '../../../../utils/navigation/agentFeature
 import { PortfolioSettings } from './PortfolioSettings'
 import { SchedulingSettings } from './SchedulingSettings'
 import { SocialAccountsSettings } from './SocialAccountsSettings'
+import { VideoStyleSettings } from './VideoStyleSettings'
 import { WritingStyleSettings } from './WritingStyleSettings'
 
 const CONTENT_STUDIO_SECTIONS: { id: ContentStudioSection; label: string }[] = [
-  { id: 'social-accounts', label: 'Social accounts' },
+  { id: 'social-accounts', label: 'Social Accounts' },
   { id: 'portfolio', label: 'Portfolio' },
   { id: 'scheduling', label: 'Scheduling' },
-  { id: 'writing-style', label: 'Writing style' },
+  { id: 'writing-style', label: 'Writing Style' },
+  { id: 'video-style', label: 'Video Style' },
 ]
 
 /** Agent Center settings for Content Studio that apply across projects. */
@@ -54,6 +56,9 @@ export function ContentStudioSettings(props: {
       </TabsContent>
       <TabsContent value='writing-style' className='flex flex-col gap-4'>
         <WritingStyleSettings scope='global' />
+      </TabsContent>
+      <TabsContent value='video-style' className='flex flex-col gap-4'>
+        <VideoStyleSettings scope='global' />
       </TabsContent>
     </Tabs>
   )

@@ -28,6 +28,7 @@ import {
   setStrategyArchive,
 } from '../writingStrategies/writingStrategies'
 import { readWritingStyle, saveWritingStyle } from '../writingStyle/writingStyle'
+import { readVideoStyle, saveVideoStyle } from '../../videoStyle/videoStyle'
 import {
   writingOperationSchema,
   type WritingOperation,
@@ -172,6 +173,15 @@ function executeWritingOperation(props: {
         prompt: props.request.prompt,
         override: props.request.override,
       })
+    case 'videoStyle.get':
+      return readVideoStyle({ store: props.store })
+    case 'videoStyle.save':
+      return saveVideoStyle({
+        store: props.store,
+        scope: props.request.scope,
+        prompt: props.request.prompt,
+        override: props.request.override,
+      })
   }
 }
 
@@ -188,6 +198,7 @@ const pureReads = new Set([
   'feedback.get',
   'brand.inspect',
   'style.get',
+  'videoStyle.get',
 ])
 export const writingRequestLimit = 6 * 1024 * 1024
 

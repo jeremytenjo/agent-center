@@ -39,6 +39,7 @@ export type ContentStudioSection =
   | 'portfolio'
   | 'scheduling'
   | 'writing-style'
+  | 'video-style'
 
 export type PersonalAssistantTab = 'jobs'
 
@@ -161,6 +162,7 @@ export function parseHash(hash: string): Route {
             tab: 'content-studio',
             section:
               segments[2] === 'writing-style' ||
+              segments[2] === 'video-style' ||
               segments[2] === 'portfolio' ||
               segments[2] === 'scheduling'
                 ? segments[2]

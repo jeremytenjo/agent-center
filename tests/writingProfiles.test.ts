@@ -760,12 +760,25 @@ test('global writing style applies across projects with optional per-project ove
   const { CONTENT_AGENT_TYPE_PROMPT } = await import('../src/schemas/agentType.schema')
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /status: published/)
   assert.doesNotMatch(CONTENT_AGENT_TYPE_PROMPT, /leave the editorial status/)
-  assert.match(CONTENT_AGENT_TYPE_PROMPT, /Video creation \(real app recordings\)/)
-  assert.match(CONTENT_AGENT_TYPE_PROMPT, /macOS wallpaper/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /Video creation \(HyperFrames\)/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /Make every post video with HyperFrames/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /This works the same for every agent runtime/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /~\/\.agents\/skills\/hyperframes\//)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /npx --yes hyperframes@latest/)
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /Follow the Video style in these instructions/)
+  assert.match(
+    CONTENT_AGENT_TYPE_PROMPT,
+    /Agent Center's video tools are listed in these instructions/,
+  )
+  assert.match(
+    CONTENT_AGENT_TYPE_PROMPT,
+    /ask the person before running against production/,
+  )
+  assert.match(CONTENT_AGENT_TYPE_PROMPT, /\.agent-center\/videos\/<post folder name>\//)
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /npm run post-video/)
   assert.match(
     CONTENT_AGENT_TYPE_PROMPT,
-    /Never rebuild, mock, or animate the product UI/,
+    /Never rebuild, mock, or animate the product UI itself/,
   )
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /Writing a post/)
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /read the other posts under `content\/posts\/`/)

@@ -9,15 +9,17 @@ import {
 import type { StudioProject } from '../studioApi'
 import { ContentConversations } from '../ContentConversations'
 import { PublishingAccounts } from '../Publishing/PublishingAccounts'
+import { VideoStyleSettings } from '../../SocialAccounts/VideoStyleSettings'
 import { WritingStyleSettings } from '../../SocialAccounts/WritingStyleSettings'
 
 const sections = [
   { id: 'publishing', label: 'Publishing Accounts' },
   { id: 'sources', label: 'Sources' },
   { id: 'writing', label: 'Writing Style' },
+  { id: 'video', label: 'Video Style' },
 ]
 
-/** Content Studio Settings: publishing accounts, sources and writing settings. */
+/** Content Studio Settings: publishing accounts, sources, and writing and video styles. */
 export function StudioSettings(props: {
   active: boolean
   projectId?: string
@@ -60,6 +62,15 @@ export function StudioSettings(props: {
               scope='project'
               projectId={props.projectId}
               active={shown('writing')}
+            />
+          </div>
+        </TabsContent>
+        <TabsContent value='video' className='min-h-0 overflow-auto p-4 @xl:p-6'>
+          <div className='mx-auto max-w-3xl'>
+            <VideoStyleSettings
+              scope='project'
+              projectId={props.projectId}
+              active={shown('video')}
             />
           </div>
         </TabsContent>

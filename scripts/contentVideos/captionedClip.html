@@ -1,0 +1,103 @@
+<!doctype html>
+<!--
+  Content Studio's captioned clip: a HyperFrames composition that reproduces the
+  announcement clip format (moved from Social Seed's former announcement skill).
+  One clip per user task. Copy this file to `<HyperFrames project>/index.html`,
+  put the raw recording in `assets/`, then set:
+  - the root's and the video's `data-duration` to the clip's length in seconds;
+  - one `.caption` paragraph per segment, back to back, each with its own id,
+    `data-start` and `data-duration` from the recorder's segment times.
+  The video shows the top 3456 x 1914 of each frame (the recorder's
+  `exportCrop`); the caption bar fills the bottom 320 px. See docs/post-videos.md.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #101217;
+      }
+      #main {
+        position: relative;
+        overflow: hidden;
+        background: #101217;
+      }
+      #screen {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 3456px;
+        height: 1914px;
+        object-fit: cover;
+        object-position: center top;
+        background: #101217;
+      }
+      .caption {
+        position: absolute;
+        left: 0;
+        top: 1914px;
+        width: 3456px;
+        height: 320px;
+        margin: 0;
+        box-sizing: border-box;
+        padding: 0 160px;
+        display: grid;
+        place-items: center;
+        text-align: center;
+        background: #101217;
+        color: #f3f6f5;
+        font: 600 130px/1.15 system-ui;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="main"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="12"
+      data-width="3456"
+      data-height="2234"
+      data-no-timeline
+    >
+      <video
+        id="screen"
+        class="clip"
+        data-start="0"
+        data-duration="12"
+        data-track-index="0"
+        muted
+        src="assets/raw.mp4"
+      ></video>
+      <p
+        id="caption-1"
+        class="caption clip"
+        data-start="0"
+        data-duration="4"
+        data-track-index="1"
+      >
+        First caption
+      </p>
+      <p
+        id="caption-2"
+        class="caption clip"
+        data-start="4"
+        data-duration="4"
+        data-track-index="1"
+      >
+        Second caption
+      </p>
+      <p
+        id="caption-3"
+        class="caption clip"
+        data-start="8"
+        data-duration="4"
+        data-track-index="1"
+      >
+        Third caption
+      </p>
+    </div>
+  </body>
+</html>
