@@ -239,6 +239,7 @@ function RailHeaderActions({ model }: { model: AgentSidebarModel }) {
             onStatusChange={typeFilter.selectStatus}
             hasSettled={typeFilter.hasSettled}
             scheduledCount={typeFilter.scheduledCount}
+            scheduledUnreadCount={typeFilter.scheduledUnreadCount}
           />
           <Button
             type='button'

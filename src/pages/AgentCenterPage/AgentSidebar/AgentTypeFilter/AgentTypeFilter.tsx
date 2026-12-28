@@ -88,6 +88,13 @@ export function useAgentTypeFilter(props: {
       : props.entries.filter(
           (entry) => entry.kind !== 'feature' && isScheduled(entry.conversation.typeId),
         ).length
+  // Finished Scheduled runs nobody has opened yet; the filter button shows the count.
+  const scheduledUnreadCount = props.conversations.filter(
+    (conversation) =>
+      isScheduled(conversation.typeId) &&
+      conversation.unread &&
+      !conversation.workingSince,
+  ).length
   return {
     options,
     active,
@@ -96,6 +103,7 @@ export function useAgentTypeFilter(props: {
     selectStatus: setStatus,
     hasSettled,
     scheduledCount,
+    scheduledUnreadCount,
     entries,
     settled,
     /** Rows the current view lists. */
@@ -116,6 +124,8 @@ export function AgentTypeFilterMenu(props: {
   hasSettled: boolean
   /** Scheduled conversations in the current view, shown beside the Scheduled option. */
   scheduledCount?: number
+  /** Unread Scheduled runs, shown as a badge on the filter button. */
+  scheduledUnreadCount?: number
 }) {
   const scheduled = props.options.find((option) => !inAllAgents(option.id))
   const others = props.options.filter((option) => inAllAgents(option.id))
@@ -126,9 +136,18 @@ export function AgentTypeFilterMenu(props: {
     ...(props.status === 'settled' ? ['Settled'] : []),
     ...(props.active ? [props.active.label] : []),
   ]
-  const label = applied.length
-    ? `Filter conversations: ${applied.join(', ')}`
-    : 'Filter conversations'
+  const unread = props.scheduledUnreadCount ?? 0
+  const unreadLabel = unread
+    ? `${unread} unread scheduled ${unread === 1 ? 'run' : 'runs'}`
+    : ''
+  const label = [
+    applied.length
+      ? `Filter conversations: ${applied.join(', ')}`
+      : 'Filter conversations',
+    unreadLabel,
+  ]
+    .filter(Boolean)
+    .join(', ')
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -136,11 +155,19 @@ export function AgentTypeFilterMenu(props: {
           type='button'
           variant={applied.length ? 'secondary' : 'ghost'}
           size='icon-sm'
-          className='shrink-0'
+          className='relative shrink-0'
           aria-label={label}
           title={label}
         >
           <ListFilterIcon />
+          {unread ? (
+            <span
+              aria-hidden
+              className='absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none font-medium text-primary-foreground tabular-nums'
+            >
+              {unread > 99 ? '99+' : unread}
+            </span>
+          ) : null}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='min-w-48'>

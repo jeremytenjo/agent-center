@@ -85,3 +85,21 @@ test('Scheduled has its own option below the rest, even as the only type', async
   await userEvent.click(screen.getByRole('menuitemradio', { name: 'Scheduled' }))
   expect(onSelect).toHaveBeenCalledWith('scheduled')
 })
+
+test('the filter button shows a badge with the unread Scheduled runs', async () => {
+  const screen = await render(
+    <AgentTypeFilterMenu
+      options={[{ id: 'scheduled', label: 'Scheduled' }]}
+      active={null}
+      onSelect={() => undefined}
+      status='active'
+      onStatusChange={() => undefined}
+      hasSettled={false}
+      scheduledUnreadCount={3}
+    />,
+  )
+  const button = screen.getByRole('button', {
+    name: 'Filter conversations, 3 unread scheduled runs',
+  })
+  await expect.element(button).toHaveTextContent('3')
+})
