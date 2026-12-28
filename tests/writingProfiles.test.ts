@@ -785,6 +785,11 @@ test('global writing style applies across projects with optional per-project ove
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /content\/changelogs\/<slug>\/index\.mdx/)
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /`<first 12 hex of sha256>-<name>\.mp4`/)
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /`publishing_accounts`/)
+  // The raw table also holds accounts this project does not publish to.
+  assert.match(
+    CONTENT_AGENT_TYPE_PROMPT,
+    /Never take destinations from the local database table `publishing_accounts`/,
+  )
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /`content\/x\/<post-folder-name>\.txt`/)
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /keep the text body under 255 characters/)
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /Never post X text without the post's video/)
