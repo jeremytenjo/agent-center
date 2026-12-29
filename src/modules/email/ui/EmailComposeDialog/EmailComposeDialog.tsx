@@ -1,3 +1,5 @@
+import type { OutboxDraft } from '../../../../schemas/email.schema'
+import { usePhoneLayout } from '../../../../utils/host/host/usePhoneLayout'
 import { useId, useRef, type RefObject } from 'react'
 import { Loader2Icon, PaperclipIcon, SendIcon, XIcon } from 'lucide-react'
 
@@ -57,55 +59,62 @@ function ComposeFields(props: {
   const copies = useCopyFields({ compose, subjectRef })
   return (
     <>
-      <RecipientField
-        compose={compose}
-        onNext={() => copies.next('to')}
-        trailing={copies.toggles}
-      />
-      {copies.fields}
-      <div className='space-y-1'>
-        <label htmlFor={`${id}-subject`} className='block text-xs font-medium'>
-          Subject <span className='font-normal text-muted-foreground'>(required)</span>
-        </label>
-        <Input
-          id={`${id}-subject`}
-          ref={subjectRef}
-          value={compose.subject}
-          onChange={(event) => compose.setSubject(event.target.value)}
-          placeholder='Subject'
-          aria-label='Subject'
-          aria-required
-          aria-invalid={Boolean(compose.fieldErrors.subject && compose.subject)}
-          aria-describedby={
-            compose.fieldErrors.subject ? `${id}-subject-hint` : undefined
-          }
-          autoCapitalize='sentences'
-          enterKeyHint='next'
-          disabled={compose.sending}
-          onKeyDown={(event) => {
-            // Return moves on to the message instead of sending the email.
-            if (
-              event.key !== 'Enter' ||
-              event.nativeEvent.isComposing ||
-              event.keyCode === 229
-            )
-              return
-            event.preventDefault()
-            bodyRef.current?.focus()
-          }}
-        />
-        {compose.fieldErrors.subject && (
-          <p
-            id={`${id}-subject-hint`}
-            className={cn(
-              'text-xs',
-              compose.subject.trim() ? 'text-destructive' : 'text-muted-foreground',
+      {compose.reply ? (
+        <p className='text-sm break-words'>Reply to {compose.reply}</p>
+      ) : (
+        <>
+          <RecipientField
+            compose={compose}
+            onNext={() => copies.next('to')}
+            trailing={copies.toggles}
+          />
+          {copies.fields}
+          <div className='space-y-1'>
+            <label htmlFor={`${id}-subject`} className='block text-xs font-medium'>
+              Subject{' '}
+              <span className='font-normal text-muted-foreground'>(required)</span>
+            </label>
+            <Input
+              id={`${id}-subject`}
+              ref={subjectRef}
+              value={compose.subject}
+              onChange={(event) => compose.setSubject(event.target.value)}
+              placeholder='Subject'
+              aria-label='Subject'
+              aria-required
+              aria-invalid={Boolean(compose.fieldErrors.subject && compose.subject)}
+              aria-describedby={
+                compose.fieldErrors.subject ? `${id}-subject-hint` : undefined
+              }
+              autoCapitalize='sentences'
+              enterKeyHint='next'
+              disabled={compose.sending}
+              onKeyDown={(event) => {
+                // Return moves on to the message instead of sending the email.
+                if (
+                  event.key !== 'Enter' ||
+                  event.nativeEvent.isComposing ||
+                  event.keyCode === 229
+                )
+                  return
+                event.preventDefault()
+                bodyRef.current?.focus()
+              }}
+            />
+            {compose.fieldErrors.subject && (
+              <p
+                id={`${id}-subject-hint`}
+                className={cn(
+                  'text-xs',
+                  compose.subject.trim() ? 'text-destructive' : 'text-muted-foreground',
+                )}
+              >
+                {compose.fieldErrors.subject}
+              </p>
             )}
-          >
-            {compose.fieldErrors.subject}
-          </p>
-        )}
-      </div>
+          </div>
+        </>
+      )}
       <label htmlFor={`${id}-body`} className='text-xs font-medium'>
         Message body
       </label>
@@ -283,15 +292,18 @@ export function EmailComposeDialog(props: {
   accountEmail?: string
   title?: string
   draftScope?: string
+  recovered?: OutboxDraft
   initialSubject?: string
   initialBody?: string
   onSent: () => void
 }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const phone = useEmailShell().touch
+  const touch = useEmailShell().touch
+  const phone = usePhoneLayout() || touch
   const viewport = useVisualViewport()
   const { compose } = useEmailCompose({
     enabled: props.open,
+    ...(props.recovered ? { recovered: props.recovered } : {}),
     accountId: props.accountId,
     accountLabel: props.accountLabel,
     ...(props.accountEmail ? { accountEmail: props.accountEmail } : {}),

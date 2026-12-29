@@ -1,4 +1,12 @@
-import { Fragment, useEffect, useRef, type ReactNode, type RefObject } from 'react'
+import {
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import {
   ArchiveIcon,
   InboxIcon,
@@ -80,6 +88,70 @@ const emptyText: Record<EmailFolder, string> = {
   trash: 'Trash is empty.',
 }
 
+/** Keep a deleted row visible only while it collapses. The request and Undo
+ * continue immediately, and a restored thread cancels the animation. */
+function useTrashExit(props: {
+  inbox: EmailInbox
+  accountId: string
+  folder: EmailFolder
+}) {
+  const { threads, settled } = props.inbox
+  const previous = useRef(threads)
+  const row = useRef<HTMLLIElement>(null)
+  const [exit, setExit] = useState<{
+    thread: EmailThreadSummary
+    index: number
+    folder: EmailFolder
+  } | null>(null)
+  const deletedId =
+    settled?.action === 'trash' && settled.accountId === props.accountId
+      ? settled.id
+      : null
+  useLayoutEffect(() => {
+    const last = previous.current
+    previous.current = threads
+    if (!deletedId || threads.some((thread) => thread.id === deletedId)) {
+      setExit(null)
+      return
+    }
+    const index = last.findIndex((thread) => thread.id === deletedId)
+    if (index >= 0 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      setExit({ thread: last[index]!, index, folder: props.folder })
+  }, [threads, deletedId, props.folder])
+
+  const exiting =
+    exit &&
+    exit.folder === props.folder &&
+    exit.thread.id === deletedId &&
+    !threads.some((thread) => thread.id === deletedId)
+      ? exit
+      : null
+  useLayoutEffect(() => {
+    if (!exiting || !row.current) return
+    const animation = row.current.animate(
+      [
+        {
+          height: row.current.offsetHeight + 'px',
+          opacity: 1,
+          transform: 'translateX(0)',
+        },
+        { height: '0px', opacity: 0, transform: 'translateX(-12px)' },
+      ],
+      { duration: 200, easing: 'ease-in-out', fill: 'forwards' },
+    )
+    animation.onfinish = () => setExit(null)
+    return () => animation.cancel()
+  }, [exiting])
+
+  const items = exiting ? threads.slice() : threads
+  if (exiting) items.splice(exiting.index, 0, exiting.thread)
+  return {
+    items,
+    exitingId: exiting?.thread.id,
+    row,
+  }
+}
+
 /**
  * A folder's conversations in every shell: loading, error, empty, rows and
  * paging as you scroll. A shell may wrap each row (the phone adds swipe).
@@ -101,7 +173,48 @@ export function EmailInboxList(props: {
   const { inbox } = props
   const sentinelRef = useRef<HTMLDivElement>(null)
   const { hasMore, loadingMore, loadMore } = inbox
-  const count = inbox.threads.length
+  const { items, exitingId, row: exitRow } = useTrashExit(props)
+  const count = items.length
+
+  // Row refs attach before the layout effect records the new list. Keep the
+  // initial load, folder switches and older pages still.
+  const previous = useRef<{
+    accountId: string
+    folder: EmailFolder
+    ids: Set<string>
+  } | null>(null)
+  useLayoutEffect(() => {
+    previous.current =
+      inbox.loading || inbox.error
+        ? null
+        : {
+            accountId: props.accountId,
+            folder: props.folder,
+            ids: new Set(inbox.threads.map((thread) => thread.id)),
+          }
+  }, [props.accountId, props.folder, inbox.loading, inbox.error, inbox.threads])
+
+  function animateSentRow(row: HTMLLIElement | null, thread: EmailThreadSummary) {
+    const last = previous.current
+    if (
+      !row ||
+      last?.accountId !== props.accountId ||
+      last.folder !== props.folder ||
+      last.ids.has(thread.id) ||
+      thread.messageCount !== 1 ||
+      !thread.labelIds.includes('SENT') ||
+      !inbox.list.data?.[0]?.threads.includes(thread) ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
+      return
+    row.animate(
+      [
+        { opacity: 0, transform: 'translateY(-8px)' },
+        { opacity: 1, transform: 'translateY(0)' },
+      ],
+      { duration: 220, easing: 'ease-out' },
+    )
+  }
 
   useEffect(() => {
     const sentinel = sentinelRef.current
@@ -137,12 +250,13 @@ export function EmailInboxList(props: {
     <>
       <div className={cn('flex flex-col gap-3', touch ? 'px-3 py-1.5' : 'px-2')}>
         <PinnedConversationSections
-          items={inbox.threads}
+          items={items}
           isPinned={(thread) => thread.starred}
           pinnedLabel='Starred'
           label='Emails'
           listClassName={touch ? 'phone-swipe-list gap-2' : 'gap-0.5'}
           renderItem={(thread) => {
+            const exiting = thread.id === exitingId
             const row = (
               <EmailThreadRow
                 accountId={props.accountId}
@@ -156,7 +270,12 @@ export function EmailInboxList(props: {
             return props.wrapRow ? (
               <Fragment key={thread.id}>{props.wrapRow(thread, row)}</Fragment>
             ) : (
-              <li key={thread.id}>
+              <li
+                key={thread.id}
+                inert={exiting}
+                className={exiting ? 'overflow-hidden' : undefined}
+                ref={exiting ? exitRow : (row) => animateSentRow(row, thread)}
+              >
                 <SwipeActionRow
                   enabled={touch && Boolean(props.actions)}
                   label='Archive'

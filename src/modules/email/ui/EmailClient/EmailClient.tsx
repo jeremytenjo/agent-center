@@ -326,7 +326,6 @@ function DesktopEmailClient(props: EmailClientProps) {
           accountLabel={activeAccount.label}
           {...(activeAccount.email ? { accountEmail: activeAccount.email } : {})}
           onSent={() => {
-            flashStatus('Email sent')
             notifyEmailChanged({ scope: DESKTOP_EMAIL_SCOPE })
           }}
         />

@@ -1,3 +1,5 @@
+import { useRestoreDraft } from './useRestoreDraft/useRestoreDraft'
+import type { OutboxDraft } from '../../../../schemas/email.schema'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import useSWR from 'swr'
 
@@ -13,6 +15,7 @@ import {
   emailContactsPath,
   emailThreadsPath,
   sendEmail,
+  replyToThread,
   type EmailThreadsResponse,
 } from '../utils/emailApi/emailApi'
 import {
@@ -40,6 +43,7 @@ const contactHints: Record<string, string | null> = {
 }
 
 export type EmailComposeState = {
+  reply?: string
   to: string
   /** Cc and Bcc, saved with the draft. */
   copies: ReturnType<typeof useCopyRecipients>
@@ -226,6 +230,7 @@ export function useEmailCompose(props: {
   accountLabel?: string
   accountEmail?: string
   draftScope?: string
+  recovered?: OutboxDraft
   initialSubject?: string
   initialBody?: string
   onSent: () => void
@@ -256,6 +261,16 @@ export function useEmailCompose(props: {
     ready: attachmentsReady,
     error: attachmentError,
   } = useDraftAttachments({ draftKey })
+  const recovered = props.recovered
+  const reply = recovered?.kind === 'reply' ? recovered : null
+  const replyLabel = useRestoreDraft({
+    recovered,
+    attachmentsReady,
+    draftKey,
+    recipient,
+    copies,
+    setAttachments,
+  })
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const addAttachments = (picked: File[]): void => {
@@ -279,17 +294,14 @@ export function useEmailCompose(props: {
     to: recipientFieldError({ value: to, required: true }).error,
     cc: recipientFieldError({ value: copies.cc }).error,
     bcc: recipientFieldError({ value: copies.bcc }).error,
-    subject: !subject.trim()
-      ? 'Enter a subject.'
-      : subject.trim().length > 500
-        ? 'Use 500 characters or fewer.'
-        : null,
+    subject: subject.trim().length > 500 ? 'Use 500 characters or fewer.' : null,
     body: body.trim().length > 100_000 ? 'Use 100,000 characters or fewer.' : null,
   }
   const submitting = useRef(false)
   const canSend =
     Boolean(props.accountId) &&
-    !Object.values(fieldErrors).some(Boolean) &&
+    Boolean(reply || subject.trim()) &&
+    (reply ? !fieldErrors.body : !Object.values(fieldErrors).some(Boolean)) &&
     (Boolean(body.trim()) || attachments.length > 0) &&
     attachmentsReady &&
     !sending
@@ -303,14 +315,23 @@ export function useEmailCompose(props: {
       const encoded = attachments.length
         ? (await encodeEmailAttachments({ files: attachments })).attachments
         : undefined
-      await sendEmail({
-        accountId: props.accountId,
-        to: normalizeRecipientList({ value: to }).value,
-        ...copies.send,
-        subject: subject.trim(),
-        body: body.trim(),
-        ...(encoded?.length ? { attachments: encoded } : {}),
-      })
+      if (reply) {
+        const { attachments: _original, ...input } = reply.input
+        await replyToThread({
+          ...input,
+          threadId: reply.threadId,
+          body: body.trim(),
+          ...(encoded?.length ? { attachments: encoded } : {}),
+        })
+      } else
+        await sendEmail({
+          accountId: props.accountId,
+          to: normalizeRecipientList({ value: to }).value,
+          ...copies.send,
+          subject: subject.trim(),
+          body: body.trim(),
+          ...(encoded?.length ? { attachments: encoded } : {}),
+        })
       recipient.setTo('')
       copies.clear()
       setSubject('')
@@ -327,6 +348,7 @@ export function useEmailCompose(props: {
 
   return {
     compose: {
+      ...replyLabel,
       ...recipient,
       copies,
       subject,

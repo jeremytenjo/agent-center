@@ -1,3 +1,11 @@
+import {
+  Select,
+  SelectTrigger,
+  SelectValue,
+  SelectContent,
+  SelectItem,
+} from '../../../../components/ui/select'
+import { undoSendSecondsSchema } from '../../../../schemas/email.schema'
 import { useState } from 'react'
 import useSWR from 'swr'
 
@@ -92,6 +100,34 @@ export function EmailSettings() {
   const { agentSearch, models } = settings.data
   return (
     <div className='flex flex-col gap-3'>
+      <div className='flex items-center justify-between gap-3'>
+        <div>
+          <div className='text-sm font-medium'>Undo Send</div>
+          <p className='text-xs text-muted-foreground'>
+            How long to hold outgoing email before sending.
+          </p>
+        </div>
+        <Select
+          disabled={saving !== null}
+          value={String(settings.data.undoSendSeconds ?? 10)}
+          onValueChange={(value) =>
+            void save('undoSendSeconds', {
+              undoSendSeconds: undoSendSecondsSchema.parse(Number(value)),
+            })
+          }
+        >
+          <SelectTrigger aria-label='Undo Send'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {[0, 5, 10, 20, 30].map((seconds) => (
+              <SelectItem key={seconds} value={String(seconds)}>
+                {seconds ? seconds + ' seconds' : 'Off'}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
       <DefaultModelRow
         title='Email agent model'
         badges={

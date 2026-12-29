@@ -330,7 +330,6 @@ export function EmailThreadView(props: {
         threadId={props.threadId}
         thread={thread}
         onSent={() => {
-          props.onStatus?.('Email forwarded')
           notifyEmailChanged({ scope: shell.scope })
         }}
       />

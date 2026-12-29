@@ -15,6 +15,7 @@ import {
   emailFolderSchema,
   emailThreadActionSchema,
   modifyEmailLabelsSchema,
+  outboxActionSchema,
   replyEmailSchema,
   sendEmailSchema,
   updateEmailSettingsSchema,
@@ -25,10 +26,7 @@ import {
   getEmailAttachment,
   getEmailThread,
 } from '../../core/emailOperations/emailOperations'
-import {
-  replyEmailThread,
-  sendEmailMessage,
-} from '../../core/emailOperations/sendEmail/sendEmail'
+import { submitEmail, listOutbox, actOnOutbox } from '../../core/emailOutbox/emailOutbox'
 import {
   archiveEmailThread,
   unarchiveEmailThread,
@@ -123,7 +121,28 @@ const send = (props: RouteProps, body: unknown) =>
 const changed = (props: RouteProps) =>
   props.broadcast({ type: 'email-changed', at: new Date().toISOString() })
 
+const outboxContext = (props: RouteProps) => {
+  const broadcast = props.broadcast
+  return {
+    root: emailRoot(props),
+    changed: () =>
+      broadcast({ type: 'email-changed' as const, at: new Date().toISOString() }),
+  }
+}
 export const emailRoutes: Route[] = [
+  {
+    method: 'GET',
+    path: '/api/email/outbox',
+    handle: async (props) => send(props, await listOutbox(outboxContext(props))),
+  },
+  {
+    method: 'POST',
+    path: '/api/email/outbox',
+    handle: async (props) => {
+      const input = await parse({ schema: outboxActionSchema, request: props.request })
+      send(props, await actOnOutbox({ ...outboxContext(props), ...input }))
+    },
+  },
   {
     method: 'GET',
     path: '/api/email/accounts',
@@ -337,19 +356,10 @@ export const emailRoutes: Route[] = [
         request: props.request,
         maxBytes: EMAIL_ATTACHMENT_BODY_LIMIT,
       })
-      const result = await replyEmailThread({
-        root: emailRoot(props),
-        accountId: input.accountId,
-        threadId,
-        body: input.body,
-        ...(input.to ? { to: input.to } : {}),
-        ...(input.cc ? { cc: input.cc } : {}),
-        ...(input.replyAll !== undefined ? { replyAll: input.replyAll } : {}),
-        ...(input.reviewedTarget ? { reviewedTarget: input.reviewedTarget } : {}),
-        ...(input.subject ? { subject: input.subject } : {}),
-        ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+      const result = await submitEmail({
+        ...outboxContext(props),
+        draft: { kind: 'reply', threadId, input },
       })
-      changed(props)
       send(props, result)
     },
   },
@@ -527,17 +537,10 @@ export const emailRoutes: Route[] = [
         request: props.request,
         maxBytes: EMAIL_ATTACHMENT_BODY_LIMIT,
       })
-      const result = await sendEmailMessage({
-        root: emailRoot(props),
-        accountId: input.accountId,
-        to: input.to,
-        ...(input.cc ? { cc: input.cc } : {}),
-        ...(input.bcc ? { bcc: input.bcc } : {}),
-        subject: input.subject,
-        body: input.body,
-        ...(input.attachments?.length ? { attachments: input.attachments } : {}),
+      const result = await submitEmail({
+        ...outboxContext(props),
+        draft: { kind: 'message', input },
       })
-      changed(props)
       send(props, result)
     },
   },

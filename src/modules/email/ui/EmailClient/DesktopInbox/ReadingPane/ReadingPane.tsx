@@ -28,10 +28,6 @@ export function ReadingPane(props: {
     inbox: props.inbox,
     onRemoved: props.onRemoved,
   })
-  const reply = async (...args: Parameters<typeof thread.reply>): Promise<void> => {
-    await thread.reply(...args)
-    props.onStatus('Reply sent')
-  }
   useInboxShortcuts(
     useCallback(
       (event: KeyboardEvent) => {
@@ -56,7 +52,7 @@ export function ReadingPane(props: {
       accountId={props.account.id}
       accountEmail={props.account.email || props.account.label}
       contactPhotoEmails={props.contactPhotoEmails}
-      thread={{ ...thread, reply }}
+      thread={thread}
       threadId={props.threadId}
       replyFocusTrigger={replyFocus}
       onBack={props.onBack}

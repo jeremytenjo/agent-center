@@ -6,6 +6,7 @@ import { SWRConfig } from 'swr'
 import type { ReactNode } from 'react'
 
 import { PhoneGlobalShell } from '../../src/app/shells/PhoneLayout/PhoneGlobalShell'
+import { EmailOutbox } from '../../src/modules/email/ui/EmailOutbox/EmailOutbox'
 import { EmailClient } from '../../src/modules/email/ui/EmailClient/EmailClient'
 import { EmailMessageStream } from '../../src/modules/email/ui/EmailMessageStream/EmailMessageStream'
 import { formatEmailDate } from '../../src/modules/email/ui/utils/emailApi/emailApi'
@@ -45,6 +46,7 @@ type Call = { method: string; path: string; search: URLSearchParams; body: unkno
 
 function stubApi(
   props: {
+    outbox?: boolean
     unread?: boolean
     attachments?: boolean
     secondThread?: boolean
@@ -53,6 +55,16 @@ function stubApi(
   } = {},
 ) {
   const calls: Call[] = []
+  let trashed = false
+  let sent = false
+  let status = 'pending'
+  const item = {
+    id: 'd5169fb1-973e-4eaa-a297-c0499c9870df',
+    label: 'Launch',
+    due: Date.now() + 30000,
+    seconds: 30,
+    status: 'pending',
+  }
   mockApi(async ({ url: input, init }) => {
     if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
       return Response.json({ notifications: [], unreadCount: 0 })
@@ -65,20 +77,55 @@ function stubApi(
       search: url.searchParams,
       body: init?.body ? JSON.parse(String(init.body)) : undefined,
     })
+    if (props.outbox && path === '/api/email/outbox') {
+      if (init?.method === 'POST') {
+        if (JSON.parse(String(init.body)).action === 'send') {
+          status = 'sent'
+          return Response.json({})
+        }
+        status = 'draft'
+        return Response.json({
+          draft: {
+            kind: 'message',
+            input: {
+              accountId: 'work',
+              to: 'zed@example.com',
+              cc: 'cc@example.com',
+              bcc: 'bcc@example.com',
+              subject: 'Launch',
+              body: 'Ship it.',
+              attachments: [
+                { filename: 'hello.txt', mimeType: 'text/plain', dataBase64: 'SGk=' },
+              ],
+            },
+          },
+        })
+      }
+      return Response.json({
+        items: [{ ...item, status }],
+      })
+    }
     if (init?.method === 'POST') {
       if (path === '/api/email/threads/thread-1/unarchive')
         return Response.json({ archived: false })
-      if (path === '/api/email/threads/thread-1/untrash')
+      if (path === '/api/email/threads/thread-1/untrash') {
+        trashed = false
         return Response.json({ trashed: false })
+      }
       if (path === '/api/email/threads/thread-1/archive')
         return Response.json({ archived: true })
-      if (path === '/api/email/threads/thread-1/trash')
+      if (path === '/api/email/threads/thread-1/trash') {
+        trashed = true
         return Response.json({ trashed: true })
+      }
       if (path === '/api/email/threads/thread-1/reply')
         return Response.json({ sent: true, id: 'msg-3' })
       if (path === '/api/email/threads/thread-1/labels')
         return Response.json({ updated: true })
-      if (path === '/api/email/send') return Response.json({ sent: true, id: 'msg-9' })
+      if (path === '/api/email/send') {
+        sent = true
+        return Response.json({ sent: true, id: 'msg-9' })
+      }
     }
     if (path === '/api/email/accounts')
       return Response.json({
@@ -106,7 +153,21 @@ function stubApi(
           url.searchParams.get('accountId') === 'home'
             ? [{ ...summary, id: 'thread-home', subject: 'Climbing on Saturday' }]
             : [
-                { ...summary, unread: props.unread ?? summary.unread },
+                ...(sent
+                  ? [
+                      {
+                        ...summary,
+                        id: 'msg-9',
+                        subject: 'Launch',
+                        from: 'alex@gmail.com',
+                        to: 'zed@nowhere.test',
+                        labelIds: ['SENT'],
+                      },
+                    ]
+                  : []),
+                ...(trashed
+                  ? []
+                  : [{ ...summary, unread: props.unread ?? summary.unread }]),
                 ...(props.secondThread
                   ? [
                       {
@@ -605,6 +666,48 @@ describe.each(shells)('$name email', (shell) => {
       .toBeVisible()
   })
 
+  test('Send now ends the countdown and confirms delivery', async () => {
+    const api = stubApi({ outbox: true })
+    if (shell.name === 'phone') await page.viewport(390, 844)
+    const screen = await render(tree(shell.name, <EmailOutbox />))
+    await screen.getByRole('button', { name: 'Send now' }).click()
+    await expect.element(screen.getByText('Email sent')).toBeVisible()
+    await expect
+      .element(screen.getByRole('button', { name: 'Undo' }))
+      .not.toBeInTheDocument()
+    expect(api.calls.find((call) => call.method === 'POST')?.body).toMatchObject({
+      action: 'send',
+    })
+  })
+
+  test('Undo restores the message, copy recipients and attachments', async () => {
+    const api = stubApi({ outbox: true })
+    if (shell.name === 'phone') await page.viewport(390, 844)
+    const screen = await render(tree(shell.name, <EmailOutbox />))
+    await expect.element(screen.getByRole('button', { name: 'Send now' })).toBeVisible()
+    await screen.getByRole('button', { name: 'Undo' }).click()
+    const composer = screen.getByRole('dialog', { name: 'New email' })
+    await expect
+      .element(composer.getByRole('combobox', { name: 'To' }))
+      .toHaveValue('zed@example.com')
+    await expect
+      .element(composer.getByRole('textbox', { name: 'Cc' }))
+      .toHaveValue('cc@example.com')
+    await expect
+      .element(composer.getByRole('textbox', { name: 'Bcc' }))
+      .toHaveValue('bcc@example.com')
+    await expect
+      .element(composer.getByRole('textbox', { name: 'Subject' }))
+      .toHaveValue('Launch')
+    await expect
+      .element(composer.getByRole('textbox', { name: 'Message body' }))
+      .toHaveValue('Ship it.')
+    await expect.element(composer.getByText('hello.txt')).toBeVisible()
+    expect(api.calls.find((call) => call.method === 'POST')?.body).toMatchObject({
+      action: 'undo',
+    })
+  })
+
   test('Cc and Bcc open from small toggles in To and are sent with the email', async () => {
     const api = stubApi()
     const screen = await shell.renderInbox()
@@ -629,7 +732,16 @@ describe.each(shells)('$name email', (shell) => {
     await userEvent.keyboard('jordan@nowhere.test')
     await composer.getByRole('textbox', { name: 'Subject' }).fill('Launch')
     await composer.getByRole('textbox', { name: 'Message body' }).fill('Ship it.')
-    await composer.getByRole('button', { name: 'Send' }).click()
+    const animate = vi.spyOn(HTMLLIElement.prototype, 'animate')
+    try {
+      await composer.getByRole('button', { name: 'Send' }).click()
+      await vi.waitFor(() => expect(animate).toHaveBeenCalledTimes(1))
+      expect(animate.mock.contexts[0]).toBe(
+        screen.getByText('Launch').element().closest('li'),
+      )
+    } finally {
+      animate.mockRestore()
+    }
     await vi.waitFor(() =>
       expect(
         api.calls.find((call) => call.path === '/api/email/send')?.body,
@@ -655,10 +767,11 @@ describe.each(shells)('$name email', (shell) => {
     await userEvent.keyboard('{ArrowDown}{Tab}')
     await expect.element(to).toHaveValue('landlord')
     await expect.element(to).toHaveAttribute('aria-invalid', 'true')
-    await expect.element(dialog.getByText('Enter a subject.')).toBeVisible()
+    await expect.element(dialog.getByText('Enter a subject.')).not.toBeInTheDocument()
     await to.fill('landlord@example.com')
-    await dialog.getByRole('textbox', { name: 'Subject' }).fill('Lease')
     await dialog.getByRole('textbox', { name: 'Message body' }).fill('Message')
+    await expect.element(send).toBeDisabled()
+    await dialog.getByRole('textbox', { name: 'Subject' }).fill('Lease')
     await dialog.getByRole('button', { name: 'Add Bcc' }).click()
     const bcc = dialog.getByRole('textbox', { name: 'Bcc' })
     await bcc.fill('bad address')
@@ -816,11 +929,23 @@ describe.each(shells)('$name email', (shell) => {
     await expect
       .element(screen.getByText('Please sign the attached lease by April 1.'))
       .toBeVisible()
-    await shell.threadAction(screen, 'Delete')
+    const animate = vi.spyOn(HTMLLIElement.prototype, 'animate')
+    try {
+      await shell.threadAction(screen, 'Delete')
+      await vi.waitFor(() => expect(animate).toHaveBeenCalledTimes(1))
+      expect(animate.mock.calls[0]?.[0]).toMatchObject([
+        { opacity: 1 },
+        { opacity: 0, height: '0px' },
+      ])
+    } finally {
+      animate.mockRestore()
+    }
+    await expect.element(screen.getByText('All caught up')).toBeVisible()
     await vi.waitFor(() => expect(api.posted('trash')).toBeTruthy())
     await shell.afterLeavingThread(screen)
     await screen.getByRole('button', { name: 'Undo' }).click()
     await vi.waitFor(() => expect(api.posted('untrash')).toBeTruthy())
+    await expect.element(screen.getByText('Lease renewal 2027')).toBeVisible()
   })
 
   test('search offers where to search, filters, Gmail results and the agent', async () => {

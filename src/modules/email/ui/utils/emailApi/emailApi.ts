@@ -1,4 +1,5 @@
 import {
+  emailSubmissionSchema,
   emailAgentSearchResultSchema,
   type EmailAgentSearchResult,
   type EmailAccount,
@@ -229,6 +230,12 @@ export async function modifyThreadLabels(props: {
   })
 }
 
+export const OUTBOX_CHANGED = 'email-outbox-changed'
+async function submit(props: { path: string; body: unknown }) {
+  const result = await apiPost({ ...props, schema: emailSubmissionSchema })
+  window.dispatchEvent(new CustomEvent(OUTBOX_CHANGED, { detail: result }))
+}
+
 export async function replyToThread(props: {
   accountId: string
   threadId: string
@@ -240,7 +247,7 @@ export async function replyToThread(props: {
   subject?: string
   attachments?: EmailOutgoingAttachment[]
 }): Promise<void> {
-  await apiPost({
+  await submit({
     path: `/api/email/threads/${encodeURIComponent(props.threadId)}/reply`,
     body: {
       accountId: props.accountId,
@@ -264,7 +271,7 @@ export async function sendEmail(props: {
   body: string
   attachments?: EmailOutgoingAttachment[]
 }): Promise<void> {
-  await apiPost({
+  await submit({
     path: '/api/email/send',
     body: {
       accountId: props.accountId,

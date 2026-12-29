@@ -214,8 +214,16 @@ export const emailAgentSearchResultSchema = z
 export type EmailAgentSearchResult = z.infer<typeof emailAgentSearchResultSchema>
 
 /** Stored email settings: the model and effort the email agent searches with. Unset means the main default model. */
+export const undoSendSecondsSchema = z.union([
+  z.literal(0),
+  z.literal(5),
+  z.literal(10),
+  z.literal(20),
+  z.literal(30),
+])
 export const emailSettingsSchema = z
   .object({
+    undoSendSeconds: undoSendSecondsSchema.optional(),
     schemaVersion: z.literal(1),
     agentSearchModelId: z.string().min(1).max(64).optional(),
     agentSearchEffort: z.string().trim().min(1).max(40).optional(),
@@ -226,6 +234,7 @@ export type EmailSettings = z.infer<typeof emailSettingsSchema>
 /** A change to the email settings; `null` goes back to the default. */
 export const updateEmailSettingsSchema = z
   .object({
+    undoSendSeconds: undoSendSecondsSchema.optional(),
     agentSearchModelId: z.string().min(1).max(64).nullable().optional(),
     agentSearchEffort: z.string().trim().min(1).max(40).nullable().optional(),
   })
@@ -235,6 +244,7 @@ export type UpdateEmailSettings = z.infer<typeof updateEmailSettingsSchema>
 /** The email settings as the settings page shows them, with the models it may choose. */
 export const emailSettingsViewSchema = z
   .object({
+    undoSendSeconds: undoSendSecondsSchema.optional(),
     agentSearch: z
       .object({
         modelId: z.string(),
@@ -256,3 +266,37 @@ export const EMAIL_CONVERSATION_ID_PREFIX = 'email-'
 /** True for the agent conversation the email client attaches to a thread. */
 export const isEmailConversationId = (id: string): boolean =>
   /^email-[0-9a-f]{16}$/.test(id)
+
+export const outboxDraftSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('message'), input: sendEmailSchema }),
+  z.object({
+    kind: z.literal('reply'),
+    threadId: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/),
+    input: replyEmailSchema,
+  }),
+])
+export type OutboxDraft = z.infer<typeof outboxDraftSchema>
+export const outboxItemSchema = z.object({
+  id: z.string().uuid(),
+  due: z.number(),
+  seconds: z.number(),
+  status: z.enum([
+    'pending',
+    'sending',
+    'sent',
+    'draft',
+    'failed',
+    'uncertain',
+    'overdue',
+  ]),
+  label: z.string(),
+})
+export type OutboxItem = z.infer<typeof outboxItemSchema>
+export const outboxListSchema = z.object({ items: z.array(outboxItemSchema) })
+export const emailSubmissionSchema = z.union([
+  z.object({ sent: z.literal(true) }),
+  z.object({ queued: outboxItemSchema }),
+])
+export const outboxActionSchema = z
+  .object({ id: z.string().uuid(), action: z.enum(['undo', 'send', 'open', 'discard']) })
+  .strict()

@@ -1,4 +1,5 @@
-import { StrictMode, Suspense, useEffect, type ComponentType } from 'react'
+import { SectionErrorBoundary } from '../components/ui/SectionErrorBoundary/SectionErrorBoundary'
+import { lazy, StrictMode, Suspense, useEffect, type ComponentType } from 'react'
 import { createRoot } from 'react-dom/client'
 import { SWRConfig } from 'swr'
 
@@ -13,6 +14,12 @@ import { desktopBridge, hostKind } from '../utils/host/host/host'
 import { gatewayScope } from '../utils/host/host/gatewayScope'
 import { isPhoneLayout } from '../utils/host/host/usePhoneLayout'
 import { apiUrl } from '../utils/api/api/api'
+
+const EmailOutbox = lazy(() =>
+  import('../modules/email/ui/EmailOutbox/EmailOutbox').then((module) => ({
+    default: module.EmailOutbox,
+  })),
+)
 
 function ProjectShellPainted() {
   useEffect(() => {
@@ -157,6 +164,13 @@ async function start(): Promise<void> {
               <ProjectShellPainted />
             </Suspense>
           </AppErrorBoundary>
+        )}
+        {app && (
+          <SectionErrorBoundary label='Email outbox'>
+            <Suspense fallback={null}>
+              <EmailOutbox />
+            </Suspense>
+          </SectionErrorBoundary>
         )}
       </StrictMode>,
     )

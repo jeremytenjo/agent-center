@@ -90,6 +90,7 @@ export async function getEmailSettings(props: {
     listAgentModelSettings(props),
   ])
   return {
+    undoSendSeconds: settings.undoSendSeconds ?? 10,
     agentSearch: resolveAgentSearch({ settings, models }),
     models: choosableModels({ models }),
   }
@@ -108,6 +109,8 @@ export async function updateEmailSettings(props: {
     listAgentModelSettings(props),
   ])
   const next: EmailSettings = { ...settings }
+  if (props.input.undoSendSeconds !== undefined)
+    next.undoSendSeconds = props.input.undoSendSeconds
   const modelId = props.input.agentSearchModelId
   if (modelId === null) {
     delete next.agentSearchModelId
@@ -142,6 +145,7 @@ export async function updateEmailSettings(props: {
     settings: emailSettingsSchema.parse(next),
   })
   return {
+    undoSendSeconds: next.undoSendSeconds ?? 10,
     agentSearch: resolveAgentSearch({ settings: next, models }),
     models: choosableModels({ models }),
   }
