@@ -16,9 +16,8 @@ every agent runtime. The Content Agent's prompt carries the rules
   optional override in a project's Content Studio settings > Video Style,
   saved in the project as `content/video-style.md`.
   Without either, Agent Center's default applies (`DEFAULT_VIDEO_STYLE` in
-  `src/modules/content/core/videoStyle/defaultVideoStyle.ts`): captioned
-  walkthrough clips, one per user task, the format Social Seed's former
-  announcement skill produced. The effective
+  `src/modules/content/core/videoStyle/defaultVideoStyle.ts`): full-frame
+  walkthrough clips with no captions or other text, one per user task. The effective
   style is added to every Content Agent conversation's instructions
   (`conversationInstructions`), like the Writing style.
 - The product is shown with real footage: recordings or screenshots of the
@@ -29,7 +28,7 @@ every agent runtime. The Content Agent's prompt carries the rules
   Content Agent's instructions name the path), and the rendered MP4 goes into
   the post folder.
 
-## Captioned clips (the default style)
+## Clips in the default style
 
 Agent Center ships the tools the default style uses in `scripts/contentVideos/`;
 Content Agent instructions give their absolute paths under `AGENT_CENTER_HOME`:
@@ -41,7 +40,9 @@ Content Agent instructions give their absolute paths under `AGENT_CENTER_HOME`:
   the caption segments clamped to the clip's length.
 - `captionedClip.html` is the HyperFrames composition: the top 3456x1914 of the
   recording above a 320 px `#101217` caption bar (`#f3f6f5`, system-ui 600,
-  130 px), one timed caption per segment.
+  130 px), one timed caption per segment. The default style uses it without the
+  caption paragraphs and with the video at the full 3456x2234 frame; a style
+  that wants captions keeps them.
 
 Untagged recordings decode with shifted colours in HyperFrames, which renders
 through Chrome; that is why the recorder tags BT.709.
