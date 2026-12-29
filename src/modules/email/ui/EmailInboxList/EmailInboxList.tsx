@@ -15,7 +15,7 @@ import {
   MailOpenIcon,
   MessageCircleMoreIcon,
   SendIcon,
-  StarIcon,
+  FileTextIcon,
 } from 'lucide-react'
 
 import { SwipeActionRow } from '../../../../components/ui/SwipeActionRow/SwipeActionRow'
@@ -33,7 +33,7 @@ export const EMAIL_FOLDERS: { id: EmailFolder; label: string; Icon: typeof Inbox
   [
     { id: 'inbox', label: 'Inbox', Icon: InboxIcon },
     { id: 'unread', label: 'Unread', Icon: MailIcon },
-    { id: 'starred', label: 'Starred', Icon: StarIcon },
+    { id: 'drafts', label: 'Drafts', Icon: FileTextIcon },
     { id: 'sent', label: 'Sent', Icon: SendIcon },
     { id: 'all', label: 'All', Icon: MailOpenIcon },
   ]
@@ -82,7 +82,7 @@ export function EmailFolderPicker(props: {
 const emptyText: Record<EmailFolder, string> = {
   inbox: 'Your inbox is empty.',
   unread: 'No unread conversations.',
-  starred: 'No starred conversations.',
+  drafts: 'No drafts.',
   sent: 'Nothing sent yet.',
   all: 'No conversations yet.',
   trash: 'Trash is empty.',

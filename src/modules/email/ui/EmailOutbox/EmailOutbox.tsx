@@ -172,9 +172,10 @@ export function EmailOutbox() {
       void mutate().catch(() => undefined)
     }
   }
-  // Undo reopens the message in the composer; saving or closing it keeps it
-  // as that composer's draft instead of an outbox notice.
-  const saveDraft = async (values: ComposedDraft) => {
+  // Undo reopens the message in the composer. Closing it keeps it as that
+  // composer's local draft; Save draft keeps it in Gmail. Neither leaves an
+  // outbox notice.
+  const keepDraft = async (values: ComposedDraft) => {
     if (!editing) return
     setError('')
     try {
@@ -239,7 +240,8 @@ export function EmailOutbox() {
           onOpenChange={(open) => {
             if (!open) setEditing(null)
           }}
-          onSaveDraft={saveDraft}
+          onKeepDraft={keepDraft}
+          onDraftSaved={() => void act(editing.id, 'discard')}
           onSent={() => void act(editing.id, 'discard')}
         />
       )}

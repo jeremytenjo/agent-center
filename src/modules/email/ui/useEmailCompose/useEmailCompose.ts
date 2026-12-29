@@ -7,9 +7,11 @@ import { useApiResource } from '../../../../utils/api/useApiResource/useApiResou
 import { emailContactSearchSchema } from '../../../../schemas/email.schema'
 import { apiGet } from '../../../../utils/api/api/api'
 import { projectStorageKey } from '../../../../utils/project/projectStorage/projectStorage'
-import { useDraftAttachments } from '../../../conversations/lib/useDraftAttachments/useDraftAttachments'
 import { useEmailDraftText } from '../utils/useEmailDraftText/useEmailDraftText'
 import { useCopyRecipients } from './useCopyRecipients/useCopyRecipients'
+import { useSaveGmailDraft } from './useSaveGmailDraft/useSaveGmailDraft'
+import { useComposeAttachments } from './useComposeAttachments/useComposeAttachments'
+import { deleteGmailDraft } from '../utils/emailDraftApi/emailDraftApi'
 import {
   EMAIL_EVENTS,
   emailContactsPath,
@@ -18,10 +20,7 @@ import {
   replyToThread,
   type EmailThreadsResponse,
 } from '../utils/emailApi/emailApi'
-import {
-  encodeEmailAttachments,
-  validateEmailAttachments,
-} from '../utils/emailAttachments/emailAttachments'
+import { encodeEmailAttachments } from '../utils/emailAttachments/emailAttachments'
 import {
   applyEmailRecipient,
   collectEmailRecipients,
@@ -69,6 +68,9 @@ export type EmailComposeState = {
   pickSuggestion: (props: { email: string }) => void
   handleToKeyDown: (props: { event: KeyboardEvent<HTMLInputElement> }) => void
   submit: () => Promise<void>
+  /** Saves the message as a Gmail draft and empties the composer; true when saved. */
+  saveDraft: () => Promise<boolean>
+  savingDraft: boolean
 }
 
 /**
@@ -233,6 +235,9 @@ export function useEmailCompose(props: {
   recovered?: OutboxDraft
   initialSubject?: string
   initialBody?: string
+  /** The Gmail draft this message was opened from; sending it deletes the draft. */
+  gmailDraftId?: string
+  onDraftSaved?: () => void
   onSent: () => void
 }): { compose: EmailComposeState } {
   const draftKey = projectStorageKey({
@@ -255,12 +260,15 @@ export function useEmailCompose(props: {
     key: `${draftKey}:body`,
     ...(props.initialBody !== undefined ? { initialValue: props.initialBody } : {}),
   })
+  const [error, setError] = useState<string | null>(null)
   const {
     attachments,
     setAttachments,
-    ready: attachmentsReady,
-    error: attachmentError,
-  } = useDraftAttachments({ draftKey })
+    attachmentsReady,
+    attachmentError,
+    addAttachments,
+    removeAttachment,
+  } = useComposeAttachments({ draftKey, setError })
   const recovered = props.recovered
   const reply = recovered?.kind === 'reply' ? recovered : null
   const replyLabel = useRestoreDraft({
@@ -272,24 +280,6 @@ export function useEmailCompose(props: {
     setAttachments,
   })
   const [sending, setSending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const addAttachments = (picked: File[]): void => {
-    if (picked.length === 0 || !attachmentsReady) return
-    const next = [...attachments, ...picked]
-    const check = validateEmailAttachments({ files: next })
-    if (!check.ok) {
-      setError(check.message)
-      return
-    }
-    setError(null)
-    setAttachments(next)
-  }
-
-  const removeAttachment = (index: number): void => {
-    setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index))
-    setError(null)
-  }
-
   const fieldErrors = {
     to: recipientFieldError({ value: to, required: true }).error,
     cc: recipientFieldError({ value: copies.cc }).error,
@@ -306,6 +296,21 @@ export function useEmailCompose(props: {
     attachmentsReady &&
     !sending
 
+  const clearFields = () => {
+    recipient.setTo('')
+    copies.clear()
+    setSubject('')
+    setBody('')
+    setAttachments([])
+  }
+  const draft = useSaveGmailDraft({
+    accountId: props.accountId,
+    ...(props.gmailDraftId ? { draftId: props.gmailDraftId } : {}),
+    values: { to, cc: copies.cc, bcc: copies.bcc, subject, body, attachments },
+    clear: clearFields,
+    setError,
+    ...(props.onDraftSaved ? { onSaved: props.onDraftSaved } : {}),
+  })
   const submit = async (): Promise<void> => {
     if (!props.accountId || !canSend || submitting.current) return
     submitting.current = true
@@ -332,11 +337,12 @@ export function useEmailCompose(props: {
           body: body.trim(),
           ...(encoded?.length ? { attachments: encoded } : {}),
         })
-      recipient.setTo('')
-      copies.clear()
-      setSubject('')
-      setBody('')
-      setAttachments([])
+      clearFields()
+      if (props.gmailDraftId)
+        void deleteGmailDraft({
+          accountId: props.accountId,
+          draftId: props.gmailDraftId,
+        }).catch(() => undefined)
       props.onSent()
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason))
@@ -363,6 +369,7 @@ export function useEmailCompose(props: {
       addAttachments,
       removeAttachment,
       submit,
+      ...draft,
     },
   }
 }

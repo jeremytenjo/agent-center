@@ -11,7 +11,7 @@ import type {
 import { fetchGmailAttachment } from '../gmailCall/gmailCall'
 import { decodeHtmlEntities } from '../../../decodeHtmlEntities/decodeHtmlEntities'
 
-type GmailApiMessage = {
+export type GmailApiMessage = {
   id: string
   threadId: string
   labelIds?: string[]

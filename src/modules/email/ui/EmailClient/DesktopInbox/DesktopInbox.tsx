@@ -4,7 +4,10 @@ import { MessageCircleMoreIcon, Undo2Icon } from 'lucide-react'
 import { PhoneHeaderActions } from '../../../../../app/shells/PhoneLayout/PhoneHeaderSlot'
 import { Button } from '../../../../../components/ui/button'
 import { usePhoneLayout } from '../../../../../utils/host/host/usePhoneLayout'
-import type { EmailAccount } from '../../../../../schemas/email.schema'
+import type {
+  EmailAccount,
+  EmailThreadSummary,
+} from '../../../../../schemas/email.schema'
 import { EmailThreadList } from '../../EmailThreadList/EmailThreadList'
 import { useEmailListWidth } from './useEmailListWidth/useEmailListWidth'
 import {
@@ -142,6 +145,8 @@ export function DesktopInbox(props: {
   initialThreadId?: string
   onThreadChange?: (threadId: string | null) => void
   onCompose: () => void
+  /** Opens a Gmail draft from the Drafts folder in the composer. */
+  onOpenDraft: (threadId: string) => void
   /** The account switcher: left of the bar above the panes, or in the phone header. */
   accountBar: ReactNode
   status: string | null
@@ -176,6 +181,11 @@ export function DesktopInbox(props: {
     return stored.open && Boolean(stored.query || stored.filters.length || stored.agent)
   })
 
+  // A draft on its own opens in the composer; a reply draft opens its thread.
+  const openFromList = (thread: EmailThreadSummary) =>
+    folder === 'drafts' && thread.messageCount === 1 && thread.labelIds.includes('DRAFT')
+      ? props.onOpenDraft(thread.id)
+      : open(thread)
   const { width: listWidth, handle: listResizeHandle } = useEmailListWidth()
   const multi = usePhoneMultiSelect({ phone, threadOpen: Boolean(selectedId) })
 
@@ -244,7 +254,7 @@ export function DesktopInbox(props: {
             searchOpen={searchOpen}
             onSearchOpenChange={setSearchOpen}
             selectedThreadId={selectedId}
-            onOpen={open}
+            onOpen={openFromList}
             onCompose={props.onCompose}
             actions={{
               onArchive: (thread) => removeAndAdvance(thread, 'archive'),

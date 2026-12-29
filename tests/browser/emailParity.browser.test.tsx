@@ -45,6 +45,13 @@ const summary = {
 
 type Call = { method: string; path: string; search: URLSearchParams; body: unknown }
 
+const discarded = (calls: Call[]) =>
+  calls.some(
+    (call) =>
+      call.method === 'POST' &&
+      (call.body as { action?: string } | undefined)?.action === 'discard',
+  )
+
 function stubApi(
   props: {
     outbox?: boolean
@@ -132,7 +139,20 @@ function stubApi(
         sent = true
         return Response.json({ sent: true, id: 'msg-9' })
       }
+      if (path === '/api/email/drafts') return Response.json({ draftId: 'draft-1' })
     }
+    if (init?.method === 'DELETE' && path === '/api/email/drafts/draft-1')
+      return Response.json({ deleted: true })
+    if (path === '/api/email/threads/thread-draft/draft')
+      return Response.json({
+        draftId: 'draft-1',
+        to: 'pat@example.com',
+        cc: '',
+        bcc: '',
+        subject: 'Quarterly plan',
+        body: 'First pass.',
+        attachments: [],
+      })
     if (path === '/api/email/accounts')
       return Response.json({
         accounts: [
@@ -152,6 +172,19 @@ function stubApi(
           },
         ],
         detectedClis: [],
+      })
+    if (path === '/api/email/threads' && url.searchParams.get('folder') === 'drafts')
+      return Response.json({
+        threads: [
+          {
+            ...summary,
+            id: 'thread-draft',
+            subject: 'Quarterly plan',
+            from: 'alex@gmail.com',
+            labelIds: ['DRAFT'],
+            messageCount: 1,
+          },
+        ],
       })
     if (path === '/api/email/threads')
       return Response.json({
@@ -640,17 +673,76 @@ describe.each(shells)('$name email', (shell) => {
     const screen = await shell.renderInbox()
     await expect.element(screen.getByText('Lease renewal 2027')).toBeVisible()
     await shell.openFolders(screen)
-    for (const name of ['Inbox', 'Unread', 'Starred', 'Sent', 'All'])
+    for (const name of ['Inbox', 'Unread', 'Drafts', 'Sent', 'All'])
       await expect.element(shell.folder(screen, name)).toBeVisible()
-    await shell.folder(screen, 'Starred').click()
+    await expect.element(shell.folder(screen, 'Starred')).not.toBeInTheDocument()
+    await shell.folder(screen, 'Drafts').click()
     await vi.waitFor(() =>
       expect(
         api.calls.some(
           (call) =>
-            call.path === '/api/email/threads' && call.search.get('folder') === 'starred',
+            call.path === '/api/email/threads' && call.search.get('folder') === 'drafts',
         ),
       ).toBe(true),
     )
+  })
+
+  test('a draft in Drafts opens in the composer and Save draft updates it in Gmail', async () => {
+    const api = stubApi()
+    const screen = await shell.renderInbox()
+    await shell.openFolders(screen)
+    await shell.folder(screen, 'Drafts').click()
+    await screen.getByText('Quarterly plan').click()
+    const composer = screen.getByRole('dialog', { name: 'Draft' })
+    await expect
+      .element(composer.getByRole('combobox', { name: 'To' }))
+      .toHaveValue('pat@example.com')
+    await expect
+      .element(composer.getByRole('textbox', { name: 'Message body' }))
+      .toHaveValue('First pass.')
+    await composer.getByRole('textbox', { name: 'Message body' }).fill('Second pass.')
+    await composer.getByRole('button', { name: 'Save draft' }).click()
+    await expect.element(composer).not.toBeInTheDocument()
+    const saved = api.calls.find(
+      (call) => call.method === 'POST' && call.path === '/api/email/drafts',
+    )
+    expect(saved?.body).toMatchObject({
+      accountId: 'work',
+      draftId: 'draft-1',
+      to: 'pat@example.com',
+      subject: 'Quarterly plan',
+      body: 'Second pass.',
+    })
+  })
+
+  test('Save draft in New email stores it in Gmail and empties the composer', async () => {
+    const api = stubApi()
+    const screen = await shell.renderInbox()
+    await screen.getByRole('button', { name: 'Compose email' }).click()
+    const composer = screen.getByRole('dialog', { name: 'New email' })
+    await composer.getByRole('combobox', { name: 'To' }).fill('zed@nowhere.test')
+    await composer.getByRole('textbox', { name: 'Subject' }).fill('Launch')
+    await composer.getByRole('textbox', { name: 'Message body' }).fill('Ship it.')
+    await composer.getByRole('button', { name: 'Save draft' }).click()
+    await expect.element(composer).not.toBeInTheDocument()
+    expect(
+      api.calls.find(
+        (call) => call.method === 'POST' && call.path === '/api/email/drafts',
+      )?.body,
+    ).toEqual({
+      accountId: 'work',
+      to: 'zed@nowhere.test',
+      subject: 'Launch',
+      body: 'Ship it.',
+    })
+    await screen.getByRole('button', { name: 'Compose email' }).click()
+    await expect
+      .element(
+        screen
+          .getByRole('dialog', { name: 'New email' })
+          .getByRole('textbox', { name: 'Message body' }),
+      )
+      .toHaveValue('')
   })
 
   test('reads a thread and stars, marks unread, replies and opens its agent conversation', async () => {
@@ -767,7 +859,38 @@ describe.each(shells)('$name email', (shell) => {
     })
   })
 
-  test('Save draft keeps an undone email as the New email draft, with no notice', async () => {
+  test('Save draft keeps an undone email as a Gmail draft, with no notice', async () => {
+    const api = stubApi({ outbox: true })
+    if (shell.name === 'phone') await page.viewport(390, 844)
+    const screen = await render(tree(shell.name, <EmailOutbox />))
+    await screen.getByRole('button', { name: 'Undo' }).click()
+    const composer = screen.getByRole('dialog', { name: 'New email' })
+    await expect.element(composer.getByText('hello.txt')).toBeVisible()
+    await composer.getByRole('button', { name: 'Save draft' }).click()
+    await expect.element(composer).not.toBeInTheDocument()
+    expect(
+      api.calls.find(
+        (call) => call.method === 'POST' && call.path === '/api/email/drafts',
+      )?.body,
+    ).toEqual({
+      accountId: 'work',
+      to: 'zed@example.com',
+      cc: 'cc@example.com',
+      bcc: 'bcc@example.com',
+      subject: 'Launch',
+      body: 'Ship it.',
+      attachments: [
+        { filename: 'hello.txt', mimeType: 'text/plain', dataBase64: 'SGk=' },
+      ],
+    })
+    await expect.poll(() => discarded(api.calls)).toBe(true)
+    await expect.element(screen.getByText('Sending canceled')).not.toBeInTheDocument()
+    await expect
+      .element(screen.getByRole('button', { name: 'Open draft' }))
+      .not.toBeInTheDocument()
+  })
+
+  test('closing an undone email keeps it as the New email draft, with no notice', async () => {
     const api = stubApi({ outbox: true })
     if (shell.name === 'phone') await page.viewport(390, 844)
     const screen = await render(tree(shell.name, <EmailOutbox />))
@@ -776,21 +899,10 @@ describe.each(shells)('$name email', (shell) => {
     await expect
       .element(composer.getByRole('textbox', { name: 'Message body' }))
       .toHaveValue('Ship it.')
-    await composer.getByRole('button', { name: 'Save draft' }).click()
+    await composer.getByRole('button', { name: 'Close' }).click()
     await expect.element(composer).not.toBeInTheDocument()
-    await expect
-      .poll(() =>
-        api.calls.some(
-          (call) =>
-            call.method === 'POST' &&
-            (call.body as { action?: string } | undefined)?.action === 'discard',
-        ),
-      )
-      .toBe(true)
+    await expect.poll(() => discarded(api.calls)).toBe(true)
     await expect.element(screen.getByText('Sending canceled')).not.toBeInTheDocument()
-    await expect
-      .element(screen.getByRole('button', { name: 'Open draft' }))
-      .not.toBeInTheDocument()
     const key = projectStorageKey({ key: 'email-compose:work' })
     expect(localStorage.getItem(key + ':subject')).toBe('Launch')
     expect(localStorage.getItem(key + ':to')).toBe('zed@example.com')

@@ -28,7 +28,12 @@ function writeFields(key: string, fields: Record<string, string>) {
 
 /** Removes an outbox composer's local copy of a message. */
 export function forgetOutboxDraft(id: string) {
-  const key = projectStorageKey({ key: 'email-outbox:' + id })
+  forgetComposerDraft('email-outbox:' + id)
+}
+
+/** Removes the fields and attachments a composer saved under `scope`. */
+export function forgetComposerDraft(scope: string) {
+  const key = projectStorageKey({ key: scope })
   try {
     ;['to', 'cc', 'bcc', 'subject', 'body', 'restored'].forEach((field) =>
       localStorage.removeItem(key + ':' + field),

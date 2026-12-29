@@ -44,6 +44,7 @@ import {
 } from '../utils/emailApi/emailApi'
 import { DesktopInbox } from './DesktopInbox/DesktopInbox'
 import { useDraftRevision } from '../utils/emailDraftStore/emailDraftStore'
+import { EmailDraftComposer } from '../EmailDraftComposer/EmailDraftComposer'
 import {
   DesktopEmailAccountBar,
   PhoneEmailAccountMenu,
@@ -221,6 +222,7 @@ function DesktopEmailClient(props: EmailClientProps) {
   const [connectOpen, setConnectOpen] = useState(false)
   const [composeOpen, setComposeOpen] = useState(false)
   const draftRevision = useDraftRevision()
+  const [openDraft, setOpenDraft] = useState<string | null>(null)
   const [disconnecting, setDisconnecting] = useState<EmailAccount | null>(null)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
 
@@ -294,6 +296,7 @@ function DesktopEmailClient(props: EmailClientProps) {
               : undefined
           }
           onCompose={() => setComposeOpen(true)}
+          onOpenDraft={setOpenDraft}
           status={statusMessage}
           onStatus={flashStatus}
           accountBar={
@@ -327,9 +330,22 @@ function DesktopEmailClient(props: EmailClientProps) {
           accountId={activeAccount.id}
           accountLabel={activeAccount.label}
           {...(activeAccount.email ? { accountEmail: activeAccount.email } : {})}
+          onDraftSaved={() => notifyEmailChanged({ scope: DESKTOP_EMAIL_SCOPE })}
           onSent={() => {
             notifyEmailChanged({ scope: DESKTOP_EMAIL_SCOPE })
           }}
+        />
+      )}
+      {activeAccount && openDraft && (
+        <EmailDraftComposer
+          key={`draft:${activeAccount.id}:${openDraft}`}
+          accountId={activeAccount.id}
+          accountLabel={activeAccount.label}
+          {...(activeAccount.email ? { accountEmail: activeAccount.email } : {})}
+          threadId={openDraft}
+          scope={DESKTOP_EMAIL_SCOPE}
+          onClose={() => setOpenDraft(null)}
+          onError={setStatusMessage}
         />
       )}
 

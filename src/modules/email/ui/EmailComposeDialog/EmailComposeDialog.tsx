@@ -216,7 +216,7 @@ function DesktopComposer(props: {
                 type='button'
                 variant='outline'
                 size='sm'
-                disabled={compose.sending}
+                disabled={compose.sending || compose.savingDraft}
                 onClick={props.onSaveDraft}
               >
                 <SaveIcon data-icon='inline-start' />
@@ -250,10 +250,14 @@ export function EmailComposeDialog(props: {
   initialSubject?: string
   initialBody?: string
   /**
-   * Keeps the message somewhere other than this composer's own saved fields.
-   * Called by Save draft and when the composer is closed without sending.
+   * Keeps the message somewhere other than this composer's own saved fields
+   * when it is closed without sending (the outbox's undone emails).
    */
-  onSaveDraft?: (draft: ComposedDraft) => void | Promise<void>
+  onKeepDraft?: (draft: ComposedDraft) => void | Promise<void>
+  /** The Gmail draft being edited: Save draft updates it and sending deletes it. */
+  gmailDraftId?: string
+  /** After Save draft stored the message in Gmail and emptied the composer. */
+  onDraftSaved?: () => void
   onSent: () => void
 }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -271,6 +275,8 @@ export function EmailComposeDialog(props: {
       ? { initialSubject: props.initialSubject }
       : {}),
     ...(props.initialBody !== undefined ? { initialBody: props.initialBody } : {}),
+    ...(props.gmailDraftId ? { gmailDraftId: props.gmailDraftId } : {}),
+    ...(props.onDraftSaved ? { onDraftSaved: props.onDraftSaved } : {}),
     onSent: () => {
       props.onSent()
       props.onOpenChange(false)
@@ -285,8 +291,8 @@ export function EmailComposeDialog(props: {
   // The fields save as they are typed, so closing keeps the draft; a composer
   // with its own place for drafts (the outbox) moves it there first.
   const close = (open: boolean) => {
-    if (!open && props.onSaveDraft)
-      void props.onSaveDraft({
+    if (!open && props.onKeepDraft)
+      void props.onKeepDraft({
         to: compose.to,
         cc: compose.copies.cc,
         bcc: compose.copies.bcc,
@@ -296,7 +302,15 @@ export function EmailComposeDialog(props: {
       })
     props.onOpenChange(open)
   }
-  const saveDraft = () => close(false)
+  // A new email goes to Gmail's drafts. A reply has no Gmail draft here, so
+  // it goes back to its thread's reply box.
+  const saveDraft = () => {
+    if (compose.reply) close(false)
+    else
+      void compose.saveDraft().then((saved) => {
+        if (saved) props.onOpenChange(false)
+      })
+  }
 
   if (phone)
     return (

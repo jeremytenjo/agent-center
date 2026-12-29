@@ -41,7 +41,7 @@ export function gmailRetryDelayMs(props: {
 
 async function oauthRequest<T>(props: {
   account: EmailStoredAccount
-  method: 'GET' | 'POST'
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE'
   path: string
   body?: unknown
 }): Promise<T> {
@@ -58,7 +58,11 @@ async function oauthRequest<T>(props: {
       ...(props.body !== undefined ? { body: JSON.stringify(props.body) } : {}),
       signal: AbortSignal.timeout(20_000),
     })
-    if (response.ok) return (await response.json()) as T
+    if (response.ok) {
+      // Deletes answer 204 with no body.
+      const text = await response.text()
+      return (text ? JSON.parse(text) : {}) as T
+    }
     const text = await response.text().catch(() => '')
     const rateLimited = isGmailRateLimited({ status: response.status, body: text })
     if (rateLimited && attempt < RATE_LIMIT_RETRIES) {
@@ -113,7 +117,7 @@ async function runGog<T>(props: {
 
 export async function gmailCall<T>(props: {
   account: EmailStoredAccount
-  oauth: { method: 'GET' | 'POST'; path: string; body?: unknown }
+  oauth: { method: 'GET' | 'POST' | 'PUT' | 'DELETE'; path: string; body?: unknown }
   gws: string[]
   gog?: string[]
 }): Promise<T> {

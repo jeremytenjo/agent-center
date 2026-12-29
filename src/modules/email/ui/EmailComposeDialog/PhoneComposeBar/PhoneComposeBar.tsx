@@ -71,7 +71,7 @@ function PhoneComposeBar(props: {
         size='icon-lg'
         className='size-11'
         aria-label='Save draft'
-        disabled={props.compose.sending}
+        disabled={props.compose.sending || props.compose.savingDraft}
         onClick={props.onSaveDraft}
       >
         <SaveIcon />

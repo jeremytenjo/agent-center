@@ -115,7 +115,7 @@ export function buildEmailQuery(props: { folder: EmailFolder; query?: string }):
     // Sent mail sits in the inbox too, so a thread you started shows there.
     inbox: '(in:inbox OR in:sent)',
     unread: 'in:inbox is:unread',
-    starred: 'is:starred',
+    drafts: 'in:drafts',
     sent: 'in:sent',
     trash: 'in:trash',
     all: '',

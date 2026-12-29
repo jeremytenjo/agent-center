@@ -18,6 +18,7 @@ import { jobRoutes } from '../../../modules/jobs/server/jobRoutes/jobRoutes'
 import { scheduledAgentRoutes } from '../../../modules/scheduledAgents/server/scheduledAgentRoutes/scheduledAgentRoutes'
 import { hqRoutes } from '../../../modules/hq/server/hqRoutes/hqRoutes'
 import { emailRoutes } from '../../../modules/email/server/emailRoutes/emailRoutes'
+import { emailDraftRoutes } from '../../../modules/email/server/emailDraftRoutes/emailDraftRoutes'
 import { sourceControlRoutes } from '../routes/sourceControlRoutes/sourceControlRoutes'
 import { featurePlanRoutes } from '../routes/featurePlanRoutes/featurePlanRoutes'
 
@@ -46,6 +47,7 @@ export const apiRoutes: Route[] = [
   ...scheduledAgentRoutes,
   ...hqRoutes,
   ...emailRoutes,
+  ...emailDraftRoutes,
   ...sourceControlRoutes,
   ...featurePlanRoutes,
 ]

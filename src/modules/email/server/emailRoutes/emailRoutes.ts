@@ -53,7 +53,7 @@ import {
 import { runEmailAgentSearch } from '../../core/emailAgentSearch/emailAgentSearch'
 import { searchEmailContacts } from '../../core/emailContacts/emailContacts'
 
-const emailRoot = (props: RouteProps): string =>
+export const emailRoot = (props: RouteProps): string =>
   process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT?.trim() || props.options.root
 
 const accountPath = /^\/api\/email\/accounts\/([a-z0-9][a-z0-9-]{0,119})$/
@@ -64,9 +64,9 @@ const attachmentPath = threadPath(
   '/messages/([A-Za-z0-9_-]{1,200})/attachments/(\\d{1,4})',
 )
 
-const EMAIL_ATTACHMENT_BODY_LIMIT = 36 * 1024 * 1024
+export const EMAIL_ATTACHMENT_BODY_LIMIT = 36 * 1024 * 1024
 
-const parse = async <T>(props: {
+export const parse = async <T>(props: {
   schema: z.ZodType<T>
   request: RouteProps['request']
   maxBytes?: number

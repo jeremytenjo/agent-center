@@ -3,7 +3,7 @@ import { z } from 'zod'
 export const emailFolderSchema = z.enum([
   'inbox',
   'unread',
-  'starred',
+  'drafts',
   'sent',
   'trash',
   'all',
@@ -98,6 +98,36 @@ export const emailOutgoingAttachmentSchema = z
   })
   .strict()
 export type EmailOutgoingAttachment = z.infer<typeof emailOutgoingAttachmentSchema>
+
+const gmailDraftIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,200}$/)
+
+/** A Gmail draft to create, or to update when it has a `draftId`. Any field may be empty. */
+export const saveEmailDraftSchema = z
+  .object({
+    accountId: z.string().min(1).max(120),
+    draftId: gmailDraftIdSchema.optional(),
+    to: z.string().trim().max(500).optional(),
+    cc: z.string().trim().max(500).optional(),
+    bcc: z.string().trim().max(500).optional(),
+    subject: z.string().trim().max(500).optional(),
+    body: z.string().trim().max(100_000),
+    attachments: z.array(emailOutgoingAttachmentSchema).max(10).optional(),
+  })
+  .strict()
+export type SaveEmailDraftInput = z.infer<typeof saveEmailDraftSchema>
+export const savedEmailDraftSchema = z.object({ draftId: gmailDraftIdSchema })
+
+/** A Gmail draft opened in the composer. */
+export const emailDraftSchema = z.object({
+  draftId: gmailDraftIdSchema,
+  to: z.string(),
+  cc: z.string(),
+  bcc: z.string(),
+  subject: z.string(),
+  body: z.string(),
+  attachments: z.array(emailOutgoingAttachmentSchema),
+})
+export type EmailDraft = z.infer<typeof emailDraftSchema>
 
 export const emailReplyModeSchema = z.enum(['reply-all', 'reply'])
 export type EmailReplyMode = z.infer<typeof emailReplyModeSchema>
