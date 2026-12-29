@@ -1,65 +1,64 @@
-import { useCommandState } from 'cmdk'
+import { defaultFilter, useCommandState } from 'cmdk'
 import { GlobeIcon } from 'lucide-react'
 import {
   CommandEmpty,
+  CommandGroup,
   CommandInput,
+  CommandItem,
   CommandShortcut,
 } from '../../../../components/ui/command'
 
-/** Command input that triggers web search on Enter when no commands match. */
-export function CommandBarSearchInput(props: {
+const WEB_SEARCH_ITEM_VALUE = '__command_bar_web_search__'
+
+/** Keeps the web-search item matched at the lowest score so it always sorts to the bottom. */
+export function commandBarFilter(
+  value: string,
+  search: string,
+  keywords?: string[],
+): number {
+  if (value === WEB_SEARCH_ITEM_VALUE) {
+    return search.trim().length > 0 ? 1e-9 : 0
+  }
+  return defaultFilter(value, search, keywords)
+}
+
+/** Command input for the command bar. */
+export function CommandBarSearchInput() {
+  return <CommandInput placeholder='Type a command, post, or tab…' />
+}
+
+/** Empty state shown when no commands match and there is no web-search query. */
+export function CommandBarWebSearchEmpty() {
+  return <CommandEmpty>No matching commands.</CommandEmpty>
+}
+
+/** Always-available bottom group that searches Google for the current query. */
+export function CommandBarWebSearchGroup(props: {
   onSearchWeb: (props: { query: string }) => void
 }) {
   const search = useCommandState((state) => state.search)
   const filteredCount = useCommandState((state) => state.filtered.count)
-
-  return (
-    <CommandInput
-      placeholder='Type a command, post, or tab…'
-      onKeyDown={(event) => {
-        const query = search.trim()
-        if (
-          event.key === 'Enter' &&
-          !event.nativeEvent.isComposing &&
-          filteredCount === 0 &&
-          query.length > 0
-        ) {
-          event.preventDefault()
-          event.stopPropagation()
-          props.onSearchWeb({ query })
-        }
-      }}
-    />
-  )
-}
-
-/** Empty state that offers browsing the web with the current query via Google. */
-export function CommandBarWebSearchEmpty(props: {
-  onSearchWeb: (props: { query: string }) => void
-}) {
-  const search = useCommandState((state) => state.search)
   const query = search.trim()
 
-  if (!query) {
-    return <CommandEmpty>No matching commands.</CommandEmpty>
-  }
+  if (!query) return null
 
   return (
-    <CommandEmpty className='p-1 text-left'>
-      <div className='px-2 py-1.5 text-xs font-medium text-muted-foreground'>
-        Browse the web
-      </div>
-      <button
-        type='button'
-        onClick={() => props.onSearchWeb({ query })}
-        className="flex w-full cursor-default items-center gap-2 rounded-lg bg-muted px-2 py-1.5 text-left text-sm text-foreground outline-hidden hover:bg-muted/80 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4"
+    <CommandGroup
+      forceMount
+      heading='Browse the web'
+      className={filteredCount > 1 ? 'mt-1 border-t border-border pt-1' : undefined}
+    >
+      <CommandItem
+        forceMount
+        value={WEB_SEARCH_ITEM_VALUE}
+        onSelect={() => props.onSearchWeb({ query })}
       >
         <GlobeIcon aria-hidden='true' />
         <span className='truncate'>
           Search Google for <span className='font-medium'>&ldquo;{query}&rdquo;</span>
         </span>
         <CommandShortcut>Enter</CommandShortcut>
-      </button>
-    </CommandEmpty>
+      </CommandItem>
+    </CommandGroup>
   )
 }

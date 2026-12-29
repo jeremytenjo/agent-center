@@ -52,8 +52,10 @@ import {
 import { buildAgentTypeCommands } from './utils/buildAgentTypeCommands/buildAgentTypeCommands'
 import { buildWebSearchUrl } from './utils/buildWebSearchUrl/buildWebSearchUrl'
 import {
+  commandBarFilter,
   CommandBarSearchInput,
   CommandBarWebSearchEmpty,
+  CommandBarWebSearchGroup,
 } from './CommandBarWebSearch/CommandBarWebSearch'
 import { openWorkspaceBrowser } from '../../../modules/workspace/lib/workspaceBrowser/workspaceBrowser'
 import {
@@ -399,10 +401,10 @@ export function CommandBar(props: {
       title='Command bar'
       description='Focus a workspace tab, open a post, or run a command.'
     >
-      <Command loop>
-        <CommandBarSearchInput onSearchWeb={runWebSearch} />
+      <Command loop filter={commandBarFilter}>
+        <CommandBarSearchInput />
         <CommandList>
-          <CommandBarWebSearchEmpty onSearchWeb={runWebSearch} />
+          <CommandBarWebSearchEmpty />
           {groups.map((group, index) => (
             <Fragment key={group.heading}>
               {index > 0 ? <CommandSeparator /> : null}
@@ -411,6 +413,7 @@ export function CommandBar(props: {
               </CommandGroup>
             </Fragment>
           ))}
+          <CommandBarWebSearchGroup onSearchWeb={runWebSearch} />
         </CommandList>
       </Command>
     </CommandDialog>
