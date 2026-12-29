@@ -16,6 +16,7 @@ import { Textarea } from '../../../../components/ui/textarea'
 import { cn } from 'cn'
 import { useEmailCompose } from '../useEmailCompose/useEmailCompose'
 import { EmailAttachmentChips } from '../EmailThreadParts/EmailThreadParts'
+import { useEmailShell } from '../emailData/emailData'
 
 type Compose = ReturnType<typeof useEmailCompose>['compose']
 
@@ -89,7 +90,11 @@ function RecipientField(props: { compose: Compose }) {
   )
 }
 
-/** Modal composer for sending a new or forwarded email from the selected account. */
+/**
+ * Composer for sending a new or forwarded email from the selected account. A
+ * phone shows it as a modal; the desktop docks it to the bottom right without
+ * blocking the page, so the inbox and threads stay usable while it is open.
+ */
 export function EmailComposeDialog(props: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -104,6 +109,7 @@ export function EmailComposeDialog(props: {
   onSent: () => void
 }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const docked = !useEmailShell().touch
   const { compose } = useEmailCompose({
     enabled: props.open,
     accountId: props.accountId,
@@ -121,8 +127,22 @@ export function EmailComposeDialog(props: {
   })
 
   return (
-    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className='max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl'>
+    <Dialog open={props.open} onOpenChange={props.onOpenChange} modal={!docked}>
+      <DialogContent
+        className={cn(
+          'max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl',
+          docked &&
+            'top-auto right-4 bottom-4 left-auto w-[min(36rem,calc(100%-2rem))] translate-x-0 translate-y-0 shadow-lg sm:max-w-none',
+        )}
+        {...(docked
+          ? {
+              // Docked, the page stays usable: clicks elsewhere keep it open,
+              // and Escape closes only the composer, not the open thread.
+              onInteractOutside: (event: Event) => event.preventDefault(),
+              onEscapeKeyDown: (event: KeyboardEvent) => event.stopPropagation(),
+            }
+          : {})}
+      >
         <DialogHeader>
           <DialogTitle>{props.title ?? 'New email'}</DialogTitle>
           <DialogDescription>From {props.accountLabel}</DialogDescription>

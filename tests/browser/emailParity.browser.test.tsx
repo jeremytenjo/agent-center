@@ -544,6 +544,31 @@ describe.each(shells)('$name email', (shell) => {
         .toBe('#/email/work?thread=thread-1&conversation=email-conversation')
   })
 
+  test('a new email docks to the bottom right on desktop and leaves the page usable', async () => {
+    if (shell.name !== 'desktop') return
+    const api = stubApi()
+    const screen = await shell.renderInbox()
+    await screen.getByRole('button', { name: 'Compose email' }).click()
+    const composer = screen.getByRole('dialog', { name: 'New email' })
+    await expect.element(composer).toBeVisible()
+    await expect
+      .poll(() => {
+        const box = composer.element().getBoundingClientRect()
+        return [
+          Math.round(window.innerWidth - box.right),
+          Math.round(window.innerHeight - box.bottom),
+        ]
+      })
+      .toEqual([16, 16])
+    const row = screen.getByRole('list', { name: 'Emails' }).getByRole('listitem')
+    await userEvent.hover(row.getByText(summary.subject))
+    await row.getByRole('button', { name: 'Star thread' }).click()
+    await vi.waitFor(() =>
+      expect(api.posted('labels')?.body).toMatchObject({ starred: true }),
+    )
+    await expect.element(composer).toBeVisible()
+  })
+
   test('archiving from a desktop row slides it out before it leaves the list', async () => {
     if (shell.name !== 'desktop') return
     const api = stubApi()
