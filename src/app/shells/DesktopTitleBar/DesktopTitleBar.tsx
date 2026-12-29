@@ -9,7 +9,6 @@ import { useAgentRailOpen } from '../../../modules/conversations/lib/useAgentRai
 import { usePendingConversation } from '../../../modules/conversations/lib/usePendingConversation/usePendingConversation'
 import { usePendingPersonalAssistant } from '../../../modules/conversations/lib/usePendingPersonalAssistant/usePendingPersonalAssistant'
 import { useChatView } from '../../../utils/host/useChatView/useChatView'
-import { NotificationPopover } from '../NotificationPopover/NotificationPopover'
 import type { TitleBarMenuState } from '../../../utils/host/titleBarMenuActions/titleBarMenuActions'
 import { desktopBridge } from '../../../utils/host/host/host'
 import {
@@ -17,7 +16,6 @@ import {
   CompactProjectMenu,
   ExitChatViewButton,
   MoreActionsButton,
-  NewFeatureButton,
   ProjectCrumb,
   ProjectDialogs,
   ProjectOptions,
@@ -154,15 +152,6 @@ export function DesktopTitleBar() {
         {outsideProject ? null : <ProviderUsageStatus />}
         {/* Promote / Update concern the app, not a project, so they show everywhere. */}
         <HostUpdateButton />
-        {outsideProject ? null : <NewFeatureButton />}
-        <NotificationPopover
-          scope={{ kind: 'global' }}
-          source='desktop'
-          onOpen={(notification) =>
-            void desktopBridge()?.openNotification?.(notification)
-          }
-          placement='titlebar'
-        />
         {chatView.enabled ? <ExitChatViewButton onClick={chatView.toggle} /> : null}
         {pinned ? (
           <UnpinButton

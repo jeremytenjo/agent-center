@@ -71,11 +71,6 @@ test('pinned Chat View keeps the title bar usable down to 300 pixels', async () 
     await bar.getByRole('button', { name: 'Projects and workspaces' }).click()
     await expect(page.getByRole('menuitem', { name: 'Main', exact: true })).toBeVisible()
     await page.keyboard.press('Escape')
-    await bar.getByRole('button', { name: /Open notifications/ }).click()
-    await expect(page.getByRole('dialog', { name: 'Notifications' })).toBeInViewport({
-      ratio: 1,
-    })
-    await page.keyboard.press('Escape')
     await bar.getByRole('button', { name: 'Exit Chat View' }).click()
     await expect(bar.getByRole('button', { name: 'Exit Chat View' })).toHaveCount(0)
   } finally {

@@ -5,14 +5,12 @@ import {
   EllipsisIcon,
   FolderIcon,
   MessageCircleMoreIcon,
-  PlusIcon,
 } from 'lucide-react'
 import { PinStateIcon } from '../../../../components/ui/PinStateIcon'
 import { withAgentCenterParams } from '../../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { cn } from 'cn'
 import { type WorkspaceSummary } from '../../../../modules/workspace/lib/workspaceServers/workspaceServers'
 import { Button } from '../../../../components/ui/button'
-import { NEW_FEATURE_EVENT } from '../../../../utils/features/newFeatureEvent/newFeatureEvent'
 import { PanelTabsMenu } from '../PanelTabsMenu/PanelTabsMenu'
 import { PhoneProjectQrDialog } from '../../../../modules/phoneAccess/ui/PhoneProjectQrDialog/PhoneProjectQrDialog'
 import type { TitleBarMenuState } from '../../../../utils/host/titleBarMenuActions/titleBarMenuActions'
@@ -334,22 +332,6 @@ export function ProjectCrumb(props: {
     >
       {props.children}
     </BreadcrumbMenu>
-  )
-}
-
-export function NewFeatureButton() {
-  return (
-    <Button
-      type='button'
-      variant='titlebar'
-      size='xs'
-      className='[app-region:no-drag] max-lg:size-6 max-lg:px-0!'
-      title='New feature (⇧⌘N)'
-      onClick={() => window.dispatchEvent(new Event(NEW_FEATURE_EVENT))}
-    >
-      <PlusIcon data-icon='inline-start' />
-      <span className='max-lg:sr-only'>New feature</span>
-    </Button>
   )
 }
 
