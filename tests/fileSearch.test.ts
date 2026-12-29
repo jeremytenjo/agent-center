@@ -4,7 +4,10 @@ import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { searchProjectFiles } from '../src/core/repositories/searchProjectFiles/searchProjectFiles'
-import { rankFileSearch } from '../src/modules/workspace/ui/FileSearch/rankFileSearch'
+import {
+  fileType,
+  rankFileSearch,
+} from '../src/modules/workspace/ui/FileSearch/rankFileSearch'
 
 test('file search indexes nested project files without dependencies or symlinks', async () => {
   const root = await mkdtemp(join(tmpdir(), 'file-search-'))
@@ -56,4 +59,30 @@ test('ranks filenames with omitted separators ahead of path matches', () => {
     rankFileSearch({ files, query: 'agent-center.config' }).files[0],
     'integrations/agent-center/agent-center.config.ts',
   )
+})
+
+test('counts file types across every match and narrows the results to one', () => {
+  const files = [
+    ...Array.from({ length: 60 }, (_, index) => `src/composer/part-${index}.ts`),
+    'src/composer/ComposerInput.tsx',
+    'docs/composer.md',
+    'src/composer/.gitignore',
+    'src/other/Unrelated.tsx',
+  ]
+  const all = rankFileSearch({ files, query: 'composer' })
+  assert.equal(all.files.length, 50)
+  // Counted before the 50-result cap; a dotfile has no type.
+  assert.deepEqual(all.types, [
+    { type: 'ts', count: 60 },
+    { type: 'md', count: 1 },
+    { type: 'tsx', count: 1 },
+  ])
+  assert.deepEqual(rankFileSearch({ files, query: 'composer', type: 'tsx' }).files, [
+    'src/composer/ComposerInput.tsx',
+  ])
+  assert.deepEqual(rankFileSearch({ files, query: '', type: 'md' }).files, [
+    'docs/composer.md',
+  ])
+  assert.equal(fileType('src/composer/.gitignore'), '')
+  assert.equal(fileType('Agent Center.app/Info.PLIST'), 'plist')
 })

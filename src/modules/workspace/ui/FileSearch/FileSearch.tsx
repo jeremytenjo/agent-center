@@ -18,6 +18,7 @@ import {
   useActiveWorkspaceId,
 } from '../../lib/workspaceScope/workspaceScope'
 import { rankFileSearch } from './rankFileSearch'
+import { FileTypeFilters } from './FileTypeFilters/FileTypeFilters'
 
 /** A thumbnail for image files, the file icon for everything else. */
 function FileResultIcon(props: { path: string; workspaceId: string }) {
@@ -51,6 +52,48 @@ function FileResultIcon(props: { path: string; workspaceId: string }) {
   )
 }
 
+/** One file in the results: its icon, name and folder. */
+function FileSearchResult(props: {
+  id: string
+  path: string
+  active: boolean
+  workspaceId: string
+  onHover: () => void
+  onSelect: () => void
+}) {
+  const { path } = props
+  const name = path.split('/').pop() ?? path
+  const directory = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
+  return (
+    <Button
+      id={props.id}
+      type='button'
+      role='option'
+      aria-selected={props.active}
+      tabIndex={-1}
+      variant='ghost'
+      size='sm'
+      title={path}
+      className={cn(
+        'h-auto w-full items-start justify-start whitespace-normal rounded-md py-1.5 font-normal',
+        props.active && 'bg-accent',
+      )}
+      onMouseEnter={props.onHover}
+      onClick={props.onSelect}
+    >
+      <FileResultIcon path={path} workspaceId={props.workspaceId} />
+      <span className='flex min-w-0 flex-1 flex-col items-start gap-0.5'>
+        <span className='w-full break-all text-left leading-tight'>{name}</span>
+        {directory ? (
+          <span className='w-full truncate text-left text-xs leading-tight text-muted-foreground'>
+            {directory}
+          </span>
+        ) : null}
+      </span>
+    </Button>
+  )
+}
+
 export function FileSearch(props: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -61,6 +104,7 @@ export function FileSearch(props: {
   const workspaceId = useActiveWorkspaceId()
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(0)
+  const [type, setType] = useState<string | null>(null)
   const prefix = `file-search-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const { data, error, isLoading } = useSWR<{ files: string[]; truncated: boolean }>(
     props.open
@@ -69,15 +113,17 @@ export function FileSearch(props: {
     (path: string) => apiGet<{ files: string[]; truncated: boolean }>({ path }),
     { revalidateOnMount: true },
   )
-  const results = rankFileSearch({
+  const { files: results, types } = rankFileSearch({
     files: (data?.files ?? []).filter((file) => !props.accept || props.accept(file)),
     query,
-  }).files
+    ...(type ? { type } : {}),
+  })
   const active = Math.min(selected, Math.max(0, results.length - 1))
   useEffect(() => {
     if (!props.open) {
       setQuery('')
       setSelected(0)
+      setType(null)
     }
   }, [props.open])
   useEffect(() => {
@@ -132,6 +178,16 @@ export function FileSearch(props: {
             className='h-11 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0'
           />
         </div>
+        {data ? (
+          <FileTypeFilters
+            types={types}
+            selected={type}
+            onSelect={(next) => {
+              setType(next)
+              setSelected(0)
+            }}
+          />
+        ) : null}
         <div
           id={`${prefix}-list`}
           role='listbox'
@@ -147,46 +203,17 @@ export function FileSearch(props: {
           ) : results.length === 0 ? (
             <p className='px-3 py-4 text-sm text-muted-foreground'>No matching files.</p>
           ) : (
-            results.map((path, index) => {
-              const name = path.split('/').pop() ?? path
-              const directory = path.includes('/')
-                ? path.slice(0, path.lastIndexOf('/'))
-                : ''
-              return (
-                <Button
-                  key={path}
-                  id={`${prefix}-${index}`}
-                  type='button'
-                  role='option'
-                  aria-selected={index === active}
-                  tabIndex={-1}
-                  variant='ghost'
-                  size='sm'
-                  title={path}
-                  className={cn(
-                    'h-auto w-full items-start justify-start whitespace-normal rounded-md py-1.5 font-normal',
-                    index === active && 'bg-accent',
-                  )}
-                  onMouseEnter={() => setSelected(index)}
-                  onClick={() => select(path)}
-                >
-                  <FileResultIcon
-                    path={path}
-                    workspaceId={props.workspaceId ?? workspaceId}
-                  />
-                  <span className='flex min-w-0 flex-1 flex-col items-start gap-0.5'>
-                    <span className='w-full break-all text-left leading-tight'>
-                      {name}
-                    </span>
-                    {directory ? (
-                      <span className='w-full truncate text-left text-xs leading-tight text-muted-foreground'>
-                        {directory}
-                      </span>
-                    ) : null}
-                  </span>
-                </Button>
-              )
-            })
+            results.map((path, index) => (
+              <FileSearchResult
+                key={path}
+                id={`${prefix}-${index}`}
+                path={path}
+                active={index === active}
+                workspaceId={props.workspaceId ?? workspaceId}
+                onHover={() => setSelected(index)}
+                onSelect={() => select(path)}
+              />
+            ))
           )}
         </div>
         {data?.truncated ? (
