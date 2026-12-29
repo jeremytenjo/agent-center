@@ -1,0 +1,3 @@
+When an agent lists a few choices in chat, typing back "do 1 and 3" gets old fast.
+
+Numbered options now render as a clickable checklist card. Pick with your mouse or number keys, add a custom note if needed, and send it back on any model provider.

@@ -1,0 +1,3 @@
+Need an agent to run a nightly check or weekday summary? Pick Scheduled from New Agent and tell it what to do and when.
+
+It commits the task and schedule to your repo, runs in your Mac's local time, and keeps runs under their own sidebar filter.

@@ -2,7 +2,13 @@ import type { ElectronApplication } from '@playwright/test'
 
 import { stageIpcResponses } from '../stageIpcResponses/stageIpcResponses'
 
-export type DemoProject = { name: string; path: string; pinned?: boolean }
+export type DemoProject = {
+  name: string
+  path: string
+  pinned?: boolean
+  runningCount?: number
+  unreadCount?: number
+}
 
 /**
  * Makes the Projects page list fictional projects instead of the temporary test

@@ -1,0 +1,27 @@
+---
+title: Clickable option checklists in agent chat
+type: development-update
+status: draft
+id: 3edd4104-5091-4ae4-b3ff-b5781e380f8e
+schemaVersion: 1
+createdAt: 2026-12-28T23:45:00.000Z
+updatedAt: 2026-12-29T00:00:00.000Z
+description: Numbered options and agent questions now render as interactive
+  checklist cards you can click or toggle with number keys across every model
+  provider.
+tags:
+  - agent-center
+  - chat
+  - ui
+media:
+  - path: 01 - Pick options from a checklist card.mp4
+    alt: A demo storefront project in Agent Center with a fictional guest cart
+      persistence conversation. Selecting the recommended option in the
+      interactive checklist card, checking Other to add a custom note, and
+      clicking Continue sends a formatted reply back to the agent.
+---
+When an agent lists a few choices in chat, typing back "do 1 and 3" gets old fast.
+
+![Picking options and a custom note from an interactive checklist card in agent chat](01%20-%20Pick%20options%20from%20a%20checklist%20card.mp4)
+
+Numbered options now render as a clickable checklist card. Pick with your mouse or number keys, add a custom note if needed, and send it back on any model provider.

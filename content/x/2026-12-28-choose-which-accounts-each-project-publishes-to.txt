@@ -1,0 +1,3 @@
+When you work across multiple repos, you don't want every project seeing all your social accounts.
+
+Global accounts are now opt-in per project, and a project can link its own portfolio. The Publish menu only shows accounts that project uses.

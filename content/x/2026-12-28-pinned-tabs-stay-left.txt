@@ -1,0 +1,3 @@
+Dragging tabs around in your workspace or browser dock can easily bury the ones you pinned.
+
+Pinned tabs and the project tab now stay anchored to the left of their group in order, whether you pin, unpin, drag them around, or restore a window.

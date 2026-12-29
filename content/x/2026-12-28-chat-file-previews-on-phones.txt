@@ -1,0 +1,3 @@
+Tapping a file link in an agent message on your phone used to pull you out of the thread.
+
+Images, videos, audio, and PDFs now preview in a modal over the chat, and text files open in an inline editor. Desktop still uses the Browser panel.

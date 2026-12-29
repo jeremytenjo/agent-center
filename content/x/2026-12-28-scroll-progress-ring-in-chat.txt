@@ -1,0 +1,3 @@
+Scroll up in a long agent thread and it's hard to tell how far back you are.
+
+The jump-to-bottom button now fills its border clockwise as you scroll down the conversation, from empty at the top to a full ring at the latest message.

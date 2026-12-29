@@ -1,0 +1,3 @@
+If you switch between Macs, a post schedule tied to one machine's database is easy to lose track of.
+
+Post schedules now live in each post's front matter. Pick which Mac publishes a project, and it queues social and portfolio sends automatically.
