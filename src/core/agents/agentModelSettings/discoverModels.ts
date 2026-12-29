@@ -1,6 +1,10 @@
 import { resolveCodexAccount } from '../codexAccounts/codexAccounts'
 import { resolveProviderRoot } from '../providerSource/providerSource'
-import { claudeModels } from '../../../modules/providers/core/agentModels/agentModels'
+import {
+  resolveClaudeCommand,
+  resolveClaudeConfigDir,
+} from '../claudeAccounts/claudeAccounts'
+import { discoverClaudeModels } from './discoverClaudeModels'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 
@@ -245,6 +249,20 @@ export async function discoverProviderModels(
       defaultEffort: model.efforts.includes('high') ? 'high' : model.efforts[0],
     }))
   }
+  if (props.provider === 'anthropic') {
+    if (props.runtime !== 'claude')
+      throw new Error('Choose Claude Code to load Claude models.')
+    return discoverClaudeModels({
+      command: resolveClaudeCommand({
+        override:
+          props.command?.trim() || (saved?.runtime === 'claude' ? saved.command : null),
+      }),
+      configDir: await resolveClaudeConfigDir({
+        root: props.root,
+        account: settings.claudeAccount ?? 'machine',
+      }),
+    })
+  }
   if (props.provider === 'openai') {
     if (props.runtime !== 'codex')
       throw new Error('Choose Codex CLI to load OpenAI models.')
@@ -274,7 +292,7 @@ export async function discoverProviderModels(
     return discoverDeepSeekModels({ apiKey: key, baseUrl: props.baseUrl })
   }
   throw new Error(
-    'Loading models is available for OpenAI, DeepSeek, and Antigravity providers.',
+    'Loading models is available for Claude, OpenAI, DeepSeek, and Antigravity providers.',
   )
 }
 
@@ -297,20 +315,10 @@ export async function listAvailableProviderModels(props: { root: string }): Prom
         models.find((model) => model.id === settings.providerDefaults[providerName]) ??
         models.find((model) => model.enabled) ??
         models[0]
-      if (source?.provider === 'anthropic') {
-        // Claude Code has no model listing; offer the known Claude models.
-        providers[providerName] = claudeModels.map((model) => ({
-          id: model.model,
-          name: model.label,
-          description: model.description,
-          efforts: model.efforts ?? ['low', 'medium', 'high'],
-          defaultEffort: model.defaultEffort ?? 'medium',
-        }))
-        return
-      }
       if (
         !source ||
-        (source.provider !== 'openai' &&
+        (source.provider !== 'anthropic' &&
+          source.provider !== 'openai' &&
           source.provider !== 'deepseek' &&
           source.runtime !== 'antigravity')
       )

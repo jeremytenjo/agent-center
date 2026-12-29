@@ -93,3 +93,47 @@ test('loads and names DeepSeek models from its models API', async () => {
     await fixture.cleanup()
   }
 })
+
+const fakeClaude = `#!/usr/bin/env node
+const readline = require('node:readline')
+readline.createInterface({ input: process.stdin }).on('line', (line) => {
+  const message = JSON.parse(line)
+  if (message.type !== 'control_request' || message.request.subtype !== 'initialize') return
+  console.log(JSON.stringify({ type: 'system', subtype: 'hook_started' }))
+  console.log(JSON.stringify({ type: 'control_response', response: {
+    subtype: 'success', request_id: message.request_id, response: { models: [
+      { value: 'default', resolvedModel: 'claude-opus-5-6', displayName: 'Default (recommended)' },
+      { value: 'opus', resolvedModel: 'claude-opus-5-6', displayName: 'Opus 5.6', description: 'For complex work', supportedEffortLevels: ['low', 'high', 'max'] },
+      { value: 'claude-opus-5-6', resolvedModel: 'claude-opus-5-6', displayName: 'Opus 5.6' },
+      { value: 'claude-haiku-4-5-20251001', resolvedModel: 'claude-haiku-4-5-20251001', displayName: 'Haiku 4.5' },
+    ] } } }))
+})
+`
+
+test('loads Claude models from the Claude Code CLI', async () => {
+  const fixture = await createTempRepository()
+  const executable = join(fixture.root, 'fake-claude-models')
+  await writeFile(executable, fakeClaude)
+  await chmod(executable, 0o755)
+  try {
+    const models = await discoverProviderModels({
+      root: fixture.root,
+      provider: 'anthropic',
+      runtime: 'claude',
+      auth: { type: 'cli' },
+      command: executable,
+    })
+    assert.deepEqual(models, [
+      {
+        id: 'claude-opus-5-6',
+        name: 'Claude Opus 5.6',
+        description: 'For complex work',
+        efforts: ['low', 'high', 'max'],
+        defaultEffort: 'high',
+      },
+      { id: 'claude-haiku-4-5-20251001', name: 'Claude Haiku 4.5' },
+    ])
+  } finally {
+    await fixture.cleanup()
+  }
+})
