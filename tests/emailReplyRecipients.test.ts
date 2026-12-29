@@ -131,6 +131,25 @@ test('buildRawEmail includes Cc header when provided and omits it otherwise', ()
   assert.doesNotMatch(withoutCc.mime, /^Cc:/m)
 })
 
+test('buildRawEmail adds a Bcc header and keeps header injection out of it', () => {
+  const { mime } = buildRawEmail({
+    to: 'sam@acme.dev',
+    cc: 'riley@acme.dev',
+    bcc: 'jordan@acme.dev,\r\nX-Injected: yes',
+    subject: 'Launch',
+    body: 'Ship it.',
+  })
+  assert.match(
+    mime,
+    /^To: sam@acme\.dev\r\nCc: riley@acme\.dev\r\nBcc: jordan@acme\.dev, X-Injected: yes\r\nSubject: Launch/m,
+  )
+  assert.doesNotMatch(mime, /^X-Injected:/m)
+  assert.doesNotMatch(
+    buildRawEmail({ to: 'sam@acme.dev', subject: 'Hi', body: 'Hi' }).mime,
+    /^Bcc:/m,
+  )
+})
+
 test('formatForwardedEmail prefixes Fwd: once and includes forwarded headers and body', () => {
   const forwarded = formatForwardedEmail({
     messages: [

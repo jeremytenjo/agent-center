@@ -107,6 +107,8 @@ export async function sendEmailMessage(props: {
   root: string
   accountId: string
   to: string
+  cc?: string
+  bcc?: string
   subject: string
   body: string
   attachments?: EmailOutgoingAttachment[]
@@ -117,6 +119,8 @@ export async function sendEmailMessage(props: {
   })
   const { raw, mime } = buildRawEmail({
     to: props.to,
+    ...(props.cc ? { cc: props.cc } : {}),
+    ...(props.bcc ? { bcc: props.bcc } : {}),
     subject: props.subject,
     body: props.body,
     ...(props.attachments?.length ? { attachments: props.attachments } : {}),

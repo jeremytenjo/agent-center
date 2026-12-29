@@ -121,6 +121,8 @@ export const sendEmailSchema = z
   .object({
     accountId: z.string().min(1).max(120),
     to: z.string().trim().min(1).max(500),
+    cc: z.string().trim().max(500).optional(),
+    bcc: z.string().trim().max(500).optional(),
     subject: z.string().trim().min(1).max(500),
     body: z.string().trim().max(100_000),
     attachments: z.array(emailOutgoingAttachmentSchema).max(10).optional(),

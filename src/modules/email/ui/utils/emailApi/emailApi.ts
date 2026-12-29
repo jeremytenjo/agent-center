@@ -255,6 +255,8 @@ export async function replyToThread(props: {
 export async function sendEmail(props: {
   accountId: string
   to: string
+  cc?: string
+  bcc?: string
   subject: string
   body: string
   attachments?: EmailOutgoingAttachment[]
@@ -264,6 +266,8 @@ export async function sendEmail(props: {
     body: {
       accountId: props.accountId,
       to: props.to,
+      ...(props.cc ? { cc: props.cc } : {}),
+      ...(props.bcc ? { bcc: props.bcc } : {}),
       subject: props.subject,
       body: props.body,
       ...(props.attachments?.length ? { attachments: props.attachments } : {}),

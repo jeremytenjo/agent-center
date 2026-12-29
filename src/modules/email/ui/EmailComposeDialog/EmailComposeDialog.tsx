@@ -20,6 +20,7 @@ import { useEmailCompose } from '../useEmailCompose/useEmailCompose'
 import { EmailAttachmentChips } from '../EmailThreadParts/EmailThreadParts'
 import { useEmailShell } from '../emailData/emailData'
 import { RecipientField } from './RecipientField/RecipientField'
+import { useCopyFields } from './CopyFields/CopyFields'
 
 type Compose = ReturnType<typeof useEmailCompose>['compose']
 
@@ -45,9 +46,15 @@ function ComposeFields(props: {
   const { compose, phone } = props
   const subjectRef = useRef<HTMLInputElement | null>(null)
   const bodyRef = useRef<HTMLTextAreaElement | null>(null)
+  const copies = useCopyFields({ compose, subjectRef })
   return (
     <>
-      <RecipientField compose={compose} nextRef={subjectRef} />
+      <RecipientField
+        compose={compose}
+        onNext={() => copies.next('to')}
+        trailing={copies.toggles}
+      />
+      {copies.fields}
       <Input
         ref={subjectRef}
         value={compose.subject}

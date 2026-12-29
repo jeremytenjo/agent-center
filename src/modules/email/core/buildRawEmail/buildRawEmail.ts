@@ -19,6 +19,8 @@ const wrapBase64 = (value: string): string =>
 export function buildRawEmail(props: {
   to: string
   cc?: string
+  /** Gmail delivers to Bcc and leaves it out of the copies recipients get. */
+  bcc?: string
   subject: string
   body: string
   inReplyTo?: string
@@ -26,9 +28,11 @@ export function buildRawEmail(props: {
   attachments?: EmailOutgoingAttachment[]
 }): { raw: string; mime: string } {
   const cc = props.cc?.replace(/[\r\n]+/g, ' ').trim()
+  const bcc = props.bcc?.replace(/[\r\n]+/g, ' ').trim()
   const headers = [
     `To: ${props.to}`,
     ...(cc ? [`Cc: ${cc}`] : []),
+    ...(bcc ? [`Bcc: ${bcc}`] : []),
     `Subject: ${props.subject}`,
     'MIME-Version: 1.0',
     ...(props.inReplyTo ? [`In-Reply-To: ${props.inReplyTo}`] : []),

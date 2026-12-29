@@ -1,4 +1,4 @@
-import type { RefObject } from 'react'
+import type { ReactNode } from 'react'
 
 import { Input } from '../../../../../components/ui/input'
 import { cn } from 'cn'
@@ -9,8 +9,10 @@ type Compose = ReturnType<typeof useEmailCompose>['compose']
 /** The To field, with suggested recipients as a listbox under it. */
 export function RecipientField(props: {
   compose: Compose
-  /** Where Return goes when it is not picking a suggestion. */
-  nextRef: RefObject<HTMLInputElement | null>
+  /** Moves on when Return is not picking a suggestion. */
+  onNext: () => void
+  /** Controls at the field's right edge, such as the Cc and Bcc toggles. */
+  trailing?: ReactNode
 }) {
   const { compose } = props
   return (
@@ -37,16 +39,22 @@ export function RecipientField(props: {
         enterKeyHint='next'
         onKeyDown={(event) => {
           compose.handleToKeyDown({ event })
-          // Return moves on to Subject instead of sending a half-written email.
+          // Return moves to the next field instead of sending a half-written email.
           if (event.key === 'Enter' && !event.defaultPrevented) {
             event.preventDefault()
-            props.nextRef.current?.focus()
+            props.onNext()
           }
         }}
         placeholder='To (e.g. alex@example.com)'
         aria-label='To'
         disabled={compose.sending}
+        className={cn(props.trailing ? 'pr-24' : undefined)}
       />
+      {props.trailing ? (
+        <div className='absolute inset-y-0 right-1 flex items-center gap-0.5'>
+          {props.trailing}
+        </div>
+      ) : null}
       {compose.showSuggestions && (
         <ul
           id={compose.listboxId}

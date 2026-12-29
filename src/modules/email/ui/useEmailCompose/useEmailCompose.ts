@@ -7,6 +7,7 @@ import { apiGet } from '../../../../utils/api/api/api'
 import { projectStorageKey } from '../../../../utils/project/projectStorage/projectStorage'
 import { useDraftAttachments } from '../../../conversations/lib/useDraftAttachments/useDraftAttachments'
 import { useEmailDraftText } from '../utils/useEmailDraftText/useEmailDraftText'
+import { useCopyRecipients } from './useCopyRecipients/useCopyRecipients'
 import {
   EMAIL_EVENTS,
   emailContactsPath,
@@ -52,6 +53,8 @@ const hasMessage = (props: {
 
 export type EmailComposeState = {
   to: string
+  /** Cc and Bcc, saved with the draft. */
+  copies: ReturnType<typeof useCopyRecipients>
   subject: string
   body: string
   attachments: File[]
@@ -179,6 +182,7 @@ export function useEmailCompose(props: {
     key: props.draftScope ?? `email-compose:${props.accountId}`,
   })
   const [to, setToValue] = useEmailDraftText({ key: `${draftKey}:to` })
+  const copies = useCopyRecipients({ draftKey })
   const [toFocused, setToFocused] = useState(false)
   const [activeSuggestion, setActiveSuggestion] = useState(0)
   const [dismissedFor, setDismissedFor] = useState<string | null>(null)
@@ -268,11 +272,13 @@ export function useEmailCompose(props: {
       await sendEmail({
         accountId: props.accountId,
         to: normalizeRecipientList({ value: to }).value,
+        ...copies.send,
         subject: subject.trim(),
         body: body.trim(),
         ...(encoded?.length ? { attachments: encoded } : {}),
       })
       setToValue('')
+      copies.clear()
       setSubject('')
       setBody('')
       setAttachments([])
@@ -287,6 +293,7 @@ export function useEmailCompose(props: {
   return {
     compose: {
       to,
+      copies,
       subject,
       body,
       attachments,

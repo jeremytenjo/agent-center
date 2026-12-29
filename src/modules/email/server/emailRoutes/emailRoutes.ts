@@ -530,6 +530,8 @@ export const emailRoutes: Route[] = [
         root: emailRoot(props),
         accountId: input.accountId,
         to: input.to,
+        ...(input.cc ? { cc: input.cc } : {}),
+        ...(input.bcc ? { bcc: input.bcc } : {}),
         subject: input.subject,
         body: input.body,
         ...(input.attachments?.length ? { attachments: input.attachments } : {}),

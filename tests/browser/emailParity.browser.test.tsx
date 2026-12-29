@@ -77,6 +77,7 @@ function stubApi(
         return Response.json({ sent: true, id: 'msg-3' })
       if (path === '/api/email/threads/thread-1/labels')
         return Response.json({ updated: true })
+      if (path === '/api/email/send') return Response.json({ sent: true, id: 'msg-9' })
     }
     if (path === '/api/email/accounts')
       return Response.json({
@@ -569,6 +570,42 @@ describe.each(shells)('$name email', (shell) => {
     await expect
       .element(screen.getByRole('button', { name: 'Attach files' }))
       .toBeVisible()
+  })
+
+  test('Cc and Bcc open from small toggles in To and are sent with the email', async () => {
+    const api = stubApi()
+    const screen = await shell.renderInbox()
+    await screen.getByRole('button', { name: 'Compose email' }).click()
+    const composer = screen.getByRole('dialog', { name: 'New email' })
+    // Until used, Cc and Bcc are only toggles: no extra rows.
+    await expect
+      .element(composer.getByRole('textbox', { name: 'Cc' }))
+      .not.toBeInTheDocument()
+    await composer.getByRole('combobox', { name: 'To' }).fill('zed@nowhere.test')
+    await composer.getByRole('button', { name: 'Add Cc' }).click()
+    const cc = composer.getByRole('textbox', { name: 'Cc' })
+    await expect.element(cc).toHaveFocus()
+    await expect
+      .element(composer.getByRole('button', { name: 'Add Cc' }))
+      .not.toBeInTheDocument()
+    await userEvent.keyboard('riley@nowhere.test{Enter}')
+    // Bcc is still closed, so Return goes on to Subject.
+    await expect.element(composer.getByRole('textbox', { name: 'Subject' })).toHaveFocus()
+    await composer.getByRole('button', { name: 'Add Bcc' }).click()
+    await expect.element(composer.getByRole('textbox', { name: 'Bcc' })).toHaveFocus()
+    await userEvent.keyboard('jordan@nowhere.test')
+    await composer.getByRole('textbox', { name: 'Subject' }).fill('Launch')
+    await composer.getByRole('textbox', { name: 'Message body' }).fill('Ship it.')
+    await composer.getByRole('button', { name: 'Send' }).click()
+    await vi.waitFor(() =>
+      expect(
+        api.calls.find((call) => call.path === '/api/email/send')?.body,
+      ).toMatchObject({
+        to: 'zed@nowhere.test',
+        cc: 'riley@nowhere.test',
+        bcc: 'jordan@nowhere.test',
+      }),
+    )
   })
 
   test('Return in To and Subject moves to the next field instead of sending', async () => {
