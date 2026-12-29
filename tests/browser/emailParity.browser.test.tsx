@@ -544,6 +544,49 @@ describe.each(shells)('$name email', (shell) => {
         .toBe('#/email/work?thread=thread-1&conversation=email-conversation')
   })
 
+  test('a new email on a phone fills the screen, with Send in its top bar', async () => {
+    if (shell.name !== 'phone') return
+    stubApi()
+    const screen = await shell.renderInbox()
+    await screen.getByRole('button', { name: 'Compose email' }).click()
+    const composer = screen.getByRole('dialog', { name: 'New email' })
+    await expect.element(composer).toBeVisible()
+    await expect
+      .poll(() => {
+        const box = composer.element().getBoundingClientRect()
+        return [box.width, box.height]
+      })
+      .toEqual([innerWidth, innerHeight])
+    const body = screen.getByRole('textbox', { name: 'Message body' })
+    const send = screen.getByRole('button', { name: 'Send' }).element()
+    // Send stays at the top, where the keyboard never covers it.
+    expect(send.getBoundingClientRect().bottom).toBeLessThan(
+      body.element().getBoundingClientRect().top,
+    )
+    expect(send.getBoundingClientRect().height).toBeGreaterThanOrEqual(44)
+    // A long message gets the rest of the screen to scroll in.
+    expect(body.element().getBoundingClientRect().height).toBeGreaterThan(innerHeight / 2)
+    await expect
+      .element(screen.getByRole('button', { name: 'Attach files' }))
+      .toBeVisible()
+  })
+
+  test('Return in To and Subject moves to the next field instead of sending', async () => {
+    const api = stubApi()
+    const screen = await shell.renderInbox()
+    await screen.getByRole('button', { name: 'Compose email' }).click()
+    const to = screen.getByRole('combobox', { name: 'To' })
+    // An address nobody in the inbox has, so no suggestion takes the Return.
+    await to.fill('zed@nowhere.test')
+    await userEvent.keyboard('{Enter}')
+    await expect.element(screen.getByRole('textbox', { name: 'Subject' })).toHaveFocus()
+    await userEvent.keyboard('Lease{Enter}')
+    await expect
+      .element(screen.getByRole('textbox', { name: 'Message body' }))
+      .toHaveFocus()
+    expect(api.calls.some((call) => call.path === '/api/email/send')).toBe(false)
+  })
+
   test('a new email docks to the bottom right on desktop and leaves the page usable', async () => {
     if (shell.name !== 'desktop') return
     const api = stubApi()
