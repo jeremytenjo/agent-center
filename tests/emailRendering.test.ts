@@ -148,15 +148,31 @@ test('buildEmailSrcDoc enforces CSP and adapts surface for rich vs simple HTML',
 
   assert.equal(isRichEmailHtml({ html: richHtml }).rich, true)
   assert.equal(isRichEmailHtml({ html: simpleHtml }).rich, false)
-  // A webmail reply that paints its own black text needs the light canvas.
+  // Default black or gray ink and white or transparent backgrounds stay plain:
+  // dark mode replaces them.
   assert.equal(
     isRichEmailHtml({
       html: '<div style="font-family: arial; color: #000000"><p>I got the letter.</p><hr></div>',
     }).rich,
-    true,
+    false,
   )
   assert.equal(
     isRichEmailHtml({ html: '<font color="#000000">I got the letter.</font>' }).rich,
+    false,
+  )
+  assert.equal(
+    isRichEmailHtml({
+      html: '<div dir="ltr"><span style="color:rgb(34,34,34);background-color:rgb(255,255,255)">Hello,</span></div>',
+    }).rich,
+    false,
+  )
+  // Colored text or backgrounds keep the light canvas they were designed for.
+  assert.equal(
+    isRichEmailHtml({ html: '<p style="color: #c2410c">Sale ends today</p>' }).rich,
+    true,
+  )
+  assert.equal(
+    isRichEmailHtml({ html: '<div style="background-color: #fde68a">Note</div>' }).rich,
     true,
   )
 
@@ -176,6 +192,9 @@ test('buildEmailSrcDoc enforces CSP and adapts surface for rich vs simple HTML',
   })
   assert.match(simpleDoc, /background: transparent/)
   assert.match(simpleDoc, /color: rgb\(240, 240, 240\)/)
+  // Plain mail's own default ink follows the app's text color.
+  assert.match(simpleDoc, /body \*:not\(a\) \{ color: inherit !important;/)
+  assert.doesNotMatch(richDoc, /color: inherit !important/)
 })
 
 test('extractEmailBodyBackground keeps the email body color that sanitizing drops', () => {
