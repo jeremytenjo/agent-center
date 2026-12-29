@@ -626,6 +626,7 @@ describe.each(shells)('$name email', (shell) => {
 
   test('a new email docks to the bottom right on desktop and leaves the page usable', async () => {
     if (shell.name !== 'desktop') return
+    localStorage.removeItem('agent-center:email-composer-frame')
     const api = stubApi()
     const screen = await shell.renderInbox()
     await screen.getByRole('button', { name: 'Compose email' }).click()
@@ -647,6 +648,59 @@ describe.each(shells)('$name email', (shell) => {
       expect(api.posted('labels')?.body).toMatchObject({ starred: true }),
     )
     await expect.element(composer).toBeVisible()
+  })
+
+  test('the desktop composer moves by its header and resizes from its corner', async () => {
+    if (shell.name !== 'desktop') return
+    localStorage.removeItem('agent-center:email-composer-frame')
+    stubApi()
+    const screen = await shell.renderInbox()
+    await screen.getByRole('button', { name: 'Compose email' }).click()
+    const composer = screen.getByRole('dialog', { name: 'New email' })
+    await expect.element(composer).toBeVisible()
+    const box = () => composer.element().getBoundingClientRect()
+    await expect.poll(() => Math.round(innerWidth - box().right)).toBe(16)
+    const before = box()
+
+    // Drag the header up and to the left.
+    const title = screen.getByRole('heading', { name: 'New email' }).element()
+    const from = title.getBoundingClientRect()
+    await userEvent.pointer([
+      { keys: '[MouseLeft>]', coords: { x: from.left + 5, y: from.top + 5 } },
+      { coords: { x: from.left - 95, y: from.top - 45 } },
+      { keys: '[/MouseLeft]' },
+    ])
+    await expect.poll(() => Math.round(before.left - box().left)).toBe(100)
+    expect(Math.round(before.top - box().top)).toBe(50)
+    expect(Math.round(box().width)).toBe(Math.round(before.width))
+
+    // Drag the top-left corner out: wider and taller, bottom-right corner fixed.
+    const moved = box()
+    await userEvent.pointer([
+      { keys: '[MouseLeft>]', coords: { x: moved.left + 4, y: moved.top + 4 } },
+      { coords: { x: moved.left - 56, y: moved.top - 36 } },
+      { keys: '[/MouseLeft]' },
+    ])
+    await expect.poll(() => Math.round(box().width - moved.width)).toBe(60)
+    expect(Math.round(box().height - moved.height)).toBe(40)
+    expect(Math.round(box().right)).toBe(Math.round(moved.right))
+    // The message grows into the new height.
+    const body = screen.getByRole('textbox', { name: 'Message body' }).element()
+    expect(body.getBoundingClientRect().bottom).toBeGreaterThan(moved.bottom - 120)
+
+    // The corner resizes from the keyboard too.
+    const resize = screen.getByRole('separator', { name: 'Resize composer' })
+    const wide = box().width
+    resize.element().focus()
+    await userEvent.keyboard('{ArrowLeft}')
+    await expect.poll(() => Math.round(box().width - wide)).toBe(16)
+
+    // Double-clicking the header docks it back in the corner at its first size.
+    await userEvent.dblClick(screen.getByRole('heading', { name: 'New email' }))
+    await expect.poll(() => Math.round(innerWidth - box().right)).toBe(16)
+    expect(Math.round(innerHeight - box().bottom)).toBe(16)
+    expect(Math.round(box().width)).toBe(Math.round(before.width))
+    localStorage.removeItem('agent-center:email-composer-frame')
   })
 
   test('archiving from a desktop row slides it out before it leaves the list', async () => {

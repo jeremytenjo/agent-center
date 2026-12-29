@@ -21,6 +21,7 @@ import { EmailAttachmentChips } from '../EmailThreadParts/EmailThreadParts'
 import { useEmailShell } from '../emailData/emailData'
 import { RecipientField } from './RecipientField/RecipientField'
 import { useCopyFields } from './CopyFields/CopyFields'
+import { useComposerFrame } from './useComposerFrame/useComposerFrame'
 
 type Compose = ReturnType<typeof useEmailCompose>['compose']
 
@@ -40,10 +41,11 @@ function SendButton(props: { compose: Compose; className?: string }) {
 /** To, Subject and the message, then attachments and any error. */
 function ComposeFields(props: {
   compose: Compose
-  phone: boolean
+  /** The message fills the height left over (a phone, or a resized composer). */
+  fill: boolean
   fileInputRef: RefObject<HTMLInputElement | null>
 }) {
-  const { compose, phone } = props
+  const { compose, fill } = props
   const subjectRef = useRef<HTMLInputElement | null>(null)
   const bodyRef = useRef<HTMLTextAreaElement | null>(null)
   const copies = useCopyFields({ compose, subjectRef })
@@ -81,8 +83,8 @@ function ComposeFields(props: {
         spellCheck
         rows={8}
         disabled={compose.sending}
-        // A phone gives the message the rest of the screen and scrolls it there.
-        className={cn(phone && 'min-h-40 flex-1 resize-none')}
+        // The composer's own size sets the message's, so it has no resize grip.
+        className={cn('resize-none', fill && 'min-h-24 flex-1')}
         onKeyDown={(event) => {
           if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
             event.preventDefault()
@@ -154,6 +156,71 @@ function PhoneComposeBar(props: {
 }
 
 /**
+ * The desktop composer: docked bottom right without blocking the page, moved
+ * by its header and resized from its top-left edges (`useComposerFrame`).
+ */
+function DesktopComposer(props: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: string
+  accountLabel: string
+  compose: Compose
+  fileInputRef: RefObject<HTMLInputElement | null>
+  onSubmit: (event: React.FormEvent) => void
+  onAttach: () => void
+}) {
+  const { compose } = props
+  const frame = useComposerFrame()
+  return (
+    <Dialog open={props.open} onOpenChange={props.onOpenChange} modal={false}>
+      <DialogContent
+        style={frame.style}
+        className={cn(
+          'top-auto left-auto max-h-[calc(100dvh-2rem)] max-w-none translate-x-0 translate-y-0 overflow-y-auto shadow-lg sm:max-w-none',
+          frame.sized && 'flex flex-col',
+        )}
+        // Docked, the page stays usable: clicks elsewhere keep it open, and
+        // Escape closes only the composer, not the open thread.
+        onInteractOutside={(event) => event.preventDefault()}
+        onEscapeKeyDown={(event) => event.stopPropagation()}
+      >
+        {frame.resizeHandle}
+        <DialogHeader
+          {...frame.moveHandle}
+          className={cn('pr-8', frame.moveHandle.className)}
+        >
+          <DialogTitle>{props.title}</DialogTitle>
+          <DialogDescription>From {props.accountLabel}</DialogDescription>
+        </DialogHeader>
+        <form
+          className={cn('flex flex-col gap-3', frame.sized && 'min-h-0 flex-1')}
+          onSubmit={props.onSubmit}
+        >
+          <ComposeFields
+            compose={compose}
+            fill={frame.sized}
+            fileInputRef={props.fileInputRef}
+          />
+          <DialogFooter className='flex-row items-center justify-between gap-2 sm:justify-between'>
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              disabled={compose.sending}
+              onClick={props.onAttach}
+            >
+              <PaperclipIcon data-icon='inline-start' />
+              Attach
+            </Button>
+            <SendButton compose={compose} />
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/**
  * Composer for sending a new or forwarded email from the selected account. A
  * phone gives it the whole screen, sized above the keyboard, with Send in the
  * top bar; the desktop docks it to the bottom right without blocking the page,
@@ -213,7 +280,7 @@ export function EmailComposeDialog(props: {
               onAttach={attach}
             />
             <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)]'>
-              <ComposeFields compose={compose} phone fileInputRef={fileInputRef} />
+              <ComposeFields compose={compose} fill fileInputRef={fileInputRef} />
             </div>
           </form>
         </DialogContent>
@@ -221,35 +288,15 @@ export function EmailComposeDialog(props: {
     )
 
   return (
-    <Dialog open={props.open} onOpenChange={props.onOpenChange} modal={false}>
-      <DialogContent
-        className='top-auto right-4 bottom-4 left-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100%-2rem))] translate-x-0 translate-y-0 overflow-y-auto shadow-lg sm:max-w-none'
-        // Docked, the page stays usable: clicks elsewhere keep it open, and
-        // Escape closes only the composer, not the open thread.
-        onInteractOutside={(event) => event.preventDefault()}
-        onEscapeKeyDown={(event) => event.stopPropagation()}
-      >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>From {props.accountLabel}</DialogDescription>
-        </DialogHeader>
-        <form className='flex flex-col gap-3' onSubmit={submit}>
-          <ComposeFields compose={compose} phone={false} fileInputRef={fileInputRef} />
-          <DialogFooter className='flex-row items-center justify-between gap-2 sm:justify-between'>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              disabled={compose.sending}
-              onClick={attach}
-            >
-              <PaperclipIcon data-icon='inline-start' />
-              Attach
-            </Button>
-            <SendButton compose={compose} />
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <DesktopComposer
+      open={props.open}
+      onOpenChange={props.onOpenChange}
+      title={title}
+      accountLabel={props.accountLabel}
+      compose={compose}
+      fileInputRef={fileInputRef}
+      onSubmit={submit}
+      onAttach={attach}
+    />
   )
 }

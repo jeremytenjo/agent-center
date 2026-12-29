@@ -47,7 +47,8 @@ test('the action color fills in with the drag and the row slides out and collaps
 
   // Fires onSwipe once slide-out and collapse complete.
   await vi.waitFor(() => expect(onSwipe).toHaveBeenCalledOnce())
-  expect(container().dataset.swipeState).toBe('exited')
+  // onSwipe fires as the exited state is set; React commits it on its next render.
+  await expect.poll(() => container().dataset.swipeState).toBe('exited')
   expect(container().getBoundingClientRect().height).toBeLessThan(1)
 })
 
