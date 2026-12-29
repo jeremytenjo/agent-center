@@ -1,11 +1,11 @@
 ---
 title: A circling border for running agents
 type: development-update
-status: draft
+status: scheduled
 id: 7a1d4e86-2b5e-4d90-9e78-d21b8f4d0a07
 schemaVersion: 1
 createdAt: 2026-12-24T14:53:28.000Z
-updatedAt: 2026-12-24T14:59:00.000Z
+updatedAt: 2026-12-29T16:39:15.181Z
 description: Running agent cards in the sidebar now show a bright arc circling
   their border so active work stands out at a glance.
 tags:
@@ -17,6 +17,16 @@ media:
     alt: A demo project with fictional conversations in Agent Center's Agents
       sidebar. Starting a new agent and returning to the sidebar shows a bright
       white arc circling the running card's border until the turn finishes.
+schedule:
+  - destination: portfolio
+    scheduledAt: 2026-12-30T14:00:00.000Z
+    timeZone: America/Toronto
+  - destination: x
+    scheduledAt: 2026-12-30T14:00:00.000Z
+    timeZone: America/Toronto
+  - destination: dev-to
+    scheduledAt: 2026-12-30T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 
 When you have a handful of conversations open in the Agents sidebar, a tiny spinner is easy to miss.

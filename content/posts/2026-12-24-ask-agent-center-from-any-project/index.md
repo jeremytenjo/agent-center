@@ -1,17 +1,27 @@
 ---
 title: Agents can ask Agent Center what it can do
 type: development-update
-status: draft
+status: scheduled
 id: 3fa2ea38-427c-47e1-ac9a-e8b5d96cb8b1
 schemaVersion: 1
 createdAt: 2026-12-24T16:33:02.000Z
-updatedAt: 2026-12-26T23:26:32.596Z
+updatedAt: 2026-12-29T16:39:15.157Z
 description: Agents in your projects can now ask Agent Center how its features
   work, and the answers come from its current code.
 tags:
   - agent-center
   - agents
   - mcp
+schedule:
+  - destination: portfolio
+    scheduledAt: 2026-12-30T14:00:00.000Z
+    timeZone: America/Toronto
+  - destination: x
+    scheduledAt: 2026-12-30T14:00:00.000Z
+    timeZone: America/Toronto
+  - destination: dev-to
+    scheduledAt: 2026-12-30T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 An agent working in one of your projects only knows what's in that project. When you ask it to set up a recipe, schedule a post or use HQ, it has to guess how Agent Center handles it.
 

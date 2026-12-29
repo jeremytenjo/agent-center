@@ -1,11 +1,11 @@
 ---
 title: Inline video previews in agent chat
 type: development-update
-status: draft
+status: scheduled
 id: 74af4ed2-0805-4a8d-a363-0c2b490f008e
 schemaVersion: 1
 createdAt: 2026-12-28T23:45:00.000Z
-updatedAt: 2026-12-28T23:45:00.000Z
+updatedAt: 2026-12-29T16:39:15.362Z
 description: Videos attached to agent conversations now play inline with
   scrubbing, and binary attachments stream without hitting a transport size cap.
 tags:
@@ -14,10 +14,20 @@ tags:
   - video
 media:
   - path: 01 - Play attached videos inline in chat.mp4
-    alt: A demo storefront project in Agent Center with a fictional attached
-      video clip in agent chat. The video renders as a clickable thumbnail
-      preview in the thread, opens in a full player with scrubbing controls,
-      and closes back to the conversation.
+    alt: A demo storefront project in Agent Center with a fictional attached video
+      clip in agent chat. The video renders as a clickable thumbnail preview in
+      the thread, opens in a full player with scrubbing controls, and closes
+      back to the conversation.
+schedule:
+  - destination: portfolio
+    scheduledAt: 2027-01-01T14:00:00.000Z
+    timeZone: America/Toronto
+  - destination: x
+    scheduledAt: 2027-01-01T14:00:00.000Z
+    timeZone: America/Toronto
+  - destination: dev-to
+    scheduledAt: 2027-01-01T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 Dropping a screen recording into agent chat used to hit an upload size cap or show up as a plain file chip.
 

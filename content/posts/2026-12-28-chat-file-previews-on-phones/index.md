@@ -1,11 +1,11 @@
 ---
 title: Preview chat file links in a modal on phones
 type: development-update
-status: draft
+status: scheduled
 id: 30b410e1-7988-43c8-a385-cf0d0e5913b4
 schemaVersion: 1
 createdAt: 2026-12-28T23:45:00.000Z
-updatedAt: 2026-12-28T23:45:00.000Z
+updatedAt: 2026-12-29T16:39:15.325Z
 description: Tapping a file link in chat on your phone now opens images, video,
   audio, and PDFs in a preview modal and other files in an inline editor.
 tags:
@@ -18,6 +18,16 @@ media:
       conversation. Tapping a linked wireframe image opens a preview modal over
       the chat, and tapping a linked markdown note opens it in an inline editor
       modal.
+schedule:
+  - destination: portfolio
+    scheduledAt: 2027-01-01T14:00:00.000Z
+    timeZone: America/Toronto
+  - destination: x
+    scheduledAt: 2027-01-01T14:00:00.000Z
+    timeZone: America/Toronto
+  - destination: dev-to
+    scheduledAt: 2027-01-01T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 Tapping a file link in an agent message on your phone used to pull you out of the thread.
 

@@ -1,11 +1,11 @@
 ---
 title: Clickable option checklists in agent chat
 type: development-update
-status: draft
+status: scheduled
 id: 3edd4104-5091-4ae4-b3ff-b5781e380f8e
 schemaVersion: 1
 createdAt: 2026-12-28T23:45:00.000Z
-updatedAt: 2026-12-29T00:00:00.000Z
+updatedAt: 2026-12-29T16:39:15.344Z
 description: Numbered options and agent questions now render as interactive
   checklist cards you can click or toggle with number keys across every model
   provider.
@@ -19,6 +19,16 @@ media:
       persistence conversation. Selecting the recommended option in the
       interactive checklist card, checking Other to add a custom note, and
       clicking Continue sends a formatted reply back to the agent.
+schedule:
+  - destination: portfolio
+    scheduledAt: 2027-01-01T14:00:00.000Z
+    timeZone: America/Toronto
+  - destination: x
+    scheduledAt: 2027-01-01T14:00:00.000Z
+    timeZone: America/Toronto
+  - destination: dev-to
+    scheduledAt: 2027-01-01T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 When an agent lists a few choices in chat, typing back "do 1 and 3" gets old fast.
 

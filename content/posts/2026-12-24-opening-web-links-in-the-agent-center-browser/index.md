@@ -1,17 +1,27 @@
 ---
 title: Open web links in the Agent Center browser
 type: development-update
-status: draft
+status: scheduled
 id: f6c9b375-1a4d-4c8f-8d67-c10a7e3c9f06
 schemaVersion: 1
 createdAt: 2026-12-24T13:51:10.000Z
-updatedAt: 2026-12-24T13:51:10.000Z
+updatedAt: 2026-12-29T16:39:15.306Z
 description: Web links across Agent Center—including MCP approval cards—now open
   in the built-in browser instead of kicking you out to another app.
 tags:
   - agent-center
   - browser
   - mcp
+schedule:
+  - destination: portfolio
+    scheduledAt: 2026-12-31T14:00:00.000Z
+    timeZone: America/Toronto
+  - destination: x
+    scheduledAt: 2026-12-31T14:00:00.000Z
+    timeZone: America/Toronto
+  - destination: dev-to
+    scheduledAt: 2026-12-31T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 
 Clicking a link inside Agent Center used to kick you out to your Mac's default browser and pull you out of your workspace.

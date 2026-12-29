@@ -1,11 +1,11 @@
 ---
 title: Video style settings for post clips
 type: development-update
-status: draft
+status: scheduled
 id: d5635c40-5a57-4761-8808-086008443469
 schemaVersion: 1
 createdAt: 2026-12-28T23:45:00.000Z
-updatedAt: 2026-12-28T23:45:00.000Z
+updatedAt: 2026-12-29T16:39:15.474Z
 description: Configure a global Video Style in Agent Center settings or override
   it per project in your repo so every Content Agent cuts captioned walkthrough
   clips the same way.
@@ -19,6 +19,16 @@ media:
       settings. Toggling Override for this project under Content Studio
       Settings, editing the video style instructions, and saving writes the
       override into the project repository.
+schedule:
+  - destination: portfolio
+    scheduledAt: 2027-01-03T14:00:00.000Z
+    timeZone: America/Toronto
+  - destination: x
+    scheduledAt: 2027-01-03T14:00:00.000Z
+    timeZone: America/Toronto
+  - destination: dev-to
+    scheduledAt: 2027-01-03T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 Getting consistent demo clips out of agents used to mean repeating the same notes every time.
 
