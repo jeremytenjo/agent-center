@@ -15,6 +15,7 @@ type ExitPhase = 'idle' | 'sliding' | 'collapsing' | 'exited'
 /** Manages left-swipe drag tracking, exit animation phases, and recovery. */
 function useSwipeRowGesture(props: {
   enabled: boolean
+  paused: boolean
   exitOnSwipe: boolean
   reducedMotion: boolean
   onSwipe: () => void
@@ -51,6 +52,14 @@ function useSwipeRowGesture(props: {
 
   const onTouchStart = (event: TouchEvent<HTMLDivElement>): void => {
     if (leaving) return
+    if (props.paused) {
+      gesture.current = {
+        ...gesture.current,
+        direction: 'vertical',
+        suppressClick: false,
+      }
+      return
+    }
     const touch = event.touches[0]
     if (!touch) return
     width.current = Math.max(event.currentTarget.getBoundingClientRect().width, 1)
@@ -149,11 +158,14 @@ export function SwipeActionRow(props: {
   onSwipe: () => void
   /** Set false when the action keeps the row in place (e.g. a confirm dialog). */
   exitOnSwipe?: boolean
+  /** Ignores swipes but keeps the row mounted, unlike `enabled={false}`. */
+  paused?: boolean
   children: ReactNode
 }) {
   const reducedMotion = useReducedMotion() === true
   const swipe = useSwipeRowGesture({
     enabled: props.enabled,
+    paused: props.paused === true,
     exitOnSwipe: props.exitOnSwipe !== false,
     reducedMotion,
     onSwipe: props.onSwipe,

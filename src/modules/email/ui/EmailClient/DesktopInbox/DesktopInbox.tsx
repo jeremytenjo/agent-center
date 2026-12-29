@@ -14,6 +14,11 @@ import {
 import { SETTLE_VERB, type EmailInbox } from '../../useEmailInbox/useEmailInbox'
 import { useEmailSearch } from '../../useEmailSearch/useEmailSearch'
 import { ReadingPane } from './ReadingPane/ReadingPane'
+import {
+  PhoneSelectionBar,
+  usePhoneMultiSelect,
+} from './PhoneSelectionBar/PhoneSelectionBar'
+import { cn } from 'cn'
 import { useInboxSelection } from './useInboxSelection/useInboxSelection'
 import {
   DESKTOP_EMAIL_SEARCH_STORAGE,
@@ -95,6 +100,20 @@ function InboxNotice(props: {
   )
 }
 
+/** The bar above the panes holding the account switcher; narrow screens hide it under a thread. */
+function DesktopAccountBar(props: { threadOpen: boolean; children: ReactNode }) {
+  return (
+    <div
+      className={cn(
+        'h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3',
+        props.threadOpen ? 'hidden @[720px]:flex' : 'flex',
+      )}
+    >
+      {props.children}
+    </div>
+  )
+}
+
 /** The reading pane before a thread is chosen, with the desktop shortcuts. */
 function NoThreadSelected() {
   return (
@@ -158,11 +177,12 @@ export function DesktopInbox(props: {
   })
 
   const { width: listWidth, handle: listResizeHandle } = useEmailListWidth()
+  const multi = usePhoneMultiSelect({ phone, threadOpen: Boolean(selectedId) })
 
   return (
     <>
       {phone ? (
-        selectedId ? null : (
+        selectedId || multi.selected ? null : (
           <PhoneHeaderActions>
             <PhoneInboxActions
               folder={folder}
@@ -174,22 +194,25 @@ export function DesktopInbox(props: {
           </PhoneHeaderActions>
         )
       ) : (
-        <div
-          className={
-            selectedId
-              ? 'hidden h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3 @[720px]:flex'
-              : 'flex h-11 shrink-0 items-center justify-between gap-2 border-b border-border px-3'
-          }
-        >
+        <DesktopAccountBar threadOpen={Boolean(selectedId)}>
           {props.accountBar}
-        </div>
+        </DesktopAccountBar>
       )}
-      <InboxNotice
-        inbox={inbox}
-        status={props.status}
-        phone={phone}
-        threadOpen={Boolean(selectedId)}
-      />
+      {multi.selected ? (
+        <PhoneSelectionBar
+          inbox={inbox}
+          selected={multi.selected}
+          onDone={() => multi.onChange(null)}
+          onStatus={props.onStatus}
+        />
+      ) : (
+        <InboxNotice
+          inbox={inbox}
+          status={props.status}
+          phone={phone}
+          threadOpen={Boolean(selectedId)}
+        />
+      )}
       {phone ? (
         <PhoneEmailSearch
           open={searchOpen && !selectedId}
@@ -216,6 +239,7 @@ export function DesktopInbox(props: {
             inbox={inbox}
             folder={folder}
             onFolderChange={changeFolder}
+            multiSelect={phone ? multi : undefined}
             search={search}
             searchOpen={searchOpen}
             onSearchOpenChange={setSearchOpen}

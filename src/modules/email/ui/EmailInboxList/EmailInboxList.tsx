@@ -88,6 +88,48 @@ const emptyText: Record<EmailFolder, string> = {
   trash: 'Trash is empty.',
 }
 
+/** A folder with no conversations. */
+function EmptyFolder(props: { folder: EmailFolder }) {
+  return (
+    <div className='flex flex-col items-center justify-center gap-2 px-6 py-12 text-center'>
+      <MessageCircleMoreIcon
+        aria-hidden='true'
+        className='size-6 text-muted-foreground/60'
+      />
+      <p className='text-sm font-medium'>All caught up</p>
+      <p className='text-xs text-pretty text-muted-foreground'>
+        {emptyText[props.folder]}
+      </p>
+    </div>
+  )
+}
+
+/** The paging sentinel below the rows: a spinner while loading, or Load more on desktop. */
+function LoadMore(props: {
+  sentinelRef: RefObject<HTMLDivElement | null>
+  loading: boolean
+  touch: boolean
+  onLoadMore: () => void
+}) {
+  return (
+    <div
+      ref={props.sentinelRef}
+      className='flex min-h-10 items-center justify-center p-3 text-xs text-muted-foreground'
+    >
+      {props.loading ? (
+        <Loader2Icon
+          aria-label='Loading more emails'
+          className='size-4 motion-safe:animate-spin'
+        />
+      ) : props.touch ? null : (
+        <Button size='sm' variant='outline' onClick={props.onLoadMore}>
+          Load more
+        </Button>
+      )}
+    </div>
+  )
+}
+
 /** Keep a deleted row visible only while it collapses. The request and Undo
  * continue immediately, and a restored thread cancels the animation. */
 function useTrashExit(props: {
@@ -168,6 +210,11 @@ export function EmailInboxList(props: {
   wrapRow?: (thread: EmailThreadSummary, row: ReactNode) => ReactNode
   /** Scroll container for paging; the viewport when left out. */
   scrollRef?: RefObject<HTMLElement | null>
+  /** Selection mode: the selected ids, and a tap toggling one. */
+  selection?: {
+    ids: ReadonlySet<string>
+    onToggle: (thread: EmailThreadSummary) => void
+  } | null
 }) {
   const { touch } = useEmailShell()
   const { inbox } = props
@@ -232,19 +279,7 @@ export function EmailInboxList(props: {
   if (inbox.error && count === 0)
     return <ErrorState message={inbox.error} onRetry={() => void inbox.refresh()} />
   if (inbox.loading) return <EmailListSkeleton />
-  if (count === 0)
-    return (
-      <div className='flex flex-col items-center justify-center gap-2 px-6 py-12 text-center'>
-        <MessageCircleMoreIcon
-          aria-hidden='true'
-          className='size-6 text-muted-foreground/60'
-        />
-        <p className='text-sm font-medium'>All caught up</p>
-        <p className='text-xs text-pretty text-muted-foreground'>
-          {emptyText[props.folder]}
-        </p>
-      </div>
-    )
+  if (count === 0) return <EmptyFolder folder={props.folder} />
 
   return (
     <>
@@ -265,6 +300,14 @@ export function EmailInboxList(props: {
                 selected={thread.id === props.selectedThreadId}
                 onOpen={props.onOpen}
                 actions={props.actions}
+                selection={
+                  props.selection
+                    ? {
+                        checked: props.selection.ids.has(thread.id),
+                        onToggle: props.selection.onToggle,
+                      }
+                    : undefined
+                }
               />
             )
             return props.wrapRow ? (
@@ -278,6 +321,7 @@ export function EmailInboxList(props: {
               >
                 <SwipeActionRow
                   enabled={touch && Boolean(props.actions)}
+                  paused={Boolean(props.selection)}
                   label='Archive'
                   icon={<ArchiveIcon className='size-4' />}
                   onSwipe={() => props.actions?.onArchive(thread)}
@@ -290,21 +334,12 @@ export function EmailInboxList(props: {
         />
       </div>
       {hasMore || loadingMore ? (
-        <div
-          ref={sentinelRef}
-          className='flex min-h-10 items-center justify-center p-3 text-xs text-muted-foreground'
-        >
-          {loadingMore ? (
-            <Loader2Icon
-              aria-label='Loading more emails'
-              className='size-4 motion-safe:animate-spin'
-            />
-          ) : touch ? null : (
-            <Button size='sm' variant='outline' onClick={loadMore}>
-              Load more
-            </Button>
-          )}
-        </div>
+        <LoadMore
+          sentinelRef={sentinelRef}
+          loading={loadingMore}
+          touch={touch}
+          onLoadMore={loadMore}
+        />
       ) : null}
       {inbox.error && count > 0 ? (
         <ErrorState message={inbox.error} onRetry={() => void inbox.refresh()} />

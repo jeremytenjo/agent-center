@@ -112,7 +112,7 @@ function stubApi(
         trashed = false
         return Response.json({ trashed: false })
       }
-      if (path === '/api/email/threads/thread-1/archive')
+      if (/^\/api\/email\/threads\/thread-[12]\/archive$/.test(path))
         return Response.json({ archived: true })
       if (path === '/api/email/threads/thread-1/trash') {
         trashed = true
@@ -352,7 +352,60 @@ const shells: Shell[] = [
   },
 ]
 
+/** Two fingers side by side at a row's center, as `type`. */
+function twoFingers(type: string, row: Element) {
+  const box = row.getBoundingClientRect()
+  const y = box.top + box.height / 2
+  const points =
+    type === 'touchend'
+      ? []
+      : [box.left + box.width / 2 - 20, box.left + box.width / 2 + 20].map(
+          (x, index) =>
+            new Touch({ identifier: index + 1, target: row, clientX: x, clientY: y }),
+        )
+  row.dispatchEvent(
+    new TouchEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      touches: points,
+      changedTouches: points,
+    }),
+  )
+}
+
 describe.each(shells)('$name email', (shell) => {
+  test('a two-finger drag selects threads on a phone, which archive together', async () => {
+    const api = stubApi({ secondThread: true })
+    const screen = await shell.renderInbox()
+    const first = screen.getByText('Lease renewal 2027')
+    const second = screen.getByText('Board meeting notes')
+    await expect.element(second).toBeVisible()
+    twoFingers('touchstart', first.element())
+    twoFingers('touchmove', second.element())
+    twoFingers('touchend', second.element())
+    if (shell.name === 'desktop') {
+      await expect.element(screen.getByRole('checkbox').first()).not.toBeInTheDocument()
+      return
+    }
+    const boxes = screen.getByRole('checkbox')
+    await expect.element(boxes.nth(0)).toHaveAttribute('aria-checked', 'true')
+    await expect.element(boxes.nth(1)).toHaveAttribute('aria-checked', 'true')
+    await expect.element(screen.getByText('2 selected')).toBeVisible()
+    // A tap in selection mode toggles the row instead of opening it.
+    await boxes.nth(1).click()
+    await expect.element(boxes.nth(1)).toHaveAttribute('aria-checked', 'false')
+    await boxes.nth(1).click()
+    await screen.getByRole('button', { name: 'Archive selected' }).click()
+    await vi.waitFor(() => {
+      expect(api.posted('archive')).toBeTruthy()
+      expect(
+        api.calls.some((call) => call.path === '/api/email/threads/thread-2/archive'),
+      ).toBe(true)
+    })
+    await expect.element(screen.getByText('Archived 2 conversations')).toBeVisible()
+    await expect.element(screen.getByRole('checkbox').first()).not.toBeInTheDocument()
+  })
+
   test('groups starred emails above the remaining emails', async () => {
     stubApi({ secondThread: true, secondStarred: true })
     const screen = await shell.renderInbox()

@@ -83,6 +83,21 @@ const patchPages = (
     }),
   }))
 
+/** Patches several threads at once; `patch` returning null removes the thread. */
+const patchMany = (
+  pages: Pages | undefined,
+  ids: ReadonlySet<string>,
+  patch: (thread: EmailThreadSummary) => EmailThreadSummary | null,
+): Pages | undefined =>
+  pages?.map((page) => ({
+    ...page,
+    threads: page.threads.flatMap((thread) => {
+      if (!ids.has(thread.id)) return [thread]
+      const next = patch(thread)
+      return next ? [next] : []
+    }),
+  }))
+
 const withLabels = (labelIds: string[], change: EmailLabelChange): string[] => {
   let next = labelIds
   const toggle = (label: string, on: boolean | undefined): void => {
@@ -289,6 +304,8 @@ export function useEmailInbox(props: { accountId: string | null; folder: EmailFo
     [cache, mutateKey, optimistic, props.accountId, scope],
   )
 
+  const bulk = useBulkActions({ list, accountId: props.accountId, setActionError })
+
   return {
     list,
     threads,
@@ -309,6 +326,70 @@ export function useEmailInbox(props: { accountId: string | null; folder: EmailFo
       setLabels(thread, { unread }),
     toggleStar: (thread: EmailThreadSummary) =>
       setLabels(thread, { starred: !thread.starred }),
+    ...bulk,
+  }
+}
+
+/**
+ * Archive, trash or mark several threads in one optimistic list update (the
+ * phone's multi-select). Bulk changes offer no Undo; a refusal rolls back all.
+ */
+function useBulkActions(props: {
+  list: ReturnType<typeof useInboxPages>['list']
+  accountId: string | null
+  setActionError: (message: string | null) => void
+}) {
+  const { list, accountId, setActionError } = props
+  const apply = useCallback(
+    async (
+      threads: EmailThreadSummary[],
+      patch: (thread: EmailThreadSummary) => EmailThreadSummary | null,
+      request: (threadId: string, accountId: string) => Promise<void>,
+    ): Promise<boolean> => {
+      if (!accountId || threads.length === 0) return false
+      setActionError(null)
+      const ids = new Set(threads.map((thread) => thread.id))
+      try {
+        await list.mutate(
+          async (current) => {
+            await Promise.all(threads.map((thread) => request(thread.id, accountId)))
+            return patchMany(current, ids, patch)
+          },
+          {
+            optimisticData: (current) => patchMany(current, ids, patch) ?? [],
+            rollbackOnError: true,
+            populateCache: true,
+            revalidate: true,
+          },
+        )
+        return true
+      } catch (reason) {
+        setActionError(errorMessage(reason))
+        return false
+      }
+    },
+    [list, accountId, setActionError],
+  )
+  return {
+    settleMany: (threads: EmailThreadSummary[], action: EmailSettleAction) =>
+      apply(
+        threads,
+        () => null,
+        (threadId, accountId) =>
+          action === 'archive'
+            ? archiveThread({ accountId, threadId })
+            : trashThread({ accountId, threadId }),
+      ),
+    markManyUnread: (threads: EmailThreadSummary[], unread: boolean) =>
+      apply(
+        threads,
+        (thread) => ({
+          ...thread,
+          unread,
+          labelIds: withLabels(thread.labelIds, { unread }),
+        }),
+        (threadId, accountId) => modifyThreadLabels({ accountId, threadId, unread }),
+      ),
   }
 }
 

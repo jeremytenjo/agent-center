@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PenSquareIcon } from 'lucide-react'
 
 import { PullToRefresh } from '../../../../components/ui/PullToRefresh/PullToRefresh'
@@ -16,6 +16,13 @@ import {
 import type { EmailRowActions } from '../EmailThreadRow/EmailThreadRow'
 import type { EmailInbox } from '../useEmailInbox/useEmailInbox'
 import type { EmailSearch } from '../useEmailSearch/useEmailSearch'
+import { useTwoFingerSelect } from './useTwoFingerSelect/useTwoFingerSelect'
+
+/** The phone's multi-select: null outside selection mode. */
+export type EmailMultiSelect = {
+  selected: ReadonlySet<string> | null
+  onChange: (ids: ReadonlySet<string> | null) => void
+}
 
 /**
  * The desktop list pane: search with the shared filters and results while it
@@ -36,6 +43,8 @@ export function EmailThreadList(props: {
   onOpen: (thread: EmailThreadSummary) => void
   onCompose: () => void
   actions: EmailRowActions
+  /** Two-finger drag and tap selection; the phone passes it, desktop does not. */
+  multiSelect?: EmailMultiSelect
 }) {
   const { search } = props
   const { touch } = useEmailShell()
@@ -43,6 +52,18 @@ export function EmailThreadList(props: {
   const searching = props.searchOpen && !phone
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const [scrollElement, setScrollElement] = useState<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (scrollRef.current !== scrollElement) setScrollElement(scrollRef.current)
+  })
+  const { multiSelect } = props
+  useTwoFingerSelect({
+    element: scrollElement,
+    enabled: Boolean(multiSelect) && !searching,
+    selected: multiSelect?.selected ?? null,
+    onChange: (ids) => multiSelect?.onChange(ids),
+  })
+  const selectedIds = multiSelect?.selected
   const close = (): void => {
     resetEmailSearch(search)
     props.onSearchOpenChange(false)
@@ -116,6 +137,18 @@ export function EmailThreadList(props: {
             onOpen={props.onOpen}
             actions={props.actions}
             scrollRef={scrollRef}
+            selection={
+              selectedIds && multiSelect
+                ? {
+                    ids: selectedIds,
+                    onToggle: (thread) => {
+                      const next = new Set(selectedIds)
+                      if (!next.delete(thread.id)) next.add(thread.id)
+                      multiSelect.onChange(next)
+                    },
+                  }
+                : null
+            }
           />
         )}
       </PullToRefresh>

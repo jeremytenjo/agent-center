@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 import {
   ArchiveIcon,
+  CheckCircle2Icon,
   ChevronRight,
+  CircleIcon,
   MailIcon,
   MailOpenIcon,
   SparklesIcon,
@@ -112,24 +114,20 @@ function HoverActions(props: {
   )
 }
 
-/**
- * One conversation in a list, search result or agent pick, in every shell:
- * unread dot, avatar, sender, star, message count, date, subject, snippet,
- * highlighted search terms and the agent's reason. Touch shells get a card
- * that links to the thread; desktop gets a compact row with hover actions.
- */
-export function EmailThreadRow(props: {
+/** A row's avatar, title, date, subject, snippet and trailing mark. */
+function RowContent(props: {
   accountId: string
   thread: EmailThreadSummary
   contactPhotoEmails?: ReadonlySet<string>
   terms?: string[]
   reason?: string
   selected?: boolean
-  onOpen?: (thread: EmailThreadSummary) => void
-  actions?: EmailRowActions
+  touch: boolean
+  /** Leaves room for the desktop hover actions. */
+  hoverActions: boolean
+  /** Selection mode's mark; undefined outside it. */
+  checked?: boolean
 }) {
-  const shell = useEmailShell()
-  const exit = useRowExit()
   const { thread, terms } = props
   // The avatar and title show everyone but you, latest sender first.
   const people = threadAvatarPeople({
@@ -141,12 +139,10 @@ export function EmailThreadRow(props: {
     from: thread.from,
   })
   const date = formatEmailDate({ date: thread.date }).label
-  const touch = shell.touch
   const hoverActionSpacing =
-    props.actions && !touch && 'group-focus-within:pr-28 group-hover:pr-28'
-  const href = shell.threadHref?.({ accountId: props.accountId, threadId: thread.id })
+    props.hoverActions && 'group-focus-within:pr-28 group-hover:pr-28'
 
-  const content = (
+  return (
     <>
       {thread.unread ? (
         <span
@@ -160,7 +156,9 @@ export function EmailThreadRow(props: {
         contactPhotoEmails={props.contactPhotoEmails}
         selected={props.selected}
       />
-      <span className={cn('flex min-w-0 flex-1 flex-col', touch ? 'gap-1' : 'gap-0.5')}>
+      <span
+        className={cn('flex min-w-0 flex-1 flex-col', props.touch ? 'gap-1' : 'gap-0.5')}
+      >
         <span className='flex items-center gap-2'>
           <span
             className={cn(
@@ -188,7 +186,7 @@ export function EmailThreadRow(props: {
         <span
           className={cn(
             'truncate',
-            touch ? 'text-sm' : 'text-xs',
+            props.touch ? 'text-sm' : 'text-xs',
             thread.unread ? 'font-medium text-foreground' : 'text-foreground/85',
             hoverActionSpacing,
           )}
@@ -213,13 +211,64 @@ export function EmailThreadRow(props: {
           </span>
         ) : null}
       </span>
-      {touch ? (
+      {props.checked !== undefined ? (
+        props.checked ? (
+          <CheckCircle2Icon
+            aria-hidden='true'
+            className='size-5 shrink-0 fill-primary text-primary-foreground'
+          />
+        ) : (
+          <CircleIcon
+            aria-hidden='true'
+            className='size-5 shrink-0 text-muted-foreground'
+          />
+        )
+      ) : props.touch ? (
         <ChevronRight
           aria-hidden='true'
           className='size-4 shrink-0 text-muted-foreground'
         />
       ) : null}
     </>
+  )
+}
+
+/**
+ * One conversation in a list, search result or agent pick, in every shell:
+ * unread dot, avatar, sender, star, message count, date, subject, snippet,
+ * highlighted search terms and the agent's reason. Touch shells get a card
+ * that links to the thread; desktop gets a compact row with hover actions.
+ */
+export function EmailThreadRow(props: {
+  accountId: string
+  thread: EmailThreadSummary
+  contactPhotoEmails?: ReadonlySet<string>
+  terms?: string[]
+  reason?: string
+  selected?: boolean
+  onOpen?: (thread: EmailThreadSummary) => void
+  actions?: EmailRowActions
+  /** Selection mode (the phone's multi-select): a tap toggles instead of opening. */
+  selection?: { checked: boolean; onToggle: (thread: EmailThreadSummary) => void }
+}) {
+  const shell = useEmailShell()
+  const exit = useRowExit()
+  const { thread, terms } = props
+  const touch = shell.touch
+  const href = shell.threadHref?.({ accountId: props.accountId, threadId: thread.id })
+
+  const content = (
+    <RowContent
+      accountId={props.accountId}
+      thread={thread}
+      contactPhotoEmails={props.contactPhotoEmails}
+      terms={terms}
+      reason={props.reason}
+      selected={props.selected}
+      touch={touch}
+      hoverActions={Boolean(props.actions) && !touch}
+      checked={props.selection?.checked}
+    />
   )
 
   const className = touch
@@ -229,20 +278,40 @@ export function EmailThreadRow(props: {
         props.actions && 'min-h-18',
         props.selected && 'bg-accent',
       )
+  const { selection } = props
+  const activate = (event: React.MouseEvent): void => {
+    if (!selection) {
+      props.onOpen?.(thread)
+      return
+    }
+    event.preventDefault()
+    selection.onToggle(thread)
+  }
+  const selectionProps = selection
+    ? { role: 'checkbox', 'aria-checked': selection.checked }
+    : { 'aria-current': props.selected ? ('true' as const) : undefined }
 
   return (
     <RowExit leaving={exit.leaving}>
-      <div className='group relative'>
+      <div className='group relative' data-thread-id={thread.id}>
         {href ? (
           <a
             data-search-result
             href={href}
-            onClick={() => props.onOpen?.(thread)}
+            onClick={activate}
             onPointerDown={() =>
-              shell.preloadThread?.({ accountId: props.accountId, threadId: thread.id })
+              selection
+                ? undefined
+                : shell.preloadThread?.({
+                    accountId: props.accountId,
+                    threadId: thread.id,
+                  })
             }
-            aria-current={props.selected ? 'true' : undefined}
-            className={className}
+            {...selectionProps}
+            className={cn(
+              className,
+              selection?.checked && 'border-primary/60 bg-primary/10',
+            )}
           >
             {content}
           </a>
@@ -250,9 +319,12 @@ export function EmailThreadRow(props: {
           <button
             data-search-result
             type='button'
-            onClick={() => props.onOpen?.(thread)}
-            aria-current={props.selected ? 'true' : undefined}
-            className={className}
+            onClick={activate}
+            {...selectionProps}
+            className={cn(
+              className,
+              selection?.checked && 'border-primary/60 bg-primary/10',
+            )}
           >
             {content}
           </button>
