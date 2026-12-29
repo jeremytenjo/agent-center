@@ -247,7 +247,7 @@ test('the scheduler peek reports due and next publishes once per checkout', asyn
   )
 })
 
-test('only portfolio sends may leave out the preview fingerprint', () => {
+test('only portfolio and computer-use agent sends may leave out the preview fingerprint', () => {
   const selection = {
     contentId: 'post-one',
     destination: 'portfolio',
@@ -260,7 +260,11 @@ test('only portfolio sends may leave out the preview fingerprint', () => {
       selections: [value],
     }).success
   assert.equal(parse({ selection }), true)
-  assert.equal(parse({ selection: { ...selection, destination: 'x' } }), false)
+  assert.equal(
+    parse({ selection: { ...selection, destination: 'x' }, agent: true }),
+    true,
+  )
+  assert.equal(parse({ selection: { ...selection, destination: 'dev-to' } }), false)
 })
 
 test('automatic scheduling applies an agent plan without a confirmation and keeps what it cannot send', async (t) => {

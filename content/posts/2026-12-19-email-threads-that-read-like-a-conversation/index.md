@@ -36,10 +36,6 @@ publications:
     url: https://dev.to/jeremytenjo/email-threads-as-conversations-fnn
     externalId: "5370748"
     verification: verified
-schedule:
-  - destination: portfolio
-    scheduledAt: 2026-12-29T14:00:00.000Z
-    timeZone: America/Toronto
 ---
 Long email threads usually bury the actual reply under ten layers of quoted history and repeated headers. I redesigned Agent Center's desktop email thread view so back-and-forth threads read like a text conversation instead.
 

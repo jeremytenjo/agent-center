@@ -26,6 +26,10 @@ schedule:
   - destination: dev-to
     scheduledAt: 2027-01-02T14:00:00.000Z
     timeZone: America/Toronto
+  - destination: x
+    account: x:@jeremy_tenjo
+    scheduledAt: 2027-01-02T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 Need an agent to run a nightly check or weekday summary? Pick Scheduled from New Agent and tell it what to do and when.
 

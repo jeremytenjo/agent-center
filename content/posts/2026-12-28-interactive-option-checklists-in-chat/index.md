@@ -26,6 +26,10 @@ schedule:
   - destination: dev-to
     scheduledAt: 2027-01-01T14:00:00.000Z
     timeZone: America/Toronto
+  - destination: x
+    account: x:@jeremy_tenjo
+    scheduledAt: 2027-01-01T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 When an agent lists a few choices in chat, typing back "do 1 and 3" gets old fast.
 

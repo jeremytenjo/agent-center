@@ -15,6 +15,7 @@ type Account = {
   connected: boolean
   displayName: string
   username?: string
+  mode?: 'api' | 'browser' | 'local'
 }
 type Catalog<A extends Account> = {
   destinations: {
@@ -40,6 +41,16 @@ export type PlannedSend<A extends Account = Account> = {
   problem?: string
 }
 
+const BROWSER_DESTINATION_LABELS: Record<string, string> = {
+  x: 'Twitter (X)',
+  youtube: 'YouTube',
+  instagram: 'Instagram',
+  linkedin: 'LinkedIn',
+  tiktok: 'TikTok',
+  facebook: 'Facebook',
+  threads: 'Threads',
+}
+
 const isVideo = (name: string) => /\.(mp4|webm|mov)$/i.test(name)
 
 /**
@@ -59,12 +70,9 @@ export function plannedSends<A extends Account>(props: {
   options: (props: { accountId: string }) => PublicationSelection['options']
 }): { sends: PlannedSend<A>[] } {
   const sends = props.items.map((item, index): PlannedSend<A> => {
-    // The linked portfolio is not a publishing API; its agent writes the post.
+    // Portfolio and computer-use (browser) accounts are published by the post's
+    // Content Agent at the scheduled time rather than through an API adapter.
     const portfolio = item.destination === 'portfolio'
-    const destination = portfolio
-      ? { id: 'portfolio', label: 'Portfolio', api: true, capabilities: [] }
-      : props.catalog.destinations.find((entry) => entry.id === item.destination)
-    const post = props.posts.find((entry) => entry.id === item.contentId)
     const accounts = props.catalog.accounts.filter(
       (account) => account.connected && account.destination === item.destination,
     )
@@ -79,11 +87,35 @@ export function plannedSends<A extends Account>(props: {
         : (props.chosen[item.destination] ??
           (accounts.length === 1 ? accounts[0]!.id : undefined)))
     const account = accounts.find((entry) => entry.id === accountId)
+    const browser =
+      !portfolio &&
+      (account?.mode === 'browser' ||
+        (!account && accounts.some((entry) => entry.mode === 'browser')))
+    const catalogDestination = props.catalog.destinations.find(
+      (entry) => entry.id === item.destination,
+    )
+    const destination = portfolio
+      ? { id: 'portfolio', label: 'Portfolio', api: true, capabilities: [] }
+      : browser
+        ? {
+            id: item.destination,
+            label:
+              catalogDestination?.label ??
+              BROWSER_DESTINATION_LABELS[item.destination] ??
+              item.destination,
+            api: true,
+            capabilities: [],
+          }
+        : catalogDestination
+    const post = props.posts.find((entry) => entry.id === item.contentId)
     const base = {
       key: index + '\n' + item.contentId + '\n' + item.destination,
       title: post?.title ?? item.contentId,
       destination: item.destination,
-      destinationLabel: destination?.label ?? item.destination,
+      destinationLabel:
+        destination?.label ??
+        BROWSER_DESTINATION_LABELS[item.destination] ??
+        item.destination,
       scheduledAt: item.scheduledAt,
       timeZone: item.timeZone,
       accounts,
@@ -102,7 +134,7 @@ export function plannedSends<A extends Account>(props: {
     if (!account) return { ...base, problem: 'Choose an account.' }
     if (Date.parse(item.scheduledAt) <= Date.now())
       return { ...base, problem: 'This time has already passed.' }
-    if (portfolio)
+    if (portfolio || account.mode === 'browser')
       return {
         ...base,
         selection: {

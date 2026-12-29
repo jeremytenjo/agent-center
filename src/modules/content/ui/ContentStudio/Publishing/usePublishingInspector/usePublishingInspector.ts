@@ -17,7 +17,7 @@ export function usePublishingInspector(props: {
   disabled: boolean
   onRecorded: () => void
 }) {
-  const [destination, setDestination] = useState('x')
+  const [destination, setDestination] = useState('dev-to')
   const [accountId, setAccountId] = useState('manual')
   const [selected, setSelected] = useState<string[]>([])
   const [thread, setThread] = useState(

@@ -73,7 +73,11 @@ export async function autoSchedulePublishingPlan(props: {
     chosen: {},
     options: () => ({}),
   })
-  const ready: { selection: PublicationSelection; fingerprint?: string }[] = []
+  const ready: {
+    selection: PublicationSelection
+    fingerprint?: string
+    agent?: boolean
+  }[] = []
   const skipped: AutoScheduleResult['skipped'] = []
   for (const send of sends) {
     const skip = (problem: string) =>
@@ -82,9 +86,13 @@ export async function autoSchedulePublishingPlan(props: {
       skip(send.problem ?? 'This send cannot be scheduled.')
       continue
     }
-    // The portfolio's agent writes the post at send time: there is no preview.
-    if (send.destination === 'portfolio') {
-      ready.push({ selection: send.selection })
+    // Portfolio and computer-use (browser) sends run through the post's Content
+    // Agent at send time: there is no API preview.
+    if (send.destination === 'portfolio' || send.account?.mode === 'browser') {
+      ready.push({
+        selection: send.selection,
+        ...(send.account?.mode === 'browser' ? { agent: true } : {}),
+      })
       continue
     }
     const { preview } = (await publishingRequest({

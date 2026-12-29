@@ -16,6 +16,8 @@ const timestamp = z.iso.datetime({ offset: true })
 const portfolioScheduleItem = z.strictObject({
   id: z.uuid(),
   contentId: contentIdSchema,
+  /** Destination id (defaults to `portfolio` for older schedule entries). */
+  destination: z.string().max(100).optional(),
   accountId: z.uuid(),
   scheduledAt: timestamp,
   timeZone: z.string().max(100).optional(),
@@ -92,23 +94,26 @@ async function mutatePortfolioSchedule<T>(props: {
   return next
 }
 
-/** Adds authorized publishes, replacing a post's earlier pending one. */
+/** Adds authorized agent publishes, replacing a post's earlier pending one for the same destination. */
 export function schedulePortfolioPublishes(props: {
   repositoryRoot: string
   items: Pick<
     PortfolioScheduleItem,
-    'contentId' | 'accountId' | 'scheduledAt' | 'timeZone'
+    'contentId' | 'destination' | 'accountId' | 'scheduledAt' | 'timeZone'
   >[]
   now?: Date
 }) {
   const authorizedAt = (props.now ?? new Date()).toISOString()
+  const keyOf = (item: { contentId: string; destination?: string }) =>
+    item.contentId + '\n' + (item.destination ?? 'portfolio')
   return mutatePortfolioSchedule({
     repositoryRoot: props.repositoryRoot,
     change: (items) => {
-      const replaced = new Set(props.items.map((item) => item.contentId))
+      const replaced = new Set(props.items.map(keyOf))
       const added = props.items.map((item): PortfolioScheduleItem => ({
         id: randomUUID(),
         contentId: item.contentId,
+        ...(item.destination ? { destination: item.destination } : {}),
         accountId: item.accountId,
         scheduledAt: new Date(item.scheduledAt).toISOString(),
         ...(item.timeZone ? { timeZone: item.timeZone } : {}),
@@ -118,7 +123,7 @@ export function schedulePortfolioPublishes(props: {
       return {
         items: [
           ...items.map((item) =>
-            item.status === 'scheduled' && replaced.has(item.contentId)
+            item.status === 'scheduled' && replaced.has(keyOf(item))
               ? {
                   ...item,
                   status: 'cancelled' as const,

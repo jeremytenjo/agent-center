@@ -19,6 +19,10 @@ schedule:
   - destination: dev-to
     scheduledAt: 2026-12-30T14:00:00.000Z
     timeZone: America/Toronto
+  - destination: x
+    account: x:@jeremy_tenjo
+    scheduledAt: 2026-12-30T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 An agent working in one of your projects only knows what's in that project. When you ask it to set up a recipe, schedule a post or use HQ, it has to guess how Agent Center handles it.
 

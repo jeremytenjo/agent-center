@@ -37,10 +37,6 @@ publications:
     url: https://dev.to/jeremytenjo/project-wheel-shortcuts-2od5
     externalId: "5370755"
     verification: verified
-schedule:
-  - destination: portfolio
-    scheduledAt: 2026-12-29T18:00:00.000Z
-    timeZone: America/Toronto
 ---
 
 Half the time I open the Project Wheel, I don't want a project at all. I want my email or the assistant.

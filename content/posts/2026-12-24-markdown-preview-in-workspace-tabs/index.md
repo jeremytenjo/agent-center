@@ -19,6 +19,10 @@ schedule:
   - destination: dev-to
     scheduledAt: 2026-12-31T14:00:00.000Z
     timeZone: America/Toronto
+  - destination: x
+    account: x:@jeremy_tenjo
+    scheduledAt: 2026-12-31T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 
 Reading raw Markdown in a code editor works until you just want to scan a doc cleanly without all the syntax noise.

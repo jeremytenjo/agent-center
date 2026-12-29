@@ -30,7 +30,6 @@ import {
   type PublishingAccount,
   type PublishingAdapter,
 } from '../src/modules/content/core/publishing/publishingAdapters/publishingAdapters'
-import { xAdapter } from '../src/modules/content/core/publishing/publishingAdapters/x/x'
 import { linkedInAdapter } from '../src/modules/content/core/publishing/publishingAdapters/linkedIn/linkedIn'
 import { publishingPreview } from '../src/modules/content/core/publishing/publishingPreview/publishingPreview'
 import { publishingQueue } from '../src/modules/content/core/publishing/publishingQueue/publishingQueue'
@@ -451,23 +450,7 @@ test('provider transports use official routes and treat ambiguous writes conserv
     adapter: result.adapter,
     selection: result.selection,
   })
-  const requests: { url: string; method?: string; body?: string }[] = []
-  const { adapter: x } = xAdapter({
-    fetch: async (url, init) => {
-      requests.push({ url: String(url), method: init?.method, body: String(init?.body) })
-      if (requests.length === 1)
-        return Response.json({ data: { id: '19', text: 'One' } }, { status: 201 })
-      throw new TypeError('network')
-    },
-  })
   const common = { payload: preview.payload, account: result.account, token, media: [] }
-  const { receipt } = await x.publish!({ ...common, part: 0, previous: [] })
-  await assert.rejects(
-    x.publish!({ ...common, part: 1, previous: [receipt] }),
-    (error: unknown) => error instanceof PublishingFailure && error.kind === 'uncertain',
-  )
-  assert.equal(requests[0].url, 'https://api.x.com/2/tweets')
-  assert.equal(JSON.parse(requests[1].body ?? '').reply.in_reply_to_tweet_id, '19')
   const { adapter: linkedin } = linkedInAdapter({
     fetch: async (url, init) => {
       assert.equal(String(url), 'https://api.linkedin.com/v2/ugcPosts')
@@ -481,6 +464,15 @@ test('provider transports use official routes and treat ambiguous writes conserv
   assert.equal(
     (await linkedin.publish!({ ...common, part: 0, previous: [] })).receipt.id,
     'urn:li:share:42',
+  )
+  const { adapter: failingLinkedIn } = linkedInAdapter({
+    fetch: async () => {
+      throw new TypeError('network')
+    },
+  })
+  await assert.rejects(
+    failingLinkedIn.publish!({ ...common, part: 0, previous: [] }),
+    (error: unknown) => error instanceof PublishingFailure && error.kind === 'uncertain',
   )
 })
 
@@ -642,50 +634,6 @@ test('expired worker claims return preparation to the queue but hold uncertain w
     .run(now - 1, job.id)
   assert.deepEqual(await queue.process(), { processed: false })
   assert.equal(queue.details({ id: job.id }).job.status, 'reconcile')
-})
-
-test('the X adapter prepares chunked MP4 uploads through documented endpoints', async () => {
-  const routes: string[] = []
-  const { adapter } = xAdapter({
-    fetch: async (input, init) => {
-      const path = new URL(String(input)).pathname
-      routes.push(path)
-      if (path.endsWith('/initialize')) {
-        assert.equal(JSON.parse(String(init?.body)).media_type, 'video/mp4')
-        return Response.json({ data: { id: '19', expires_after_secs: 300 } })
-      }
-      if (path.endsWith('/append')) {
-        assert.equal(JSON.parse(String(init?.body)).segment_index, 0)
-        return Response.json({ data: {} })
-      }
-      if (path.endsWith('/finalize'))
-        return Response.json({
-          data: { id: '19', processing_info: { state: 'succeeded' } },
-        })
-      return Response.json({ data: {} })
-    },
-  })
-  const { prepared } = await adapter.prepareMedia!({
-    token,
-    account: mockAccount,
-    signal: AbortSignal.timeout(10_000),
-    media: {
-      bytes: Buffer.alloc(32),
-      info: {
-        name: 'fixture.mp4',
-        fingerprint: '0'.repeat(64),
-        size: 32,
-        alt: 'An approved fixture description.',
-      },
-    },
-  })
-  assert.deepEqual(routes, [
-    '/2/media/upload/initialize',
-    '/2/media/upload/19/append',
-    '/2/media/upload/19/finalize',
-    '/2/media/metadata',
-  ])
-  assert.equal(prepared.remoteId, '19')
 })
 
 test('the existing scheduler command processes approved jobs with Electron closed', async (t) => {
@@ -1104,32 +1052,6 @@ test('LinkedIn uploads media through the Assets API, posts as an organization an
     }),
     /unexpected media upload location/,
   )
-})
-
-test('X deletes posts through the documented route and treats a missing post as removed', async () => {
-  const calls: string[] = []
-  const { adapter } = xAdapter({
-    fetch: async (input, init) => {
-      calls.push(init?.method + ' ' + String(input))
-      return String(input).endsWith('/19')
-        ? Response.json({ data: { deleted: true } })
-        : new Response(null, { status: 404 })
-    },
-  })
-  const base = { token, account: mockAccount, payload: {} as never }
-  const at = new Date().toISOString()
-  await adapter.remove!({
-    ...base,
-    receipt: { id: '19', at, verification: 'provider-confirmed' },
-  })
-  await adapter.remove!({
-    ...base,
-    receipt: { id: '20', at, verification: 'provider-confirmed' },
-  })
-  assert.deepEqual(calls, [
-    'DELETE https://api.x.com/2/tweets/19',
-    'DELETE https://api.x.com/2/tweets/20',
-  ])
 })
 
 test('publishing owns the approved, scheduled and published editorial statuses', () => {

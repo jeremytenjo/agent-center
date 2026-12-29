@@ -52,8 +52,9 @@ async function authorizePlannedSends(props: {
   const resolved = props.sends.filter((send) => send.selection)
   const previews = await Promise.all(
     resolved.map(async (send) => {
-      // The portfolio's agent writes the post at send time: there is no preview.
-      if (send.destination === 'portfolio') return { send, preview: undefined }
+      // Portfolio and computer-use accounts run through the Content Agent: no API preview.
+      if (send.destination === 'portfolio' || send.account?.mode === 'browser')
+        return { send, preview: undefined }
       const { preview } = await publishingApi<{ preview: PublicationPreview }>({
         body: { operation: 'preview', selection: send.selection },
       })
@@ -72,6 +73,7 @@ async function authorizePlannedSends(props: {
       selections: previews.map((item) => ({
         selection: item.send.selection!,
         ...(item.preview ? { fingerprint: item.preview.fingerprint } : {}),
+        ...(item.send.account?.mode === 'browser' ? { agent: true } : {}),
       })),
     },
   })

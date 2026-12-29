@@ -19,6 +19,10 @@ schedule:
   - destination: dev-to
     scheduledAt: 2026-12-30T14:00:00.000Z
     timeZone: America/Toronto
+  - destination: x
+    account: x:@jeremy_tenjo
+    scheduledAt: 2026-12-30T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 When you drop a screenshot or diagram into a note, getting it back out to paste somewhere else shouldn't mean hunting for the file on disk.
 

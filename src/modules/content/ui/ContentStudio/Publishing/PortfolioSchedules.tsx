@@ -69,51 +69,63 @@ export function PortfolioSchedules(props: {
   }
 
   return (
-    <section className='flex flex-col gap-2' aria-label='Portfolio schedule'>
-      <h3 className='text-sm font-medium'>Portfolio</h3>
-      {items.map((item) => (
-        <div
-          key={item.id}
-          className='flex flex-wrap items-center justify-between gap-2 rounded-md border p-2'
-        >
-          <div className='flex min-w-0 flex-col gap-1'>
-            <span className='text-sm tabular-nums'>
-              {new Intl.DateTimeFormat(undefined, {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-                timeZone: item.timeZone,
-              }).format(new Date(item.scheduledAt))}
-            </span>
-            {item.error && (
-              <span className='text-xs text-pretty text-destructive'>{item.error}</span>
-            )}
+    <section className='flex flex-col gap-2' aria-label='Scheduled agent publishes'>
+      <h3 className='text-sm font-medium'>Scheduled agent publishes</h3>
+      {items.map((item) => {
+        const destination = item.destination ?? 'portfolio'
+        const label =
+          destination === 'portfolio'
+            ? 'Portfolio'
+            : destination === 'x'
+              ? 'Twitter (X)'
+              : destination
+        return (
+          <div
+            key={item.id}
+            className='flex flex-wrap items-center justify-between gap-2 rounded-md border p-2'
+          >
+            <div className='flex min-w-0 flex-col gap-1'>
+              <span className='text-xs font-medium text-muted-foreground'>{label}</span>
+              <span className='text-sm tabular-nums'>
+                {new Intl.DateTimeFormat(undefined, {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                  timeZone: item.timeZone,
+                }).format(new Date(item.scheduledAt))}
+              </span>
+              {item.error && (
+                <span className='text-xs text-pretty text-destructive'>{item.error}</span>
+              )}
+            </div>
+            <div className='flex items-center gap-2'>
+              <Badge variant={item.status === 'failed' ? 'destructive' : 'secondary'}>
+                {statusLabels[item.status]}
+              </Badge>
+              {item.conversationId && (
+                <Button
+                  size='sm'
+                  variant='outline'
+                  onClick={() =>
+                    openConversation({ conversationId: item.conversationId! })
+                  }
+                >
+                  Open chat
+                </Button>
+              )}
+              {item.status === 'scheduled' && (
+                <Button
+                  size='sm'
+                  variant='outline'
+                  disabled={!native || working}
+                  onClick={() => void cancel(item)}
+                >
+                  Cancel
+                </Button>
+              )}
+            </div>
           </div>
-          <div className='flex items-center gap-2'>
-            <Badge variant={item.status === 'failed' ? 'destructive' : 'secondary'}>
-              {statusLabels[item.status]}
-            </Badge>
-            {item.conversationId && (
-              <Button
-                size='sm'
-                variant='outline'
-                onClick={() => openConversation({ conversationId: item.conversationId! })}
-              >
-                Open chat
-              </Button>
-            )}
-            {item.status === 'scheduled' && (
-              <Button
-                size='sm'
-                variant='outline'
-                disabled={!native || working}
-                onClick={() => void cancel(item)}
-              >
-                Cancel
-              </Button>
-            )}
-          </div>
-        </div>
-      ))}
+        )
+      })}
       <StudioError error={failure} />
     </section>
   )

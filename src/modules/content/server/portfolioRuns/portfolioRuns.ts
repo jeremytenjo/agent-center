@@ -13,9 +13,10 @@ import { PORTFOLIO_DESTINATION } from '../../core/publishing/portfolioSite/portf
 import { syncEditorialStatus } from '../../core/publishing/syncEditorialStatus/syncEditorialStatus'
 
 /**
- * Starts every due portfolio publish: sends the post's Content Agent the same
- * message as the Publish button, limited to the portfolio. Only the desktop
- * scheduler reaches this, through the host-token scheduled-runs route.
+ * Starts every due agent-run publish (portfolio and computer-use social
+ * accounts): groups due items for the same post into one Content Agent message
+ * so concurrent destinations don't collide on the same conversation. Only the
+ * desktop scheduler reaches this, through the host-token scheduled-runs route.
  */
 export async function runDuePortfolioPublishes(props: {
   root: string
@@ -28,14 +29,41 @@ export async function runDuePortfolioPublishes(props: {
   const accounts = claimed.length
     ? publishingAccounts({ project: props.project }).list().accounts
     : []
-  const started = []
-  for (const item of claimed) {
-    try {
+  const started: { id: string; conversationId?: string; error?: string }[] = []
+  const byPost = new Map<string, typeof claimed>()
+  for (const item of claimed)
+    byPost.set(item.contentId, [...(byPost.get(item.contentId) ?? []), item])
+
+  for (const [contentId, group] of byPost) {
+    const ready: {
+      item: (typeof claimed)[number]
+      account: (typeof accounts)[number]
+    }[] = []
+    for (const item of group) {
       const account = accounts.find(
         (entry) => entry.id === item.accountId && entry.connected,
       )
-      if (!account) throw new Error('The portfolio website is no longer linked.')
-      const { entry } = await loadContent({ project: props.project, id: item.contentId })
+      if (!account) {
+        const message =
+          (item.destination ?? PORTFOLIO_DESTINATION) === PORTFOLIO_DESTINATION
+            ? 'The portfolio website is no longer linked.'
+            : 'The scheduled publishing account is no longer connected.'
+        await recordPortfolioRun({ repositoryRoot, id: item.id, error: message }).catch(
+          () => undefined,
+        )
+        started.push({ id: item.id, error: message })
+      } else {
+        ready.push({ item, account })
+      }
+    }
+    if (!ready.length) {
+      await syncEditorialStatus({ project: props.project, contentId }).catch(
+        () => undefined,
+      )
+      continue
+    }
+    try {
+      const { entry } = await loadContent({ project: props.project, id: contentId })
       const { conversation } = await postConversation({
         root: props.root,
         project: props.project,
@@ -48,34 +76,39 @@ export async function runDuePortfolioPublishes(props: {
       const { message } = buildPublishMessage({
         title: entry.metadata.title,
         path: entry.path,
-        accounts: [account],
-        scheduledAt: item.scheduledAt,
+        accounts: ready.map((entry) => entry.account),
+        scheduledAt: ready[0]!.item.scheduledAt,
       })
       await props.conversationRunner.send({ conversationId: conversation.id, message })
-      await recordPortfolioRun({
-        repositoryRoot,
-        id: item.id,
-        conversationId: conversation.id,
-      })
-      // The Content Agent now owns this send and records its publication, so
-      // the post's committed schedule entry is done.
-      await removeScheduledSends({
-        project: props.project,
-        contentId: item.contentId,
-        sends: [{ destination: PORTFOLIO_DESTINATION, scheduledAt: item.scheduledAt }],
-      }).catch(() => undefined)
-      started.push({ id: item.id, conversationId: conversation.id })
+      for (const { item, account } of ready) {
+        await recordPortfolioRun({
+          repositoryRoot,
+          id: item.id,
+          conversationId: conversation.id,
+        })
+        await removeScheduledSends({
+          project: props.project,
+          contentId: item.contentId,
+          sends: [
+            {
+              destination: item.destination ?? account.destination,
+              scheduledAt: item.scheduledAt,
+            },
+          ],
+        }).catch(() => undefined)
+        started.push({ id: item.id, conversationId: conversation.id })
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      await recordPortfolioRun({ repositoryRoot, id: item.id, error: message }).catch(
-        () => undefined,
-      )
-      started.push({ id: item.id, error: message })
-      // A started publish stays Scheduled until its agent marks the post
-      // published; one that never started goes back to Approved.
+      for (const { item } of ready) {
+        await recordPortfolioRun({ repositoryRoot, id: item.id, error: message }).catch(
+          () => undefined,
+        )
+        started.push({ id: item.id, error: message })
+      }
       await syncEditorialStatus({
         project: props.project,
-        contentId: item.contentId,
+        contentId,
       }).catch(() => undefined)
     }
   }

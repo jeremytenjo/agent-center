@@ -231,7 +231,7 @@ function ConnectAccountForm(props: {
   const { projectId, native } = props
   const { working, failure, feedback, action, run } = props.publishing
   const catalog = props.catalog
-  const [accountAdapter, setAccountAdapter] = useState('x')
+  const [accountAdapter, setAccountAdapter] = useState('dev-to')
   const [reference, setReference] = useState('')
   const [target, setTarget] = useState('')
   const [clientId, setClientId] = useState('')

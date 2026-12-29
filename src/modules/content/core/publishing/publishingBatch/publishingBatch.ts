@@ -46,7 +46,11 @@ async function queuedHere(props: { project: ActivityProject }) {
     ...items
       .filter((item) => item.status !== 'cancelled')
       .map((item) =>
-        [item.contentId, PORTFOLIO_DESTINATION, Date.parse(item.scheduledAt)].join('\n'),
+        [
+          item.contentId,
+          item.destination ?? PORTFOLIO_DESTINATION,
+          Date.parse(item.scheduledAt),
+        ].join('\n'),
       ),
   ])
   return (send: { contentId: string; destination: string; scheduledAt: string }) =>
@@ -142,14 +146,15 @@ type Send = {
 }
 
 /**
- * Portfolio sends are checked here instead of by a preview: the post must
- * exist, the linked portfolio must still be connected, and the time ahead.
+ * Portfolio and computer-use (browser) sends are checked here instead of by an
+ * API preview: the post must exist, the account must still be connected, and
+ * the scheduled time ahead.
  */
-async function preparePortfolioSends(props: {
+async function prepareAgentSends(props: {
   project: ActivityProject
   selections: Approved[]
+  accounts: ReturnType<ReturnType<typeof publishingAccounts>['list']>['accounts']
 }) {
-  const accounts = publishingAccounts({ project: props.project }).list().accounts
   const sends: Send[] = []
   const problems: string[] = []
   for (const { selection } of props.selections) {
@@ -157,22 +162,36 @@ async function preparePortfolioSends(props: {
       .then((result) => result.entry)
       .catch(() => undefined)
     const title = entry?.metadata.title ?? selection.contentId
-    const account = accounts.find(
+    const isPortfolio = selection.destination === PORTFOLIO_DESTINATION
+    const account = props.accounts.find(
       (item) =>
         item.id === selection.accountId &&
         item.connected &&
-        item.destination === PORTFOLIO_DESTINATION,
+        item.destination === selection.destination &&
+        (isPortfolio || item.mode === 'browser'),
     )
-    if (!entry) problems.push(title + ' on Portfolio: the post no longer exists.')
+    const label = isPortfolio
+      ? 'Portfolio'
+      : selection.destination === 'x'
+        ? 'Twitter (X)'
+        : selection.destination
+    if (!entry) problems.push(title + ' on ' + label + ': the post no longer exists.')
     else if (!account)
-      problems.push(title + ' on Portfolio: link the portfolio website first.')
+      problems.push(
+        title +
+          ' on ' +
+          label +
+          (isPortfolio
+            ? ': link the portfolio website first.'
+            : ': connect the account first.'),
+      )
     else if (Date.parse(selection.scheduledAt!) <= Date.now())
-      problems.push(title + ' on Portfolio: choose a time that has not passed.')
+      problems.push(title + ' on ' + label + ': choose a time that has not passed.')
     else
       sends.push({
         scheduledAt: new Date(selection.scheduledAt!).toISOString(),
         timeZone: selection.timeZone,
-        destination: 'Portfolio',
+        destination: label,
         account: account.displayName,
         title,
         contentId: selection.contentId,
@@ -190,16 +209,25 @@ export async function authorizePublishingBatch(props: {
   queue: ReturnType<typeof publishingQueue>
   describe?: boolean
 }) {
-  const isPortfolio = (item: Approved) =>
-    item.selection.destination === PORTFOLIO_DESTINATION
-  const portfolio = await preparePortfolioSends({
+  const accounts = publishingAccounts({ project: props.project }).list().accounts
+  const isAgentSend = (item: Approved) => {
+    if (item.selection.destination === PORTFOLIO_DESTINATION) return true
+    const account = accounts.find(
+      (entry) => entry.id === item.selection.accountId && entry.connected,
+    )
+    return account?.mode === 'browser'
+  }
+  const agentSelections = props.selections.filter(isAgentSend)
+  const apiSelections = props.selections.filter((item) => !isAgentSend(item))
+  const agent = await prepareAgentSends({
     project: props.project,
-    selections: props.selections.filter(isPortfolio),
+    selections: agentSelections,
+    accounts,
   })
-  if (portfolio.problems.length) contentError({ message: portfolio.problems.join(' ') })
+  if (agent.problems.length) contentError({ message: agent.problems.join(' ') })
   const { prepared } = await prepareApprovedPreviews({
     project: props.project,
-    selections: props.selections.filter((item) => !isPortfolio(item)),
+    selections: apiSelections,
     adapterFor: props.adapterFor,
     label: ({ adapter, preview }) => `${preview.payload.title} on ${adapter.label}`,
   })
@@ -213,7 +241,7 @@ export async function authorizePublishingBatch(props: {
         title: item.preview.payload.title,
         contentId: item.preview.payload.contentId,
       })),
-      ...portfolio.sends,
+      ...agent.sends,
     ].sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt))
     const posts = new Set(sends.map((send) => send.contentId)).size
     return {
@@ -237,10 +265,14 @@ export async function authorizePublishingBatch(props: {
               send.title,
             ].join(' · '),
           ),
-          ...(portfolio.sends.length
+          ...(agent.sends.length
             ? [
                 '',
-                'At each portfolio time, the post’s Content Agent writes it into the website repository and pushes it.',
+                agentSelections.every(
+                  (item) => item.selection.destination === PORTFOLIO_DESTINATION,
+                )
+                  ? 'At each portfolio time, the post’s Content Agent writes it into the website repository and pushes it.'
+                  : 'At each scheduled time, the post’s Content Agent writes it to the portfolio repository or publishes it using computer use.',
               ]
             : []),
         ].join('\n'),
@@ -250,8 +282,9 @@ export async function authorizePublishingBatch(props: {
   const results = prepared.map((item) => props.queue.submit({ preview: item.preview }))
   const { scheduled } = await schedulePortfolioPublishes({
     repositoryRoot: props.project.repositoryRoot,
-    items: props.selections.filter(isPortfolio).map(({ selection }) => ({
+    items: agentSelections.map(({ selection }) => ({
       contentId: selection.contentId,
+      destination: selection.destination,
       accountId: selection.accountId!,
       scheduledAt: selection.scheduledAt!,
       timeZone: selection.timeZone,

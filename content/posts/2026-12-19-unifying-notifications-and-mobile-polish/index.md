@@ -39,10 +39,6 @@ publications:
     url: https://dev.to/jeremytenjo/better-alerts-on-mac-and-phone-4pc1
     externalId: "5370756"
     verification: verified
-schedule:
-  - destination: portfolio
-    scheduledAt: 2026-12-29T22:00:00.000Z
-    timeZone: America/Toronto
 ---
 
 A notification badge is useless when it counts everything you haven't archived. So I rebuilt how alerts work in Agent Center, on the Mac and on the phone.

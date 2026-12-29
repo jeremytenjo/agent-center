@@ -69,12 +69,14 @@ export const publishingRequestSchema = z.discriminatedUnion('operation', [
     // One approval for a schedule of several entries, such as an agent's plan.
     operation: z.literal('authorize-batch'),
     selections: z
-      // The portfolio is written by an agent at send time, so it has no preview
-      // to fingerprint; every other destination needs its approved preview.
+      // Portfolio and computer-use (browser) sends run through an agent at send
+      // time, so they have no API preview to fingerprint; API destinations need
+      // their approved preview fingerprint.
       .array(
         z.strictObject({
           selection: publicationSelection,
           fingerprint: fingerprint.optional(),
+          agent: z.boolean().optional(),
         }),
       )
       .min(1)
@@ -82,9 +84,12 @@ export const publishingRequestSchema = z.discriminatedUnion('operation', [
       .refine(
         (items) =>
           items.every(
-            (item) => item.fingerprint || item.selection.destination === 'portfolio',
+            (item) =>
+              item.fingerprint ||
+              item.agent ||
+              item.selection.destination === 'portfolio',
           ),
-        'Prepare a preview for every destination except the portfolio.',
+        'Prepare a preview for every API destination.',
       )
       .refine(
         (items) => items.every((item) => item.selection.scheduledAt),

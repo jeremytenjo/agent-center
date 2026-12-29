@@ -3,10 +3,6 @@ import test from 'node:test'
 
 import { markdownToPlainText } from '../src/modules/content/core/publishing/markdownToPlainText/markdownToPlainText'
 import { splitPostForLength } from '../src/modules/content/core/publishing/splitPostForLength/splitPostForLength'
-import {
-  formatXText,
-  xTextLength,
-} from '../src/modules/content/core/publishing/publishingAdapters/x/x'
 import { formatLinkedInText } from '../src/modules/content/core/publishing/publishingAdapters/linkedIn/linkedIn'
 import { defaultPublishingRegistry } from '../src/modules/content/core/publishing/defaultPublishingRegistry/defaultPublishingRegistry'
 
@@ -78,19 +74,6 @@ test('a long post splits at paragraphs, then sentences, within the limit', () =>
   ])
 })
 
-test('X gets plain text and an automatic thread for long posts', () => {
-  const long = Array.from(
-    { length: 12 },
-    (_, index) => `Sentence number ${index + 1} is here.`,
-  ).join(' ')
-  const formatted = formatXText({ text: [`**Launch** day!\n\n${long}`] })
-  assert.ok(formatted.text.length > 1)
-  assert.equal(formatted.text[0]!.startsWith('Launch day!'), true)
-  formatted.text.forEach((post) => assert.ok(xTextLength({ text: post }).length <= 280))
-  assert.ok(formatted.warnings.some((warning) => warning.includes('was split')))
-  assert.equal(formatted.text.join(' ').includes('**'), false)
-})
-
 test('LinkedIn gets one plain-text post and warns about removed inline images', () => {
   const formatted = formatLinkedInText({
     text: ['# Title\n\nPart **one**', '![Shot](./shot.png)\n\nPart two'],
@@ -106,6 +89,6 @@ test('Markdown destinations keep the saved Markdown', () => {
     assert.ok(adapter, id)
     assert.equal(adapter.formatText, undefined)
   })
-  assert.ok(defaultPublishingRegistry.get('x')?.formatText)
+  assert.equal(defaultPublishingRegistry.get('x'), undefined)
   assert.ok(defaultPublishingRegistry.get('linkedin')?.formatText)
 })

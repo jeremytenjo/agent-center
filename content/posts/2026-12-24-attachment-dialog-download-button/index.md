@@ -19,6 +19,10 @@ schedule:
   - destination: dev-to
     scheduledAt: 2026-12-30T14:00:00.000Z
     timeZone: America/Toronto
+  - destination: x
+    account: x:@jeremy_tenjo
+    scheduledAt: 2026-12-30T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 When you queue a message for a busy agent, you can click the attachment thumbnail to preview the files. The "Download" action there was a plain text link tucked beside the filename and size, so it was easy to miss.
 
