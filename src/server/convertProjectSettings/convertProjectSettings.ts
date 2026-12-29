@@ -14,8 +14,15 @@ import {
 } from '../../core/agents/mergeReview/mergeReviewStore/mergeReviewStore'
 import { migrateLegacyFeatureStates } from '../../core/repositories/stateRepository/stateRepository'
 import { projectDataDirectory } from '../../core/storage/projectDataDirectory/projectDataDirectory'
-import { addScheduledSends } from '../../modules/content/core/publishing/postSchedule/postSchedule'
-import { readPortfolioSchedule } from '../../modules/content/core/publishing/portfolioSchedule/portfolioSchedule'
+import { loadContent } from '../../modules/content/core/content/contentIndex/contentIndex'
+import {
+  addScheduledSends,
+  isDestinationPublished,
+} from '../../modules/content/core/publishing/postSchedule/postSchedule'
+import {
+  cancelPortfolioPublish,
+  readPortfolioSchedule,
+} from '../../modules/content/core/publishing/portfolioSchedule/portfolioSchedule'
 import { PORTFOLIO_DESTINATION } from '../../modules/content/core/publishing/portfolioSite/portfolioSite'
 import { convertLegacyScheduledAgents } from '../../modules/scheduledAgents/core/convertLegacyScheduledAgents/convertLegacyScheduledAgents'
 import { publishingPlanSchema } from '../../schemas/publishing.schema'
@@ -55,14 +62,18 @@ async function moveScheduledSends(root: string): Promise<void> {
       .filter((item) => item.status === 'scheduled' && Date.parse(item.scheduledAt) > now)
       .map((item) => ({
         contentId: item.contentId,
+        scheduleItemId: item.id,
+        accountId: item.accountId,
         send: {
-          destination: PORTFOLIO_DESTINATION,
+          destination: item.destination ?? PORTFOLIO_DESTINATION,
           scheduledAt: item.scheduledAt,
           ...(item.timeZone ? { timeZone: item.timeZone } : {}),
         },
       })),
     ...(plan?.success ? plan.data.items : []).map((item) => ({
       contentId: item.contentId,
+      scheduleItemId: undefined as string | undefined,
+      accountId: undefined as string | undefined,
       send: {
         destination: item.destination,
         scheduledAt: item.scheduledAt,
@@ -74,14 +85,37 @@ async function moveScheduledSends(root: string): Promise<void> {
   ]
   if (sends.length) {
     const { project } = await resolveActivityProject({ root })
-    for (const contentId of new Set(sends.map((item) => item.contentId)))
-      await addScheduledSends({
-        project,
-        contentId,
-        sends: sends
-          .filter((item) => item.contentId === contentId)
-          .map((item) => item.send),
-      })
+    for (const contentId of new Set(sends.map((item) => item.contentId))) {
+      const entry = await loadContent({ project, id: contentId })
+        .then((result) => result.entry)
+        .catch(() => undefined)
+      if (!entry) continue
+      const group = sends.filter((item) => item.contentId === contentId)
+      const pending = []
+      for (const item of group) {
+        if (
+          isDestinationPublished({
+            publications: entry.metadata.publications,
+            destination: item.send.destination,
+            accountId: item.accountId,
+          })
+        ) {
+          if (item.scheduleItemId)
+            await cancelPortfolioPublish({
+              repositoryRoot: root,
+              id: item.scheduleItemId,
+            }).catch(() => undefined)
+          continue
+        }
+        pending.push(item.send)
+      }
+      if (pending.length)
+        await addScheduledSends({
+          project,
+          contentId,
+          sends: pending,
+        })
+    }
   }
   if (plan?.success) await rm(planFile, { force: true })
 }

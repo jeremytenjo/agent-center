@@ -178,3 +178,64 @@ test("a project's legacy .agent-center settings convert to their tracked and per
     1,
   )
 })
+
+test('convertProjectSettings cancels stale portfolio schedules for already-published posts instead of re-adding schedule front matter', async (t) => {
+  const fixture = await createTempRepository()
+  t.after(() => fixture.cleanup())
+  const { root } = fixture
+  const { project } = await resolveActivityProject({ root })
+  const created = await mutateContent({
+    project,
+    request: {
+      action: 'create',
+      category: 'posts',
+      fields: {
+        title: 'Already live',
+        status: 'published',
+        type: 'article',
+        publications: [
+          {
+            destination: 'portfolio',
+            status: 'published',
+            publishedAt: at,
+            url: 'https://example.com/build-log/already-live',
+            verification: 'verified',
+          },
+        ],
+      },
+      body: 'Already published.\n',
+    },
+  })
+  assert.ok('entry' in created && created.entry)
+  const data = projectDataDirectory({ root })
+  await mkdir(data, { recursive: true })
+  const scheduleFile = join(data, 'portfolio-schedule.json')
+  await writeFile(
+    scheduleFile,
+    JSON.stringify({
+      schemaVersion: 1,
+      items: [
+        {
+          id: randomUUID(),
+          contentId: created.entry.id,
+          accountId: randomUUID(),
+          scheduledAt: later(),
+          authorizedAt: at,
+          status: 'scheduled',
+        },
+      ],
+    }),
+  )
+
+  assert.deepEqual(await convertProjectSettings({ root }), { failed: [] })
+
+  const { entry } = await loadContent({ project, id: created.entry.id })
+  assert.deepEqual(entry.metadata.schedule, [])
+  const stored = JSON.parse(await readFile(scheduleFile, 'utf8')) as {
+    items: { status: string }[]
+  }
+  assert.deepEqual(
+    stored.items.map((item) => item.status),
+    ['cancelled'],
+  )
+})

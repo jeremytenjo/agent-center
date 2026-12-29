@@ -13,7 +13,11 @@ import {
   readPortfolioSchedule,
   schedulePortfolioPublishes,
 } from '../portfolioSchedule/portfolioSchedule'
-import { readPostSchedules, removeScheduledSends } from '../postSchedule/postSchedule'
+import {
+  isDestinationPublished,
+  readPostSchedules,
+  removeScheduledSends,
+} from '../postSchedule/postSchedule'
 import { getDatabase } from '../../../../../core/database/databaseConnection/databaseConnection'
 import { publishingPreview } from '../publishingPreview/publishingPreview'
 import type { publishingQueue } from '../publishingQueue/publishingQueue'
@@ -187,6 +191,14 @@ async function prepareAgentSends(props: {
       )
     else if (Date.parse(selection.scheduledAt!) <= Date.now())
       problems.push(title + ' on ' + label + ': choose a time that has not passed.')
+    else if (
+      isDestinationPublished({
+        publications: entry.metadata.publications,
+        destination: selection.destination,
+        accountId: selection.accountId,
+      })
+    )
+      problems.push(title + ' on ' + label + ': already published to this destination.')
     else
       sends.push({
         scheduledAt: new Date(selection.scheduledAt!).toISOString(),

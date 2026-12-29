@@ -198,8 +198,10 @@ export function recordPortfolioRun(props: {
   repositoryRoot: string
   id: string
   conversationId?: string
+  status?: 'failed' | 'cancelled'
   error?: string
 }) {
+  const nextStatus = props.status ?? (props.error ? 'failed' : undefined)
   return mutatePortfolioSchedule({
     repositoryRoot: props.repositoryRoot,
     change: (items) => ({
@@ -209,9 +211,8 @@ export function recordPortfolioRun(props: {
           : {
               ...item,
               ...(props.conversationId ? { conversationId: props.conversationId } : {}),
-              ...(props.error
-                ? { status: 'failed' as const, error: props.error.slice(0, 2000) }
-                : {}),
+              ...(nextStatus ? { status: nextStatus } : {}),
+              ...(props.error ? { error: props.error.slice(0, 2000) } : {}),
             },
       ),
       result: undefined,

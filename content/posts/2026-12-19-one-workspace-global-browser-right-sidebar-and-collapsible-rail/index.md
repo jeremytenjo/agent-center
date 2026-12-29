@@ -39,10 +39,6 @@ publications:
     url: https://dev.to/jeremytenjo/browser-and-email-beside-your-project-ijj
     externalId: "5370774"
     verification: verified
-schedule:
-  - destination: portfolio
-    scheduledAt: 2026-12-30T22:00:00.000Z
-    timeZone: America/Toronto
 ---
 I was bouncing between Chrome, Gmail and Agent Center all day. Now email and a browser can sit right next to the project I'm working on.
 

@@ -341,3 +341,84 @@ test('automatic scheduling applies an agent plan without a confirmation and keep
     ['portfolio:@someone-else'],
   )
 })
+
+test('already-published destinations are rejected when scheduling and skipped if a stale run becomes due', async (t) => {
+  const result = await fixture({ t })
+  const repositoryRoot = result.project.repositoryRoot
+  const { entry } = await loadContent({ project: result.project, id: result.contentId })
+  const dueAt = new Date(Date.now() - 60_000).toISOString()
+  await mutateContent({
+    project: result.project,
+    request: {
+      action: 'update',
+      id: entry.id,
+      expected: entry.token!,
+      fields: {
+        status: 'published',
+        publications: [
+          {
+            destination: 'portfolio',
+            status: 'published',
+            publishedAt: new Date(Date.now() - 3_600_000).toISOString(),
+            url: 'https://example.com/build-log/faster-builds',
+            verification: 'verified',
+          },
+        ],
+        schedule: [{ destination: 'portfolio', scheduledAt: dueAt }],
+      },
+    },
+  })
+
+  // Trying to schedule the already-published destination again is rejected.
+  await assert.rejects(
+    publishingRequest({
+      root: result.root,
+      trusted: true,
+      request: {
+        operation: 'authorize-batch',
+        selections: [
+          {
+            selection: {
+              projectId: result.project.projectId,
+              contentId: result.contentId,
+              destination: 'portfolio',
+              accountId: result.accountId,
+              scheduledAt: inMinutes(60),
+              timeZone: 'UTC',
+            },
+          },
+        ],
+      },
+    }),
+    /already published to this destination/,
+  )
+
+  // A stale local portfolio-schedule item is cancelled and never messages the Content Agent.
+  await schedulePortfolioPublishes({
+    repositoryRoot,
+    items: [
+      {
+        contentId: result.contentId,
+        accountId: result.accountId,
+        scheduledAt: dueAt,
+      },
+    ],
+  })
+  const sent: { conversationId: string; message: string }[] = []
+  const run = await runDuePortfolioPublishes({
+    root: result.root,
+    project: result.project,
+    conversationRunner: {
+      send: async (props: { conversationId: string; message: string }) => {
+        sent.push(props)
+        return undefined as never
+      },
+    },
+  })
+  assert.equal(run.started.length, 0)
+  assert.equal(sent.length, 0)
+  const { items } = await readPortfolioSchedule({ repositoryRoot })
+  assert.equal(items[0]!.status, 'cancelled')
+  const updated = await loadContent({ project: result.project, id: result.contentId })
+  assert.deepEqual(updated.entry.metadata.schedule, [])
+})

@@ -38,10 +38,6 @@ publications:
     url: https://dev.to/jeremytenjo/one-place-to-debug-agent-center-g83
     externalId: "5370764"
     verification: verified
-schedule:
-  - destination: portfolio
-    scheduledAt: 2026-12-30T18:00:00.000Z
-    timeZone: America/Toronto
 ---
 When something in Agent Center gets stuck, the first question is always what's actually running. Settings → Debug now answers that in one place, next to the controls to fix it.
 

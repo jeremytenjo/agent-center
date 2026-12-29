@@ -38,10 +38,6 @@ publications:
     url: https://dev.to/jeremytenjo/one-agents-sidebar-across-agent-center-1hge
     externalId: "5370763"
     verification: verified
-schedule:
-  - destination: portfolio
-    scheduledAt: 2026-12-30T14:00:00.000Z
-    timeZone: America/Toronto
 ---
 
 Switching tabs shouldn't kick you out of an active agent conversation. So the top nav and the Agents sidebar now stay put across all of Agent Center's global pages: Projects, Personal Assistant, Email, and Settings.

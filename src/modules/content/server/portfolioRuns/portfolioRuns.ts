@@ -8,7 +8,10 @@ import {
   recordPortfolioRun,
 } from '../../core/publishing/portfolioSchedule/portfolioSchedule'
 import { buildPublishMessage } from '../../core/publishing/publishMessage/publishMessage'
-import { removeScheduledSends } from '../../core/publishing/postSchedule/postSchedule'
+import {
+  isDestinationPublished,
+  removeScheduledSends,
+} from '../../core/publishing/postSchedule/postSchedule'
 import { PORTFOLIO_DESTINATION } from '../../core/publishing/portfolioSite/portfolioSite'
 import { syncEditorialStatus } from '../../core/publishing/syncEditorialStatus/syncEditorialStatus'
 
@@ -64,6 +67,38 @@ export async function runDuePortfolioPublishes(props: {
     }
     try {
       const { entry } = await loadContent({ project: props.project, id: contentId })
+      const alreadyPublished = ready.filter(({ item, account }) =>
+        isDestinationPublished({
+          publications: entry.metadata.publications,
+          destination: item.destination ?? account.destination,
+          accountId: account.id,
+        }),
+      )
+      for (const { item, account } of alreadyPublished) {
+        await recordPortfolioRun({
+          repositoryRoot,
+          id: item.id,
+          status: 'cancelled',
+          error: 'Already published to this destination.',
+        }).catch(() => undefined)
+        await removeScheduledSends({
+          project: props.project,
+          contentId: item.contentId,
+          sends: [
+            {
+              destination: item.destination ?? account.destination,
+              scheduledAt: item.scheduledAt,
+            },
+          ],
+        }).catch(() => undefined)
+      }
+      const pending = ready.filter((entry) => !alreadyPublished.includes(entry))
+      if (!pending.length) {
+        await syncEditorialStatus({ project: props.project, contentId }).catch(
+          () => undefined,
+        )
+        continue
+      }
       const { conversation } = await postConversation({
         root: props.root,
         project: props.project,
@@ -76,11 +111,11 @@ export async function runDuePortfolioPublishes(props: {
       const { message } = buildPublishMessage({
         title: entry.metadata.title,
         path: entry.path,
-        accounts: ready.map((entry) => entry.account),
-        scheduledAt: ready[0]!.item.scheduledAt,
+        accounts: pending.map((entry) => entry.account),
+        scheduledAt: pending[0]!.item.scheduledAt,
       })
       await props.conversationRunner.send({ conversationId: conversation.id, message })
-      for (const { item, account } of ready) {
+      for (const { item, account } of pending) {
         await recordPortfolioRun({
           repositoryRoot,
           id: item.id,

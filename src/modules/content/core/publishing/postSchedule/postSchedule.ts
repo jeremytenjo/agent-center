@@ -18,6 +18,24 @@ export const sameSend = (
   left.destination === right.destination &&
   Date.parse(left.scheduledAt) === Date.parse(right.scheduledAt)
 
+/** Whether a post already has a published record for this destination (and account, when known). */
+export const isDestinationPublished = (props: {
+  publications: Pick<
+    ContentMetadata['publications'][number],
+    'destination' | 'status' | 'accountId'
+  >[]
+  destination: string
+  accountId?: string
+}): boolean =>
+  props.publications.some(
+    (publication) =>
+      publication.status === 'published' &&
+      publication.destination === props.destination &&
+      (!props.accountId ||
+        !publication.accountId ||
+        publication.accountId === props.accountId),
+  )
+
 /** Every send planned in the project's posts (their front matter `schedule`). */
 export async function readPostSchedules(props: {
   project: ActivityProject
