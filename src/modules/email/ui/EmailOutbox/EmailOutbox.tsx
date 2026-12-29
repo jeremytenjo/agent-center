@@ -1,6 +1,5 @@
-import { projectStorageKey } from '../../../../utils/project/projectStorage/projectStorage'
-import { saveDraftAttachments } from '../../../conversations/lib/useDraftAttachments/useDraftAttachments'
 import { useEffect, useState } from 'react'
+import { Undo2Icon } from 'lucide-react'
 import useSWR from 'swr'
 import { z } from 'zod'
 import { Button } from '../../../../components/ui/button'
@@ -17,19 +16,13 @@ import { apiGet, apiPost } from '../../../../utils/api/api/api'
 import { EmailComposeDialog } from '../EmailComposeDialog/EmailComposeDialog'
 import { OUTBOX_CHANGED } from '../utils/emailApi/emailApi'
 import { notifyEmailChanged } from '../emailData/emailData'
+import {
+  forgetOutboxDraft,
+  saveOutboxDraft,
+  type ComposedDraft,
+} from '../utils/emailDraftStore/emailDraftStore'
 
 const path = '/api/email/outbox'
-function forgetDraft(id: string) {
-  const key = projectStorageKey({ key: 'email-outbox:' + id })
-  try {
-    ;['to', 'cc', 'bcc', 'subject', 'body', 'restored'].forEach((field) =>
-      localStorage.removeItem(key + ':' + field),
-    )
-  } catch {
-    /* Storage may be unavailable. */
-  }
-  void saveDraftAttachments({ key, files: [] }).catch(() => undefined)
-}
 type Action = z.infer<typeof outboxActionSchema>['action']
 const descriptions = {
   pending: 'Sending email…',
@@ -56,7 +49,7 @@ function Notice(props: {
   }, [item.status])
   const remaining = Math.max(0, item.due - now)
   const pending = item.status === 'pending' && remaining > 0
-  const editable = ['failed', 'draft', 'uncertain', 'overdue'].includes(item.status)
+  const editable = ['failed', 'uncertain', 'overdue'].includes(item.status)
   const run = async (action: Action) => {
     setBusy(true)
     try {
@@ -65,25 +58,31 @@ function Notice(props: {
       setBusy(false)
     }
   }
+  // Matches the inbox's settled notice: a muted pill inside a popover toast.
   return (
-    <SwipeableToast
-      onDismiss={props.onDismiss}
-      className='w-full max-w-none shrink-0 p-3'
-    >
-      <div className='flex items-center gap-2'>
-        <div className='min-w-0 flex-1'>
-          <div className='text-sm font-medium'>{descriptions[item.status]}</div>
-          <div className='truncate text-xs text-muted-foreground'>{item.label}</div>
-        </div>
+    <SwipeableToast onDismiss={props.onDismiss} className='max-w-full shrink-0 p-1'>
+      <div className='flex min-w-0 items-center gap-1.5 rounded-md bg-muted py-0.5 pr-0.5 pl-2 text-xs text-muted-foreground'>
+        <span className='min-w-0 truncate'>
+          <span>{descriptions[item.status]}</span>{' '}
+          <span className='font-medium text-foreground'>{item.label}</span>
+        </span>
         {pending && (
           <>
-            <span className='text-xs tabular-nums'>{Math.ceil(remaining / 1000)}s</span>
-            <Button size='sm' disabled={busy} onClick={() => void run('undo')}>
+            <span className='shrink-0 tabular-nums'>{Math.ceil(remaining / 1000)}s</span>
+            <Button
+              size='xs'
+              variant='ghost'
+              className='shrink-0'
+              disabled={busy}
+              onClick={() => void run('undo')}
+            >
+              <Undo2Icon data-icon='inline-start' />
               Undo
             </Button>
             <Button
-              size='sm'
-              variant='outline'
+              size='xs'
+              variant='ghost'
+              className='shrink-0'
               disabled={busy}
               onClick={() => void run('send')}
             >
@@ -94,15 +93,18 @@ function Notice(props: {
         {editable && (
           <>
             <Button
-              size='sm'
+              size='xs'
+              variant='ghost'
+              className='shrink-0'
               disabled={busy}
               onClick={() => (confirm ? setConfirm(false) : void run('open'))}
             >
               {confirm ? 'Keep' : 'Open draft'}
             </Button>
             <Button
-              size='sm'
+              size='xs'
               variant='ghost'
+              className='shrink-0'
               disabled={busy}
               onClick={() => (confirm ? void run('discard') : setConfirm(true))}
             >
@@ -162,7 +164,7 @@ export function EmailOutbox() {
         body: { id, action },
         schema: z.object({ draft: outboxDraftSchema.optional() }),
       })
-      if (action === 'discard') forgetDraft(id)
+      if (action === 'discard') forgetOutboxDraft(id)
       if (draft) setEditing({ id, draft })
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason))
@@ -170,10 +172,23 @@ export function EmailOutbox() {
       void mutate().catch(() => undefined)
     }
   }
+  // Undo reopens the message in the composer; saving or closing it keeps it
+  // as that composer's draft instead of an outbox notice.
+  const saveDraft = async (values: ComposedDraft) => {
+    if (!editing) return
+    setError('')
+    try {
+      await saveOutboxDraft({ draft: editing.draft, values })
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason))
+      return
+    }
+    await act(editing.id, 'discard')
+  }
   const reply = editing?.draft.kind === 'reply'
   return (
     <>
-      <div className='pointer-events-none fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom,0px)+1rem)] z-[100] mx-auto flex max-h-[45dvh] max-w-md flex-col gap-2 overflow-y-auto'>
+      <div className='pointer-events-none fixed inset-x-3 top-[calc(env(safe-area-inset-top,0px)+0.75rem)] z-[100] mx-auto flex max-h-[45dvh] max-w-md flex-col items-center gap-2 overflow-y-auto'>
         {(error || loadError) && (
           <div className='pointer-events-auto rounded-lg bg-popover p-2'>
             <ErrorMessage
@@ -194,7 +209,12 @@ export function EmailOutbox() {
           </div>
         )}
         {data?.items
-          .filter((item) => item.id !== editing?.id && !dismissed.has(item.id))
+          .filter(
+            (item) =>
+              item.status !== 'draft' &&
+              item.id !== editing?.id &&
+              !dismissed.has(item.id),
+          )
           .sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending'))
           .map((item) => (
             <Notice
@@ -219,6 +239,7 @@ export function EmailOutbox() {
           onOpenChange={(open) => {
             if (!open) setEditing(null)
           }}
+          onSaveDraft={saveDraft}
           onSent={() => void act(editing.id, 'discard')}
         />
       )}
