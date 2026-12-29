@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "accounts": [
+    {
+      "destination": "dev-to",
+      "handle": "@jeremytenjo"
+    },
+    {
+      "destination": "portfolio",
+      "handle": "www.jeremytenjo.com"
+    },
+    {
+      "destination": "x",
+      "handle": "@jeremy_tenjo"
+    }
+  ]
+}
