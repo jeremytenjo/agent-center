@@ -448,4 +448,67 @@ test('thread header three-dot menu holds Forward, Mark as unread, and Delete', a
   })
 })
 
+test('long thread rows truncate inside the list without horizontal overflow', async () => {
+  sessionStorage.clear()
+  mockApi(async ({ url: input }) => {
+    if (input === '/gateway/capabilities') return new Response('<!doctype html>')
+    const path = new URL(String(input), 'http://localhost').pathname
+    if (path === '/api/email/contact-photos') return Response.json({ emails: [] })
+    if (path === '/api/email/accounts') {
+      return Response.json({
+        accounts: [
+          {
+            id: 'work-gmail',
+            label: 'alex@acme.dev',
+            email: 'alex@acme.dev',
+            mode: 'oauth',
+            connectedAt: '2026-12-18T10:00:00.000Z',
+          },
+        ],
+        detectedClis: [],
+      })
+    }
+    if (path === '/api/email/threads') {
+      return Response.json({
+        threads: [
+          {
+            id: 'thread-long',
+            subject:
+              'Inquiry About Full-Time Openings — Very Long Subject Line That Must Truncate Cleanly',
+            snippet:
+              'Hello, this is a very long email snippet that should truncate with an ellipsis instead of widening the thread list container.',
+            from: 'Social Seed, agency@socialseed.com, manager.on446@teamtommys.com <agency@socialseed.com>',
+            to: 'alex@acme.dev',
+            date: 'Fri, 18 Dec 2026 14:30:00 +0000',
+            messageCount: 3,
+            unread: true,
+            starred: true,
+            labelIds: ['INBOX', 'UNREAD', 'STARRED'],
+          },
+        ],
+      })
+    }
+    return new Response('Not found', { status: 404 })
+  })
+
+  const screen = await render(
+    <div style={{ width: 320, height: 600 }}>{withCache(<EmailClient />)}</div>,
+  )
+
+  const row = screen.getByRole('button', {
+    name: /Inquiry About Full-Time Openings/,
+  })
+  await expect.element(row).toBeVisible()
+
+  const list = screen.getByRole('list', { name: 'Starred' }).element() as HTMLElement
+  const rowEl = row.element() as HTMLElement
+  const scrollContainer = list.closest('.overflow-y-auto') as HTMLElement
+
+  expect(scrollContainer).toBeTruthy()
+  expect(scrollContainer.scrollWidth).toBeLessThanOrEqual(scrollContainer.clientWidth)
+  expect(rowEl.getBoundingClientRect().right).toBeLessThanOrEqual(
+    scrollContainer.getBoundingClientRect().right + 1,
+  )
+})
+
 afterEach(expectEveryRequestMocked)

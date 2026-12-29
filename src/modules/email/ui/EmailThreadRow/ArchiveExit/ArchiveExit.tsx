@@ -41,11 +41,11 @@ export function RowExit(props: { leaving: boolean; children: ReactNode }) {
     <div
       data-leaving={props.leaving || undefined}
       className={cn(
-        'grid grid-rows-[1fr] transition-[grid-template-rows,opacity,translate] duration-200 ease-out motion-reduce:transition-none',
+        'grid grid-cols-1 grid-rows-[1fr] transition-[grid-template-rows,opacity,translate] duration-200 ease-out motion-reduce:transition-none',
         props.leaving && 'pointer-events-none translate-x-6 grid-rows-[0fr] opacity-0',
       )}
     >
-      <div className={cn('min-h-0', props.leaving && 'overflow-hidden')}>
+      <div className={cn('min-h-0 min-w-0', props.leaving && 'overflow-hidden')}>
         {props.children}
       </div>
     </div>

@@ -90,7 +90,7 @@ export function EmailThreadList(props: {
         phoneScrollUnder={phone && !props.selectedThreadId}
         onRefresh={props.inbox.refresh}
         label='Refreshing emails'
-        className='min-h-0 flex-1 overflow-y-auto py-1.5'
+        className='min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-1.5'
       >
         {searching ? (
           <div className='px-3 py-1.5'>
