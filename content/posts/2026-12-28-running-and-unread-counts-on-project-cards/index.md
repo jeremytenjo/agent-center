@@ -21,9 +21,6 @@ schedule:
   - destination: portfolio
     scheduledAt: 2027-01-02T14:00:00.000Z
     timeZone: America/Toronto
-  - destination: x
-    scheduledAt: 2027-01-02T14:00:00.000Z
-    timeZone: America/Toronto
   - destination: dev-to
     scheduledAt: 2027-01-02T14:00:00.000Z
     timeZone: America/Toronto

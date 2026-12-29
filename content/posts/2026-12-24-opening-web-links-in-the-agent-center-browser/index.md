@@ -16,9 +16,6 @@ schedule:
   - destination: portfolio
     scheduledAt: 2026-12-31T14:00:00.000Z
     timeZone: America/Toronto
-  - destination: x
-    scheduledAt: 2026-12-31T14:00:00.000Z
-    timeZone: America/Toronto
   - destination: dev-to
     scheduledAt: 2026-12-31T14:00:00.000Z
     timeZone: America/Toronto

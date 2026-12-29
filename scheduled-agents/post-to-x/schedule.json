@@ -1,0 +1,4 @@
+{
+  "title": "Every day at 9:00, Dec 30 to Jan 3",
+  "cron": "0 9 * * *"
+}
