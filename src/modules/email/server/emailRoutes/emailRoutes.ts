@@ -345,6 +345,7 @@ export const emailRoutes: Route[] = [
         ...(input.to ? { to: input.to } : {}),
         ...(input.cc ? { cc: input.cc } : {}),
         ...(input.replyAll !== undefined ? { replyAll: input.replyAll } : {}),
+        ...(input.reviewedTarget ? { reviewedTarget: input.reviewedTarget } : {}),
         ...(input.subject ? { subject: input.subject } : {}),
         ...(input.attachments?.length ? { attachments: input.attachments } : {}),
       })

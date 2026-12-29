@@ -5,7 +5,7 @@ status: published
 id: 1eb08c39-33f4-41f8-8078-b159e2a45009
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-28T23:38:23.317Z
+updatedAt: 2026-12-29T17:53:56.391Z
 description: Added a global Browser page, a resizable right sidebar for Email,
   Browser and the assistant inside projects, and drag-to-hide for the Agents
   rail.
@@ -39,6 +39,10 @@ publications:
     url: https://dev.to/jeremytenjo/browser-and-email-beside-your-project-ijj
     externalId: "5370774"
     verification: verified
+schedule:
+  - destination: portfolio
+    scheduledAt: 2026-12-30T22:00:00.000Z
+    timeZone: America/Toronto
 ---
 I was bouncing between Chrome, Gmail and Agent Center all day. Now email and a browser can sit right next to the project I'm working on.
 

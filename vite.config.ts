@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { realpathSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readdir, readFile, writeFile } from 'node:fs/promises'
@@ -268,12 +269,15 @@ export default defineConfig(async ({ mode, isPreview }) => {
     plugins,
     server: {
       ...(process.env.AGENT_CENTER_SOURCE === '1' &&
-      process.env.AGENT_CENTER_PREVIEW_SOURCES === integrationDirectory
+      process.env.AGENT_CENTER_PREVIEW_SOURCES &&
+      realpathSync(process.env.AGENT_CENTER_PREVIEW_SOURCES) ===
+        realpathSync(integrationDirectory)
         ? {
             fs: {
               allow: [
                 integrationDirectory,
-                resolve(integrationDirectory, '../../node_modules'),
+                // Preview stages sources outside the checkout and symlinks dependencies.
+                realpathSync(resolve(integrationDirectory, 'node_modules')),
               ],
             },
           }

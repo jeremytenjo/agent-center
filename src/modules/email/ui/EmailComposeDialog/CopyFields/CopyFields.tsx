@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 
 import { Button } from '../../../../../components/ui/button'
 import { Input } from '../../../../../components/ui/input'
@@ -18,6 +18,7 @@ export function useCopyFields(props: {
   compose: Compose
   subjectRef: RefObject<HTMLInputElement | null>
 }) {
+  const id = useId()
   const { copies } = props.compose
   const [opened, setOpened] = useState<Record<Copy, boolean>>({ cc: false, bcc: false })
   const [focus, setFocus] = useState<Copy | null>(null)
@@ -63,36 +64,47 @@ export function useCopyFields(props: {
     ))
   const fields = (['cc', 'bcc'] as const)
     .filter((copy) => open[copy])
-    .map((copy) => (
-      <div key={copy} className='relative'>
-        {/* Once it holds an address, the label is what tells Cc from To. */}
-        <span
-          aria-hidden='true'
-          className='pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs text-muted-foreground'
-        >
-          {labels[copy]}
-        </span>
-        <Input
-          ref={refs[copy]}
-          value={copies[copy]}
-          onChange={(event) =>
-            (copy === 'cc' ? copies.setCc : copies.setBcc)(event.target.value)
-          }
-          aria-label={labels[copy]}
-          inputMode='email'
-          autoCapitalize='none'
-          autoCorrect='off'
-          autoComplete='off'
-          enterKeyHint='next'
-          disabled={props.compose.sending}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter') return
-            event.preventDefault()
-            next(copy)
-          }}
-          className='pl-12'
-        />
-      </div>
-    ))
+    .map((copy) => {
+      const fieldId = `${id}-${copy}`
+      const error = props.compose.fieldErrors[copy]
+      return (
+        <div key={copy} className='space-y-1'>
+          <label htmlFor={fieldId} className='block text-xs font-medium'>
+            {labels[copy]}
+          </label>
+          <Input
+            id={fieldId}
+            ref={refs[copy]}
+            value={copies[copy]}
+            onChange={(event) =>
+              (copy === 'cc' ? copies.setCc : copies.setBcc)(event.target.value)
+            }
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? `${fieldId}-error` : undefined}
+            inputMode='email'
+            autoCapitalize='none'
+            autoCorrect='off'
+            autoComplete='off'
+            enterKeyHint='next'
+            disabled={props.compose.sending}
+            onKeyDown={(event) => {
+              if (
+                event.key !== 'Enter' ||
+                event.nativeEvent.isComposing ||
+                event.keyCode === 229
+              )
+                return
+              event.preventDefault()
+              next(copy)
+            }}
+          />
+          {error && (
+            <p id={`${fieldId}-error`} className='text-xs text-destructive'>
+              {error}
+            </p>
+          )}
+        </div>
+      )
+    })
   return { toggles: toggles.length ? toggles : null, fields, next }
 }

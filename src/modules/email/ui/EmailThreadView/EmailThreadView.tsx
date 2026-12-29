@@ -121,27 +121,6 @@ function ThreadHeading(props: {
   )
 }
 
-function resolveThreadReplyOptions(props: {
-  messages: EmailMessage[]
-  accountEmail?: string
-  fallbackFrom?: string
-  fallbackParticipants?: readonly string[]
-}): { replyAllNames: string[]; replyNames: string[] } {
-  const shared = {
-    messages: props.messages,
-    ...(props.accountEmail ? { accountEmail: props.accountEmail } : {}),
-    ...(props.fallbackFrom ? { fallbackFrom: props.fallbackFrom } : {}),
-    ...(props.fallbackParticipants
-      ? { fallbackParticipants: props.fallbackParticipants }
-      : {}),
-  }
-  return {
-    replyAllNames: resolveReplyRecipients({ ...shared, mode: 'reply-all' })
-      .recipientNames,
-    replyNames: resolveReplyRecipients({ ...shared, mode: 'reply' }).recipientNames,
-  }
-}
-
 function ThreadToolbar(props: {
   accountId: string
   threadId: string
@@ -234,12 +213,10 @@ export function EmailThreadView(props: {
     fallbackFrom: thread.summary?.from,
     accountEmail: props.accountEmail,
   })
-  const { replyAllNames, replyNames } = resolveThreadReplyOptions({
-    messages: thread.messages,
-    accountEmail: props.accountEmail,
-    fallbackFrom: thread.summary?.from,
-    fallbackParticipants: thread.summary?.participants,
-  })
+  const latest = thread.messages.at(-1)
+  const replyContext = { messages: thread.messages, accountEmail: props.accountEmail }
+  const reply = resolveReplyRecipients({ ...replyContext, mode: 'reply' })
+  const replyAll = resolveReplyRecipients({ ...replyContext, mode: 'reply-all' })
   const count = thread.summary?.messageCount ?? thread.messages.length
   const phone = usePhoneLayout()
   const [topHeight, setTopHeight] = useState<number | null>(null)
@@ -329,9 +306,9 @@ export function EmailThreadView(props: {
           key={`${props.accountId}:${props.threadId}`}
           accountId={props.accountId}
           threadId={props.threadId}
-          recipientName={partner.name}
-          replyAllRecipients={replyAllNames}
-          replyRecipients={replyNames}
+          messageId={latest?.id}
+          reply={reply}
+          replyAll={replyAll}
           focusTrigger={props.replyFocusTrigger}
           onReply={thread.reply}
         />

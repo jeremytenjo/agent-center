@@ -60,6 +60,15 @@ function parseAddressList(props: { value?: string }): { recipients: ReplyRecipie
   return { recipients }
 }
 
+function replyAddresses(props: { message: EmailMessage }): {
+  recipients: ReplyRecipient[]
+} {
+  const { recipients } = parseAddressList({ value: props.message.replyTo })
+  return recipients.length
+    ? { recipients }
+    : parseAddressList({ value: props.message.from })
+}
+
 function collectSelfEmails(props: {
   messages: readonly EmailMessage[]
   accountEmail?: string
@@ -94,7 +103,7 @@ function collectKnownRecipients(props: {
     }
   }
   props.messages.forEach((message) => {
-    ;[message.from, message.to, message.cc].forEach((header) => {
+    ;[message.from, message.replyTo, message.to, message.cc].forEach((header) => {
       parseAddressList({ value: header }).recipients.forEach(record)
     })
   })
@@ -198,7 +207,7 @@ export function resolveReplyRecipients(props: {
 
     if (!latestIsOutgoing) {
       to = dedupeRecipients({
-        list: parseAddressList({ value: latest.from }).recipients,
+        list: replyAddresses({ message: latest }).recipients,
         exclude: selfEmails,
         knownByEmail,
       }).recipients
@@ -225,7 +234,7 @@ export function resolveReplyRecipients(props: {
             ? latestTo
             : latestIncoming
               ? dedupeRecipients({
-                  list: parseAddressList({ value: latestIncoming.from }).recipients,
+                  list: replyAddresses({ message: latestIncoming }).recipients,
                   exclude: selfEmails,
                   knownByEmail,
                 }).recipients
@@ -239,7 +248,7 @@ export function resolveReplyRecipients(props: {
       } else {
         const incomingTo = latestIncoming
           ? dedupeRecipients({
-              list: parseAddressList({ value: latestIncoming.from }).recipients,
+              list: replyAddresses({ message: latestIncoming }).recipients,
               exclude: selfEmails,
               knownByEmail,
             }).recipients

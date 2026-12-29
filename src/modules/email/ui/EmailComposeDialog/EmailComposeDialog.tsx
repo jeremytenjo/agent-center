@@ -1,4 +1,4 @@
-import { useRef, type RefObject } from 'react'
+import { useId, useRef, type RefObject } from 'react'
 import { Loader2Icon, PaperclipIcon, SendIcon, XIcon } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
@@ -27,7 +27,12 @@ type Compose = ReturnType<typeof useEmailCompose>['compose']
 
 function SendButton(props: { compose: Compose; className?: string }) {
   return (
-    <Button type='submit' disabled={!props.compose.canSend} className={props.className}>
+    <Button
+      type='submit'
+      title='Send (⌘/Ctrl+Enter)'
+      disabled={!props.compose.canSend}
+      className={props.className}
+    >
       {props.compose.sending ? (
         <Loader2Icon className='size-3.5 motion-safe:animate-spin' />
       ) : (
@@ -45,6 +50,7 @@ function ComposeFields(props: {
   fill: boolean
   fileInputRef: RefObject<HTMLInputElement | null>
 }) {
+  const id = useId()
   const { compose, fill } = props
   const subjectRef = useRef<HTMLInputElement | null>(null)
   const bodyRef = useRef<HTMLTextAreaElement | null>(null)
@@ -57,41 +63,83 @@ function ComposeFields(props: {
         trailing={copies.toggles}
       />
       {copies.fields}
-      <Input
-        ref={subjectRef}
-        value={compose.subject}
-        onChange={(event) => compose.setSubject(event.target.value)}
-        placeholder='Subject'
-        aria-label='Subject'
-        autoCapitalize='sentences'
-        enterKeyHint='next'
-        disabled={compose.sending}
-        onKeyDown={(event) => {
-          // Return moves on to the message instead of sending the email.
-          if (event.key !== 'Enter') return
-          event.preventDefault()
-          bodyRef.current?.focus()
-        }}
-      />
+      <div className='space-y-1'>
+        <label htmlFor={`${id}-subject`} className='block text-xs font-medium'>
+          Subject <span className='font-normal text-muted-foreground'>(required)</span>
+        </label>
+        <Input
+          id={`${id}-subject`}
+          ref={subjectRef}
+          value={compose.subject}
+          onChange={(event) => compose.setSubject(event.target.value)}
+          placeholder='Subject'
+          aria-label='Subject'
+          aria-required
+          aria-invalid={Boolean(compose.fieldErrors.subject && compose.subject)}
+          aria-describedby={
+            compose.fieldErrors.subject ? `${id}-subject-hint` : undefined
+          }
+          autoCapitalize='sentences'
+          enterKeyHint='next'
+          disabled={compose.sending}
+          onKeyDown={(event) => {
+            // Return moves on to the message instead of sending the email.
+            if (
+              event.key !== 'Enter' ||
+              event.nativeEvent.isComposing ||
+              event.keyCode === 229
+            )
+              return
+            event.preventDefault()
+            bodyRef.current?.focus()
+          }}
+        />
+        {compose.fieldErrors.subject && (
+          <p
+            id={`${id}-subject-hint`}
+            className={cn(
+              'text-xs',
+              compose.subject.trim() ? 'text-destructive' : 'text-muted-foreground',
+            )}
+          >
+            {compose.fieldErrors.subject}
+          </p>
+        )}
+      </div>
+      <label htmlFor={`${id}-body`} className='text-xs font-medium'>
+        Message body
+      </label>
       <Textarea
+        id={`${id}-body`}
         ref={bodyRef}
         value={compose.body}
         onChange={(event) => compose.setBody(event.target.value)}
-        placeholder='Write your message…'
-        aria-label='Message body'
+        placeholder='Write your message or attach a file…'
+        aria-invalid={Boolean(compose.fieldErrors.body)}
+        aria-describedby={compose.fieldErrors.body ? `${id}-body-error` : undefined}
         autoCapitalize='sentences'
         spellCheck
-        rows={8}
+        rows={12}
         disabled={compose.sending}
         // The composer's own size sets the message's, so it has no resize grip.
-        className={cn('resize-none', fill && 'min-h-24 flex-1')}
+        className={cn('resize-none', fill && 'min-h-36 flex-1')}
         onKeyDown={(event) => {
-          if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+          if (
+            (event.metaKey || event.ctrlKey) &&
+            event.key === 'Enter' &&
+            !event.nativeEvent.isComposing &&
+            event.keyCode !== 229
+          ) {
             event.preventDefault()
             void compose.submit()
           }
         }}
       />
+      {compose.fieldErrors.body && (
+        <p id={`${id}-body-error`} className='text-xs text-destructive'>
+          {compose.fieldErrors.body}
+        </p>
+      )}
       <input
         ref={props.fileInputRef}
         type='file'

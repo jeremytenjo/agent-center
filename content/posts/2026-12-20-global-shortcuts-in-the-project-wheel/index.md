@@ -5,7 +5,7 @@ status: published
 id: ad4b1cdf-1d82-4bac-b056-e5751fa754b5
 schemaVersion: 1
 createdAt: 2026-12-20T21:20:48.548Z
-updatedAt: 2026-12-28T23:38:23.236Z
+updatedAt: 2026-12-29T18:00:24.779Z
 description: Added floating Email, Assistant, Browser and Settings shortcuts
   above the Project Wheel.
 tags:

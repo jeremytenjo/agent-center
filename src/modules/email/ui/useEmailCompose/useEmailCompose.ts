@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import useSWR from 'swr'
 
 import { useApiResource } from '../../../../utils/api/useApiResource/useApiResource'
@@ -24,6 +24,7 @@ import {
   collectEmailRecipients,
   currentRecipientToken,
   normalizeRecipientList,
+  recipientFieldError,
   suggestEmailRecipients,
   type EmailRecipient,
 } from '../utils/emailRecipients/emailRecipients'
@@ -38,19 +39,6 @@ const contactHints: Record<string, string | null> = {
     'Turn on the People API in your Google Cloud project to include your Google contacts.',
 }
 
-/** Whether a message has a sender, recipients, a subject, and a body or files. */
-const hasMessage = (props: {
-  accountId: string | null
-  to: string
-  subject: string
-  body: string
-  attachments: File[]
-}): boolean =>
-  Boolean(props.accountId) &&
-  Boolean(props.to.trim()) &&
-  Boolean(props.subject.trim()) &&
-  (Boolean(props.body.trim()) || props.attachments.length > 0)
-
 export type EmailComposeState = {
   to: string
   /** Cc and Bcc, saved with the draft. */
@@ -61,6 +49,7 @@ export type EmailComposeState = {
   sending: boolean
   canSend: boolean
   error: string | null
+  fieldErrors: Record<'to' | 'cc' | 'bcc' | 'subject' | 'body', string | null>
   listboxId: string
   suggestions: EmailRecipient[]
   showSuggestions: boolean
@@ -128,10 +117,11 @@ function useRecipientCandidates(props: {
   const contactSearch = useSWR(
     contactsPath,
     (path: string) => apiGet({ path, schema: emailContactSearchSchema }),
-    { revalidateOnFocus: false, keepPreviousData: true, dedupingInterval: 60_000 },
+    { revalidateOnFocus: false, dedupingInterval: 60_000 },
   )
 
-  const searched = token ? (contactSearch.data?.contacts ?? []) : []
+  const searched =
+    token && token === contactQuery ? (contactSearch.data?.contacts ?? []) : []
   const contactHint = contactHints[contactSearch.data?.status ?? 'ok'] ?? null
 
   return { recipients, searched, contactHint }
@@ -147,15 +137,20 @@ function handleRecipientSuggestionKey(props: {
   pickSuggestion: (props: { email: string }) => void
   setDismissedFor: (value: string | null) => void
 }): void {
-  if (!props.showSuggestions) return
+  if (
+    !props.showSuggestions ||
+    props.event.nativeEvent.isComposing ||
+    props.event.keyCode === 229
+  )
+    return
   const { event, highlighted, suggestions } = props
   if (event.key === 'ArrowDown') {
     event.preventDefault()
     props.setActiveSuggestion((highlighted + 1) % suggestions.length)
   } else if (event.key === 'ArrowUp') {
     event.preventDefault()
-    props.setActiveSuggestion((highlighted - 1 + suggestions.length) % suggestions.length)
-  } else if (event.key === 'Enter' || event.key === 'Tab') {
+    props.setActiveSuggestion(highlighted <= 0 ? suggestions.length - 1 : highlighted - 1)
+  } else if (event.key === 'Enter') {
     const choice = suggestions[highlighted]
     if (!choice) return
     event.preventDefault()
@@ -164,6 +159,63 @@ function handleRecipientSuggestionKey(props: {
     event.preventDefault()
     event.stopPropagation()
     props.setDismissedFor(props.to)
+  }
+}
+
+function useToAutocomplete(props: {
+  draftKey: string
+  accountId: string | null
+  excludeEmails: string[]
+}) {
+  const [to, setToValue] = useEmailDraftText({ key: `${props.draftKey}:to` })
+  const [toFocused, setToFocused] = useState(false)
+  const [activeSuggestion, setActiveSuggestion] = useState(-1)
+  const [dismissedFor, setDismissedFor] = useState<string | null>(null)
+  const listboxId = useId()
+
+  const { recipients, searched, contactHint } = useRecipientCandidates({
+    accountId: props.accountId,
+    to,
+    excludeEmails: props.excludeEmails,
+  })
+  const { suggestions } = suggestEmailRecipients({ value: to, recipients, searched })
+  const showSuggestions = toFocused && dismissedFor !== to && suggestions.length > 0
+  const highlighted = Math.min(activeSuggestion, Math.max(suggestions.length - 1, 0))
+
+  const setTo = (value: string): void => {
+    setToValue(value)
+    setActiveSuggestion(-1)
+  }
+
+  const pickSuggestion = ({ email }: { email: string }): void => {
+    setToValue(applyEmailRecipient({ value: to, email }).value)
+    setActiveSuggestion(-1)
+  }
+
+  const handleToKeyDown = ({ event }: { event: KeyboardEvent<HTMLInputElement> }): void =>
+    handleRecipientSuggestionKey({
+      event,
+      showSuggestions,
+      highlighted,
+      suggestions,
+      to,
+      setActiveSuggestion,
+      pickSuggestion,
+      setDismissedFor,
+    })
+
+  return {
+    to,
+    listboxId,
+    suggestions,
+    showSuggestions,
+    highlighted,
+    contactHint,
+    setTo,
+    setToFocused,
+    setActiveSuggestion,
+    pickSuggestion,
+    handleToKeyDown,
   }
 }
 
@@ -181,11 +233,15 @@ export function useEmailCompose(props: {
   const draftKey = projectStorageKey({
     key: props.draftScope ?? `email-compose:${props.accountId}`,
   })
-  const [to, setToValue] = useEmailDraftText({ key: `${draftKey}:to` })
+  const recipient = useToAutocomplete({
+    draftKey,
+    accountId: props.enabled ? props.accountId : null,
+    excludeEmails: [props.accountEmail, props.accountLabel].filter(
+      (item): item is string => Boolean(item),
+    ),
+  })
+  const { to } = recipient
   const copies = useCopyRecipients({ draftKey })
-  const [toFocused, setToFocused] = useState(false)
-  const [activeSuggestion, setActiveSuggestion] = useState(0)
-  const [dismissedFor, setDismissedFor] = useState<string | null>(null)
   const [subject, setSubject] = useEmailDraftText({
     key: `${draftKey}:subject`,
     ...(props.initialSubject !== undefined ? { initialValue: props.initialSubject } : {}),
@@ -202,43 +258,6 @@ export function useEmailCompose(props: {
   } = useDraftAttachments({ draftKey })
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const listboxId = useId()
-
-  const activeAccountId = props.enabled ? props.accountId : null
-
-  const { recipients, searched, contactHint } = useRecipientCandidates({
-    accountId: activeAccountId,
-    to,
-    excludeEmails: [props.accountEmail, props.accountLabel].filter(
-      (item): item is string => Boolean(item),
-    ),
-  })
-  const { suggestions } = suggestEmailRecipients({ value: to, recipients, searched })
-  const showSuggestions = toFocused && dismissedFor !== to && suggestions.length > 0
-  const highlighted = Math.min(activeSuggestion, Math.max(suggestions.length - 1, 0))
-
-  const setTo = (value: string): void => {
-    setToValue(value)
-    setActiveSuggestion(0)
-  }
-
-  const pickSuggestion = ({ email }: { email: string }): void => {
-    setToValue(applyEmailRecipient({ value: to, email }).value)
-    setActiveSuggestion(0)
-  }
-
-  const handleToKeyDown = ({ event }: { event: KeyboardEvent<HTMLInputElement> }): void =>
-    handleRecipientSuggestionKey({
-      event,
-      showSuggestions,
-      highlighted,
-      suggestions,
-      to,
-      setActiveSuggestion,
-      pickSuggestion,
-      setDismissedFor,
-    })
-
   const addAttachments = (picked: File[]): void => {
     if (picked.length === 0 || !attachmentsReady) return
     const next = [...attachments, ...picked]
@@ -256,13 +275,28 @@ export function useEmailCompose(props: {
     setError(null)
   }
 
-  const ready =
-    hasMessage({ accountId: props.accountId, to, subject, body, attachments }) &&
-    attachmentsReady
-  const canSend = ready && !sending
+  const fieldErrors = {
+    to: recipientFieldError({ value: to, required: true }).error,
+    cc: recipientFieldError({ value: copies.cc }).error,
+    bcc: recipientFieldError({ value: copies.bcc }).error,
+    subject: !subject.trim()
+      ? 'Enter a subject.'
+      : subject.trim().length > 500
+        ? 'Use 500 characters or fewer.'
+        : null,
+    body: body.trim().length > 100_000 ? 'Use 100,000 characters or fewer.' : null,
+  }
+  const submitting = useRef(false)
+  const canSend =
+    Boolean(props.accountId) &&
+    !Object.values(fieldErrors).some(Boolean) &&
+    (Boolean(body.trim()) || attachments.length > 0) &&
+    attachmentsReady &&
+    !sending
 
   const submit = async (): Promise<void> => {
-    if (!props.accountId || !canSend) return
+    if (!props.accountId || !canSend || submitting.current) return
+    submitting.current = true
     setSending(true)
     setError(null)
     try {
@@ -277,7 +311,7 @@ export function useEmailCompose(props: {
         body: body.trim(),
         ...(encoded?.length ? { attachments: encoded } : {}),
       })
-      setToValue('')
+      recipient.setTo('')
       copies.clear()
       setSubject('')
       setBody('')
@@ -286,13 +320,14 @@ export function useEmailCompose(props: {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason))
     } finally {
+      submitting.current = false
       setSending(false)
     }
   }
 
   return {
     compose: {
-      to,
+      ...recipient,
       copies,
       subject,
       body,
@@ -300,20 +335,11 @@ export function useEmailCompose(props: {
       sending,
       canSend,
       error: error ?? attachmentError,
-      listboxId,
-      suggestions,
-      showSuggestions,
-      highlighted,
-      contactHint,
-      setTo,
+      fieldErrors,
       setSubject,
       setBody,
       addAttachments,
       removeAttachment,
-      setToFocused,
-      setActiveSuggestion,
-      pickSuggestion,
-      handleToKeyDown,
       submit,
     },
   }

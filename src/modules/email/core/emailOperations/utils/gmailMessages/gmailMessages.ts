@@ -59,6 +59,7 @@ export async function toEmailMessage(props: {
       : {}),
   })
   const cc = header(headers, 'Cc')
+  const replyTo = header(headers, 'Reply-To')
   const messageIdHeader = header(headers, 'Message-ID')
   const references = header(headers, 'References')
   return {
@@ -68,6 +69,7 @@ export async function toEmailMessage(props: {
       from: header(headers, 'From'),
       to: header(headers, 'To'),
       ...(cc ? { cc } : {}),
+      ...(replyTo ? { replyTo } : {}),
       subject: header(headers, 'Subject') || '(no subject)',
       date: header(headers, 'Date'),
       snippet: decodeHtmlEntities(raw.snippet ?? ''),

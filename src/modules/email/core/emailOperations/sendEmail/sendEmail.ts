@@ -1,7 +1,10 @@
 import type { EmailStoredAccount } from '../../../../personalConnections/core/gmailStore/gmailStore'
 import { uploadGmailMime } from '../../uploadGmailMime/uploadGmailMime'
 import { gmailCall } from '../utils/gmailCall/gmailCall'
-import type { EmailOutgoingAttachment } from '../../../../../schemas/email.schema'
+import type {
+  EmailOutgoingAttachment,
+  EmailReplyTarget,
+} from '../../../../../schemas/email.schema'
 import { findEmailAccount } from '../../emailAccounts/emailAccounts'
 import {
   AgentCenterError,
@@ -52,6 +55,7 @@ export async function replyEmailThread(props: {
   to?: string
   cc?: string
   replyAll?: boolean
+  reviewedTarget?: EmailReplyTarget
   subject?: string
   attachments?: EmailOutgoingAttachment[]
 }): Promise<{ sent: true; id?: string }> {
@@ -73,6 +77,17 @@ export async function replyEmailThread(props: {
   const explicitTo = props.to?.trim()
   const to = explicitTo || resolved.toHeader
   const cc = explicitTo ? props.cc?.trim() || '' : props.cc?.trim() || resolved.ccHeader
+  const target = props.reviewedTarget
+  if (
+    target &&
+    (latest?.id !== target.messageId || to !== target.to || cc !== target.cc)
+  ) {
+    throw new AgentCenterError({
+      code: ERROR_CODES.conflict,
+      message:
+        'The reply target changed. Review the latest message and recipients before sending.',
+    })
+  }
   if (!to)
     throw new AgentCenterError({
       code: ERROR_CODES.invalidArguments,

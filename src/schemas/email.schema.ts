@@ -59,6 +59,7 @@ export const emailMessageSchema = z
     from: z.string(),
     to: z.string(),
     cc: z.string().optional(),
+    replyTo: z.string().optional(),
     subject: z.string(),
     date: z.string(),
     snippet: z.string(),
@@ -101,6 +102,15 @@ export type EmailOutgoingAttachment = z.infer<typeof emailOutgoingAttachmentSche
 export const emailReplyModeSchema = z.enum(['reply-all', 'reply'])
 export type EmailReplyMode = z.infer<typeof emailReplyModeSchema>
 
+export const emailReplyTargetSchema = z
+  .object({
+    messageId: z.string().min(1),
+    to: z.string().min(1),
+    cc: z.string(),
+  })
+  .strict()
+export type EmailReplyTarget = z.infer<typeof emailReplyTargetSchema>
+
 export const replyEmailSchema = z
   .object({
     accountId: z.string().min(1).max(120),
@@ -108,6 +118,7 @@ export const replyEmailSchema = z
     to: z.string().trim().max(500).optional(),
     cc: z.string().trim().max(2_000).optional(),
     replyAll: z.boolean().optional(),
+    reviewedTarget: emailReplyTargetSchema.optional(),
     subject: z.string().trim().max(500).optional(),
     attachments: z.array(emailOutgoingAttachmentSchema).max(10).optional(),
   })

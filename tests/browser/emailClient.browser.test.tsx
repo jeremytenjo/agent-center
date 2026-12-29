@@ -355,47 +355,43 @@ test('asking the agent finds mail in plain language and opens a pick outside the
   })
 })
 
-test('reply composer defaults to Reply all and switches recipients via the reply options dropdown', async () => {
+test('reply composer defaults to Reply all and preserves explicit Reply on reopening', async () => {
   const { fetch } = stubEmailApi()
-  const screen = await render(withCache(<EmailClient />))
-
-  await screen.getByText('Design review notes').click()
-  const replyBox = screen.getByRole('textbox', { name: 'Reply message' })
+  const first = await render(withCache(<EmailClient />))
+  await first.getByText('Design review notes').click()
   await expect
-    .element(replyBox)
-    .toHaveAttribute('placeholder', 'Message Jordan Kim, Riley Park…')
+    .element(first.getByRole('button', { name: 'Reply options (Reply all)' }))
+    .toBeVisible()
+  await first.getByText(/^To Jordan Kim.*Cc 1/).click()
+  await expect
+    .element(first.getByText('Riley Park <riley@acme.dev>', { exact: true }))
+    .toBeVisible()
+  await first.getByRole('button', { name: 'Reply options (Reply all)' }).click()
+  await first.getByRole('menuitemradio', { name: /^Reply Jordan Kim/ }).click()
+  await first
+    .getByRole('textbox', { name: 'Reply message' })
+    .fill('Quick side note just for you.')
+  await first.unmount()
 
-  await replyBox.fill('Looks good to everyone!')
-  await screen.getByRole('button', { name: 'Send reply' }).click()
+  const reopened = await render(withCache(<EmailClient />))
+  await reopened.getByText('Design review notes').click()
+  await expect
+    .element(reopened.getByRole('button', { name: 'Reply options (Reply)' }))
+    .toBeVisible()
+  await reopened.getByRole('button', { name: 'Send reply' }).click()
   await vi.waitFor(() => {
     const replyCall = fetch.mock.calls.find(
       ([input, init]) =>
         String(input) === '/api/email/threads/thread-2/reply' && init?.method === 'POST',
     )
-    expect(replyCall).toBeTruthy()
     expect(JSON.parse(String(replyCall?.[1]?.body))).toMatchObject({
-      accountId: 'work-gmail',
-      body: 'Looks good to everyone!',
-      replyAll: true,
-    })
-  })
-
-  await screen.getByRole('button', { name: 'Reply options (Reply all)' }).click()
-  await screen.getByRole('menuitemradio', { name: /Reply Jordan Kim/ }).click()
-
-  await expect.element(replyBox).toHaveAttribute('placeholder', 'Message Jordan Kim…')
-  await replyBox.fill('Quick side note just for you.')
-  await screen.getByRole('button', { name: 'Send reply' }).click()
-  await vi.waitFor(() => {
-    const replyCalls = fetch.mock.calls.filter(
-      ([input, init]) =>
-        String(input) === '/api/email/threads/thread-2/reply' && init?.method === 'POST',
-    )
-    expect(replyCalls).toHaveLength(2)
-    expect(JSON.parse(String(replyCalls[1]?.[1]?.body))).toMatchObject({
       accountId: 'work-gmail',
       body: 'Quick side note just for you.',
       replyAll: false,
+      reviewedTarget: {
+        to: 'Jordan Kim <jordan@acme.dev>',
+        cc: '',
+      },
     })
   })
 })
@@ -509,6 +505,48 @@ test('long thread rows truncate inside the list without horizontal overflow', as
   expect(rowEl.getBoundingClientRect().right).toBeLessThanOrEqual(
     scrollContainer.getBoundingClientRect().right + 1,
   )
+})
+
+test('reply composer height can be resized by dragging its top handle and reset on double-click', async () => {
+  stubEmailApi()
+  const screen = await render(
+    <div style={{ width: 960, height: 700 }}>{withCache(<EmailClient />)}</div>,
+  )
+
+  await screen.getByRole('button', { name: /Q4 launch checklist/ }).click()
+  const textbox = screen.getByRole('textbox', { name: 'Reply message' })
+  await expect.element(textbox).toBeVisible()
+  const textarea = textbox.element() as HTMLTextAreaElement
+  const initialHeight = textarea.getBoundingClientRect().height
+
+  const handle = screen.getByRole('separator', { name: 'Resize reply composer' })
+  const handleEl = handle.element() as HTMLElement
+  const rect = handleEl.getBoundingClientRect()
+  const startY = rect.top + rect.height / 2
+
+  handleEl.dispatchEvent(
+    new PointerEvent('pointerdown', {
+      bubbles: true,
+      button: 0,
+      clientX: rect.left + rect.width / 2,
+      clientY: startY,
+    }),
+  )
+  window.dispatchEvent(
+    new PointerEvent('pointermove', {
+      bubbles: true,
+      clientX: rect.left + rect.width / 2,
+      clientY: startY - 120,
+    }),
+  )
+  window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
+
+  await expect
+    .poll(() => Math.round(textarea.getBoundingClientRect().height))
+    .toBeGreaterThanOrEqual(Math.round(initialHeight) + 100)
+
+  await handle.dblClick()
+  await expect.poll(() => textarea.style.height).toBe('')
 })
 
 afterEach(expectEveryRequestMocked)

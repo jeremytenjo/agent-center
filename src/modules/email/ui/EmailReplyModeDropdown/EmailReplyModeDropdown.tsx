@@ -1,6 +1,7 @@
-import { ReplyAllIcon, ReplyIcon } from 'lucide-react'
+import { ChevronDownIcon, ReplyAllIcon, ReplyIcon } from 'lucide-react'
 
 import { cn } from 'cn'
+import { Button } from '../../../../components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,22 +25,26 @@ export function EmailReplyModeDropdown(props: {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button
+        <Button
           type='button'
+          variant='ghost'
+          size={props.touch ? 'sm' : 'xs'}
           aria-label={`Reply options (${label})`}
           title={label}
           disabled={props.disabled}
           className={cn(
-            'flex shrink-0 touch-manipulation items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50',
-            props.touch ? 'size-10' : 'size-8',
+            'shrink-0 touch-manipulation gap-1 text-muted-foreground hover:text-foreground',
+            props.touch ? 'h-9 px-2.5 text-xs' : 'h-7 px-2 text-xs',
           )}
         >
           {isReplyAll ? (
-            <ReplyAllIcon className='size-4' />
+            <ReplyAllIcon className='size-3.5' />
           ) : (
-            <ReplyIcon className='size-4' />
+            <ReplyIcon className='size-3.5' />
           )}
-        </button>
+          {label}
+          <ChevronDownIcon aria-hidden='true' className='size-3 opacity-60' />
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent side='top' align='end' className='w-64'>
         <DropdownMenuRadioGroup

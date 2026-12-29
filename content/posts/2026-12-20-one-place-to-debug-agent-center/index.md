@@ -5,7 +5,7 @@ status: published
 id: 05771bf3-fcee-46bb-a068-9d2ecd9c3e26
 schemaVersion: 1
 createdAt: 2026-12-20T21:20:48.548Z
-updatedAt: 2026-12-28T23:38:23.294Z
+updatedAt: 2026-12-29T17:53:56.355Z
 description: Consolidated project servers, agent processes, jobs, logs and app
   updates under Debug settings.
 tags:
@@ -38,6 +38,10 @@ publications:
     url: https://dev.to/jeremytenjo/one-place-to-debug-agent-center-g83
     externalId: "5370764"
     verification: verified
+schedule:
+  - destination: portfolio
+    scheduledAt: 2026-12-30T18:00:00.000Z
+    timeZone: America/Toronto
 ---
 When something in Agent Center gets stuck, the first question is always what's actually running. Settings → Debug now answers that in one place, next to the controls to fix it.
 

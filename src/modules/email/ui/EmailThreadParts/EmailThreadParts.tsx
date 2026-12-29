@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import {
   ArchiveIcon,
   ArrowUpIcon,
+  ChevronRightIcon,
   Loader2Icon,
   PaperclipIcon,
   SparklesIcon,
@@ -10,15 +11,18 @@ import {
 } from 'lucide-react'
 
 import { cn } from 'cn'
-import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import type { EmailReplyMode } from '../../../../schemas/email.schema'
+import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { EmailReplyModeDropdown } from '../EmailReplyModeDropdown/EmailReplyModeDropdown'
-import { errorMessage, useEmailShell } from '../emailData/emailData'
+import { useEmailShell } from '../emailData/emailData'
 import type { EmailThread } from '../useEmailThread/useEmailThread'
-import { validateEmailAttachments } from '../utils/emailAttachments/emailAttachments'
-import { projectStorageKey } from '../../../../utils/project/projectStorage/projectStorage'
-import { useDraftAttachments } from '../../../conversations/lib/useDraftAttachments/useDraftAttachments'
-import { useEmailDraftText } from '../utils/useEmailDraftText/useEmailDraftText'
+import {
+  useReplyDraft,
+  type ReplyOptions,
+  type SendReply,
+} from './useReplyDraft/useReplyDraft'
+import { useReplyHeight } from './useReplyHeight/useReplyHeight'
+import { Button } from '../../../../components/ui/button'
 
 /** One inline action on an open thread. Every shell renders the same list its own way. */
 export type EmailThreadAction = {
@@ -104,124 +108,133 @@ export function EmailAttachmentChips(props: {
   )
 }
 
-/** A thread's saved reply draft and its attachments, validated and sent together. */
-function useReplyDraft(props: {
-  accountId: string
-  threadId: string
-  replyMode: EmailReplyMode
-  disabled?: boolean
-  onReply: (body: string, files?: File[], mode?: EmailReplyMode) => Promise<void>
-}) {
-  const draftKey = projectStorageKey({
-    key: `email-reply:${props.accountId}:${props.threadId}`,
-  })
-  const [body, setBody] = useEmailDraftText({ key: `${draftKey}:body` })
-  const {
-    attachments,
-    setAttachments,
-    ready: attachmentsReady,
-    error: attachmentError,
-  } = useDraftAttachments({ draftKey })
-  const [sending, setSending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const addFiles = (picked: File[]): void => {
-    if (picked.length === 0 || !attachmentsReady) return
-    const next = [...attachments, ...picked]
-    const check = validateEmailAttachments({ files: next })
-    if (!check.ok) {
-      setError(check.message)
-      return
-    }
-    setError(null)
-    setAttachments(next)
-  }
-
-  const removeAttachment = (index: number): void => {
-    setAttachments((current) => current.filter((_, itemIndex) => itemIndex !== index))
-    setError(null)
-  }
-
-  const canSend =
-    (Boolean(body.trim()) || attachments.length > 0) &&
-    !sending &&
-    !props.disabled &&
-    attachmentsReady
-
-  const send = async (): Promise<void> => {
-    const trimmed = body.trim()
-    if ((!trimmed && attachments.length === 0) || sending || !attachmentsReady) return
-    setSending(true)
-    setError(null)
-    try {
-      await props.onReply(trimmed, attachments, props.replyMode)
-      setBody('')
-      setAttachments([])
-    } catch (reason) {
-      setError(errorMessage(reason))
-    } finally {
-      setSending(false)
-    }
-  }
-
-  return {
-    body,
-    setBody,
-    attachments,
-    attachmentError,
-    sending,
-    error,
-    addFiles,
-    removeAttachment,
-    canSend,
-    send,
-  }
-}
-
-function composerRecipientText(props: {
+function ReplyRecipients(props: {
+  recipients: ReplyOptions
   mode: EmailReplyMode
-  recipientName?: string
-  replyAllRecipients?: readonly string[]
-  replyRecipients?: readonly string[]
-}): {
-  replyAllNames: readonly string[]
-  replyNames: readonly string[]
-  placeholder: string
-} {
-  const fallback = props.recipientName ? [props.recipientName] : []
-  const replyAllNames = props.replyAllRecipients?.length
-    ? props.replyAllRecipients
-    : fallback
-  const replyNames = props.replyRecipients?.length ? props.replyRecipients : fallback
-  const active = props.mode === 'reply-all' ? replyAllNames : replyNames
-  return {
-    replyAllNames,
-    replyNames,
-    placeholder: active.length > 0 ? `Message ${active.join(', ')}…` : 'Reply…',
-  }
+  onChange: (mode: EmailReplyMode) => void
+  reply: ReplyOptions
+  replyAll: ReplyOptions
+  disabled: boolean
+  touch: boolean
+}) {
+  return (
+    <div className='flex min-w-0 items-start justify-between gap-2 border-b border-border/60 px-2.5 py-1.5'>
+      <details className='group/recipients min-w-0 flex-1 text-xs'>
+        <summary
+          className={cn(
+            'flex cursor-pointer list-none items-center gap-1 text-muted-foreground transition-colors select-none hover:text-foreground focus-visible:text-foreground focus-visible:outline-none [&::-webkit-details-marker]:hidden',
+            props.touch ? 'min-h-9' : 'min-h-7',
+          )}
+        >
+          <ChevronRightIcon
+            aria-hidden='true'
+            className='size-3.5 shrink-0 text-muted-foreground/70 transition-transform group-open/recipients:rotate-90'
+          />
+          <span className='truncate'>
+            To {props.recipients.toHeader || '…'}
+            {props.recipients.cc.length > 0 && ` · Cc ${props.recipients.cc.length}`}
+          </span>
+        </summary>
+        <dl className='mt-1.5 grid max-h-28 grid-cols-[auto_1fr] gap-x-2.5 gap-y-1 overflow-auto rounded-lg bg-muted/40 px-2.5 py-2 text-xs'>
+          <dt className='font-medium text-muted-foreground'>To</dt>
+          <dd className='min-w-0 break-words text-foreground'>
+            {props.recipients.toHeader || 'No recipient available'}
+          </dd>
+          {props.recipients.ccHeader && (
+            <>
+              <dt className='font-medium text-muted-foreground'>Cc</dt>
+              <dd className='min-w-0 break-words text-foreground'>
+                {props.recipients.ccHeader}
+              </dd>
+            </>
+          )}
+        </dl>
+      </details>
+      <EmailReplyModeDropdown
+        mode={props.mode}
+        onChange={props.onChange}
+        replyAllRecipients={props.replyAll.recipientNames}
+        replyRecipients={props.reply.recipientNames}
+        disabled={props.disabled}
+        touch={props.touch}
+      />
+    </div>
+  )
 }
 
-/**
- * The reply field pinned under a thread. Desktop sends on Enter (Shift+Enter
- * for a new line); touch keyboards keep Enter for new lines and send with the
- * button or Cmd/Ctrl+Enter.
- */
+function ReplyTargetReviewBanner(props: { disabled: boolean; onReview: () => void }) {
+  return (
+    <div className='flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2'>
+      <p role='status' className='text-xs text-muted-foreground'>
+        The reply target changed. Review the latest message and recipients.
+      </p>
+      <Button
+        type='button'
+        size='sm'
+        variant='outline'
+        onClick={props.onReview}
+        disabled={props.disabled}
+      >
+        Use current recipients
+      </Button>
+    </div>
+  )
+}
+
+function ReplyComposerActions(props: {
+  touch: boolean
+  attachDisabled: boolean
+  sending: boolean
+  canSend: boolean
+  onAttach: () => void
+}) {
+  return (
+    <div className='flex items-center justify-between gap-2 px-2 pt-1 pb-2'>
+      <Button
+        type='button'
+        variant='ghost'
+        size={props.touch ? 'icon-lg' : 'icon'}
+        aria-label='Attach files'
+        title='Attach files (up to 10, 25 MB total)'
+        disabled={props.attachDisabled}
+        onClick={props.onAttach}
+        className='rounded-full text-muted-foreground hover:text-foreground'
+      >
+        <PaperclipIcon className='size-4' />
+      </Button>
+      <Button
+        type='submit'
+        size={props.touch ? 'default' : 'sm'}
+        aria-label={props.sending ? 'Sending reply' : 'Send reply'}
+        title='Send (⌘/Ctrl+Enter)'
+        disabled={!props.canSend}
+        className={cn('rounded-full', props.touch ? 'h-9 px-3.5' : 'h-7 px-3')}
+      >
+        {props.sending ? spinner : <ArrowUpIcon className='size-3.5' />}
+        Send
+      </Button>
+    </div>
+  )
+}
+
 export function EmailReplyComposer(props: {
   accountId: string
   threadId: string
-  recipientName?: string
-  replyAllRecipients?: readonly string[]
-  replyRecipients?: readonly string[]
+  messageId?: string
+  reply: ReplyOptions
+  replyAll: ReplyOptions
   disabled?: boolean
   focusTrigger?: number
-  onReply: (body: string, files?: File[], mode?: EmailReplyMode) => Promise<void>
+  onReply: SendReply
   className?: string
 }) {
   const { touch } = useEmailShell()
-  const [replyMode, setReplyMode] = useState<EmailReplyMode>('reply-all')
   const draft = useReplyDraft({
     accountId: props.accountId,
     threadId: props.threadId,
-    replyMode,
+    messageId: props.messageId,
+    reply: props.reply,
+    replyAll: props.replyAll,
     disabled: props.disabled,
     onReply: props.onReply,
   })
@@ -229,11 +242,9 @@ export function EmailReplyComposer(props: {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const formRef = useRef<HTMLFormElement | null>(null)
   const id = useId()
-  const { replyAllNames, replyNames, placeholder } = composerRecipientText({
-    mode: replyMode,
-    recipientName: props.recipientName,
-    replyAllRecipients: props.replyAllRecipients,
-    replyRecipients: props.replyRecipients,
+  const replyHeight = useReplyHeight({
+    textareaRef,
+    disabled: Boolean(draft.sending || props.disabled),
   })
 
   useEffect(() => {
@@ -269,70 +280,65 @@ export function EmailReplyComposer(props: {
           className='px-1'
         />
       ) : null}
-      <div className='flex items-end gap-1.5 rounded-[22px] border border-border bg-card py-1.5 pr-1.5 pl-1.5 transition-shadow focus-within:border-ring/40 focus-within:ring-2 focus-within:ring-ring/20'>
-        <button
-          type='button'
-          aria-label='Attach files'
-          title='Attach files (up to 10, 25 MB total)'
-          disabled={draft.sending || props.disabled}
-          onClick={() => fileInputRef.current?.click()}
-          className={cn(
-            'flex shrink-0 touch-manipulation items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50',
-            touch ? 'size-10' : 'size-8',
-          )}
-        >
-          <PaperclipIcon className='size-4' />
-        </button>
+      {draft.needsReview ? (
+        <ReplyTargetReviewBanner
+          disabled={!draft.recipients.toHeader || draft.sending}
+          onReview={draft.reviewTarget}
+        />
+      ) : null}
+      <div className='relative flex flex-col rounded-2xl border border-input bg-card transition-colors focus-within:border-ring/40'>
+        {!touch ? replyHeight.handle : null}
+        <ReplyRecipients
+          recipients={draft.recipients}
+          mode={draft.replyMode}
+          onChange={draft.setReplyMode}
+          reply={props.reply}
+          replyAll={props.replyAll}
+          disabled={Boolean(draft.sending || props.disabled || draft.needsReview)}
+          touch={touch}
+        />
         <label htmlFor={id} className='sr-only'>
           Reply message
         </label>
         <textarea
           ref={textareaRef}
           id={id}
-          rows={1}
+          rows={3}
           value={draft.body}
           onChange={(event) => draft.setBody(event.target.value)}
-          placeholder={placeholder}
+          placeholder='Write a reply…'
           disabled={draft.sending || props.disabled}
-          enterKeyHint={touch ? 'enter' : 'send'}
+          enterKeyHint='enter'
           autoCapitalize='sentences'
           spellCheck
+          style={
+            !touch && replyHeight.height !== null
+              ? { height: `${replyHeight.height}px` }
+              : undefined
+          }
           className={cn(
-            'h-auto max-h-36 w-full flex-1 resize-none bg-transparent leading-5 text-foreground outline-none [field-sizing:content] placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50',
-            touch ? 'min-h-10 py-2.5 text-base' : 'min-h-8 py-1.5 text-sm',
+            'block w-full resize-none border-0 bg-transparent leading-relaxed text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-0 disabled:cursor-not-allowed disabled:opacity-50',
+            !touch && replyHeight.height !== null
+              ? 'overflow-y-auto'
+              : 'h-auto max-h-56 [field-sizing:content]',
+            touch
+              ? 'min-h-16 px-3 pt-2.5 pb-1 text-base'
+              : 'min-h-16 px-3 pt-2.5 pb-1 text-sm',
           )}
           onKeyDown={(event) => {
-            if (event.key !== 'Enter') return
-            const command = event.metaKey || event.ctrlKey
-            if (touch ? !command : event.shiftKey && !command) return
-            event.preventDefault()
+            if (event.key !== 'Enter' || (!event.metaKey && !event.ctrlKey)) return
             if (event.nativeEvent.isComposing || event.keyCode === 229) return
+            event.preventDefault()
             formRef.current?.requestSubmit()
           }}
         />
-        <EmailReplyModeDropdown
-          mode={replyMode}
-          onChange={setReplyMode}
-          replyAllRecipients={replyAllNames}
-          replyRecipients={replyNames}
-          disabled={draft.sending || props.disabled}
+        <ReplyComposerActions
           touch={touch}
+          attachDisabled={Boolean(draft.sending || props.disabled)}
+          sending={draft.sending}
+          canSend={draft.canSend}
+          onAttach={() => fileInputRef.current?.click()}
         />
-        <button
-          type='submit'
-          aria-label={draft.sending ? 'Sending reply' : 'Send reply'}
-          title={touch ? 'Send' : 'Send (Enter)'}
-          disabled={!draft.canSend}
-          className={cn(
-            'flex shrink-0 touch-manipulation items-center justify-center rounded-full transition-colors',
-            touch ? 'size-10' : 'size-8',
-            draft.canSend
-              ? 'bg-info text-info-foreground hover:opacity-90'
-              : 'bg-muted text-muted-foreground opacity-50',
-          )}
-        >
-          {draft.sending ? spinner : <ArrowUpIcon className='size-4' />}
-        </button>
       </div>
     </form>
   )

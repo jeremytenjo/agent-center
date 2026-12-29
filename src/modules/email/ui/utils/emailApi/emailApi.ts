@@ -6,6 +6,7 @@ import {
   type EmailFolder,
   type EmailMessage,
   type EmailOutgoingAttachment,
+  type EmailReplyTarget,
   type EmailThreadSummary,
 } from '../../../../../schemas/email.schema'
 import { apiDelete, apiPost, apiUrl } from '../../../../../utils/api/api/api'
@@ -235,6 +236,7 @@ export async function replyToThread(props: {
   to?: string
   cc?: string
   replyAll?: boolean
+  reviewedTarget?: EmailReplyTarget
   subject?: string
   attachments?: EmailOutgoingAttachment[]
 }): Promise<void> {
@@ -246,6 +248,7 @@ export async function replyToThread(props: {
       ...(props.to ? { to: props.to } : {}),
       ...(props.cc ? { cc: props.cc } : {}),
       ...(props.replyAll !== undefined ? { replyAll: props.replyAll } : {}),
+      ...(props.reviewedTarget ? { reviewedTarget: props.reviewedTarget } : {}),
       ...(props.subject ? { subject: props.subject } : {}),
       ...(props.attachments?.length ? { attachments: props.attachments } : {}),
     },

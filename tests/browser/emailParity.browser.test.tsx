@@ -49,6 +49,7 @@ function stubApi(
     attachments?: boolean
     secondThread?: boolean
     secondStarred?: boolean
+    newReplyTarget?: boolean
   } = {},
 ) {
   const calls: Call[] = []
@@ -123,9 +124,9 @@ function stubApi(
       return Response.json({
         messages: [
           {
-            id: 'message-1',
+            id: props.newReplyTarget ? 'message-new' : 'message-1',
             threadId: 'thread-1',
-            from: summary.from,
+            from: props.newReplyTarget ? 'New sender <new@example.com>' : summary.from,
             to: summary.to,
             subject: summary.subject,
             date: summary.date,
@@ -424,6 +425,38 @@ describe.each(shells)('$name email', (shell) => {
       .toHaveValue('Draft while offline')
   })
 
+  test('requires review when a saved reply target changes and keeps Enter for newlines', async () => {
+    const options = { newReplyTarget: false }
+    const api = stubApi(options)
+    const first = await shell.openThread()
+    await first.getByRole('textbox', { name: 'Reply message' }).fill('Draft reply')
+    await userEvent.keyboard('{End}{Enter}Second line')
+    await expect
+      .element(first.getByRole('textbox', { name: 'Reply message' }))
+      .toHaveValue('Draft reply\nSecond line')
+    expect(api.posted('reply')).toBeUndefined()
+    await first.unmount()
+
+    options.newReplyTarget = true
+    const reopened = await shell.openThread()
+    const send = reopened.getByRole('button', { name: 'Send reply' })
+    await expect.element(send).toBeDisabled()
+    await expect.element(reopened.getByText(/^To New sender/)).toBeVisible()
+    await reopened.getByRole('button', { name: 'Use current recipients' }).click()
+    await send.click()
+    await vi.waitFor(() =>
+      expect(api.posted('reply')?.body).toMatchObject({
+        body: 'Draft reply\nSecond line',
+        replyAll: true,
+        reviewedTarget: {
+          messageId: 'message-new',
+          to: 'New sender <new@example.com>',
+          cc: '',
+        },
+      }),
+    )
+  })
+
   test('opens a search result with the keyboard and returns focus to the search field', async () => {
     stubApi()
     const screen = await shell.renderInbox()
@@ -606,6 +639,33 @@ describe.each(shells)('$name email', (shell) => {
         bcc: 'jordan@nowhere.test',
       }),
     )
+  })
+
+  test('Tab preserves the typed recipient and invalid fields prevent sending', async () => {
+    stubApi()
+    const screen = await shell.renderInbox()
+    await screen.getByRole('button', { name: 'Compose email' }).click()
+    const dialog = screen.getByRole('dialog', { name: 'New email' })
+    const to = dialog.getByRole('combobox', { name: 'To' })
+    const send = dialog.getByRole('button', { name: 'Send' })
+    await to.fill('landlord')
+    await expect
+      .element(dialog.getByRole('option', { name: /landlord@example.com/ }))
+      .toBeVisible()
+    await userEvent.keyboard('{ArrowDown}{Tab}')
+    await expect.element(to).toHaveValue('landlord')
+    await expect.element(to).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(dialog.getByText('Enter a subject.')).toBeVisible()
+    await to.fill('landlord@example.com')
+    await dialog.getByRole('textbox', { name: 'Subject' }).fill('Lease')
+    await dialog.getByRole('textbox', { name: 'Message body' }).fill('Message')
+    await dialog.getByRole('button', { name: 'Add Bcc' }).click()
+    const bcc = dialog.getByRole('textbox', { name: 'Bcc' })
+    await bcc.fill('bad address')
+    await expect.element(bcc).toHaveAttribute('aria-invalid', 'true')
+    await expect.element(send).toBeDisabled()
+    await bcc.fill('copy@example.com')
+    await expect.element(send).toBeEnabled()
   })
 
   test('Return in To and Subject moves to the next field instead of sending', async () => {

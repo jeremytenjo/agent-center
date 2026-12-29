@@ -14,6 +14,7 @@ const makeMessage = (
   from: props.from,
   to: props.to,
   ...(props.cc ? { cc: props.cc } : {}),
+  ...(props.replyTo ? { replyTo: props.replyTo } : {}),
   subject: props.subject ?? 'TD Approval',
   date: props.date ?? 'Wed, 23 Dec 2026 17:13:00 -0500',
   snippet: props.snippet ?? '',
@@ -55,6 +56,24 @@ test('resolveReplyRecipients includes all non-self recipients in reply-all and o
   assert.equal(replyOnly.toHeader, '"Squires, Levi (he/him/his)" <Levi.Squires@td.com>')
   assert.equal(replyOnly.ccHeader, '')
   assert.deepEqual(replyOnly.recipientNames, ['Squires, Levi (he/him/his)'])
+})
+
+test('replies use Reply-To and retain the other recipients only for Reply all', () => {
+  const messages = [
+    makeMessage({
+      from: 'Notifications <notify@example.com>',
+      replyTo: 'Support <support@example.com>',
+      to: 'alex@example.com',
+      cc: 'Team <team@example.com>',
+    }),
+  ]
+  const shared = { messages, accountEmail: 'alex@example.com' }
+  const reply = resolveReplyRecipients({ ...shared, mode: 'reply' })
+  const replyAll = resolveReplyRecipients({ ...shared, mode: 'reply-all' })
+  assert.equal(reply.toHeader, 'Support <support@example.com>')
+  assert.equal(reply.ccHeader, '')
+  assert.equal(replyAll.toHeader, reply.toHeader)
+  assert.equal(replyAll.ccHeader, 'Team <team@example.com>')
 })
 
 test('resolveReplyRecipients follows up cleanly when you sent the latest message', () => {

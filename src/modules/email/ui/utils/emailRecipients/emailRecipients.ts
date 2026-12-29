@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import type { EmailThreadSummary } from '../../../../../schemas/email.schema'
 
 export type EmailRecipient = {
@@ -154,4 +155,24 @@ export function applyEmailRecipient(props: { value: string; email: string }): {
 /** Joins the field's addresses with `, `, dropping empty entries and trailing separators. */
 export function normalizeRecipientList(props: { value: string }): { value: string } {
   return { value: splitAddressList({ value: props.value }).parts.join(', ') }
+}
+
+const mailboxSchema = z.email()
+
+/** Validates a complete address list before it is submitted. */
+export function recipientFieldError(props: { value: string; required?: boolean }): {
+  error: string | null
+} {
+  const { parts } = splitAddressList({ value: props.value })
+  if (!parts.length) {
+    return {
+      error: props.required || props.value.trim() ? 'Enter an email address.' : null,
+    }
+  }
+  if (parts.join(', ').length > 500) return { error: 'Use 500 characters or fewer.' }
+  const invalid = parts.find((part) => {
+    const named = part.match(/^[^<>]+<([^<>]+)>$/)
+    return !mailboxSchema.safeParse(named?.[1] ?? part).success
+  })
+  return { error: invalid ? 'Enter valid email addresses separated by commas.' : null }
 }
