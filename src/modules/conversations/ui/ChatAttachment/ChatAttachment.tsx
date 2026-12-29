@@ -10,6 +10,7 @@ import {
 } from '../../../../components/ui/dialog'
 import { ZoomableImage } from '../../../../components/ui/ZoomableImage/ZoomableImage'
 import { NativeAttachmentShareButton } from '../../../../components/ui/NativeShareButton/NativeAttachmentShareButton'
+import { ChatFileAttachment } from './ChatFileAttachment/ChatFileAttachment'
 
 export function ChatImage(props: { src: string; alt?: string; thumbnail?: boolean }) {
   const [failed, setFailed] = useState(false)
@@ -171,18 +172,5 @@ export function ChatAttachment(props: {
     return <ChatImage src={props.src} alt={props.name} thumbnail={props.thumbnail} />
   if (/\.(mp4|m4v|webm|mov|ogv)$/i.test(props.name))
     return <ChatVideo src={props.src} name={props.name} thumbnail={props.thumbnail} />
-  return (
-    <span className='inline-flex items-center gap-1'>
-      <a
-        href={props.src}
-        target='_blank'
-        rel='noreferrer'
-        className='inline-flex w-fit items-center gap-1 rounded-md border border-border bg-background/60 px-2 py-1 text-xs text-muted-foreground hover:text-foreground'
-      >
-        <PaperclipIcon aria-hidden='true' className='size-3' />
-        {props.name}
-      </a>
-      <NativeAttachmentShareButton key={props.src} url={props.src} name={props.name} />
-    </span>
-  )
+  return <ChatFileAttachment src={props.src} name={props.name} />
 }
