@@ -18,6 +18,7 @@ import { renderTerminalText } from '../renderTerminalText/renderTerminalText'
 export type TerminalSessionState = {
   disposed: boolean
   reattached: boolean
+  awaitingReattachProcess: boolean
   outputBuffer: string
   ranProcess: boolean
 }
@@ -48,22 +49,12 @@ export function handleTerminalMessage(props: {
   const { state, workspaceId } = session
   if (message.type === 'session') {
     state.reattached = message.reattached === true
+    state.awaitingReattachProcess = state.reattached
     // The server replays a reattached session's history next, so the
     // preview output always starts from this session's own output.
     if (session.props.preview) resetPreviewTerminalOutput({ workspaceId })
     if (!state.reattached && session.command && !sentCommands.has(session.sessionId))
       session.scheduleCommand()
-  }
-  if (message.type === 'session' && message.reattached && session.props.script) {
-    // Assume the reattached script still runs; the process state the
-    // server sends next clears it when the shell is idle at its prompt.
-    state.ranProcess = true
-    startNpmScriptRun({
-      script: session.props.script,
-      panelId: session.props.sessionKey,
-      workspaceId,
-      startedAt: Date.now(),
-    })
   }
   if (message.type === 'data') {
     session.terminal.write(
@@ -78,9 +69,27 @@ export function handleTerminalMessage(props: {
   ) {
     // A script stopped at the prompt (Ctrl-C) leaves the shell open, so
     // no exit arrives. Its foreground process ending is the end of the run.
-    if (typeof message.title === 'string') state.ranProcess = true
-    else if (state.ranProcess && session.props.script)
+    // On reattach, wait for the server's process state before marking a
+    // script running, and clear any stale run when the shell is already idle.
+    if (typeof message.title === 'string') {
+      if (state.awaitingReattachProcess && session.props.script)
+        startNpmScriptRun({
+          script: session.props.script,
+          panelId: session.props.sessionKey,
+          workspaceId,
+          startedAt: Date.now(),
+        })
+      state.awaitingReattachProcess = false
+      state.ranProcess = true
+    } else if (
+      (state.ranProcess || state.awaitingReattachProcess) &&
+      session.props.script
+    ) {
       stopNpmScriptRun(session.props.sessionKey, workspaceId)
+      state.awaitingReattachProcess = false
+    } else {
+      state.awaitingReattachProcess = false
+    }
     session.onProcessChange(message.title)
     setTerminalActivity({
       workspaceId,

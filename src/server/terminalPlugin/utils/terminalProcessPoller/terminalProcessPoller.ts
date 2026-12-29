@@ -60,7 +60,10 @@ export function createTerminalProcessPoller(sessions: TerminalSessions): () => v
             title,
             now: Date.now(),
           })
-          if (!changed) return
+          // Report the first idle check when no command is pending so
+          // reattached script tabs learn the shell is already at its prompt.
+          const initialIdle = !session.activity && !session.command
+          if (!changed && !initialIdle) return
           session.activity = activity
           sendToClients({
             session,

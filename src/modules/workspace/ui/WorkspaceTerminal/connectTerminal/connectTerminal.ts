@@ -120,6 +120,7 @@ export function connectTerminal(props: {
   const state = {
     disposed: false,
     reattached: false,
+    awaitingReattachProcess: false,
     outputBuffer: '',
     ranProcess: false,
   }

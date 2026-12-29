@@ -1,7 +1,7 @@
-import { projectStorageKey } from '../../../../utils/project/projectStorage/projectStorage'
 import {
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -22,24 +22,15 @@ import {
   getNpmScriptRunsSnapshot,
   subscribeNpmScriptRuns,
 } from '../../lib/npmScriptRuns/npmScriptRuns'
-
-type NpmScript = { name: string; command: string }
-
-const pinStorageKey = (): string =>
-  projectStorageKey({ key: 'agent-center.npm-pinned-scripts' })
-
-function readPinnedScripts(): Set<string> {
-  if (typeof window === 'undefined') return new Set()
-  try {
-    const value: unknown = JSON.parse(
-      window.localStorage.getItem(pinStorageKey()) ?? '[]',
-    )
-    if (!Array.isArray(value)) return new Set()
-    return new Set(value.filter((name): name is string => typeof name === 'string'))
-  } catch {
-    return new Set()
-  }
-}
+import {
+  readPinnedScripts,
+  readRecentScripts,
+  recordRecentScript,
+  sortNpmScripts,
+  subscribeRecentScripts,
+  writePinnedScripts,
+  type NpmScript,
+} from './utils/npmScriptOrder/npmScriptOrder'
 
 function quoteShellArg(value: string): string {
   if (/^[A-Za-z0-9_./:@+-]+$/.test(value)) return value
@@ -48,13 +39,9 @@ function quoteShellArg(value: string): string {
 
 /** Pinned scripts, kept per project in local storage. */
 function usePinnedScripts() {
-  const [pinned, setPinned] = useState<Set<string>>(readPinnedScripts)
+  const [pinned, setPinned] = useState<Set<string>>(() => readPinnedScripts().pinned)
   useEffect(() => {
-    try {
-      window.localStorage.setItem(pinStorageKey(), JSON.stringify([...pinned]))
-    } catch {
-      // Pinning still works for this session when storage is unavailable.
-    }
+    writePinnedScripts({ pinned })
   }, [pinned])
   const togglePin = (name: string): void => {
     setPinned((current) => {
@@ -65,6 +52,22 @@ function usePinnedScripts() {
     })
   }
   return { pinned, togglePin }
+}
+
+/** Recently selected scripts, kept per project in local storage and synced across views. */
+function useRecentScripts() {
+  const [recents, setRecents] = useState<string[]>(() => readRecentScripts().recents)
+  useEffect(
+    () =>
+      subscribeRecentScripts({
+        listener: () => setRecents(readRecentScripts().recents),
+      }).unsubscribe,
+    [],
+  )
+  const recordRecent = (name: string): void => {
+    setRecents(recordRecentScript({ name }).recents)
+  }
+  return { recents, recordRecent }
 }
 
 /** Focuses the filter whenever the panel scrolls or switches into view. */
@@ -104,6 +107,7 @@ export function WorkspaceNpmScripts(
   const [selectedName, setSelectedName] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const { pinned, togglePin } = usePinnedScripts()
+  const { recents, recordRecent } = useRecentScripts()
   const panel = useRef<HTMLDivElement>(null)
   const filter = useRef<HTMLInputElement>(null)
   const rowButtons = useRef<(HTMLButtonElement | null)[]>([])
@@ -117,25 +121,27 @@ export function WorkspaceNpmScripts(
   )
   const listId = `npm-script-list-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
 
-  useEffect(() => {
-    setSelectedName((current) => {
-      if (current && scripts.some((script) => script.name === current)) return current
-      return scripts[0]?.name ?? null
-    })
-  }, [scripts])
+  const orderedScripts = useMemo(
+    () => sortNpmScripts({ scripts, pinned, recents }).scripts,
+    [scripts, pinned, recents],
+  )
+  const activeSelectedName =
+    selectedName && orderedScripts.some((script) => script.name === selectedName)
+      ? selectedName
+      : (orderedScripts[0]?.name ?? null)
+
   useFocusWhenVisible({ panel, filter })
 
   const normalizedQuery = query.trim().toLowerCase()
-  const visibleScripts = [...scripts]
-    .filter(
-      (script) =>
-        !normalizedQuery ||
-        `${script.name} ${script.command}`.toLowerCase().includes(normalizedQuery),
-    )
-    .sort((left, right) => Number(pinned.has(right.name)) - Number(pinned.has(left.name)))
+  const visibleScripts = orderedScripts.filter(
+    (script) =>
+      !normalizedQuery ||
+      `${script.name} ${script.command}`.toLowerCase().includes(normalizedQuery),
+  )
 
   const run = (script: NpmScript): void => {
     setSelectedName(script.name)
+    recordRecent(script.name)
     window.dispatchEvent(
       new CustomEvent('workspace-terminal-run', {
         detail: {
@@ -166,7 +172,7 @@ export function WorkspaceNpmScripts(
           onLast={() => rowButtons.current[visibleScripts.length - 1]?.focus()}
           onEnter={() => {
             const target =
-              visibleScripts.find((script) => script.name === selectedName) ??
+              visibleScripts.find((script) => script.name === activeSelectedName) ??
               visibleScripts[0]
             if (target) run(target)
           }}
@@ -196,7 +202,7 @@ export function WorkspaceNpmScripts(
                 script={script}
                 index={index}
                 count={visibleScripts.length}
-                selected={script.name === selectedName}
+                selected={script.name === activeSelectedName}
                 isPinned={pinned.has(script.name)}
                 isRunning={runningScripts.has(script.name)}
                 runOnSelect={props.runOnSelect}
