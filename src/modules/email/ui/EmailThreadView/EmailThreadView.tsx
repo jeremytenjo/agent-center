@@ -16,6 +16,7 @@ import { EmailThreadAttachmentsDialog } from '../EmailThreadAttachmentsDialog/Em
 import { EmailContactAvatar } from '../EmailContactAvatar/EmailContactAvatar'
 import { EmailThreadMoreMenu } from '../EmailThreadMoreMenu/EmailThreadMoreMenu'
 import { notifyEmailChanged, useEmailShell } from '../emailData/emailData'
+import { useDraftRevision } from '../utils/emailDraftStore/emailDraftStore'
 import { formatForwardedEmail } from '../utils/formatForwardedEmail/formatForwardedEmail'
 import {
   EmailMessageStream,
@@ -208,6 +209,7 @@ export function EmailThreadView(props: {
   const shell = useEmailShell()
   const [preview, setPreview] = useState<OpenedEmailAttachment | null>(null)
   const [forwardOpen, setForwardOpen] = useState(false)
+  const draftRevision = useDraftRevision()
   const partner = threadPartner({
     messages: thread.messages,
     fallbackFrom: thread.summary?.from,
@@ -303,7 +305,7 @@ export function EmailThreadView(props: {
         )}
       >
         <EmailReplyComposer
-          key={`${props.accountId}:${props.threadId}`}
+          key={`${props.accountId}:${props.threadId}:${draftRevision}`}
           accountId={props.accountId}
           threadId={props.threadId}
           messageId={latest?.id}

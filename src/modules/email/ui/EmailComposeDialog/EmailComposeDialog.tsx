@@ -1,13 +1,12 @@
 import type { OutboxDraft } from '../../../../schemas/email.schema'
 import { usePhoneLayout } from '../../../../utils/host/host/usePhoneLayout'
 import { useId, useRef, type RefObject } from 'react'
-import { Loader2Icon, PaperclipIcon, SendIcon, XIcon } from 'lucide-react'
+import { PaperclipIcon, SaveIcon } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
 import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -24,26 +23,10 @@ import { useEmailShell } from '../emailData/emailData'
 import { RecipientField } from './RecipientField/RecipientField'
 import { useCopyFields } from './CopyFields/CopyFields'
 import { useComposerFrame } from './useComposerFrame/useComposerFrame'
+import { PhoneComposeBar, SendButton } from './PhoneComposeBar/PhoneComposeBar'
+import type { ComposedDraft } from '../utils/emailDraftStore/emailDraftStore'
 
 type Compose = ReturnType<typeof useEmailCompose>['compose']
-
-function SendButton(props: { compose: Compose; className?: string }) {
-  return (
-    <Button
-      type='submit'
-      title='Send (⌘/Ctrl+Enter)'
-      disabled={!props.compose.canSend}
-      className={props.className}
-    >
-      {props.compose.sending ? (
-        <Loader2Icon className='size-3.5 motion-safe:animate-spin' />
-      ) : (
-        <SendIcon data-icon='inline-start' />
-      )}
-      Send
-    </Button>
-  )
-}
 
 /** To, Subject and the message, then attachments and any error. */
 function ComposeFields(props: {
@@ -170,48 +153,6 @@ function ComposeFields(props: {
   )
 }
 
-/** The phone's top bar: Close, the title and sender, Attach and Send, above the keyboard. */
-function PhoneComposeBar(props: {
-  compose: Compose
-  title: string
-  accountLabel: string
-  onAttach: () => void
-}) {
-  return (
-    <div className='flex shrink-0 items-center gap-1 border-b border-border px-2 pt-[calc(env(safe-area-inset-top,0px)+0.5rem)] pb-2'>
-      <DialogClose asChild>
-        <Button
-          type='button'
-          variant='ghost'
-          size='icon-lg'
-          className='size-11'
-          aria-label='Close'
-        >
-          <XIcon />
-        </Button>
-      </DialogClose>
-      <div className='flex min-w-0 flex-1 flex-col'>
-        <DialogTitle className='truncate'>{props.title}</DialogTitle>
-        <DialogDescription className='truncate text-xs'>
-          From {props.accountLabel}
-        </DialogDescription>
-      </div>
-      <Button
-        type='button'
-        variant='ghost'
-        size='icon-lg'
-        className='size-11'
-        aria-label='Attach files'
-        disabled={props.compose.sending}
-        onClick={props.onAttach}
-      >
-        <PaperclipIcon />
-      </Button>
-      <SendButton compose={props.compose} className='h-11 rounded-full px-4' />
-    </div>
-  )
-}
-
 /**
  * The desktop composer: docked bottom right without blocking the page, moved
  * by its header and resized from its top-left edges (`useComposerFrame`).
@@ -225,6 +166,7 @@ function DesktopComposer(props: {
   fileInputRef: RefObject<HTMLInputElement | null>
   onSubmit: (event: React.FormEvent) => void
   onAttach: () => void
+  onSaveDraft: () => void
 }) {
   const { compose } = props
   const frame = useComposerFrame()
@@ -259,16 +201,28 @@ function DesktopComposer(props: {
             fileInputRef={props.fileInputRef}
           />
           <DialogFooter className='flex-row items-center justify-between gap-2 sm:justify-between'>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              disabled={compose.sending}
-              onClick={props.onAttach}
-            >
-              <PaperclipIcon data-icon='inline-start' />
-              Attach
-            </Button>
+            <div className='flex items-center gap-2'>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                disabled={compose.sending}
+                onClick={props.onAttach}
+              >
+                <PaperclipIcon data-icon='inline-start' />
+                Attach
+              </Button>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                disabled={compose.sending}
+                onClick={props.onSaveDraft}
+              >
+                <SaveIcon data-icon='inline-start' />
+                Save draft
+              </Button>
+            </div>
             <SendButton compose={compose} />
           </DialogFooter>
         </form>
@@ -295,6 +249,11 @@ export function EmailComposeDialog(props: {
   recovered?: OutboxDraft
   initialSubject?: string
   initialBody?: string
+  /**
+   * Keeps the message somewhere other than this composer's own saved fields.
+   * Called by Save draft and when the composer is closed without sending.
+   */
+  onSaveDraft?: (draft: ComposedDraft) => void | Promise<void>
   onSent: () => void
 }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -323,10 +282,25 @@ export function EmailComposeDialog(props: {
     void compose.submit()
   }
   const attach = () => fileInputRef.current?.click()
+  // The fields save as they are typed, so closing keeps the draft; a composer
+  // with its own place for drafts (the outbox) moves it there first.
+  const close = (open: boolean) => {
+    if (!open && props.onSaveDraft)
+      void props.onSaveDraft({
+        to: compose.to,
+        cc: compose.copies.cc,
+        bcc: compose.copies.bcc,
+        subject: compose.subject,
+        body: compose.body,
+        attachments: compose.attachments,
+      })
+    props.onOpenChange(open)
+  }
+  const saveDraft = () => close(false)
 
   if (phone)
     return (
-      <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      <Dialog open={props.open} onOpenChange={close}>
         <DialogContent
           showCloseButton={false}
           style={viewport.style}
@@ -338,6 +312,7 @@ export function EmailComposeDialog(props: {
               title={title}
               accountLabel={props.accountLabel}
               onAttach={attach}
+              onSaveDraft={saveDraft}
             />
             <div className='flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)]'>
               <ComposeFields compose={compose} fill fileInputRef={fileInputRef} />
@@ -350,13 +325,14 @@ export function EmailComposeDialog(props: {
   return (
     <DesktopComposer
       open={props.open}
-      onOpenChange={props.onOpenChange}
+      onOpenChange={close}
       title={title}
       accountLabel={props.accountLabel}
       compose={compose}
       fileInputRef={fileInputRef}
       onSubmit={submit}
       onAttach={attach}
+      onSaveDraft={saveDraft}
     />
   )
 }

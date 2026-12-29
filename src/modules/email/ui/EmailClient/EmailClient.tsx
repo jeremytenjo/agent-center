@@ -43,6 +43,7 @@ import {
   emailContactPhotosPath,
 } from '../utils/emailApi/emailApi'
 import { DesktopInbox } from './DesktopInbox/DesktopInbox'
+import { useDraftRevision } from '../utils/emailDraftStore/emailDraftStore'
 import {
   DesktopEmailAccountBar,
   PhoneEmailAccountMenu,
@@ -219,6 +220,7 @@ function DesktopEmailClient(props: EmailClientProps) {
   const canManageAccounts = useHostCapability('email.manage')
   const [connectOpen, setConnectOpen] = useState(false)
   const [composeOpen, setComposeOpen] = useState(false)
+  const draftRevision = useDraftRevision()
   const [disconnecting, setDisconnecting] = useState<EmailAccount | null>(null)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
 
@@ -319,7 +321,7 @@ function DesktopEmailClient(props: EmailClientProps) {
 
       {activeAccount && (
         <EmailComposeDialog
-          key={`compose:${activeAccount.id}`}
+          key={`compose:${activeAccount.id}:${draftRevision}`}
           open={composeOpen}
           onOpenChange={setComposeOpen}
           accountId={activeAccount.id}

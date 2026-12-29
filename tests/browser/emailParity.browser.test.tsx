@@ -11,6 +11,7 @@ import { EmailClient } from '../../src/modules/email/ui/EmailClient/EmailClient'
 import { EmailMessageStream } from '../../src/modules/email/ui/EmailMessageStream/EmailMessageStream'
 import { formatEmailDate } from '../../src/modules/email/ui/utils/emailApi/emailApi'
 import { EmailPage } from '../../src/pages/EmailPage/EmailPage'
+import { projectStorageKey } from '../../src/utils/project/projectStorage/projectStorage'
 
 /**
  * Phones run the same app as the desktop: the Email page inside the phone
@@ -79,8 +80,13 @@ function stubApi(
     })
     if (props.outbox && path === '/api/email/outbox') {
       if (init?.method === 'POST') {
-        if (JSON.parse(String(init.body)).action === 'send') {
+        const { action } = JSON.parse(String(init.body))
+        if (action === 'send') {
           status = 'sent'
+          return Response.json({})
+        }
+        if (action === 'discard') {
+          status = 'discarded'
           return Response.json({})
         }
         status = 'draft'
@@ -102,7 +108,7 @@ function stubApi(
         })
       }
       return Response.json({
-        items: [{ ...item, status }],
+        items: status === 'discarded' ? [] : [{ ...item, status }],
       })
     }
     if (init?.method === 'POST') {
@@ -759,6 +765,36 @@ describe.each(shells)('$name email', (shell) => {
     expect(api.calls.find((call) => call.method === 'POST')?.body).toMatchObject({
       action: 'undo',
     })
+  })
+
+  test('Save draft keeps an undone email as the New email draft, with no notice', async () => {
+    const api = stubApi({ outbox: true })
+    if (shell.name === 'phone') await page.viewport(390, 844)
+    const screen = await render(tree(shell.name, <EmailOutbox />))
+    await screen.getByRole('button', { name: 'Undo' }).click()
+    const composer = screen.getByRole('dialog', { name: 'New email' })
+    await expect
+      .element(composer.getByRole('textbox', { name: 'Message body' }))
+      .toHaveValue('Ship it.')
+    await composer.getByRole('button', { name: 'Save draft' }).click()
+    await expect.element(composer).not.toBeInTheDocument()
+    await expect
+      .poll(() =>
+        api.calls.some(
+          (call) =>
+            call.method === 'POST' &&
+            (call.body as { action?: string } | undefined)?.action === 'discard',
+        ),
+      )
+      .toBe(true)
+    await expect.element(screen.getByText('Sending canceled')).not.toBeInTheDocument()
+    await expect
+      .element(screen.getByRole('button', { name: 'Open draft' }))
+      .not.toBeInTheDocument()
+    const key = projectStorageKey({ key: 'email-compose:work' })
+    expect(localStorage.getItem(key + ':subject')).toBe('Launch')
+    expect(localStorage.getItem(key + ':to')).toBe('zed@example.com')
+    expect(localStorage.getItem(key + ':body')).toBe('Ship it.')
   })
 
   test('Cc and Bcc open from small toggles in To and are sent with the email', async () => {
