@@ -1,0 +1,314 @@
+{
+  "schemaVersion": 1,
+  "featureId": "shared-provider-events",
+  "archive": {
+    "archivedAt": "2026-11-22T20:24:07.242Z",
+    "archivedBy": "jeremytenjo",
+    "archivedReason": "Approved merge of bdd3f4dfbfe3d2f5 into main.",
+    "events": [
+      {
+        "at": "2026-11-22T20:24:07.242Z",
+        "actor": "jeremytenjo",
+        "action": "archived",
+        "reason": "Approved merge of bdd3f4dfbfe3d2f5 into main."
+      }
+    ]
+  },
+  "revision": 19,
+  "plan": {
+    "approvedPlanVersion": "v1-d04dc65abe1cb377",
+    "approvals": [
+      {
+        "planVersion": "v1-d04dc65abe1cb377",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-22T20:07:28.531Z",
+        "actor": "human",
+        "note": "User requested implementation of the shared provider contract.",
+        "acknowledgedAssumptionIds": [],
+        "planSnapshot": {
+          "identity": "c9d2fe0b3dc820d1",
+          "discovery": "83c94b1a6e9884c9",
+          "requirements": "6746f39f2b312c94",
+          "acceptanceCriteria": "27add47586df41fc",
+          "screens": "04d122480567b8a1",
+          "flows": "5b40143844604b0c",
+          "tasks": "b7a06d7f524e0f31",
+          "rubrics": "de7ce876a3b78fb9",
+          "evaluations": "06d2cd0b6cfadc54",
+          "productionEvaluations": "4f53cda18c2baa0c",
+          "decisions": "4f53cda18c2baa0c",
+          "repositoryConstraints": "9348b3dc00a9a9dc",
+          "figma": "74234e98afe7498f"
+        },
+        "checklist": {
+          "problemUnderstood": true,
+          "usersIdentified": true,
+          "outcomeClear": true,
+          "worthBuilding": true
+        }
+      }
+    ]
+  },
+  "rubrics": {
+    "approvals": [
+      {
+        "rubricId": "RUB-01",
+        "rubricVersion": 1,
+        "contentHash": "481c7c2961f35e87",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-22T20:07:28.531Z",
+        "actor": "human",
+        "note": "User requested implementation of the shared provider contract.",
+        "planVersion": "v1-d04dc65abe1cb377"
+      }
+    ]
+  },
+  "decisions": {
+    "approvals": [],
+    "drafts": []
+  },
+  "questions": {
+    "proposals": []
+  },
+  "sectionApprovals": [
+    {
+      "section": "summary",
+      "planVersion": "v1-d04dc65abe1cb377",
+      "approvedBy": "jeremytenjo",
+      "approvedAt": "2026-11-22T20:07:33.347Z",
+      "actor": "human"
+    },
+    {
+      "section": "flow",
+      "planVersion": "v1-d04dc65abe1cb377",
+      "approvedBy": "jeremytenjo",
+      "approvedAt": "2026-11-22T20:07:33.347Z",
+      "actor": "human"
+    },
+    {
+      "section": "architecture",
+      "planVersion": "v1-d04dc65abe1cb377",
+      "approvedBy": "jeremytenjo",
+      "approvedAt": "2026-11-22T20:07:33.347Z",
+      "actor": "human"
+    },
+    {
+      "section": "tasks",
+      "planVersion": "v1-d04dc65abe1cb377",
+      "approvedBy": "jeremytenjo",
+      "approvedAt": "2026-11-22T20:07:33.347Z",
+      "actor": "human"
+    },
+    {
+      "section": "evals",
+      "planVersion": "v1-d04dc65abe1cb377",
+      "approvedBy": "jeremytenjo",
+      "approvedAt": "2026-11-22T20:07:33.347Z",
+      "actor": "human"
+    }
+  ],
+  "tasks": {
+    "T-01": {
+      "status": "verified",
+      "claimedBy": "codex",
+      "claimSession": "provider-events-02",
+      "claimedAt": "2026-11-22T20:12:41.718Z",
+      "baseRevision": "17b3e6f54d861b74f38b51028a3f1434e663b028",
+      "claimChangedFiles": [],
+      "implementationModel": "codex",
+      "implementationProvider": "openai",
+      "reviewModel": "codex",
+      "reviewProvider": "openai",
+      "updatedAt": "2026-11-22T20:21:19.982Z",
+      "planVersion": "v1-d04dc65abe1cb377",
+      "completionNote": "Implemented provider event translation, activity projection, and regression coverage.",
+      "reviewedBy": "codex",
+      "reviewedAt": "2026-11-22T20:20:30.213Z",
+      "verifiedBy": "codex",
+      "verifiedAt": "2026-11-22T20:21:19.982Z",
+      "verifiedRevision": "edb89a91fa36fad3e6a144152acb4d00f162fc34",
+      "history": [
+        {
+          "from": "todo",
+          "to": "in_progress",
+          "at": "2026-11-22T20:07:55.751Z",
+          "actor": "codex",
+          "session": "provider-events-01",
+          "reason": "Task claimed"
+        },
+        {
+          "from": "in_progress",
+          "to": "todo",
+          "at": "2026-11-22T20:08:08.368Z",
+          "actor": "codex",
+          "session": "provider-events-01",
+          "reason": "Claim released"
+        },
+        {
+          "from": "todo",
+          "to": "in_progress",
+          "at": "2026-11-22T20:12:41.718Z",
+          "actor": "codex",
+          "session": "provider-events-02",
+          "reason": "Task claimed"
+        },
+        {
+          "from": "in_progress",
+          "to": "implemented",
+          "at": "2026-11-22T20:20:25.470Z",
+          "actor": "codex",
+          "session": "provider-events-02",
+          "reason": "Implemented provider event translation, activity projection, and regression coverage."
+        },
+        {
+          "from": "implemented",
+          "to": "in_review",
+          "at": "2026-11-22T20:20:30.213Z",
+          "actor": "codex",
+          "reason": "Review started"
+        },
+        {
+          "from": "in_review",
+          "to": "verified",
+          "at": "2026-11-22T20:21:19.982Z",
+          "actor": "codex",
+          "reason": "Self-review; full suite and typecheck passed, with lifecycle and adapter tests recorded."
+        }
+      ]
+    }
+  },
+  "evaluationRuns": [
+    {
+      "runId": "RUN-2026-11-22T20-21-13Z-723a2d",
+      "evaluationId": "E-01",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-22T20:21:13.944Z",
+      "evaluatedBy": "codex",
+      "planVersion": "v1-d04dc65abe1cb377",
+      "rubricVersion": 1,
+      "rubricHash": "481c7c2961f35e87",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 1,
+          "contentHash": "481c7c2961f35e87",
+          "approved": true
+        }
+      ],
+      "gitRevision": "0bfd044",
+      "harness": {
+        "agent": "codex",
+        "provider": "openai",
+        "model": "codex",
+        "sessionId": "provider-events-02"
+      },
+      "result": "pass",
+      "findings": [],
+      "evidence": [
+        {
+          "id": "EV-01",
+          "type": "log",
+          "description": "Complete test suite output",
+          "path": "review/shared-provider-events/T-01/test.log"
+        },
+        {
+          "id": "EV-02",
+          "type": "log",
+          "description": "Typecheck output",
+          "path": "review/shared-provider-events/T-01/typecheck.log"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Full test suite (366 tests) and typecheck passed; includes standalone and feature provider activity coverage."
+    },
+    {
+      "runId": "RUN-2026-11-22T20-21-14Z-81160a",
+      "evaluationId": "E-02",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-22T20:21:14.498Z",
+      "evaluatedBy": "codex",
+      "planVersion": "v1-d04dc65abe1cb377",
+      "rubricVersion": 1,
+      "rubricHash": "481c7c2961f35e87",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 1,
+          "contentHash": "481c7c2961f35e87",
+          "approved": true
+        }
+      ],
+      "gitRevision": "0bfd044",
+      "harness": {
+        "agent": "codex",
+        "provider": "openai",
+        "model": "codex",
+        "sessionId": "provider-events-02"
+      },
+      "result": "pass",
+      "findings": [],
+      "evidence": [
+        {
+          "id": "EV-01",
+          "type": "file",
+          "description": "Self-review findings and coverage",
+          "path": "review/shared-provider-events/T-01/review.md"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Self-review of event translation, history and live activity projections, and lifecycle/approval preservation; live activity remains transient."
+    },
+    {
+      "runId": "RUN-2026-11-22T20-23-24Z-bf2594",
+      "evaluationId": "E-01",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-22T20:23:24.391Z",
+      "evaluatedBy": "codex",
+      "planVersion": "v1-d04dc65abe1cb377",
+      "rubricVersion": 1,
+      "rubricHash": "481c7c2961f35e87",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 1,
+          "contentHash": "481c7c2961f35e87",
+          "approved": true
+        }
+      ],
+      "gitRevision": "edb89a91fa36fad3e6a144152acb4d00f162fc34",
+      "harness": {
+        "agent": "codex",
+        "provider": "openai",
+        "model": "codex",
+        "sessionId": "provider-events-02"
+      },
+      "result": "pass",
+      "findings": [],
+      "evidence": [
+        {
+          "id": "EV-01",
+          "type": "log",
+          "description": "Merge-ready full test rerun",
+          "path": "review/shared-provider-events/T-01/merged-retest.log"
+        },
+        {
+          "id": "EV-02",
+          "type": "log",
+          "description": "Merge-ready typecheck",
+          "path": "review/shared-provider-events/T-01/merged-typecheck.log"
+        },
+        {
+          "id": "EV-03",
+          "type": "log",
+          "description": "Initial test run with timing failure",
+          "path": "review/shared-provider-events/T-01/merged-first-test.log"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "On the merge-ready revision typecheck and all 369 tests passed on rerun. The first run had a runtime-recovery timing failure; its isolated rerun passed."
+    }
+  ],
+  "productionRuns": [],
+  "regressionCases": [],
+  "updatedAt": "2026-11-22T20:24:07.318Z"
+}

@@ -5,7 +5,7 @@ status: published
 id: ad4b1cdf-1d82-4bac-b056-e5751fa754b5
 schemaVersion: 1
 createdAt: 2026-12-20T21:20:48.548Z
-updatedAt: 2026-12-25T15:14:49.214Z
+updatedAt: 2026-12-28T23:38:23.236Z
 description: Added floating Email, Assistant, Browser and Settings shortcuts
   above the Project Wheel.
 tags:
@@ -37,6 +37,10 @@ publications:
     url: https://dev.to/jeremytenjo/project-wheel-shortcuts-2od5
     externalId: "5370755"
     verification: verified
+schedule:
+  - destination: portfolio
+    scheduledAt: 2026-12-29T18:00:00.000Z
+    timeZone: America/Toronto
 ---
 
 Half the time I open the Project Wheel, I don't want a project at all. I want my email or the assistant.

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "reviews": [
+    {
+      "id": "review-0eacffec5809397a",
+      "featureId": "feature-workspaces",
+      "featureTitle": "Persistent feature workspaces",
+      "targetBranch": "main",
+      "planVersion": "v1-0c1cd595b80d6e03",
+      "revisionKey": "4bcc979877be4f26",
+      "revisions": [
+        {
+          "taskId": "T-01",
+          "revision": "46171f983fd47178cd0436ab47cb8b3d2c0954b6"
+        }
+      ],
+      "agentId": "agent-962a858d",
+      "status": "blocked",
+      "summary": "Verified work in Persistent feature workspaces is ready to merge into local main.\n\nPlan: v1-0c1cd595b80d6e03\nVerified revisions:\n- T-01 Implement persistent feature workspaces\n  revision 46171f983fd47178cd0436ab47cb8b3d2c0954b6\n  verified by codex\n  note: Implemented and tested in isolated workspace revision 46171f9; original baseline audited.\n\nT-01 has uncommitted changes. Commit and verify them before completing the feature.\n\nNo merge has happened yet. Approve this merge to update local main. The approval is bound to these exact revisions, and the merge rechecks the plan, revisions, and repository state immediately before it changes anything.",
+      "createdAt": "2026-11-23T02:09:56.745Z",
+      "updatedAt": "2026-11-23T12:13:36.998Z",
+      "approval": {
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-23T12:13:21.409Z",
+        "planVersion": "v1-0c1cd595b80d6e03",
+        "revisionKey": "4bcc979877be4f26"
+      },
+      "mergedAt": "2026-11-23T12:13:28.844Z",
+      "mergedRevision": "46171f983fd47178cd0436ab47cb8b3d2c0954b6",
+      "blockedReason": "T-01 has uncommitted changes. Commit and verify them before completing the feature."
+    }
+  ]
+}

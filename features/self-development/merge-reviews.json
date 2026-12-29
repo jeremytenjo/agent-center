@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "reviews": [
+    {
+      "id": "review-4757cf38944d1474",
+      "featureId": "self-development",
+      "featureTitle": "Develop Agent Center inside Agent Center",
+      "targetBranch": "main",
+      "planVersion": "v1-852dc7c61a91af78",
+      "revisionKey": "b6f67e5b3e528da5",
+      "revisions": [
+        {
+          "taskId": "T-01",
+          "revision": "f93aac6a7d7765b0a80f885576f18f52508d88f8"
+        },
+        {
+          "taskId": "T-02",
+          "revision": "01751d03638b0c9150fafb831e562e35e9b0c187"
+        },
+        {
+          "taskId": "T-03",
+          "revision": "58e4cdd2ff70dc6a6e9dac9330c557820a6f7214"
+        },
+        {
+          "taskId": "T-04",
+          "revision": "b2b05400087ccb80e172d9627f5ff96de36ce412"
+        },
+        {
+          "taskId": "T-05",
+          "revision": "ba50301cfc7a1f72f3e0e3fd26b66e56c7a31a62"
+        },
+        {
+          "taskId": "T-06",
+          "revision": "afef0c9f48dc318d1c89df1f43aaba10021389b8"
+        }
+      ],
+      "agentId": "agent-2fdeb484",
+      "status": "blocked",
+      "summary": "Verified work in Develop Agent Center inside Agent Center is ready to merge into local main.\n\nPlan: v1-852dc7c61a91af78\nVerified revisions:\n- T-01 Create and run from a host snapshot\n  revision f93aac6a7d7765b0a80f885576f18f52508d88f8\n  verified by claude-review\n  note: esbuild external in both desktop builds (tested); source-mode start.ts switches to the snapshot on exit code 75.\n- T-02 Recognize the Agent Center repository\n  revision 01751d03638b0c9150fafb831e562e35e9b0c187\n  verified by claude-review\n  note: selfProject core (find the repo a host snapshot comes from, isHostRepository, isAgentCenterRepository), agent-center.config.ts with agent worktrees and a Vite preview.\n- T-03 Run and mirror an Electron preview\n  revision 58e4cdd2ff70dc6a6e9dac9330c557820a6f7214\n  verified by claude-review\n  note: Electron app detection, preview manager (deps link-or-ci, isolated launch plan, DevTools screencast mirror, input, show, target selection, lifecycle) and /api/electron-preview endpoints. Real Electron mirrored and clicked.\n- T-04 Wire the snapshot and Agent Center project into the desktop host\n  revision b2b05400087ccb80e172d9627f5ff96de36ce412\n  verified by claude-review\n  note: Projects screen is a state flag; Agent Center repo listed once; AGENT_CENTER_USER_DATA honored; host:status/update/rollback IPC with running-agent refusal and restart via exit code 75; previews stop with the project server.\n- T-05 Add the Electron Preview workspace panel\n  revision ba50301cfc7a1f72f3e0e3fd26b66e56c7a31a62\n  verified by claude-review\n  note: Electron Preview panel (live mirror with mouse, wheel, and keyboard input; Start/Stop/Restart/Show Window; window picker; status, progress, and output) added to workspaces of Electron apps only.\n- T-06 Add host update controls to the title bar\n  revision afef0c9f48dc318d1c89df1f43aaba10021389b8\n  verified by claude-review\n  note: Title bar host control on the Agent Center project: update count, Update/Pin and Restart, Roll Back and Restart, confirm dialog, refusal reason.\n\nT-01 verified revision has not been merged into local main.\n\nNo merge has happened yet. Approve this merge to update local main. The approval is bound to these exact revisions, and the merge rechecks the plan, revisions, and repository state immediately before it changes anything.",
+      "createdAt": "2026-11-26T00:35:27.243Z",
+      "updatedAt": "2026-11-26T01:47:11.643Z",
+      "mergedAt": "2026-11-26T00:37:11.837Z",
+      "blockedReason": "T-01 files on main differ from the verified revision. Review and verify the merged implementation."
+    }
+  ]
+}

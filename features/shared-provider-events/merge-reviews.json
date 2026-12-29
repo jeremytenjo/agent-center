@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "reviews": [
+    {
+      "id": "review-e7099bdcd975bbae",
+      "featureId": "shared-provider-events",
+      "featureTitle": "Shared provider conversation events",
+      "targetBranch": "main",
+      "planVersion": "v1-d04dc65abe1cb377",
+      "revisionKey": "bdd3f4dfbfe3d2f5",
+      "revisions": [
+        {
+          "taskId": "T-01",
+          "revision": "edb89a91fa36fad3e6a144152acb4d00f162fc34"
+        }
+      ],
+      "agentId": "agent-9c7e9af2",
+      "status": "blocked",
+      "summary": "Verified work in Shared provider conversation events is ready to merge into local main.\n\nPlan: v1-d04dc65abe1cb377\nVerified revisions:\n- T-01 Unify provider event handling\n  revision edb89a91fa36fad3e6a144152acb4d00f162fc34\n  verified by codex\n  note: Implemented provider event translation, activity projection, and regression coverage.\n\nT-01 verified revision has not been merged into local main.\n\nNo merge has happened yet. Approve this merge to update local main. The approval is bound to these exact revisions, and the merge rechecks the plan, revisions, and repository state immediately before it changes anything.",
+      "createdAt": "2026-11-22T20:21:58.312Z",
+      "updatedAt": "2026-11-22T22:45:07.633Z",
+      "approval": {
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-22T20:24:06.606Z",
+        "planVersion": "v1-d04dc65abe1cb377",
+        "revisionKey": "bdd3f4dfbfe3d2f5"
+      },
+      "mergedAt": "2026-11-22T20:24:07.290Z",
+      "mergedRevision": "edb89a91fa36fad3e6a144152acb4d00f162fc34",
+      "blockedReason": "T-01 files on main differ from the verified revision. Review and verify the merged implementation."
+    }
+  ]
+}

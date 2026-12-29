@@ -1,0 +1,656 @@
+{
+  "schemaVersion": 1,
+  "featureId": "feature-workspaces",
+  "archive": {
+    "archivedAt": "2026-11-23T12:13:28.840Z",
+    "archivedBy": "jeremytenjo",
+    "archivedReason": "Approved merge of 4bcc979877be4f26 into main.",
+    "events": [
+      {
+        "at": "2026-11-23T12:13:28.840Z",
+        "actor": "jeremytenjo",
+        "action": "archived",
+        "reason": "Approved merge of 4bcc979877be4f26 into main."
+      }
+    ]
+  },
+  "revision": 44,
+  "plan": {
+    "approvedPlanVersion": "v1-0c1cd595b80d6e03",
+    "approvals": [
+      {
+        "planVersion": "v1-3232d99adf768783",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-23T01:31:23.572Z",
+        "actor": "human",
+        "note": "Requested implementation of the agreed feature workspace model.",
+        "acknowledgedAssumptionIds": [],
+        "planSnapshot": {
+          "identity": "ee0c1c4b76fbb5ae",
+          "discovery": "58dd108964a4ae8f",
+          "requirements": "6f1e95c0836af072",
+          "acceptanceCriteria": "c99093baad862026",
+          "screens": "ebb18d6c9aeb4e33",
+          "flows": "2049caf7454d0ab5",
+          "tasks": "4e70f59d78fed93d",
+          "rubrics": "abaa59c431deef87",
+          "evaluations": "ea046644f0297c0a",
+          "productionEvaluations": "4f53cda18c2baa0c",
+          "decisions": "4f53cda18c2baa0c",
+          "repositoryConstraints": "9348b3dc00a9a9dc",
+          "figma": "74234e98afe7498f"
+        },
+        "checklist": {
+          "problemUnderstood": true,
+          "usersIdentified": true,
+          "outcomeClear": true,
+          "worthBuilding": true
+        }
+      },
+      {
+        "planVersion": "v1-42343d10d066736b",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-23T01:34:31.732Z",
+        "actor": "human",
+        "note": "Include the source control panel in workspace isolation.",
+        "acknowledgedAssumptionIds": [],
+        "planSnapshot": {
+          "identity": "ee0c1c4b76fbb5ae",
+          "discovery": "58dd108964a4ae8f",
+          "requirements": "6f1e95c0836af072",
+          "acceptanceCriteria": "c99093baad862026",
+          "screens": "ebb18d6c9aeb4e33",
+          "flows": "2049caf7454d0ab5",
+          "tasks": "e98577194200a9ae",
+          "rubrics": "abaa59c431deef87",
+          "evaluations": "ea046644f0297c0a",
+          "productionEvaluations": "4f53cda18c2baa0c",
+          "decisions": "4f53cda18c2baa0c",
+          "repositoryConstraints": "9348b3dc00a9a9dc",
+          "figma": "74234e98afe7498f"
+        },
+        "checklist": {
+          "problemUnderstood": true,
+          "usersIdentified": true,
+          "outcomeClear": true,
+          "worthBuilding": true
+        }
+      },
+      {
+        "planVersion": "v1-c97d9f1d37683906",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-23T01:38:02.797Z",
+        "actor": "human",
+        "note": "Project-wide panel layout with workspace-specific content as requested.",
+        "acknowledgedAssumptionIds": [],
+        "planSnapshot": {
+          "identity": "ee0c1c4b76fbb5ae",
+          "discovery": "58dd108964a4ae8f",
+          "requirements": "cfb22fab48b7b3d3",
+          "acceptanceCriteria": "a45f28fb4fe61496",
+          "screens": "ebb18d6c9aeb4e33",
+          "flows": "2049caf7454d0ab5",
+          "tasks": "e98577194200a9ae",
+          "rubrics": "abaa59c431deef87",
+          "evaluations": "ea046644f0297c0a",
+          "productionEvaluations": "4f53cda18c2baa0c",
+          "decisions": "4f53cda18c2baa0c",
+          "repositoryConstraints": "9348b3dc00a9a9dc",
+          "figma": "74234e98afe7498f"
+        },
+        "checklist": {
+          "problemUnderstood": true,
+          "usersIdentified": true,
+          "outcomeClear": true,
+          "worthBuilding": true
+        }
+      },
+      {
+        "planVersion": "v1-c6c54e955157001f",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-23T01:45:02.562Z",
+        "actor": "human",
+        "note": "Include NPM script state in workspace isolation.",
+        "acknowledgedAssumptionIds": [],
+        "planSnapshot": {
+          "identity": "ee0c1c4b76fbb5ae",
+          "discovery": "58dd108964a4ae8f",
+          "requirements": "cfb22fab48b7b3d3",
+          "acceptanceCriteria": "a45f28fb4fe61496",
+          "screens": "ebb18d6c9aeb4e33",
+          "flows": "2049caf7454d0ab5",
+          "tasks": "aae57b3703a0e75a",
+          "rubrics": "abaa59c431deef87",
+          "evaluations": "ea046644f0297c0a",
+          "productionEvaluations": "4f53cda18c2baa0c",
+          "decisions": "4f53cda18c2baa0c",
+          "repositoryConstraints": "9348b3dc00a9a9dc",
+          "figma": "74234e98afe7498f"
+        },
+        "checklist": {
+          "problemUnderstood": true,
+          "usersIdentified": true,
+          "outcomeClear": true,
+          "worthBuilding": true
+        }
+      },
+      {
+        "planVersion": "v1-4a8dfb2152146e2b",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-23T01:48:02.258Z",
+        "actor": "human",
+        "note": "Update agent runtime regression coverage for shared feature workspaces.",
+        "acknowledgedAssumptionIds": [],
+        "planSnapshot": {
+          "identity": "ee0c1c4b76fbb5ae",
+          "discovery": "58dd108964a4ae8f",
+          "requirements": "cfb22fab48b7b3d3",
+          "acceptanceCriteria": "a45f28fb4fe61496",
+          "screens": "ebb18d6c9aeb4e33",
+          "flows": "2049caf7454d0ab5",
+          "tasks": "2a5e382a9fbb79db",
+          "rubrics": "abaa59c431deef87",
+          "evaluations": "ea046644f0297c0a",
+          "productionEvaluations": "4f53cda18c2baa0c",
+          "decisions": "4f53cda18c2baa0c",
+          "repositoryConstraints": "9348b3dc00a9a9dc",
+          "figma": "74234e98afe7498f"
+        },
+        "checklist": {
+          "problemUnderstood": true,
+          "usersIdentified": true,
+          "outcomeClear": true,
+          "worthBuilding": true
+        }
+      },
+      {
+        "planVersion": "v1-0c1cd595b80d6e03",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-23T02:06:38.048Z",
+        "actor": "human",
+        "note": "Include the existing feature panel integration and branch table test in the reviewable revision.",
+        "acknowledgedAssumptionIds": [],
+        "planSnapshot": {
+          "identity": "ee0c1c4b76fbb5ae",
+          "discovery": "58dd108964a4ae8f",
+          "requirements": "cfb22fab48b7b3d3",
+          "acceptanceCriteria": "a45f28fb4fe61496",
+          "screens": "ebb18d6c9aeb4e33",
+          "flows": "2049caf7454d0ab5",
+          "tasks": "51c9d47e3b583bab",
+          "rubrics": "abaa59c431deef87",
+          "evaluations": "ea046644f0297c0a",
+          "productionEvaluations": "4f53cda18c2baa0c",
+          "decisions": "4f53cda18c2baa0c",
+          "repositoryConstraints": "9348b3dc00a9a9dc",
+          "figma": "74234e98afe7498f"
+        },
+        "checklist": {
+          "problemUnderstood": true,
+          "usersIdentified": true,
+          "outcomeClear": true,
+          "worthBuilding": true
+        }
+      }
+    ]
+  },
+  "rubrics": {
+    "approvals": [
+      {
+        "rubricId": "RUB-01",
+        "rubricVersion": 1,
+        "contentHash": "77a0d52f7fbdfcbd",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-23T01:31:23.572Z",
+        "actor": "human",
+        "note": "Requested implementation of the agreed feature workspace model.",
+        "planVersion": "v1-3232d99adf768783"
+      },
+      {
+        "rubricId": "RUB-01",
+        "rubricVersion": 1,
+        "contentHash": "77a0d52f7fbdfcbd",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-23T01:34:31.732Z",
+        "actor": "human",
+        "note": "Include the source control panel in workspace isolation.",
+        "planVersion": "v1-42343d10d066736b"
+      },
+      {
+        "rubricId": "RUB-01",
+        "rubricVersion": 1,
+        "contentHash": "77a0d52f7fbdfcbd",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-23T01:38:02.797Z",
+        "actor": "human",
+        "note": "Project-wide panel layout with workspace-specific content as requested.",
+        "planVersion": "v1-c97d9f1d37683906"
+      },
+      {
+        "rubricId": "RUB-01",
+        "rubricVersion": 1,
+        "contentHash": "77a0d52f7fbdfcbd",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-23T01:45:02.562Z",
+        "actor": "human",
+        "note": "Include NPM script state in workspace isolation.",
+        "planVersion": "v1-c6c54e955157001f"
+      },
+      {
+        "rubricId": "RUB-01",
+        "rubricVersion": 1,
+        "contentHash": "77a0d52f7fbdfcbd",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-23T01:48:02.258Z",
+        "actor": "human",
+        "note": "Update agent runtime regression coverage for shared feature workspaces.",
+        "planVersion": "v1-4a8dfb2152146e2b"
+      },
+      {
+        "rubricId": "RUB-01",
+        "rubricVersion": 1,
+        "contentHash": "77a0d52f7fbdfcbd",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-23T02:06:38.048Z",
+        "actor": "human",
+        "note": "Include the existing feature panel integration and branch table test in the reviewable revision.",
+        "planVersion": "v1-0c1cd595b80d6e03"
+      }
+    ]
+  },
+  "decisions": {
+    "approvals": [],
+    "drafts": []
+  },
+  "questions": {
+    "proposals": []
+  },
+  "sectionApprovals": [],
+  "tasks": {
+    "T-01": {
+      "status": "verified",
+      "claimedBy": "codex",
+      "claimSession": "workspace-implementation",
+      "claimedAt": "2026-11-23T02:06:57.697Z",
+      "baseRevision": "773864fcd0f9aab20cc77c384c0bc013508986b2",
+      "claimChangedFiles": [],
+      "updatedAt": "2026-11-23T02:09:52.112Z",
+      "planVersion": "v1-0c1cd595b80d6e03",
+      "completionNote": "Implemented and tested in isolated workspace revision 46171f9; original baseline audited.",
+      "reviewedBy": "codex",
+      "reviewedAt": "2026-11-23T02:09:13.007Z",
+      "verifiedBy": "codex",
+      "verifiedAt": "2026-11-23T02:09:52.112Z",
+      "verifiedRevision": "46171f983fd47178cd0436ab47cb8b3d2c0954b6",
+      "history": [
+        {
+          "from": "todo",
+          "to": "in_progress",
+          "at": "2026-11-23T01:31:34.541Z",
+          "actor": "codex",
+          "session": "workspace-implementation",
+          "reason": "Task claimed"
+        },
+        {
+          "from": "in_progress",
+          "to": "todo",
+          "at": "2026-11-23T01:34:19.091Z",
+          "actor": "codex",
+          "session": "workspace-implementation",
+          "reason": "Claim released"
+        },
+        {
+          "from": "todo",
+          "to": "in_progress",
+          "at": "2026-11-23T01:34:36.450Z",
+          "actor": "codex",
+          "session": "workspace-implementation",
+          "reason": "Task claimed"
+        },
+        {
+          "from": "in_progress",
+          "to": "todo",
+          "at": "2026-11-23T01:35:41.637Z",
+          "actor": "codex",
+          "session": "workspace-implementation",
+          "reason": "Claim released"
+        },
+        {
+          "from": "todo",
+          "to": "in_progress",
+          "at": "2026-11-23T01:36:08.217Z",
+          "actor": "codex",
+          "session": "workspace-implementation",
+          "reason": "Task claimed"
+        },
+        {
+          "from": "in_progress",
+          "to": "todo",
+          "at": "2026-11-23T01:37:20.229Z",
+          "actor": "codex",
+          "session": "workspace-implementation",
+          "reason": "Claim released"
+        },
+        {
+          "from": "todo",
+          "to": "in_progress",
+          "at": "2026-11-23T01:38:07.957Z",
+          "actor": "codex",
+          "session": "workspace-implementation",
+          "reason": "Task claimed"
+        },
+        {
+          "from": "in_progress",
+          "to": "todo",
+          "at": "2026-11-23T01:44:51.385Z",
+          "actor": "codex",
+          "session": "workspace-implementation",
+          "reason": "Claim released"
+        },
+        {
+          "from": "todo",
+          "to": "in_progress",
+          "at": "2026-11-23T01:45:06.617Z",
+          "actor": "codex",
+          "session": "workspace-implementation",
+          "reason": "Task claimed"
+        },
+        {
+          "from": "in_progress",
+          "to": "todo",
+          "at": "2026-11-23T01:47:51.586Z",
+          "actor": "codex",
+          "session": "workspace-implementation",
+          "reason": "Claim released"
+        },
+        {
+          "from": "todo",
+          "to": "in_progress",
+          "at": "2026-11-23T01:48:07.883Z",
+          "actor": "codex",
+          "session": "workspace-implementation",
+          "reason": "Task claimed"
+        },
+        {
+          "from": "in_progress",
+          "to": "implemented",
+          "at": "2026-11-23T01:52:42.003Z",
+          "actor": "codex",
+          "session": "workspace-implementation",
+          "reason": "Workspace implementation and automated checks completed; preserve pre-existing unrelated changes."
+        },
+        {
+          "from": "implemented",
+          "to": "in_review",
+          "at": "2026-11-23T01:53:05.394Z",
+          "actor": "codex",
+          "reason": "Review started"
+        },
+        {
+          "from": "in_review",
+          "to": "changes_required",
+          "at": "2026-11-23T01:54:22.767Z",
+          "actor": "codex",
+          "reason": "Workspace switches must preserve unsaved editors and live preview state."
+        },
+        {
+          "from": "changes_required",
+          "to": "in_progress",
+          "at": "2026-11-23T01:54:29.315Z",
+          "actor": "codex",
+          "session": "workspace-implementation",
+          "reason": "Task claimed"
+        },
+        {
+          "from": "in_progress",
+          "to": "implemented",
+          "at": "2026-11-23T01:58:21.306Z",
+          "actor": "codex",
+          "session": "workspace-implementation",
+          "reason": "Implemented project-scoped panel layout, feature workspace isolation, persistent dev servers, and preserved live editors across workspace switches."
+        },
+        {
+          "from": "implemented",
+          "to": "in_review",
+          "at": "2026-11-23T02:03:56.233Z",
+          "actor": "codex",
+          "reason": "Review started"
+        },
+        {
+          "from": "in_review",
+          "to": "changes_required",
+          "at": "2026-11-23T02:04:29.112Z",
+          "actor": "codex",
+          "reason": "Preserve Windows dev server support and revalidate the updated supervisor."
+        },
+        {
+          "from": "changes_required",
+          "to": "in_progress",
+          "at": "2026-11-23T02:04:35.247Z",
+          "actor": "codex",
+          "session": "workspace-implementation",
+          "reason": "Task claimed"
+        },
+        {
+          "from": "in_progress",
+          "to": "implemented",
+          "at": "2026-11-23T02:05:11.449Z",
+          "actor": "codex",
+          "session": "workspace-implementation",
+          "reason": "Implementation, automated checks, and simulated desktop workspace-switch check completed; original baseline retained for full review."
+        },
+        {
+          "from": "implemented",
+          "to": "in_review",
+          "at": "2026-11-23T02:05:18.032Z",
+          "actor": "codex",
+          "reason": "Review started"
+        },
+        {
+          "from": "in_review",
+          "to": "changes_required",
+          "at": "2026-11-23T02:06:22.840Z",
+          "actor": "codex",
+          "reason": "Include the existing feature-panel integration files in the reviewed workspace revision."
+        },
+        {
+          "from": "changes_required",
+          "to": "in_progress",
+          "at": "2026-11-23T02:06:57.697Z",
+          "actor": "codex",
+          "session": "workspace-implementation",
+          "reason": "Task claimed"
+        },
+        {
+          "from": "in_progress",
+          "to": "implemented",
+          "at": "2026-11-23T02:09:07.286Z",
+          "actor": "codex",
+          "session": "workspace-implementation",
+          "reason": "Implemented and tested in isolated workspace revision 46171f9; original baseline audited."
+        },
+        {
+          "from": "implemented",
+          "to": "in_review",
+          "at": "2026-11-23T02:09:13.007Z",
+          "actor": "codex",
+          "reason": "Review started"
+        },
+        {
+          "from": "in_review",
+          "to": "verified",
+          "at": "2026-11-23T02:09:52.112Z",
+          "actor": "codex",
+          "reason": "Self-reviewed full original baseline; tests and simulated workspace-switch check recorded."
+        }
+      ]
+    }
+  },
+  "evaluationRuns": [
+    {
+      "runId": "RUN-2026-11-23T02-05-35Z-6b6f52",
+      "evaluationId": "E-01",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-23T02:05:35.604Z",
+      "evaluatedBy": "codex",
+      "planVersion": "v1-4a8dfb2152146e2b",
+      "rubricVersion": 1,
+      "rubricHash": "77a0d52f7fbdfcbd",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 1,
+          "contentHash": "77a0d52f7fbdfcbd",
+          "approved": true
+        }
+      ],
+      "harness": {
+        "agent": "codex",
+        "sessionId": "workspace-implementation"
+      },
+      "result": "pass",
+      "findings": [],
+      "evidence": [
+        {
+          "id": "EV-01",
+          "type": "log",
+          "description": "Full test suite retry",
+          "path": "review/feature-workspaces/T-01/tests-retry.log"
+        },
+        {
+          "id": "EV-02",
+          "type": "log",
+          "description": "Typecheck",
+          "path": "review/feature-workspaces/T-01/typecheck.log"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Self-review: full suite passed 422 tests on retry after a fixture-cleanup failure; typecheck and the six dev-server tests passed after the final supervisor edit. Windows was not exercised."
+    },
+    {
+      "runId": "RUN-2026-11-23T02-05-45Z-15b1b2",
+      "evaluationId": "E-02",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-23T02:05:45.892Z",
+      "evaluatedBy": "codex",
+      "planVersion": "v1-4a8dfb2152146e2b",
+      "rubricVersion": 1,
+      "rubricHash": "77a0d52f7fbdfcbd",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 1,
+          "contentHash": "77a0d52f7fbdfcbd",
+          "approved": true
+        }
+      ],
+      "harness": {
+        "agent": "codex",
+        "sessionId": "workspace-implementation"
+      },
+      "result": "pass",
+      "findings": [],
+      "evidence": [
+        {
+          "id": "EV-03",
+          "type": "file",
+          "description": "Self-review and limitations",
+          "path": "review/feature-workspaces/T-01/review.md"
+        },
+        {
+          "id": "EV-04",
+          "type": "log",
+          "description": "Headless workspace-switch check with simulated desktop bridge",
+          "path": "review/feature-workspaces/T-01/workspace-ui-check.log"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Self-review of original baseline diff and simulated desktop workspace switch; native Electron previews and Windows supervision remain untested."
+    },
+    {
+      "runId": "RUN-2026-11-23T02-09-37Z-befdec",
+      "evaluationId": "E-01",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-23T02:09:37.811Z",
+      "evaluatedBy": "codex",
+      "planVersion": "v1-0c1cd595b80d6e03",
+      "rubricVersion": 1,
+      "rubricHash": "77a0d52f7fbdfcbd",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 1,
+          "contentHash": "77a0d52f7fbdfcbd",
+          "approved": true
+        }
+      ],
+      "gitRevision": "46171f9",
+      "harness": {
+        "agent": "codex",
+        "sessionId": "workspace-implementation"
+      },
+      "result": "pass",
+      "findings": [],
+      "evidence": [
+        {
+          "id": "EV-01",
+          "type": "log",
+          "description": "Isolated branch full test retry",
+          "path": "review/feature-workspaces/T-01/branch-tests-retry.log"
+        },
+        {
+          "id": "EV-02",
+          "type": "log",
+          "description": "Isolated branch typecheck",
+          "path": "review/feature-workspaces/T-01/branch-typecheck.log"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Self-review of isolated revision 46171f9: 420 tests passed on retry after a fixture-cleanup race, and typecheck passed."
+    },
+    {
+      "runId": "RUN-2026-11-23T02-09-43Z-7f0446",
+      "evaluationId": "E-02",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-23T02:09:43.927Z",
+      "evaluatedBy": "codex",
+      "planVersion": "v1-0c1cd595b80d6e03",
+      "rubricVersion": 1,
+      "rubricHash": "77a0d52f7fbdfcbd",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 1,
+          "contentHash": "77a0d52f7fbdfcbd",
+          "approved": true
+        }
+      ],
+      "gitRevision": "46171f9",
+      "harness": {
+        "agent": "codex",
+        "sessionId": "workspace-implementation"
+      },
+      "result": "pass",
+      "findings": [],
+      "evidence": [
+        {
+          "id": "EV-03",
+          "type": "file",
+          "description": "Self-review and limitations",
+          "path": "review/feature-workspaces/T-01/review.md"
+        },
+        {
+          "id": "EV-04",
+          "type": "log",
+          "description": "Headless isolated branch workspace-switch check using simulated desktop bridge",
+          "path": "review/feature-workspaces/T-01/branch-ui-retry.log"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Self-review of the complete original baseline diff and simulated desktop workspace-switch check. Native Electron and Windows were not tested."
+    }
+  ],
+  "productionRuns": [],
+  "regressionCases": [],
+  "updatedAt": "2026-11-23T12:13:28.850Z"
+}

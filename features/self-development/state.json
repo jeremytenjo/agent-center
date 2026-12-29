@@ -1,0 +1,1326 @@
+{
+  "schemaVersion": 1,
+  "featureId": "self-development",
+  "archive": {
+    "archivedAt": "2026-11-26T00:37:07.197Z",
+    "archivedBy": "jeremytenjo",
+    "archivedReason": "Merged into local main (fast-forward to afef0c9) after all six tasks were verified.",
+    "events": [
+      {
+        "at": "2026-11-26T00:37:07.197Z",
+        "actor": "jeremytenjo",
+        "action": "archived",
+        "reason": "Merged into local main (fast-forward to afef0c9) after all six tasks were verified."
+      }
+    ]
+  },
+  "revision": 62,
+  "plan": {
+    "approvedPlanVersion": "v1-852dc7c61a91af78",
+    "approvals": [
+      {
+        "planVersion": "v1-872084a617a0f024",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-25T23:59:49.198Z",
+        "actor": "human",
+        "note": "Approved in chat after choosing a stable host snapshot and a separate dev app.",
+        "acknowledgedAssumptionIds": [
+          "AS-01",
+          "AS-02"
+        ],
+        "planSnapshot": {
+          "identity": "6f248db0e644099f",
+          "discovery": "4528b28add5bbd37",
+          "requirements": "04f9e2446401cf93",
+          "acceptanceCriteria": "f71b8e032fe511da",
+          "screens": "14a9086fd635a151",
+          "flows": "2f42e8c4200b540d",
+          "tasks": "4bac252179d665c9",
+          "rubrics": "5f5772eae370f028",
+          "evaluations": "bce70e6813cf0f02",
+          "productionEvaluations": "4f53cda18c2baa0c",
+          "decisions": "1a6322fe332a3e2d",
+          "repositoryConstraints": "9e64cdbd61a7c370",
+          "figma": "74234e98afe7498f"
+        },
+        "checklist": {
+          "problemUnderstood": true,
+          "usersIdentified": true,
+          "outcomeClear": true,
+          "worthBuilding": true
+        }
+      },
+      {
+        "planVersion": "v1-852dc7c61a91af78",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-26T00:06:40.990Z",
+        "actor": "human",
+        "note": "Revised in chat: Electron Preview workspace panel with a live mirror for any Electron project, and Agent Center listed on the Projects screen.",
+        "acknowledgedAssumptionIds": [
+          "AS-01",
+          "AS-02"
+        ],
+        "planSnapshot": {
+          "identity": "6f248db0e644099f",
+          "discovery": "03778a39f9eb0f55",
+          "requirements": "0209411a5a6a6067",
+          "acceptanceCriteria": "4f204b61550b2c3e",
+          "screens": "3efbddf93fc03d96",
+          "flows": "b8971c6ffb9d2c0b",
+          "tasks": "5583cc4a0c03728c",
+          "rubrics": "49277271795f870b",
+          "evaluations": "70ac85e514d197a2",
+          "productionEvaluations": "4f53cda18c2baa0c",
+          "decisions": "1f4e9cf1e916cf47",
+          "repositoryConstraints": "9e64cdbd61a7c370",
+          "figma": "74234e98afe7498f"
+        },
+        "checklist": {
+          "problemUnderstood": true,
+          "usersIdentified": true,
+          "outcomeClear": true,
+          "worthBuilding": true
+        }
+      }
+    ]
+  },
+  "rubrics": {
+    "approvals": [
+      {
+        "rubricId": "RUB-01",
+        "rubricVersion": 1,
+        "contentHash": "594e26186efd107a",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-25T23:59:48.530Z",
+        "actor": "human",
+        "planVersion": "v1-872084a617a0f024"
+      },
+      {
+        "rubricId": "RUB-01",
+        "rubricVersion": 1,
+        "contentHash": "594e26186efd107a",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-25T23:59:49.198Z",
+        "actor": "human",
+        "note": "Approved in chat after choosing a stable host snapshot and a separate dev app.",
+        "planVersion": "v1-872084a617a0f024"
+      },
+      {
+        "rubricId": "RUB-01",
+        "rubricVersion": 2,
+        "contentHash": "14c864a82ccefde8",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-26T00:06:40.302Z",
+        "actor": "human",
+        "planVersion": "v1-852dc7c61a91af78"
+      },
+      {
+        "rubricId": "RUB-01",
+        "rubricVersion": 2,
+        "contentHash": "14c864a82ccefde8",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-26T00:06:40.990Z",
+        "actor": "human",
+        "note": "Revised in chat: Electron Preview workspace panel with a live mirror for any Electron project, and Agent Center listed on the Projects screen.",
+        "planVersion": "v1-852dc7c61a91af78"
+      }
+    ]
+  },
+  "decisions": {
+    "approvals": [
+      {
+        "decisionId": "D-01",
+        "contentHash": "9907abc7e98db2c1",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-25T23:59:42.520Z",
+        "actor": "human"
+      },
+      {
+        "decisionId": "D-02",
+        "contentHash": "6a693d965872af89",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-25T23:59:43.036Z",
+        "actor": "human"
+      },
+      {
+        "decisionId": "D-01",
+        "contentHash": "ae91a78ed58ab0eb",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-26T00:06:39.317Z",
+        "actor": "human"
+      },
+      {
+        "decisionId": "D-02",
+        "contentHash": "526381b128ef0eb6",
+        "approvedBy": "jeremytenjo",
+        "approvedAt": "2026-11-26T00:06:39.808Z",
+        "actor": "human"
+      }
+    ],
+    "drafts": []
+  },
+  "questions": {
+    "proposals": []
+  },
+  "sectionApprovals": [
+    {
+      "section": "summary",
+      "planVersion": "v1-872084a617a0f024",
+      "approvedBy": "jeremytenjo",
+      "approvedAt": "2026-11-25T23:59:55.620Z",
+      "actor": "human"
+    },
+    {
+      "section": "flow",
+      "planVersion": "v1-872084a617a0f024",
+      "approvedBy": "jeremytenjo",
+      "approvedAt": "2026-11-25T23:59:55.620Z",
+      "actor": "human"
+    },
+    {
+      "section": "architecture",
+      "planVersion": "v1-872084a617a0f024",
+      "approvedBy": "jeremytenjo",
+      "approvedAt": "2026-11-25T23:59:55.620Z",
+      "actor": "human"
+    },
+    {
+      "section": "tasks",
+      "planVersion": "v1-872084a617a0f024",
+      "approvedBy": "jeremytenjo",
+      "approvedAt": "2026-11-25T23:59:55.620Z",
+      "actor": "human"
+    },
+    {
+      "section": "evals",
+      "planVersion": "v1-872084a617a0f024",
+      "approvedBy": "jeremytenjo",
+      "approvedAt": "2026-11-25T23:59:55.620Z",
+      "actor": "human"
+    },
+    {
+      "section": "summary",
+      "planVersion": "v1-852dc7c61a91af78",
+      "approvedBy": "jeremytenjo",
+      "approvedAt": "2026-11-26T00:06:41.481Z",
+      "actor": "human"
+    },
+    {
+      "section": "flow",
+      "planVersion": "v1-852dc7c61a91af78",
+      "approvedBy": "jeremytenjo",
+      "approvedAt": "2026-11-26T00:06:41.481Z",
+      "actor": "human"
+    },
+    {
+      "section": "architecture",
+      "planVersion": "v1-852dc7c61a91af78",
+      "approvedBy": "jeremytenjo",
+      "approvedAt": "2026-11-26T00:06:41.481Z",
+      "actor": "human"
+    },
+    {
+      "section": "tasks",
+      "planVersion": "v1-852dc7c61a91af78",
+      "approvedBy": "jeremytenjo",
+      "approvedAt": "2026-11-26T00:06:41.481Z",
+      "actor": "human"
+    },
+    {
+      "section": "evals",
+      "planVersion": "v1-852dc7c61a91af78",
+      "approvedBy": "jeremytenjo",
+      "approvedAt": "2026-11-26T00:06:41.481Z",
+      "actor": "human"
+    }
+  ],
+  "tasks": {
+    "T-01": {
+      "status": "verified",
+      "claimedBy": "claude",
+      "claimSession": "session-d361ad09-a591-490d-bed6-b865219c6ae1",
+      "claimedAt": "2026-11-26T00:24:50.351Z",
+      "baseRevision": "b2b05400087ccb80e172d9627f5ff96de36ce412",
+      "implementationBaseRevision": "e0ba4adc9a7dff52d6e12e7ec1d369742fdf3219",
+      "claimChangedFiles": [],
+      "implementationModel": "claude-opus-5-5",
+      "implementationProvider": "anthropic",
+      "reviewModel": "claude-opus-5-5",
+      "reviewProvider": "anthropic",
+      "updatedAt": "2026-11-26T00:26:18.773Z",
+      "planVersion": "v1-852dc7c61a91af78",
+      "completionNote": "esbuild external in both desktop builds (tested); source-mode start.ts switches to the snapshot on exit code 75.",
+      "reviewedBy": "claude-review",
+      "reviewedAt": "2026-11-26T00:25:32.860Z",
+      "verifiedBy": "claude-review",
+      "verifiedAt": "2026-11-26T00:26:18.773Z",
+      "verifiedRevision": "f93aac6a7d7765b0a80f885576f18f52508d88f8",
+      "history": [
+        {
+          "from": "todo",
+          "to": "in_progress",
+          "at": "2026-11-26T00:02:14.177Z",
+          "actor": "claude",
+          "session": "session-ffbe416c-308a-46c7-baf3-a78183cd8761",
+          "reason": "Task claimed"
+        },
+        {
+          "from": "in_progress",
+          "to": "todo",
+          "at": "2026-11-26T00:06:38.787Z",
+          "actor": "claude",
+          "session": "session-ffbe416c-308a-46c7-baf3-a78183cd8761",
+          "reason": "Claim released"
+        },
+        {
+          "from": "todo",
+          "to": "in_progress",
+          "at": "2026-11-26T00:06:42.016Z",
+          "actor": "claude",
+          "session": "session-1c8e73d5-5d09-4723-8e1a-d6fb02e54a1d",
+          "reason": "Task claimed"
+        },
+        {
+          "from": "in_progress",
+          "to": "implemented",
+          "at": "2026-11-26T00:06:55.155Z",
+          "actor": "claude",
+          "session": "session-1c8e73d5-5d09-4723-8e1a-d6fb02e54a1d",
+          "reason": "Host snapshot module (create, update keeping one previous, rollback, busy refusal, lock-matched node_modules clone, desktop build), start.ts runs from the snapshot and restarts on exit code 75, host:* scripts. Real snapshot of this repo built in 4.4s and its server answered the API."
+        },
+        {
+          "from": "implemented",
+          "to": "in_review",
+          "at": "2026-11-26T00:07:36.910Z",
+          "actor": "claude-review",
+          "session": "session-1c8e73d5-5d09-4723-8e1a-d6fb02e54a1d",
+          "reason": "Review started"
+        },
+        {
+          "from": "in_review",
+          "to": "verified",
+          "at": "2026-11-26T00:12:20.719Z",
+          "actor": "claude-review",
+          "reason": "Self-review; full T-01 diff is e0ba4ad..3439b92, see review/self-development/T-01/review.md."
+        },
+        {
+          "from": "verified",
+          "to": "changes_required",
+          "at": "2026-11-26T00:24:49.804Z",
+          "actor": "jeremytenjo",
+          "reason": "Desktop builds must mark esbuild external (main.ts now bundles hostSnapshot), and source-mode start.ts must restart from the new snapshot on exit code 75."
+        },
+        {
+          "from": "changes_required",
+          "to": "in_progress",
+          "at": "2026-11-26T00:24:50.351Z",
+          "actor": "claude",
+          "session": "session-d361ad09-a591-490d-bed6-b865219c6ae1",
+          "reason": "Task claimed"
+        },
+        {
+          "from": "in_progress",
+          "to": "implemented",
+          "at": "2026-11-26T00:25:32.310Z",
+          "actor": "claude",
+          "session": "session-d361ad09-a591-490d-bed6-b865219c6ae1",
+          "reason": "esbuild external in both desktop builds (tested); source-mode start.ts switches to the snapshot on exit code 75."
+        },
+        {
+          "from": "implemented",
+          "to": "in_review",
+          "at": "2026-11-26T00:25:32.860Z",
+          "actor": "claude-review",
+          "reason": "Review started"
+        },
+        {
+          "from": "in_review",
+          "to": "verified",
+          "at": "2026-11-26T00:26:18.773Z",
+          "actor": "claude-review",
+          "reason": "Self-review of the reopened fixes; see review/self-development/T-01/review.md."
+        }
+      ]
+    },
+    "T-02": {
+      "status": "verified",
+      "claimedBy": "claude",
+      "claimSession": "session-5081599f-d570-468b-9668-e497833f2776",
+      "claimedAt": "2026-11-26T00:12:33.413Z",
+      "baseRevision": "cf956b7e020497340b5104c005b898b2a84ea5d9",
+      "claimChangedFiles": [],
+      "implementationModel": "claude-opus-5-5",
+      "implementationProvider": "anthropic",
+      "reviewModel": "claude-opus-5-5",
+      "reviewProvider": "anthropic",
+      "updatedAt": "2026-11-26T00:14:05.364Z",
+      "planVersion": "v1-852dc7c61a91af78",
+      "completionNote": "selfProject core (find the repo a host snapshot comes from, isHostRepository, isAgentCenterRepository), agent-center.config.ts with agent worktrees and a Vite preview.",
+      "reviewedBy": "claude-review",
+      "reviewedAt": "2026-11-26T00:13:14.877Z",
+      "verifiedBy": "claude-review",
+      "verifiedAt": "2026-11-26T00:14:05.364Z",
+      "verifiedRevision": "01751d03638b0c9150fafb831e562e35e9b0c187",
+      "history": [
+        {
+          "from": "todo",
+          "to": "in_progress",
+          "at": "2026-11-26T00:12:33.413Z",
+          "actor": "claude",
+          "session": "session-5081599f-d570-468b-9668-e497833f2776",
+          "reason": "Task claimed"
+        },
+        {
+          "from": "in_progress",
+          "to": "implemented",
+          "at": "2026-11-26T00:13:14.325Z",
+          "actor": "claude",
+          "session": "session-5081599f-d570-468b-9668-e497833f2776",
+          "reason": "selfProject core (find the repo a host snapshot comes from, isHostRepository, isAgentCenterRepository), agent-center.config.ts with agent worktrees and a Vite preview."
+        },
+        {
+          "from": "implemented",
+          "to": "in_review",
+          "at": "2026-11-26T00:13:14.877Z",
+          "actor": "claude-review",
+          "reason": "Review started"
+        },
+        {
+          "from": "in_review",
+          "to": "verified",
+          "at": "2026-11-26T00:14:05.364Z",
+          "actor": "claude-review",
+          "reason": "Self-review; see review/self-development/T-02/review.md."
+        }
+      ]
+    },
+    "T-03": {
+      "status": "verified",
+      "claimedBy": "claude",
+      "claimSession": "session-b23bb1e9-8161-46dc-9e0c-9d1a1c0dec13",
+      "claimedAt": "2026-11-26T00:14:39.748Z",
+      "baseRevision": "01751d03638b0c9150fafb831e562e35e9b0c187",
+      "claimChangedFiles": [],
+      "implementationModel": "claude-opus-5-5",
+      "implementationProvider": "anthropic",
+      "reviewModel": "claude-opus-5-5",
+      "reviewProvider": "anthropic",
+      "updatedAt": "2026-11-26T00:21:21.139Z",
+      "planVersion": "v1-852dc7c61a91af78",
+      "completionNote": "Electron app detection, preview manager (deps link-or-ci, isolated launch plan, DevTools screencast mirror, input, show, target selection, lifecycle) and /api/electron-preview endpoints. Real Electron mirrored and clicked.",
+      "reviewedBy": "claude-review",
+      "reviewedAt": "2026-11-26T00:19:19.654Z",
+      "verifiedBy": "claude-review",
+      "verifiedAt": "2026-11-26T00:21:21.139Z",
+      "verifiedRevision": "58e4cdd2ff70dc6a6e9dac9330c557820a6f7214",
+      "history": [
+        {
+          "from": "todo",
+          "to": "in_progress",
+          "at": "2026-11-26T00:14:39.748Z",
+          "actor": "claude",
+          "session": "session-b23bb1e9-8161-46dc-9e0c-9d1a1c0dec13",
+          "reason": "Task claimed"
+        },
+        {
+          "from": "in_progress",
+          "to": "implemented",
+          "at": "2026-11-26T00:19:19.111Z",
+          "actor": "claude",
+          "session": "session-b23bb1e9-8161-46dc-9e0c-9d1a1c0dec13",
+          "reason": "Electron app detection, preview manager (deps link-or-ci, isolated launch plan, DevTools screencast mirror, input, show, target selection, lifecycle) and /api/electron-preview endpoints. Real Electron mirrored and clicked."
+        },
+        {
+          "from": "implemented",
+          "to": "in_review",
+          "at": "2026-11-26T00:19:19.654Z",
+          "actor": "claude-review",
+          "reason": "Review started"
+        },
+        {
+          "from": "in_review",
+          "to": "verified",
+          "at": "2026-11-26T00:21:21.139Z",
+          "actor": "claude-review",
+          "reason": "Self-review; see review/self-development/T-03/review.md."
+        }
+      ]
+    },
+    "T-04": {
+      "status": "verified",
+      "claimedBy": "claude",
+      "claimSession": "session-43999c53-0c44-45b8-b9ee-a46380514760",
+      "claimedAt": "2026-11-26T00:21:44.712Z",
+      "baseRevision": "58e4cdd2ff70dc6a6e9dac9330c557820a6f7214",
+      "claimChangedFiles": [],
+      "implementationModel": "claude-opus-5-5",
+      "implementationProvider": "anthropic",
+      "reviewModel": "claude-opus-5-5",
+      "reviewProvider": "anthropic",
+      "updatedAt": "2026-11-26T00:24:43.922Z",
+      "planVersion": "v1-852dc7c61a91af78",
+      "completionNote": "Projects screen is a state flag; Agent Center repo listed once; AGENT_CENTER_USER_DATA honored; host:status/update/rollback IPC with running-agent refusal and restart via exit code 75; previews stop with the project server.",
+      "reviewedBy": "claude-review",
+      "reviewedAt": "2026-11-26T00:23:53.771Z",
+      "verifiedBy": "claude-review",
+      "verifiedAt": "2026-11-26T00:24:43.922Z",
+      "verifiedRevision": "b2b05400087ccb80e172d9627f5ff96de36ce412",
+      "history": [
+        {
+          "from": "todo",
+          "to": "in_progress",
+          "at": "2026-11-26T00:21:44.712Z",
+          "actor": "claude",
+          "session": "session-43999c53-0c44-45b8-b9ee-a46380514760",
+          "reason": "Task claimed"
+        },
+        {
+          "from": "in_progress",
+          "to": "implemented",
+          "at": "2026-11-26T00:23:53.225Z",
+          "actor": "claude",
+          "session": "session-43999c53-0c44-45b8-b9ee-a46380514760",
+          "reason": "Projects screen is a state flag; Agent Center repo listed once; AGENT_CENTER_USER_DATA honored; host:status/update/rollback IPC with running-agent refusal and restart via exit code 75; previews stop with the project server."
+        },
+        {
+          "from": "implemented",
+          "to": "in_review",
+          "at": "2026-11-26T00:23:53.771Z",
+          "actor": "claude-review",
+          "reason": "Review started"
+        },
+        {
+          "from": "in_review",
+          "to": "verified",
+          "at": "2026-11-26T00:24:43.922Z",
+          "actor": "claude-review",
+          "reason": "Self-review; see review/self-development/T-04/review.md. T-01 reopened for two follow-up fixes."
+        }
+      ]
+    },
+    "T-05": {
+      "status": "verified",
+      "claimedBy": "claude",
+      "claimSession": "session-9ad55df9-a4c6-4421-a0ab-2c1fcbe53dd4",
+      "claimedAt": "2026-11-26T00:26:23.583Z",
+      "baseRevision": "f93aac6a7d7765b0a80f885576f18f52508d88f8",
+      "claimChangedFiles": [],
+      "implementationModel": "claude-opus-5-5",
+      "implementationProvider": "anthropic",
+      "reviewModel": "claude-opus-5-5",
+      "reviewProvider": "anthropic",
+      "updatedAt": "2026-11-26T00:30:59.731Z",
+      "planVersion": "v1-852dc7c61a91af78",
+      "completionNote": "Electron Preview panel (live mirror with mouse, wheel, and keyboard input; Start/Stop/Restart/Show Window; window picker; status, progress, and output) added to workspaces of Electron apps only.",
+      "reviewedBy": "claude-review",
+      "reviewedAt": "2026-11-26T00:29:56.242Z",
+      "verifiedBy": "claude-review",
+      "verifiedAt": "2026-11-26T00:30:59.731Z",
+      "verifiedRevision": "ba50301cfc7a1f72f3e0e3fd26b66e56c7a31a62",
+      "history": [
+        {
+          "from": "todo",
+          "to": "in_progress",
+          "at": "2026-11-26T00:26:23.583Z",
+          "actor": "claude",
+          "session": "session-9ad55df9-a4c6-4421-a0ab-2c1fcbe53dd4",
+          "reason": "Task claimed"
+        },
+        {
+          "from": "in_progress",
+          "to": "implemented",
+          "at": "2026-11-26T00:29:55.654Z",
+          "actor": "claude",
+          "session": "session-9ad55df9-a4c6-4421-a0ab-2c1fcbe53dd4",
+          "reason": "Electron Preview panel (live mirror with mouse, wheel, and keyboard input; Start/Stop/Restart/Show Window; window picker; status, progress, and output) added to workspaces of Electron apps only."
+        },
+        {
+          "from": "implemented",
+          "to": "in_review",
+          "at": "2026-11-26T00:29:56.242Z",
+          "actor": "claude-review",
+          "reason": "Review started"
+        },
+        {
+          "from": "in_review",
+          "to": "verified",
+          "at": "2026-11-26T00:30:59.731Z",
+          "actor": "claude-review",
+          "reason": "Self-review with a live browser check; see review/self-development/T-05/review.md."
+        }
+      ]
+    },
+    "T-06": {
+      "status": "verified",
+      "claimedBy": "claude",
+      "claimSession": "session-12214121-00b6-4c0c-ad19-af976332d810",
+      "claimedAt": "2026-11-26T00:32:01.557Z",
+      "baseRevision": "2ddbd8778594c140d73e3687f455a9fc38e82b00",
+      "claimChangedFiles": [],
+      "implementationModel": "claude-opus-5-5",
+      "implementationProvider": "anthropic",
+      "reviewModel": "claude-opus-5-5",
+      "reviewProvider": "anthropic",
+      "updatedAt": "2026-11-26T00:35:22.761Z",
+      "planVersion": "v1-852dc7c61a91af78",
+      "completionNote": "Title bar host control on the Agent Center project: update count, Update/Pin and Restart, Roll Back and Restart, confirm dialog, refusal reason.",
+      "reviewedBy": "claude-review",
+      "reviewedAt": "2026-11-26T00:34:14.029Z",
+      "verifiedBy": "claude-review",
+      "verifiedAt": "2026-11-26T00:35:22.761Z",
+      "verifiedRevision": "afef0c9f48dc318d1c89df1f43aaba10021389b8",
+      "history": [
+        {
+          "from": "todo",
+          "to": "in_progress",
+          "at": "2026-11-26T00:32:01.557Z",
+          "actor": "claude",
+          "session": "session-12214121-00b6-4c0c-ad19-af976332d810",
+          "reason": "Task claimed"
+        },
+        {
+          "from": "in_progress",
+          "to": "implemented",
+          "at": "2026-11-26T00:34:13.472Z",
+          "actor": "claude",
+          "session": "session-12214121-00b6-4c0c-ad19-af976332d810",
+          "reason": "Title bar host control on the Agent Center project: update count, Update/Pin and Restart, Roll Back and Restart, confirm dialog, refusal reason."
+        },
+        {
+          "from": "implemented",
+          "to": "in_review",
+          "at": "2026-11-26T00:34:14.029Z",
+          "actor": "claude-review",
+          "reason": "Review started"
+        },
+        {
+          "from": "in_review",
+          "to": "verified",
+          "at": "2026-11-26T00:35:22.761Z",
+          "actor": "claude-review",
+          "reason": "Self-review with a stubbed live check; see review/self-development/T-06/review.md."
+        }
+      ]
+    }
+  },
+  "evaluationRuns": [
+    {
+      "runId": "RUN-2026-11-26T00-08-37Z-761e62",
+      "evaluationId": "E-01",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-26T00:08:37.289Z",
+      "evaluatedBy": "claude-review",
+      "planVersion": "v1-852dc7c61a91af78",
+      "rubricVersion": 2,
+      "rubricHash": "14c864a82ccefde8",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 2,
+          "contentHash": "14c864a82ccefde8",
+          "approved": true
+        }
+      ],
+      "gitRevision": "3439b92e13c0b2b1170b75b7bbce2ba170758164",
+      "harness": {
+        "agent": "claude-code",
+        "provider": "anthropic",
+        "model": "claude-opus-5-5"
+      },
+      "result": "pass",
+      "score": 1,
+      "findings": [
+        {
+          "id": "F-01",
+          "severity": "info",
+          "description": "Known flaky terminal test failed once in the full run and passed alone; unrelated to T-01.",
+          "evidenceIds": []
+        }
+      ],
+      "evidence": [
+        {
+          "id": "EV-01",
+          "type": "log",
+          "description": "Full test suite (605/606; known flaky terminal test)",
+          "path": "review/self-development/T-01/test.log"
+        },
+        {
+          "id": "EV-02",
+          "type": "log",
+          "description": "Flaky terminal test passing alone",
+          "path": "review/self-development/T-01/flaky-terminal-retest.log"
+        },
+        {
+          "id": "EV-03",
+          "type": "log",
+          "description": "Typecheck",
+          "path": "review/self-development/T-01/typecheck.log"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Covers T-01 (host snapshot). Later tasks record their own runs."
+    },
+    {
+      "runId": "RUN-2026-11-26T00-08-37Z-f49db4",
+      "evaluationId": "E-02",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-26T00:08:37.794Z",
+      "evaluatedBy": "claude-review",
+      "planVersion": "v1-852dc7c61a91af78",
+      "rubricVersion": 2,
+      "rubricHash": "14c864a82ccefde8",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 2,
+          "contentHash": "14c864a82ccefde8",
+          "approved": true
+        }
+      ],
+      "gitRevision": "3439b92e13c0b2b1170b75b7bbce2ba170758164",
+      "harness": {
+        "agent": "claude-code",
+        "provider": "anthropic",
+        "model": "claude-opus-5-5"
+      },
+      "result": "pass",
+      "score": 1,
+      "findings": [
+        {
+          "id": "F-01",
+          "severity": "info",
+          "description": "Known flaky terminal test failed once in the full run and passed alone; unrelated to T-01.",
+          "evidenceIds": []
+        }
+      ],
+      "evidence": [
+        {
+          "id": "EV-01",
+          "type": "file",
+          "description": "T-01 review",
+          "path": "review/self-development/T-01/review.md"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Covers T-01 (host snapshot). Later tasks record their own runs."
+    },
+    {
+      "runId": "RUN-2026-11-26T00-14-04Z-b40735",
+      "evaluationId": "E-01",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-26T00:14:04.264Z",
+      "evaluatedBy": "claude-review",
+      "planVersion": "v1-852dc7c61a91af78",
+      "rubricVersion": 2,
+      "rubricHash": "14c864a82ccefde8",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 2,
+          "contentHash": "14c864a82ccefde8",
+          "approved": true
+        }
+      ],
+      "gitRevision": "48e083df87e252069e4fae590d40f8c7681b175a",
+      "harness": {
+        "agent": "claude-code",
+        "provider": "anthropic",
+        "model": "claude-opus-5-5"
+      },
+      "result": "pass",
+      "score": 1,
+      "findings": [],
+      "evidence": [
+        {
+          "id": "EV-01",
+          "type": "log",
+          "description": "Full test suite",
+          "path": "review/self-development/T-02/test.log"
+        },
+        {
+          "id": "EV-02",
+          "type": "log",
+          "description": "Typecheck",
+          "path": "review/self-development/T-02/typecheck.log"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Covers T-02 (Agent Center repository detection and project config)."
+    },
+    {
+      "runId": "RUN-2026-11-26T00-14-04Z-a7426a",
+      "evaluationId": "E-02",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-26T00:14:04.794Z",
+      "evaluatedBy": "claude-review",
+      "planVersion": "v1-852dc7c61a91af78",
+      "rubricVersion": 2,
+      "rubricHash": "14c864a82ccefde8",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 2,
+          "contentHash": "14c864a82ccefde8",
+          "approved": true
+        }
+      ],
+      "gitRevision": "48e083df87e252069e4fae590d40f8c7681b175a",
+      "harness": {
+        "agent": "claude-code",
+        "provider": "anthropic",
+        "model": "claude-opus-5-5"
+      },
+      "result": "pass",
+      "score": 1,
+      "findings": [],
+      "evidence": [
+        {
+          "id": "EV-01",
+          "type": "file",
+          "description": "T-02 review",
+          "path": "review/self-development/T-02/review.md"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Covers T-02 (Agent Center repository detection and project config)."
+    },
+    {
+      "runId": "RUN-2026-11-26T00-21-20Z-a986fc",
+      "evaluationId": "E-01",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-26T00:21:20.023Z",
+      "evaluatedBy": "claude-review",
+      "planVersion": "v1-852dc7c61a91af78",
+      "rubricVersion": 2,
+      "rubricHash": "14c864a82ccefde8",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 2,
+          "contentHash": "14c864a82ccefde8",
+          "approved": true
+        }
+      ],
+      "gitRevision": "ed48512beb4a58c31de88e8e1af7e5a2721a12f0",
+      "harness": {
+        "agent": "claude-code",
+        "provider": "anthropic",
+        "model": "claude-opus-5-5"
+      },
+      "result": "pass",
+      "score": 1,
+      "findings": [],
+      "evidence": [
+        {
+          "id": "EV-01",
+          "type": "log",
+          "description": "Full test suite",
+          "path": "review/self-development/T-03/test.log"
+        },
+        {
+          "id": "EV-02",
+          "type": "log",
+          "description": "Typecheck",
+          "path": "review/self-development/T-03/typecheck.log"
+        },
+        {
+          "id": "EV-03",
+          "type": "screenshot",
+          "description": "Real Electron app mirrored before a click",
+          "path": "review/self-development/T-03/real-electron-before-click.jpg"
+        },
+        {
+          "id": "EV-04",
+          "type": "screenshot",
+          "description": "Same app after a click sent through the mirror",
+          "path": "review/self-development/T-03/real-electron-after-click.jpg"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Covers T-03 (Electron app detection, preview manager, API)."
+    },
+    {
+      "runId": "RUN-2026-11-26T00-21-20Z-ae5383",
+      "evaluationId": "E-02",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-26T00:21:20.561Z",
+      "evaluatedBy": "claude-review",
+      "planVersion": "v1-852dc7c61a91af78",
+      "rubricVersion": 2,
+      "rubricHash": "14c864a82ccefde8",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 2,
+          "contentHash": "14c864a82ccefde8",
+          "approved": true
+        }
+      ],
+      "gitRevision": "ed48512beb4a58c31de88e8e1af7e5a2721a12f0",
+      "harness": {
+        "agent": "claude-code",
+        "provider": "anthropic",
+        "model": "claude-opus-5-5"
+      },
+      "result": "pass",
+      "score": 1,
+      "findings": [],
+      "evidence": [
+        {
+          "id": "EV-01",
+          "type": "file",
+          "description": "T-03 review",
+          "path": "review/self-development/T-03/review.md"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Covers T-03 (Electron app detection, preview manager, API)."
+    },
+    {
+      "runId": "RUN-2026-11-26T00-24-42Z-30df96",
+      "evaluationId": "E-01",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-26T00:24:42.793Z",
+      "evaluatedBy": "claude-review",
+      "planVersion": "v1-852dc7c61a91af78",
+      "rubricVersion": 2,
+      "rubricHash": "14c864a82ccefde8",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 2,
+          "contentHash": "14c864a82ccefde8",
+          "approved": true
+        }
+      ],
+      "gitRevision": "27b069eff32626a0007bf63390a4957accd29a0b",
+      "harness": {
+        "agent": "claude-code",
+        "provider": "anthropic",
+        "model": "claude-opus-5-5"
+      },
+      "result": "pass",
+      "score": 1,
+      "findings": [],
+      "evidence": [
+        {
+          "id": "EV-01",
+          "type": "log",
+          "description": "Full test suite",
+          "path": "review/self-development/T-04/test.log"
+        },
+        {
+          "id": "EV-02",
+          "type": "log",
+          "description": "Typecheck",
+          "path": "review/self-development/T-04/typecheck.log"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Covers T-04 (desktop wiring); T-01 reopened for esbuild external and source-mode restart."
+    },
+    {
+      "runId": "RUN-2026-11-26T00-24-43Z-daffab",
+      "evaluationId": "E-02",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-26T00:24:43.333Z",
+      "evaluatedBy": "claude-review",
+      "planVersion": "v1-852dc7c61a91af78",
+      "rubricVersion": 2,
+      "rubricHash": "14c864a82ccefde8",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 2,
+          "contentHash": "14c864a82ccefde8",
+          "approved": true
+        }
+      ],
+      "gitRevision": "27b069eff32626a0007bf63390a4957accd29a0b",
+      "harness": {
+        "agent": "claude-code",
+        "provider": "anthropic",
+        "model": "claude-opus-5-5"
+      },
+      "result": "pass",
+      "score": 1,
+      "findings": [],
+      "evidence": [
+        {
+          "id": "EV-01",
+          "type": "file",
+          "description": "T-04 review",
+          "path": "review/self-development/T-04/review.md"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Covers T-04 (desktop wiring); T-01 reopened for esbuild external and source-mode restart."
+    },
+    {
+      "runId": "RUN-2026-11-26T00-26-17Z-2993dc",
+      "evaluationId": "E-01",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-26T00:26:17.557Z",
+      "evaluatedBy": "claude-review",
+      "planVersion": "v1-852dc7c61a91af78",
+      "rubricVersion": 2,
+      "rubricHash": "14c864a82ccefde8",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 2,
+          "contentHash": "14c864a82ccefde8",
+          "approved": true
+        }
+      ],
+      "gitRevision": "e92b502667414a5763125644ab80d9a0da8a3f9b",
+      "harness": {
+        "agent": "claude-code",
+        "provider": "anthropic",
+        "model": "claude-opus-5-5"
+      },
+      "result": "pass",
+      "score": 1,
+      "findings": [],
+      "evidence": [
+        {
+          "id": "EV-01",
+          "type": "log",
+          "description": "Full test suite",
+          "path": "review/self-development/T-01/test.log"
+        },
+        {
+          "id": "EV-02",
+          "type": "log",
+          "description": "Typecheck",
+          "path": "review/self-development/T-01/typecheck.log"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Covers reopened T-01 (esbuild external, source-mode restart into snapshot)."
+    },
+    {
+      "runId": "RUN-2026-11-26T00-26-18Z-4f3a2e",
+      "evaluationId": "E-02",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-26T00:26:18.166Z",
+      "evaluatedBy": "claude-review",
+      "planVersion": "v1-852dc7c61a91af78",
+      "rubricVersion": 2,
+      "rubricHash": "14c864a82ccefde8",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 2,
+          "contentHash": "14c864a82ccefde8",
+          "approved": true
+        }
+      ],
+      "gitRevision": "e92b502667414a5763125644ab80d9a0da8a3f9b",
+      "harness": {
+        "agent": "claude-code",
+        "provider": "anthropic",
+        "model": "claude-opus-5-5"
+      },
+      "result": "pass",
+      "score": 1,
+      "findings": [],
+      "evidence": [
+        {
+          "id": "EV-01",
+          "type": "file",
+          "description": "T-01 review",
+          "path": "review/self-development/T-01/review.md"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Covers reopened T-01 (esbuild external, source-mode restart into snapshot)."
+    },
+    {
+      "runId": "RUN-2026-11-26T00-30-58Z-48fb38",
+      "evaluationId": "E-01",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-26T00:30:58.594Z",
+      "evaluatedBy": "claude-review",
+      "planVersion": "v1-852dc7c61a91af78",
+      "rubricVersion": 2,
+      "rubricHash": "14c864a82ccefde8",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 2,
+          "contentHash": "14c864a82ccefde8",
+          "approved": true
+        }
+      ],
+      "gitRevision": "08b874a630c37a46ee9a50c7f0675f532748a19a",
+      "harness": {
+        "agent": "claude-code",
+        "provider": "anthropic",
+        "model": "claude-opus-5-5"
+      },
+      "result": "pass",
+      "score": 1,
+      "findings": [],
+      "evidence": [
+        {
+          "id": "EV-01",
+          "type": "log",
+          "description": "Full test suite",
+          "path": "review/self-development/T-05/test.log"
+        },
+        {
+          "id": "EV-02",
+          "type": "log",
+          "description": "Typecheck",
+          "path": "review/self-development/T-05/typecheck.log"
+        },
+        {
+          "id": "EV-03",
+          "type": "screenshot",
+          "description": "Panel mirroring a running Electron app",
+          "path": "review/self-development/T-05/panel-running.jpg"
+        },
+        {
+          "id": "EV-04",
+          "type": "screenshot",
+          "description": "App button changed after a click in the panel",
+          "path": "review/self-development/T-05/panel-after-mirrored-click.png"
+        },
+        {
+          "id": "EV-05",
+          "type": "screenshot",
+          "description": "Panel after Stop",
+          "path": "review/self-development/T-05/panel-stopped.png"
+        },
+        {
+          "id": "EV-06",
+          "type": "log",
+          "description": "Known flaky terminal test passing alone",
+          "path": "review/self-development/T-05/flaky-terminal-retest.log"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Covers T-05 (Electron Preview panel). One known flaky terminal test failed in the full run and passed alone."
+    },
+    {
+      "runId": "RUN-2026-11-26T00-30-59Z-a30994",
+      "evaluationId": "E-02",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-26T00:30:59.139Z",
+      "evaluatedBy": "claude-review",
+      "planVersion": "v1-852dc7c61a91af78",
+      "rubricVersion": 2,
+      "rubricHash": "14c864a82ccefde8",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 2,
+          "contentHash": "14c864a82ccefde8",
+          "approved": true
+        }
+      ],
+      "gitRevision": "08b874a630c37a46ee9a50c7f0675f532748a19a",
+      "harness": {
+        "agent": "claude-code",
+        "provider": "anthropic",
+        "model": "claude-opus-5-5"
+      },
+      "result": "pass",
+      "score": 1,
+      "findings": [],
+      "evidence": [
+        {
+          "id": "EV-01",
+          "type": "file",
+          "description": "T-05 review",
+          "path": "review/self-development/T-05/review.md"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Covers T-05 (Electron Preview panel). One known flaky terminal test failed in the full run and passed alone."
+    },
+    {
+      "runId": "RUN-2026-11-26T00-31-51Z-1ae5a2",
+      "evaluationId": "E-01",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-26T00:31:51.173Z",
+      "evaluatedBy": "claude-review",
+      "planVersion": "v1-852dc7c61a91af78",
+      "rubricVersion": 2,
+      "rubricHash": "14c864a82ccefde8",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 2,
+          "contentHash": "14c864a82ccefde8",
+          "approved": true
+        }
+      ],
+      "gitRevision": "ba50301cfc7a1f72f3e0e3fd26b66e56c7a31a62",
+      "harness": {
+        "agent": "claude-code",
+        "provider": "anthropic",
+        "model": "claude-opus-5-5"
+      },
+      "result": "pass",
+      "score": 1,
+      "findings": [
+        {
+          "id": "F-01",
+          "severity": "warning",
+          "description": "tests/workspaceTerminal.test.ts 'persistent terminal process survives termination of its parent process group' failed in the full run and in one solo rerun, then passed three solo reruns on this branch and three on main. Intermittent and unrelated to T-05; the previous E-01 run's note wrongly said the solo rerun passed.",
+          "evidenceIds": []
+        }
+      ],
+      "evidence": [
+        {
+          "id": "EV-01",
+          "type": "log",
+          "description": "Full test suite (623/624)",
+          "path": "review/self-development/T-05/test.log"
+        },
+        {
+          "id": "EV-02",
+          "type": "log",
+          "description": "Typecheck",
+          "path": "review/self-development/T-05/typecheck.log"
+        },
+        {
+          "id": "EV-03",
+          "type": "log",
+          "description": "Failed solo rerun of the flaky test",
+          "path": "review/self-development/T-05/flaky-terminal-retest.log"
+        },
+        {
+          "id": "EV-04",
+          "type": "log",
+          "description": "Three passing solo reruns",
+          "path": "review/self-development/T-05/flaky-terminal-reruns.log"
+        },
+        {
+          "id": "EV-05",
+          "type": "screenshot",
+          "description": "App button changed after a click in the panel",
+          "path": "review/self-development/T-05/panel-after-mirrored-click.png"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Corrects the previous T-05 E-01 run, whose note misreported the flaky test rerun."
+    },
+    {
+      "runId": "RUN-2026-11-26T00-35-21Z-aeed80",
+      "evaluationId": "E-01",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-26T00:35:21.638Z",
+      "evaluatedBy": "claude-review",
+      "planVersion": "v1-852dc7c61a91af78",
+      "rubricVersion": 2,
+      "rubricHash": "14c864a82ccefde8",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 2,
+          "contentHash": "14c864a82ccefde8",
+          "approved": true
+        }
+      ],
+      "gitRevision": "1250eefd01c16600aa84aaa81880e42803d4688c",
+      "harness": {
+        "agent": "claude-code",
+        "provider": "anthropic",
+        "model": "claude-opus-5-5"
+      },
+      "result": "pass",
+      "score": 1,
+      "findings": [
+        {
+          "id": "F-01",
+          "severity": "warning",
+          "description": "Known flaky terminal test failed once in the full run (628/629) and passed three solo reruns; unrelated to T-06.",
+          "evidenceIds": []
+        }
+      ],
+      "evidence": [
+        {
+          "id": "EV-01",
+          "type": "log",
+          "description": "Full test suite",
+          "path": "review/self-development/T-06/test.log"
+        },
+        {
+          "id": "EV-02",
+          "type": "log",
+          "description": "Typecheck",
+          "path": "review/self-development/T-06/typecheck.log"
+        },
+        {
+          "id": "EV-03",
+          "type": "log",
+          "description": "Flaky test solo reruns",
+          "path": "review/self-development/T-06/flaky-terminal-reruns.log"
+        },
+        {
+          "id": "EV-04",
+          "type": "screenshot",
+          "description": "Host update menu",
+          "path": "review/self-development/T-06/update-menu.jpg"
+        },
+        {
+          "id": "EV-05",
+          "type": "screenshot",
+          "description": "Update confirmation",
+          "path": "review/self-development/T-06/update-confirm.jpg"
+        },
+        {
+          "id": "EV-06",
+          "type": "screenshot",
+          "description": "Refusal shown in the title bar",
+          "path": "review/self-development/T-06/update-refused.png"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Covers T-06 (host update controls)."
+    },
+    {
+      "runId": "RUN-2026-11-26T00-35-22Z-3a6de3",
+      "evaluationId": "E-02",
+      "kind": "pre_release",
+      "recordedAt": "2026-11-26T00:35:22.173Z",
+      "evaluatedBy": "claude-review",
+      "planVersion": "v1-852dc7c61a91af78",
+      "rubricVersion": 2,
+      "rubricHash": "14c864a82ccefde8",
+      "rubricVersions": [
+        {
+          "rubricId": "RUB-01",
+          "version": 2,
+          "contentHash": "14c864a82ccefde8",
+          "approved": true
+        }
+      ],
+      "gitRevision": "1250eefd01c16600aa84aaa81880e42803d4688c",
+      "harness": {
+        "agent": "claude-code",
+        "provider": "anthropic",
+        "model": "claude-opus-5-5"
+      },
+      "result": "pass",
+      "score": 1,
+      "findings": [],
+      "evidence": [
+        {
+          "id": "EV-01",
+          "type": "file",
+          "description": "T-06 review",
+          "path": "review/self-development/T-06/review.md"
+        }
+      ],
+      "remediationTaskIds": [],
+      "notes": "Covers T-06 (host update controls)."
+    }
+  ],
+  "productionRuns": [],
+  "regressionCases": [],
+  "updatedAt": "2026-11-26T00:37:07.198Z"
+}

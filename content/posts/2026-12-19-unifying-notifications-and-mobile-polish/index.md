@@ -5,7 +5,7 @@ status: published
 id: de6103bc-9dc6-44d3-952f-72ebcceca112
 schemaVersion: 1
 createdAt: 2026-12-19T23:30:00.000Z
-updatedAt: 2026-12-25T15:14:49.214Z
+updatedAt: 2026-12-28T23:38:23.255Z
 description: One notification inbox on Mac and phone, with unread email, read
   state that badges actually respect, and no pings while you're already using
   it.
@@ -39,6 +39,10 @@ publications:
     url: https://dev.to/jeremytenjo/better-alerts-on-mac-and-phone-4pc1
     externalId: "5370756"
     verification: verified
+schedule:
+  - destination: portfolio
+    scheduledAt: 2026-12-29T22:00:00.000Z
+    timeZone: America/Toronto
 ---
 
 A notification badge is useless when it counts everything you haven't archived. So I rebuilt how alerts work in Agent Center, on the Mac and on the phone.

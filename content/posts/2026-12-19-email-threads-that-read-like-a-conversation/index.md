@@ -5,7 +5,7 @@ status: published
 id: 1a8b0b56-2736-4290-95ba-f3bdfa07fb74
 schemaVersion: 1
 createdAt: 2026-12-19T02:16:37.257Z
-updatedAt: 2026-12-25T15:14:49.214Z
+updatedAt: 2026-12-28T23:38:23.198Z
 description: Redesigned Agent Center's desktop email thread view with chat
   bubbles, collapsible quoted replies, and a pinned reply bar.
 tags:
@@ -36,6 +36,10 @@ publications:
     url: https://dev.to/jeremytenjo/email-threads-as-conversations-fnn
     externalId: "5370748"
     verification: verified
+schedule:
+  - destination: portfolio
+    scheduledAt: 2026-12-29T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 Long email threads usually bury the actual reply under ten layers of quoted history and repeated headers. I redesigned Agent Center's desktop email thread view so back-and-forth threads read like a text conversation instead.
 
