@@ -17,8 +17,11 @@ export type EmailMessageBodyProps = {
   fallback?: string
   className?: string
   title?: string
-  /** Always render on the light email canvas, plain text included, as the message cards do. */
-  light?: boolean
+  /**
+   * Pad the body as a message card does. Rich HTML keeps its light email canvas;
+   * plain text and plain HTML render on the dark surface in the app's text color.
+   */
+  card?: boolean
 }
 
 const URL_SPLIT_REGEX = /(https?:\/\/[^\s<>()]+|mailto:[^\s<>()]+)/gi
@@ -108,11 +111,8 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
   const bodyBackground = sanitized.bodyBackground
 
   const rich = useMemo(
-    () =>
-      sanitizedHtml
-        ? Boolean(props.light) || isRichEmailHtml({ html: sanitizedHtml }).rich
-        : false,
-    [sanitizedHtml, props.light],
+    () => (sanitizedHtml ? isRichEmailHtml({ html: sanitizedHtml }).rich : false),
+    [sanitizedHtml],
   )
 
   useEffect(() => {
@@ -224,9 +224,8 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
       <PlainTextWithLinks
         text={effectiveText}
         className={cn(
-          // The light canvas matches the HTML email document's padding and type.
-          props.light &&
-            'rounded-lg bg-white p-3.5 text-[14px] leading-[1.55] text-zinc-900 ring-1 ring-border/40 [&_a]:text-blue-600',
+          // A card matches the HTML email document's padding and type.
+          props.card && 'p-3.5 text-[14px] leading-[1.55]',
           props.className,
         )}
       />
@@ -239,6 +238,7 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
       className={cn(
         'w-full min-w-0',
         rich && 'overflow-hidden rounded-lg bg-white ring-1 ring-border/40',
+        props.card && !rich && 'p-3.5',
         props.className,
       )}
       style={rich && bodyBackground ? { backgroundColor: bodyBackground } : undefined}

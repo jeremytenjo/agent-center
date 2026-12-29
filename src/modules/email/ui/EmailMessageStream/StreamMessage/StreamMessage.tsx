@@ -49,7 +49,7 @@ function MessageCard(props: {
         rawMime={message.rawMime}
         text={mainText}
         fallback='(empty message)'
-        light
+        card
         title={`Email from ${props.senderName}`}
       />
 

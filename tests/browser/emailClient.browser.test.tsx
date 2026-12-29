@@ -234,17 +234,17 @@ test('EmailClient opens the default connected account inbox, replies, and archiv
   const sentDoc = sentCard?.querySelector('iframe')?.getAttribute('srcdoc') ?? ''
   expect(sentDoc).toContain('Release notes checked.')
   expect(sentDoc).not.toContain('Earlier thread')
-  expect(sentDoc).toContain('background: #ffffff')
+  // Plain HTML renders dark, on the card, in the app's text color.
+  expect(sentDoc).toContain('background: transparent')
   expect(sentCard?.previousElementSibling?.textContent).toContain('Alex Rivera')
 
-  // A plain-text sent message gets the same card: white canvas, sender and time above.
+  // A plain-text sent message gets the same dark card, sender and time above.
   const plainSent = [
     ...screen.container.querySelectorAll('[data-direction="outgoing"]'),
   ].find((element) => element.textContent?.includes('How are we looking for tomorrow?'))
   expect(plainSent?.className).toContain('w-full')
-  expect(plainSent?.querySelector('.bg-white')?.textContent).toContain(
-    'How are we looking for tomorrow?',
-  )
+  expect(plainSent?.querySelector('.bg-white')).toBeNull()
+  expect(plainSent?.textContent).toContain('How are we looking for tomorrow?')
   expect(plainSent?.previousElementSibling?.textContent).toContain('Alex Rivera')
   expect(plainSent?.previousElementSibling?.textContent).toMatch(/Dec 18|\d:\d\d/)
 
