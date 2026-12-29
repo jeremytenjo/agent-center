@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import useSWR from 'swr'
 import { z } from 'zod'
 import { Button } from '../../../../components/ui/button'
+import { SwipeableToast } from '../../../../components/ui/SwipeableToast/SwipeableToast'
 import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import {
   outboxListSchema,
@@ -39,7 +40,11 @@ const descriptions = {
   overdue: 'Sending paused after restart.',
   uncertain: 'Delivery uncertain. Check Sent before resending.',
 }
-function Notice(props: { item: OutboxItem; act: (action: Action) => Promise<void> }) {
+function Notice(props: {
+  item: OutboxItem
+  act: (action: Action) => Promise<void>
+  onDismiss: () => void
+}) {
   const { item } = props
   const [now, setNow] = useState(Date.now)
   const [busy, setBusy] = useState(false)
@@ -61,12 +66,13 @@ function Notice(props: { item: OutboxItem; act: (action: Action) => Promise<void
     }
   }
   return (
-    <div className='pointer-events-auto flex flex-col gap-2 rounded-xl border bg-popover p-3 text-popover-foreground shadow-lg'>
+    <SwipeableToast
+      onDismiss={props.onDismiss}
+      className='w-full max-w-none shrink-0 p-3'
+    >
       <div className='flex items-center gap-2'>
         <div className='min-w-0 flex-1'>
-          <div role='status' className='text-sm font-medium'>
-            {descriptions[item.status]}
-          </div>
+          <div className='text-sm font-medium'>{descriptions[item.status]}</div>
           <div className='truncate text-xs text-muted-foreground'>{item.label}</div>
         </div>
         {pending && (
@@ -105,13 +111,14 @@ function Notice(props: { item: OutboxItem; act: (action: Action) => Promise<void
           </>
         )}
       </div>
-    </div>
+    </SwipeableToast>
   )
 }
 
 export function EmailOutbox() {
   const [editing, setEditing] = useState<{ id: string; draft: OutboxDraft } | null>(null)
   const [error, setError] = useState('')
+  const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set())
   const {
     data,
     mutate,
@@ -187,10 +194,15 @@ export function EmailOutbox() {
           </div>
         )}
         {data?.items
-          .filter((item) => item.id !== editing?.id)
+          .filter((item) => item.id !== editing?.id && !dismissed.has(item.id))
           .sort((a, b) => Number(b.status === 'pending') - Number(a.status === 'pending'))
           .map((item) => (
-            <Notice key={item.id} item={item} act={(action) => act(item.id, action)} />
+            <Notice
+              key={item.id}
+              item={item}
+              act={(action) => act(item.id, action)}
+              onDismiss={() => setDismissed((current) => new Set(current).add(item.id))}
+            />
           ))}
       </div>
       {editing && (
