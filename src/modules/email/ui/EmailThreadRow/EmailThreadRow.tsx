@@ -17,6 +17,7 @@ import {
 } from '../EmailAvatarGroup/EmailAvatarGroup'
 import { useEmailShell } from '../emailData/emailData'
 import { formatEmailDate, formatThreadTitle } from '../utils/emailApi/emailApi'
+import { RowExit, useRowExit } from './ArchiveExit/ArchiveExit'
 
 /** Wraps each search term in a mark so the reason a result matched is visible. */
 export function Highlight(props: { text: string; terms?: string[] }): ReactNode {
@@ -49,7 +50,12 @@ export type EmailRowActions = {
 const actionButton =
   'flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-foreground'
 
-function HoverActions(props: { thread: EmailThreadSummary; actions: EmailRowActions }) {
+function HoverActions(props: {
+  thread: EmailThreadSummary
+  actions: EmailRowActions
+  /** Archives after the row's exit transition. */
+  onArchive: () => void
+}) {
   const { thread, actions } = props
   const run =
     (action: (thread: EmailThreadSummary) => void) =>
@@ -75,7 +81,7 @@ function HoverActions(props: { thread: EmailThreadSummary; actions: EmailRowActi
         type='button'
         aria-label='Archive thread'
         title='Archive (e)'
-        onClick={run(actions.onArchive)}
+        onClick={run(props.onArchive)}
         className={actionButton}
       >
         <ArchiveIcon className='size-3.5' />
@@ -123,6 +129,7 @@ export function EmailThreadRow(props: {
   actions?: EmailRowActions
 }) {
   const shell = useEmailShell()
+  const exit = useRowExit()
   const { thread, terms } = props
   // The avatar and title show everyone but you, latest sender first.
   const people = threadAvatarPeople({
@@ -224,34 +231,40 @@ export function EmailThreadRow(props: {
       )
 
   return (
-    <div className='group relative'>
-      {href ? (
-        <a
-          data-search-result
-          href={href}
-          onClick={() => props.onOpen?.(thread)}
-          onPointerDown={() =>
-            shell.preloadThread?.({ accountId: props.accountId, threadId: thread.id })
-          }
-          aria-current={props.selected ? 'true' : undefined}
-          className={className}
-        >
-          {content}
-        </a>
-      ) : (
-        <button
-          data-search-result
-          type='button'
-          onClick={() => props.onOpen?.(thread)}
-          aria-current={props.selected ? 'true' : undefined}
-          className={className}
-        >
-          {content}
-        </button>
-      )}
-      {props.actions && !touch ? (
-        <HoverActions thread={thread} actions={props.actions} />
-      ) : null}
-    </div>
+    <RowExit leaving={exit.leaving}>
+      <div className='group relative'>
+        {href ? (
+          <a
+            data-search-result
+            href={href}
+            onClick={() => props.onOpen?.(thread)}
+            onPointerDown={() =>
+              shell.preloadThread?.({ accountId: props.accountId, threadId: thread.id })
+            }
+            aria-current={props.selected ? 'true' : undefined}
+            className={className}
+          >
+            {content}
+          </a>
+        ) : (
+          <button
+            data-search-result
+            type='button'
+            onClick={() => props.onOpen?.(thread)}
+            aria-current={props.selected ? 'true' : undefined}
+            className={className}
+          >
+            {content}
+          </button>
+        )}
+        {props.actions && !touch ? (
+          <HoverActions
+            thread={thread}
+            actions={props.actions}
+            onArchive={() => exit.exitThen(() => props.actions?.onArchive(thread))}
+          />
+        ) : null}
+      </div>
+    </RowExit>
   )
 }

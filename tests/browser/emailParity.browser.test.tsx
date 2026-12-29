@@ -544,6 +544,21 @@ describe.each(shells)('$name email', (shell) => {
         .toBe('#/email/work?thread=thread-1&conversation=email-conversation')
   })
 
+  test('archiving from a desktop row slides it out before it leaves the list', async () => {
+    if (shell.name !== 'desktop') return
+    const api = stubApi()
+    const screen = await shell.renderInbox()
+    const row = screen.getByRole('list', { name: 'Emails' }).getByRole('listitem')
+    await userEvent.hover(row.getByText(summary.subject))
+    await row.getByRole('button', { name: 'Archive thread' }).click()
+    const exit = row.element().querySelector('[data-leaving]')
+    expect(exit).not.toBeNull()
+    expect(api.posted('archive')).toBeFalsy()
+    await vi.waitFor(() => expect(api.posted('archive')).toBeTruthy())
+    // The stubbed list still returns the thread, so its row must be visible again.
+    await expect.poll(() => document.querySelector('[data-leaving]')).toBeNull()
+  })
+
   test('archiving a thread offers Undo, which brings it back', async () => {
     const api = stubApi()
     const screen = await shell.openThread()
