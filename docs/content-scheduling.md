@@ -32,14 +32,22 @@ selected to publish the project. Keep that setting enabled on one Mac only. Prev
 keeps its scheduler disabled by default. Run claims and conversation ids are stored
 in the project's machine-local `daily-content-runs.json`, outside the checkout.
 
-A run counts distinct posts already planned, scheduled or published that day, then
-creates drafts for remaining future slots. Each draft has its own Content Agent
+Each posting time belongs to a publication day. A time after the generation time
+publishes the same day; a time at or before it publishes the next day. With drafts
+at `21:00` and posts at `09:00`, `13:00` and `18:00`, each evening's run drafts the
+next day's three posts. Times may mix both.
+
+A run counts distinct posts already planned, scheduled or published on each
+publication day, then creates drafts for that day's remaining future slots. Each draft has its own Content Agent
 conversation and uses the project's context and writing preferences. The agent
-proposes a schedule only after completing the draft; incomplete drafts and drafts
+writes about development work no other post covers and proposes a schedule for
+every configured destination only after completing the draft. When there is no new
+work left to write about, it archives the empty draft, so the routine schedules up
+to the daily count until it runs out of new posts; incomplete drafts and drafts
 finished after their intended time remain unscheduled. Missing context or publishing
 destinations are reported in the post conversation.
 
-Late starts fill only today's future slots; they do not generate a backlog for past
+Late starts fill only the current run's future slots; they do not generate a backlog for past
 days. Nonexistent DST times are skipped; repeated times use their first occurrence.
 A day is claimed before agent work begins. Restarts and concurrent servers cannot
 start it again. A startup failure is recorded and not automatically retried; inspect

@@ -85,9 +85,10 @@ export function DailySchedulingSettings(props: { projectId?: string }) {
               reset={reset}
             />
             <p className='text-sm text-muted-foreground'>
-              Choose a generation time before your posting times. Late runs fill future
-              slots only. Enable “Run this project’s content automation on this Mac” on
-              just one Mac.
+              Posting times after the generation time publish the same day; earlier ones
+              publish the next day, so drafts at 9:00 PM fill tomorrow’s posts. Late runs
+              fill future slots only. Enable “Run this project’s content automation on
+              this Mac” on just one Mac.
             </p>
             <div className='flex gap-2'>
               <Button disabled={draft === null} onClick={() => void save()}>

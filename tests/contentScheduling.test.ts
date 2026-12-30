@@ -112,6 +112,27 @@ test('daily timing catches up only for today and excludes past slots', () => {
   )
 })
 
+test('posting times at or before the generation time publish the next day', () => {
+  const evening = {
+    ...settings,
+    postingTimes: ['09:00', '13:00', '18:00', '22:00'],
+    generationTime: '21:00',
+  }
+  const timing = dailyContentTiming({
+    settings: evening,
+    now: new Date('2026-12-31T02:05:00Z'),
+  })
+  assert.equal(timing.day, '2026-12-30')
+  assert.equal(timing.due, true)
+  assert.deepEqual(timing.slots, [
+    '2026-12-31T03:00:00.000Z',
+    '2026-12-31T14:00:00.000Z',
+    '2026-12-31T18:00:00.000Z',
+    '2026-12-31T23:00:00.000Z',
+  ])
+  assert.deepEqual(timing.perDay, { '2026-12-30': 1, '2026-12-31': 3 })
+})
+
 test('time zones handle spring gaps and fall overlaps deterministically', () => {
   const spring = contentDayTimes({ day: '2026-03-08', timeZone: settings.timeZone }).times
   assert.equal(spring.has('02:30'), false)
@@ -206,6 +227,53 @@ test('daily generation creates only remaining slots and starts each post convers
     (await readDailyContentState({ root })).state.runs[0]!.conversationIds.length,
     2,
   )
+})
+
+test('an evening run drafts the next day and counts posts already planned that day', async (t) => {
+  const { execFileSync } = await import('node:child_process')
+  const { runDailyContent } =
+    await import('../src/modules/content/server/dailyContentRuns/dailyContentRuns')
+  const { resolveActivityProject } =
+    await import('../src/core/activity/projectActivity/projectActivity')
+  const { mutateContent } =
+    await import('../src/modules/content/core/content/contentIndex/contentIndex')
+  const root = await mkdtemp(join(tmpdir(), 'daily-evening-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  execFileSync('git', ['init', '-q', root])
+  await writeFile(
+    join(root, 'content-scheduling.json'),
+    JSON.stringify({
+      ...settings,
+      postingTimes: ['09:00', '13:00', '18:00'],
+      generationTime: '21:00',
+    }),
+  )
+  const { project } = await resolveActivityProject({ root })
+  await mutateContent({
+    project,
+    request: {
+      action: 'create',
+      category: 'posts',
+      fields: {
+        title: 'Planned for tomorrow morning',
+        type: 'social',
+        schedule: [{ destination: 'bluesky', scheduledAt: '2026-12-31T15:30:00Z' }],
+      },
+      body: 'Existing post',
+    },
+  })
+  const sent: { conversationId: string; message: string }[] = []
+  const conversationRunner = {
+    send: async (props: { conversationId: string; message: string }) => {
+      sent.push(props)
+      return undefined as never
+    },
+  }
+  const now = new Date('2026-12-31T02:05:00Z')
+  assert.equal((await runDailyContent({ root, conversationRunner, now })).started, 2)
+  assert.ok(sent[0]!.message.includes('2026-12-31T14:00:00.000Z'))
+  assert.ok(sent[1]!.message.includes('2026-12-31T18:00:00.000Z'))
+  assert.equal((await readDailyContentState({ root })).state.runs[0]!.day, '2026-12-30')
 })
 
 test('a generation startup failure is visible and is not retried on the next tick', async (t) => {

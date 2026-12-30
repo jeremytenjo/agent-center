@@ -42,6 +42,29 @@ export function contentDayTimes(props: { day: string; timeZone: string }) {
   return { times }
 }
 
+function addDays(props: { day: string; days: number }) {
+  return new Date(Date.parse(`${props.day}T12:00:00Z`) + props.days * 86_400_000)
+    .toISOString()
+    .slice(0, 10)
+}
+
+/**
+ * A posting time after the generation time is published the same day; one at or
+ * before it (drafts at 21:00, posts at 09:00) is published the next day.
+ */
+export function postingTargets(props: { settings: ContentScheduling; day: string }) {
+  const nextDay = addDays({ day: props.day, days: 1 })
+  return {
+    targets: props.settings.postingTimes.map((time) => {
+      const day = time > props.settings.generationTime ? props.day : nextDay
+      return {
+        day,
+        at: contentDayTimes({ day, timeZone: props.settings.timeZone }).times.get(time),
+      }
+    }),
+  }
+}
+
 export function dailyContentTiming(props: {
   settings: ContentScheduling
   now: Date
@@ -54,18 +77,21 @@ export function dailyContentTiming(props: {
     props.settings.enabled &&
     props.lastDay !== day &&
     Boolean(generationAt && Date.parse(generationAt) <= props.now.getTime())
-  const slots = props.settings.postingTimes
-    .flatMap((time) => {
-      const at = times.get(time)
-      return at && Date.parse(at) > props.now.getTime() ? [at] : []
-    })
+  const { targets } = postingTargets({ settings: props.settings, day })
+  /** Posting times per publication day, so a run fills each day only up to its count. */
+  const perDay: Record<string, number> = {}
+  targets.forEach((target) => {
+    perDay[target.day] = (perDay[target.day] ?? 0) + 1
+  })
+  const slots = targets
+    .flatMap((target) =>
+      target.at && Date.parse(target.at) > props.now.getTime() ? [target.at] : [],
+    )
     .sort()
   let nextAt: string | null = null
   if (props.settings.enabled) {
     Array.from({ length: 3 }).some((_, offset) => {
-      const candidateDay = new Date(Date.parse(`${day}T12:00:00Z`) + offset * 86_400_000)
-        .toISOString()
-        .slice(0, 10)
+      const candidateDay = addDays({ day, days: offset })
       const at = contentDayTimes({
         day: candidateDay,
         timeZone: props.settings.timeZone,
@@ -77,5 +103,5 @@ export function dailyContentTiming(props: {
       return false
     })
   }
-  return { day, due, slots, nextAt }
+  return { day, due, slots, perDay, nextAt }
 }

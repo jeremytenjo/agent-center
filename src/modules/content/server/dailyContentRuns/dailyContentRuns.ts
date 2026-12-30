@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { resolveActivityProject } from '../../../../core/activity/projectActivity/projectActivity'
+import {
+  resolveActivityProject,
+  type ActivityProject,
+} from '../../../../core/activity/projectActivity/projectActivity'
 import type { RouteServices } from '../../../../server/api/routeContext/routeContext'
 import { contentFieldsSchema } from '../../../../schemas/content.schema'
 import { readContentScheduling } from '../../core/scheduling/contentScheduling/contentScheduling'
@@ -48,43 +51,23 @@ export async function runDailyContent(props: {
   try {
     const { project } = await resolveActivityProject({ root: props.root })
     const { sends } = await readPostSchedules({ project })
-    const isToday = (at: string) =>
-      localContentDay({ now: new Date(at), timeZone: effective.timeZone }).day ===
-      timing.day
-    const existing = new Set(
-      sends.filter((send) => isToday(send.scheduledAt)).map((send) => send.contentId),
-    )
-    let offset: number | undefined = 0
-    while (offset !== undefined) {
-      const page = queryContentIndex({
-        projects: [project],
-        filters: { limit: 200, offset },
-      })
-      page.entries.forEach((entry) => {
-        if (
-          entry.id &&
-          entry.publications.some((publication) => {
-            const at =
-              publication.status === 'published'
-                ? publication.publishedAt
-                : publication.status === 'scheduled'
-                  ? publication.scheduledAt
-                  : undefined
-            return at && isToday(at)
-          })
-        )
-          existing.add(String(entry.id))
-      })
-      offset = page.nextOffset
-    }
-    const remaining = Math.max(0, effective.postingTimes.length - existing.size)
-    const slots = timing.slots
-      .filter(
-        (at) => !sends.some((send) => Date.parse(send.scheduledAt) === Date.parse(at)),
-      )
-      .slice(0, remaining)
+    const dayOf = (at: string) =>
+      localContentDay({ now: new Date(at), timeZone: effective.timeZone }).day
+    const { planned } = plannedPostsByDay({ project, sends, dayOf })
+    const remaining = { ...timing.perDay }
+    Object.keys(remaining).forEach((day) => {
+      remaining[day] = Math.max(0, remaining[day]! - (planned.get(day)?.size ?? 0))
+    })
+    const slots = timing.slots.filter((at) => {
+      if (sends.some((send) => Date.parse(send.scheduledAt) === Date.parse(at)))
+        return false
+      const day = dayOf(at)
+      if (!remaining[day]) return false
+      remaining[day] -= 1
+      return true
+    })
     for (const scheduledAt of slots) {
-      const title = `Daily post · ${timing.day} · ${scheduledAt.slice(11, 16)} UTC`
+      const title = `Daily post · ${dayOf(scheduledAt)} · ${scheduledAt.slice(11, 16)} UTC`
       const result = await mutateContent({
         project,
         createId: randomUUID(),
@@ -116,10 +99,11 @@ export async function runDailyContent(props: {
       await props.conversationRunner.send({
         conversationId: conversation.id,
         message: [
-          `Complete today's automatically generated draft at ${result.entry.path} (post ${result.entry.id}).`,
-          `Use this project's content strategy, writing preferences and relevant recent context. Choose a distinct topic from other recent posts and drafts. Work only on this post; do not create additional posts.`,
+          `Complete this automatically generated draft at ${result.entry.path} (post ${result.entry.id}).`,
+          `Use this project's content strategy, writing preferences and relevant recent context. Write about development work that no other post or draft covers yet, with a topic distinct from the other posts and drafts. Work only on this post; do not create additional posts.`,
+          'If there is no new development work left to write about, set this post to `status: archived` with no schedule and say so. Do not repeat a topic another post already covers.',
           `The intended publication time is ${scheduledAt}, in time zone ${effective.timeZone}.`,
-          'When the draft is complete, propose its publishing schedule in the post front matter using the existing Content Studio workflow and appropriate connected destinations. Leave scheduling to Agent Center; do not publish immediately or bypass confirmation settings.',
+          'When the draft is complete, propose its publishing schedule in the post front matter using the existing Content Studio workflow, with one entry at that time for every publishing destination configured for this project. Leave scheduling to Agent Center; do not publish immediately or bypass confirmation settings.',
           'If that publication time has passed by the time you finish, leave the post as a draft with no schedule and explain why. If context or destinations are missing, leave a draft and report what is needed.',
         ].join('\n\n'),
       })
@@ -138,4 +122,39 @@ export async function runDailyContent(props: {
     })
     throw error
   }
+}
+
+/** Distinct posts already planned, scheduled or published on each local day. */
+function plannedPostsByDay(props: {
+  project: ActivityProject
+  sends: { contentId: string; scheduledAt: string }[]
+  dayOf: (at: string) => string
+}) {
+  const planned = new Map<string, Set<string>>()
+  const add = (day: string, id: string) => {
+    if (!planned.has(day)) planned.set(day, new Set())
+    planned.get(day)!.add(id)
+  }
+  props.sends.forEach((send) => add(props.dayOf(send.scheduledAt), send.contentId))
+  let offset: number | undefined = 0
+  while (offset !== undefined) {
+    const page = queryContentIndex({
+      projects: [props.project],
+      filters: { limit: 200, offset },
+    })
+    page.entries.forEach((entry) => {
+      if (!entry.id) return
+      entry.publications.forEach((publication) => {
+        const at =
+          publication.status === 'published'
+            ? publication.publishedAt
+            : publication.status === 'scheduled'
+              ? publication.scheduledAt
+              : undefined
+        if (at) add(props.dayOf(at), String(entry.id))
+      })
+    })
+    offset = page.nextOffset
+  }
+  return { planned }
 }
