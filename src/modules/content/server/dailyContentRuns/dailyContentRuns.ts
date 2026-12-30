@@ -41,13 +41,16 @@ export async function runDailyContent(props: {
         lastDay: state.runs.at(-1)?.day,
       })
       if (!timing.due || state.runs.some((run) => run.day === timing.day)) return null
+      // The work to review starts where the previous run left off, or a day back.
+      const since =
+        state.runs.at(-1)?.at ?? new Date(now.getTime() - 86_400_000).toISOString()
       state.runs.push({
         day: timing.day,
         at: now.toISOString(),
         status: 'started',
         conversationIds: [],
       })
-      return timing
+      return { ...timing, since }
     },
   })
   if (!timing) return { started: 0 }
@@ -91,6 +94,8 @@ export async function runDailyContent(props: {
       conversationId: conversation.id,
       message: dailyContentMessage({
         day: timing.day,
+        since: timing.since,
+        now: now.toISOString(),
         timeZone: effective.timeZone,
         slots,
       }),
@@ -110,10 +115,16 @@ export async function runDailyContent(props: {
   }
 }
 
-function dailyContentMessage(props: { day: string; timeZone: string; slots: string[] }) {
+function dailyContentMessage(props: {
+  day: string
+  since: string
+  now: string
+  timeZone: string
+  slots: string[]
+}) {
   return [
     `This is the daily content run for ${props.day} (time zone ${props.timeZone}).`,
-    `1. Review the development work done on ${props.day}: the commits on main that day and the posts already under content/posts.`,
+    `1. Review the development work done since the previous daily run, from ${props.since} to ${props.now}: the commits on main in that window (for example \`git log main --since=${props.since}\`) and the posts already under content/posts.`,
     "2. Write one draft post for each distinct change worth sharing that no existing post or draft covers, following this project's writing preferences and your usual post workflow. If nothing new is worth a post, create none and say so.",
     '3. Order the new posts, strongest first, and give them these open slots in order, one post per slot:',
     props.slots.map((at) => `- ${at}`).join('\n'),

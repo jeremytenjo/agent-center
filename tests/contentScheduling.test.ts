@@ -230,6 +230,8 @@ test('a daily run starts one Content Agent conversation with the open slots, onc
   const { message } = sent[0]!
   assert.ok(message.includes('daily content run for 2026-12-30'))
   assert.ok(!message.includes('2026-12-31T14:00:00.000Z'))
+  // The first run reviews the day before it; later runs start where the last one did.
+  assert.ok(message.includes('from 2026-12-30T02:05:00.000Z to 2026-12-31T02:05:00.000Z'))
   assert.ok(
     message.indexOf('2026-12-31T18:00:00.000Z') <
       message.indexOf('2027-01-01T14:00:00.000Z'),

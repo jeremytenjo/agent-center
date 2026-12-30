@@ -34,7 +34,7 @@ in the project's machine-local `daily-content-runs.json`, outside the checkout.
 
 At the generation time, a run starts one Content Agent conversation (titled
 `Daily posts · <day>`, with the Content Agent type's preferred model). It reviews
-that day's work, writes one draft for each change no existing post covers, orders
+the work since the previous run (the day before, for the first run), writes one draft for each change no existing post covers, orders
 them strongest first and schedules them into the open posting slots it is given, one
 post per slot, with an entry for every configured destination. When nothing new is
 worth a post, it writes none.
@@ -42,8 +42,8 @@ worth a post, it writes none.
 Open slots are every future posting time over the next 30 days, filled day by day.
 A day offers its post count minus the distinct posts already planned, scheduled or
 published that day, and never a time another post already takes. With drafts at
-`21:00` and posts at `09:00`, `13:00` and `18:00`, five drafts take tomorrow's three
-slots and the first two of the day after. Drafts beyond the offered slots stay
+`00:00` and posts at `09:00`, `13:00` and `18:00`, five drafts take that day's three
+slots and the first two of the next day. Drafts beyond the offered slots stay
 unscheduled.
 
 Late starts never backfill past slots or missed days. Nonexistent DST times are skipped; repeated times use their first occurrence.
