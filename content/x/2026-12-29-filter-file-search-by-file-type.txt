@@ -1,0 +1,3 @@
+Searching a repo by filename often buries the file you want under tests, configs, or docs.
+
+File search now shows extension chips with match counts right under the input. Click one to narrow results without losing focus, so Enter still opens it.

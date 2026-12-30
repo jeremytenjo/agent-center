@@ -77,8 +77,8 @@ test('lists each connected account once, under its platform', async () => {
     .element(screen.getByRole('link', { name: 'Profile' }))
     .toHaveAttribute('href', 'https://x.com/ada')
   expect(screen.getByText('Old channel').elements()).toHaveLength(0)
-  // Twitter (X) has an account; the other four platforms do not.
-  expect(screen.getByText('No accounts added.').elements()).toHaveLength(4)
+  // Twitter (X) has an account; the other five platforms do not.
+  expect(screen.getByText('No accounts added.').elements()).toHaveLength(5)
   expect(requests).toEqual([{ operation: 'catalog', all: true }])
 })
 
@@ -113,6 +113,7 @@ test('sorts connected platforms ahead of unconnected ones', async () => {
     'Dev.to',
     'Discord',
     'Twitter (X)',
+    'Bluesky',
     'YouTube',
     'Instagram',
     'Facebook',
@@ -141,7 +142,7 @@ test('adding an account confirms it on the desktop and reloads the list', async 
   vi.stubGlobal('agentCenterDesktop', { confirmPublishing })
   const screen = await mountSettings()
   // Dev.to is the last platform card.
-  const addDevTo = screen.getByRole('button', { name: 'Add account' }).nth(4)
+  const addDevTo = screen.getByRole('button', { name: 'Add account' }).nth(5)
   await expect.element(addDevTo).toBeVisible()
   const devTo = addDevTo.element().closest('[data-slot="card"]')
   expect(devTo?.textContent).toContain('Dev.to')
@@ -195,7 +196,7 @@ test('removing an account disconnects it, and a cancelled confirmation keeps it'
   await remove.click()
   await expect.poll(() => confirmPublishing.mock.calls.length).toBe(2)
   await expect.element(screen.getByText('@ada')).not.toBeInTheDocument()
-  expect(screen.getByText('No accounts added.').elements()).toHaveLength(5)
+  expect(screen.getByText('No accounts added.').elements()).toHaveLength(6)
 })
 
 test('outside the desktop app, adding an account explains where to confirm it', async () => {
@@ -325,7 +326,7 @@ describe('inside a project', () => {
     })
     await expect.element(use).toBeVisible()
     // Offered, not used: every platform still has no account.
-    expect(screen.getByText('No accounts added.').elements()).toHaveLength(5)
+    expect(screen.getByText('No accounts added.').elements()).toHaveLength(6)
     expect(screen.getByText('Global').elements()).toHaveLength(0)
 
     await use.click()
@@ -362,7 +363,7 @@ describe('inside a project', () => {
     })
     vi.stubGlobal('agentCenterDesktop', { confirmPublishing })
     const screen = await mountProject()
-    const addDevTo = screen.getByRole('button', { name: 'Add account' }).nth(4)
+    const addDevTo = screen.getByRole('button', { name: 'Add account' }).nth(5)
     await addDevTo.click()
     const card = page.elementLocator(
       addDevTo.element().closest('[data-slot="card"]') as HTMLElement,

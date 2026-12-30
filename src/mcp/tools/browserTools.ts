@@ -139,14 +139,22 @@ export const BROWSER_TOOLS: BrowserToolDefinition[] = [
   {
     name: 'browser_tabs',
     route: routeBy({
-      actions: { list: 'list_tabs', open: 'open_tab', close: 'close_tab' },
+      actions: {
+        list: 'list_tabs',
+        open: 'open_tab',
+        close: 'close_tab',
+        focus: 'focus_tab',
+      },
       fallback: 'list',
     }),
     title: 'Browser panel tabs',
     description:
-      'list: tabs you can use, yours ("own") and the user\'s ("shared"); "current" is the default for calls without tabId. Call list first: when a tab already shows the site you need, use it by tabId instead of opening a duplicate. open: a new tab of your own at url, which becomes current; only when no listed tab fits. close: a tab you opened.',
+      'list: tabs you can use, yours ("own") and the user\'s ("shared"); "current" is the default for calls without tabId. Call list first: when a tab already shows the site you need, use it by tabId instead of opening a duplicate. open: a new tab of your own at url, which becomes current; only when no listed tab fits. focus: reveal and activate a tab (and its Browser panel if hidden) so it has visible bounds for clicking or native file pickers. close: a tab you opened.',
     inputSchema: {
-      action: z.enum(['list', 'open', 'close']).optional().describe('Default list.'),
+      action: z
+        .enum(['list', 'open', 'close', 'focus'])
+        .optional()
+        .describe('Default list.'),
       url: z.string().optional().describe('http(s) URL, for open.'),
       tabId,
     },

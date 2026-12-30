@@ -93,3 +93,37 @@ export async function openAgentBrowserTab(
     'The Browser panel did not open the tab. Ask the user to show the workspace in Agent Center, then try again.',
   )
 }
+
+const FOCUS_TAB_TIMEOUT_MS = 2_000
+
+/**
+ * Asks the renderer to reveal and activate an existing Browser panel tab so
+ * hidden tabs get non-zero bounds for clicks and native file pickers without
+ * stealing macOS foreground focus from the user.
+ */
+export async function focusAgentBrowserTab(
+  target: AppWindow,
+  props: { tabId: string },
+): Promise<{
+  visible: boolean
+  bounds: { x: number; y: number; width: number; height: number }
+}> {
+  const view = target.views.get(props.tabId)
+  if (!view || view.webContents.isDestroyed())
+    throw new Error(`Browser tab "${props.tabId}" is no longer open.`)
+  if (!target.closing && !target.window.isDestroyed())
+    target.window.webContents.send('preview:focus-tab', { tabId: props.tabId })
+  const deadline = Date.now() + FOCUS_TAB_TIMEOUT_MS
+  while (Date.now() < deadline && !view.webContents.isDestroyed()) {
+    const bounds = view.getBounds()
+    if (view.getVisible() && bounds.width > 0 && bounds.height > 0)
+      return { visible: true, bounds }
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  return {
+    visible: !view.webContents.isDestroyed() && view.getVisible(),
+    bounds: view.webContents.isDestroyed()
+      ? { x: 0, y: 0, width: 0, height: 0 }
+      : view.getBounds(),
+  }
+}

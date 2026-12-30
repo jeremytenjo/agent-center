@@ -20,6 +20,13 @@ export const SOCIAL_PLATFORMS: SocialPlatform[] = [
     urlPlaceholder: 'https://x.com/username',
   },
   {
+    id: 'bluesky',
+    label: 'Bluesky',
+    destination: 'bluesky',
+    handlePlaceholder: '@handle.bsky.social',
+    urlPlaceholder: 'https://bsky.app/profile/handle.bsky.social',
+  },
+  {
     id: 'youtube',
     label: 'YouTube',
     destination: 'youtube',

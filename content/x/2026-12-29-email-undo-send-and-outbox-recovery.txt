@@ -1,0 +1,3 @@
+Hitting Send and spotting a typo two seconds later is the worst.
+
+Email now holds sends for a configurable 5 to 30 second window in a swipeable top toast. Hit Undo to reopen the draft in the composer, and pending sends survive restarts.

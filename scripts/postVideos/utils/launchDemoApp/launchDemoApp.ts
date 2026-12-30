@@ -9,6 +9,14 @@ export type DemoReply = {
   title?: string
   /** Browser panel actions the agent takes before replying, through the real bridge. */
   browser?: Array<{ action: string; afterMs?: number } & Record<string, unknown>>
+  /** Scripted tool calls emitted before the reply text. */
+  tools?: Array<{
+    name: string
+    input: Record<string, unknown>
+    result: string
+    beforeMs?: number
+    afterMs?: number
+  }>
 } & (
   | { reply: string }
   /** A reply streamed in parts, optionally ending in a provider error. */

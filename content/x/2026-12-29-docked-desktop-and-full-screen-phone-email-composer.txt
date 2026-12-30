@@ -1,0 +1,3 @@
+Writing an email shouldn't block your inbox or cramp you on a phone.
+
+Desktop now docks the composer to the bottom right so you can keep clicking around, phones get a full-screen composer above the keyboard, and Cc/Bcc toggles sit inside To.

@@ -32,7 +32,7 @@ import { createHostNotifications } from './notifications/hostNotifications'
 import { parseLauncher, syncOpenAtLogin } from './openAtLogin/openAtLogin'
 import { pendingConversationRoutes } from './personalAssistantAsk/pendingConversationRoutes'
 import { previewRoutes } from './previewViews/previewRoutes'
-import { openAgentBrowserTab } from './previewViews/previewPopups'
+import { focusAgentBrowserTab, openAgentBrowserTab } from './previewViews/previewPopups'
 import { closeViews } from './previewViews/previewViews'
 import { projectArgument } from './projectArgument/projectArgument'
 import { prepareInspector } from './projectInit/prepareInspector/prepareInspector'
@@ -134,6 +134,7 @@ const browserControlServer = createBrowserControlServer({
           url: args.url,
           session: projectPreviewSession(match.projectsScreen ? '' : match.project),
         }),
+      focusTab: (args) => focusAgentBrowserTab(match, { tabId: args.tabId }),
       onAgentAction: (args) =>
         match.window.webContents.send('browser:agent-action', args),
     }

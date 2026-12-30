@@ -88,6 +88,25 @@ const turn = async (input) => {
   if (flag('--output-format') !== 'json') {
     emit({ type: 'system', subtype: 'init' })
     if (entry.browser) await driveBrowser(entry.browser)
+    if (entry.tools) {
+      for (const [index, tool] of entry.tools.entries()) {
+        const id = `toolu_demo_${process.pid}_${index}`
+        await sleep(Number(tool.beforeMs ?? 600))
+        emit({
+          type: 'assistant',
+          message: {
+            content: [{ type: 'tool_use', id, name: tool.name, input: tool.input }],
+          },
+        })
+        await sleep(Number(tool.afterMs ?? 1200))
+        emit({
+          type: 'user',
+          message: {
+            content: [{ type: 'tool_result', tool_use_id: id, content: tool.result }],
+          },
+        })
+      }
+    }
     for (const chunk of chunks) {
       await sleep(Number(process.env.DEMO_CLAUDE_DELAY_MS ?? 900))
       emit(text(chunk))

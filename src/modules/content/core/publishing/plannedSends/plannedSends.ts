@@ -29,6 +29,7 @@ type Catalog<A extends Account> = {
 
 export type PlannedSend<A extends Account = Account> = {
   key: string
+  contentId: string
   title: string
   destinationLabel: string
   destination: string
@@ -43,6 +44,7 @@ export type PlannedSend<A extends Account = Account> = {
 
 const BROWSER_DESTINATION_LABELS: Record<string, string> = {
   x: 'Twitter (X)',
+  bluesky: 'Bluesky',
   youtube: 'YouTube',
   instagram: 'Instagram',
   linkedin: 'LinkedIn',
@@ -110,6 +112,7 @@ export function plannedSends<A extends Account>(props: {
     const post = props.posts.find((entry) => entry.id === item.contentId)
     const base = {
       key: index + '\n' + item.contentId + '\n' + item.destination,
+      contentId: item.contentId,
       title: post?.title ?? item.contentId,
       destination: item.destination,
       destinationLabel:

@@ -12,6 +12,7 @@ import { buildAgentPrompt } from '../../../core/agents/agentPrompt/buildAgentPro
 import { resolveFeaturesRoot } from '../../../core/repositories/featureRepository/resolveFeaturesRoot/resolveFeaturesRoot'
 import { readEffectiveWritingStyleForRoot } from '../../../modules/content/core/writing/writingStyle/writingStyle'
 import { readEffectiveVideoStyleForRoot } from '../../../modules/content/core/videoStyle/videoStyle'
+import { readProjectPublishingGuidanceForRoot } from '../../../modules/content/core/publishing/contentPublishingGuidance/contentPublishingGuidance'
 import { jobWorkFolder } from '../../../modules/jobs/core/jobPaths/jobPaths'
 import { readJobHabits } from '../../../modules/jobs/core/jobHabits/jobHabits'
 import { scheduledAgentGuidance } from '../../../modules/scheduledAgents/core/scheduledAgentGuidance/scheduledAgentGuidance'
@@ -97,6 +98,10 @@ export async function conversationInstructions(props: {
     props.typeId === CONTENT_AGENT_TYPE_ID
       ? await readEffectiveVideoStyleForRoot({ root: props.root })
       : null
+  const publishingGuidance =
+    props.typeId === CONTENT_AGENT_TYPE_ID
+      ? (await readProjectPublishingGuidanceForRoot({ root: props.root })).guidance
+      : undefined
   const habitsRoot = process.env.AGENT_CENTER_GLOBAL_SETTINGS_ROOT?.trim() || props.root
   const { prompt: habits } = await readJobHabits({ root: habitsRoot }).catch(() => ({
     prompt: null,
@@ -134,6 +139,7 @@ export async function conversationInstructions(props: {
     projectsSection,
     writingStyleSection,
     videoStyleSection,
+    publishingGuidance,
     habits ?? undefined,
     jobSection,
     scheduledGuidance,

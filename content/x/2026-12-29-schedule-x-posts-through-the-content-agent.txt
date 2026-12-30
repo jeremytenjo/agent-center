@@ -1,0 +1,3 @@
+Removed the X API integration from Content Studio.
+
+Scheduled X posts now wake the Content Agent at publish time to post through your signed-in browser with computer use. Same repo schedule, no paid API keys to manage.

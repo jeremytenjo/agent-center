@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import useSWR from 'swr'
-import { CalendarClockIcon } from 'lucide-react'
+import { BotIcon, CalendarClockIcon } from 'lucide-react'
 import type { PublishingPlan } from '../../../../../schemas/publishing.schema'
 import { Badge } from '../../../../../components/ui/badge'
 import { Button } from '../../../../../components/ui/button'
@@ -34,6 +34,7 @@ import {
   plannedSends,
   type PlannedSend,
 } from '../../../core/publishing/plannedSends/plannedSends'
+import { startFixPlannedSendAgent } from './fixPlannedSend/fixPlannedSend'
 
 const formatWhen = (send: PlannedSend) =>
   new Intl.DateTimeFormat(undefined, {
@@ -118,8 +119,10 @@ function usePublishingPlan(props: { active: boolean; projectId?: string }) {
 function PlannedSendsTable(props: {
   sends: PlannedSend[]
   problems: Record<string, string>
+  fixingKey?: string
+  onFix: (send: PlannedSend, problem: string) => void
 }) {
-  const { sends, problems } = props
+  const { sends, problems, fixingKey, onFix } = props
   return (
     <Table>
       <TableHeader>
@@ -128,11 +131,13 @@ function PlannedSendsTable(props: {
           <TableHead>Post</TableHead>
           <TableHead>Destination</TableHead>
           <TableHead>Status</TableHead>
+          <TableHead>Action</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {sends.map((send) => {
           const problem = send.problem ?? problems[send.key]
+          const fixing = fixingKey === send.key
           return (
             <TableRow key={send.key}>
               <TableCell className='whitespace-nowrap tabular-nums'>
@@ -154,11 +159,58 @@ function PlannedSendsTable(props: {
                   <Badge variant='secondary'>Ready</Badge>
                 )}
               </TableCell>
+              <TableCell className='whitespace-nowrap'>
+                {problem ? (
+                  <Button
+                    size='xs'
+                    variant='outline'
+                    disabled={Boolean(fixingKey)}
+                    onClick={() => onFix(send, problem)}
+                  >
+                    <BotIcon className='size-3.5' />
+                    {fixing ? 'Starting…' : 'Fix with agent'}
+                  </Button>
+                ) : null}
+              </TableCell>
             </TableRow>
           )
         })}
       </TableBody>
     </Table>
+  )
+}
+
+function PlannedAccountPickers(props: {
+  sends: PlannedSend[]
+  chosen: Record<string, string>
+  working: boolean
+  onChange: (destination: string, accountId: string) => void
+}) {
+  const pickers = [
+    ...new Map(
+      props.sends
+        .filter((send) => send.accounts.length > 1)
+        .map((send) => [send.destination, send] as const),
+    ).values(),
+  ]
+  return (
+    <>
+      {pickers.map((send) => (
+        <div key={send.destination} className='max-w-xs'>
+          <StudioSelect
+            label={send.destinationLabel + ' account'}
+            value={props.chosen[send.destination] ?? ''}
+            placeholder='Choose an account'
+            options={send.accounts.map((account) => ({
+              value: account.id,
+              label: account.displayName,
+            }))}
+            onChange={(value) => props.onChange(send.destination, value)}
+            disabled={props.working}
+          />
+        </div>
+      ))}
+    </>
   )
 }
 
@@ -183,6 +235,7 @@ export function PlannedSchedule(props: {
   const [chosen, setChosen] = useState<Record<string, string>>({})
   const [problems, setProblems] = useState<Record<string, string>>({})
   const [working, setWorking] = useState(false)
+  const [fixingKey, setFixingKey] = useState<string>()
   const [failure, setFailure] = useState<unknown>()
   const [feedback, setFeedback] = useState('')
   const native = Boolean(desktopBridge()?.confirmPublishing)
@@ -207,13 +260,6 @@ export function PlannedSchedule(props: {
         })
       : { sends: [] }
   const ready = sends.filter((send) => send.selection && !problems[send.key])
-  const pickers = [
-    ...new Map(
-      sends
-        .filter((send) => send.accounts.length > 1)
-        .map((send) => [send.destination, send] as const),
-    ).values(),
-  ]
 
   async function run(work: () => Promise<void>) {
     setWorking(true)
@@ -246,6 +292,14 @@ export function PlannedSchedule(props: {
       setProblems({})
       await plan.mutate()
     })
+
+  const fixSend = (send: PlannedSend, problem: string) => {
+    setFixingKey(send.key)
+    setFailure(undefined)
+    void startFixPlannedSendAgent({ send, problem })
+      .catch((error) => setFailure(error))
+      .finally(() => setFixingKey(undefined))
+  }
 
   const blocked = sends.filter((send) => !send.selection || problems[send.key]).length
   return (
@@ -289,22 +343,22 @@ export function PlannedSchedule(props: {
             Open Agent Center desktop to confirm the schedule.
           </p>
         )}
-        {pickers.map((send) => (
-          <div key={send.destination} className='max-w-xs'>
-            <StudioSelect
-              label={send.destinationLabel + ' account'}
-              value={chosen[send.destination] ?? ''}
-              placeholder='Choose an account'
-              options={send.accounts.map((account) => ({
-                value: account.id,
-                label: account.displayName,
-              }))}
-              onChange={(value) => setChosen({ ...chosen, [send.destination]: value })}
-              disabled={working}
-            />
-          </div>
-        ))}
-        {!!sends.length && <PlannedSendsTable sends={sends} problems={problems} />}
+        <PlannedAccountPickers
+          sends={sends}
+          chosen={chosen}
+          working={working}
+          onChange={(destination, accountId) =>
+            setChosen({ ...chosen, [destination]: accountId })
+          }
+        />
+        {!!sends.length && (
+          <PlannedSendsTable
+            sends={sends}
+            problems={problems}
+            fixingKey={fixingKey}
+            onFix={fixSend}
+          />
+        )}
         <StudioError error={failure} />
       </CardContent>
     </Card>

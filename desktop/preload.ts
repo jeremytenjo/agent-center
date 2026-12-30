@@ -215,6 +215,12 @@ contextBridge.exposeInMainWorld('agentCenterDesktop', {
     ipcRenderer.on('preview:agent-tab', listener)
     return () => ipcRenderer.removeListener('preview:agent-tab', listener)
   },
+  onPreviewFocusTab: (callback: (request: unknown) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, request: unknown) =>
+      callback(request)
+    ipcRenderer.on('preview:focus-tab', listener)
+    return () => ipcRenderer.removeListener('preview:focus-tab', listener)
+  },
   onPreviewClosed: (callback: (request: unknown) => void) => {
     const listener = (_event: Electron.IpcRendererEvent, request: unknown) =>
       callback(request)

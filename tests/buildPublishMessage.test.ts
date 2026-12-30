@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { buildPublishMessage } from '../src/modules/content/ui/ContentStudio/utils/buildPublishMessage/buildPublishMessage'
+import { formatPublishingDestinations } from '../src/modules/content/core/publishing/contentPublishingGuidance/contentPublishingGuidance'
 
 type Account = Parameters<typeof buildPublishMessage>[0]['accounts'][number]
 
@@ -60,4 +61,36 @@ test('the publish message covers social accounts and the portfolio together', ()
   assert.match(message, /Connected social accounts:\n- x: @jeremy_tenjo/)
   assert.doesNotMatch(message, /- portfolio:/)
   assert.equal(message.match(/Also publish it to the portfolio website/g)?.length, 1)
+})
+
+test('formatPublishingDestinations lists connected portfolio and computer-use accounts for Content Agent base instructions', () => {
+  const devto = account({
+    id: 'devto-account',
+    destination: 'dev-to',
+    username: '@jeremytenjo',
+    mode: 'browser',
+  })
+  const disconnected = account({
+    id: 'old-x',
+    destination: 'x',
+    username: 'old_handle',
+    mode: 'browser',
+    connected: false,
+  })
+  const { guidance } = formatPublishingDestinations({
+    accounts: [portfolio, x, devto, disconnected],
+  })
+  assert.ok(guidance)
+  assert.match(guidance, /Publishing destinations configured for this project/)
+  assert.match(
+    guidance,
+    /- portfolio: https:\/\/www\.example\.com \(local repository: `\/Users\/me\/Dev\/example\.com`\)/,
+  )
+  assert.match(guidance, /- x: @jeremy_tenjo \(computer use\)/)
+  assert.match(guidance, /- dev-to: @jeremytenjo \(computer use\)/)
+  assert.doesNotMatch(guidance, /old_handle/)
+  assert.equal(
+    formatPublishingDestinations({ accounts: [disconnected] }).guidance,
+    undefined,
+  )
 })

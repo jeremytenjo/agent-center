@@ -1,0 +1,3 @@
+Hard-coding Claude models goes stale every time a new one ships.
+
+Add model now asks the Claude Code CLI which models your signed-in account can use, with no prompt and no saved session, matching Codex, DeepSeek, and Antigravity.

@@ -1,0 +1,3 @@
+In a repo with dozens of NPM scripts, you shouldn't have to hunt for the two you run all day.
+
+Scripts you ran recently now sort to the top of the workspace list, and reattaching to a terminal clears stale running states.

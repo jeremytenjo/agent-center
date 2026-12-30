@@ -7,8 +7,8 @@ schemaVersion: 1
 createdAt: 2026-12-28T23:45:00.000Z
 updatedAt: 2026-12-29T16:39:15.474Z
 description: Configure a global Video Style in Agent Center settings or override
-  it per project in your repo so every Content Agent cuts captioned walkthrough
-  clips the same way.
+  it per project in your repo so every Content Agent cuts demo clips the same
+  way.
 tags:
   - agent-center
   - content-studio
@@ -35,4 +35,4 @@ Getting consistent demo clips out of agents used to mean repeating the same note
 
 ![Overriding the global Video Style for a single project in Content Studio Settings](01%20-%20Override%20video%20style%20per%20project.mp4)
 
-Now you set a global Video Style once or override it per project in the repo, and every Content Agent produces captioned walkthrough clips in that format.
+Now you set a global Video Style once or override it per project in the repo, and every Content Agent produces full-frame demo clips in that format.

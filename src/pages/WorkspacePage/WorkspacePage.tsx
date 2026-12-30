@@ -182,6 +182,17 @@ export function WorkspacePage(props: {
     publishPanelTabs(panelTabOptions({ panels }))
     return applyHiddenPanels({ panels, hidden: hiddenPanels, activePanel })
   }
+  useEffect(() => {
+    return desktopBridge()?.onPreviewFocusTab?.((request) => {
+      if (
+        !request.tabId.startsWith('workspace-') ||
+        request.tabId.startsWith('workspace-global-')
+      )
+        return
+      if (props.settingsTab || props.studioScope || props.featureRoute)
+        props.navigate({ to: '#/workspace' })
+    })
+  }, [props.settingsTab, props.studioScope, props.featureRoute, props.navigate])
   return (
     <>
       <DockableWorkspace

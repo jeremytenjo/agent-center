@@ -10,6 +10,7 @@ import type {
 } from '../../routing/useHashRoute/useHashRoute'
 import { cn } from 'cn'
 import { appPageDestinations } from '../AppPageHeader/AppPageHeader'
+import { desktopBridge } from '../../../utils/host/host/host'
 import { PanelTabList, PanelTabTrigger } from '../../../components/ui/PanelTab/PanelTab'
 import { Button } from '../../../components/ui/button'
 import { Skeleton } from '../../../components/ui/skeleton'
@@ -194,6 +195,12 @@ export function ProjectRightSidebar() {
     })
     return () => cancelAnimationFrame(frame)
   }, [activePage, width])
+
+  useEffect(() => {
+    return desktopBridge()?.onPreviewFocusTab?.((request) => {
+      if (request.tabId.startsWith('workspace-global-')) setActivePage('browser')
+    })
+  }, [])
 
   const activeDestination =
     RIGHT_SIDEBAR_DESTINATIONS.find((item) => item.id === activePage) ?? null

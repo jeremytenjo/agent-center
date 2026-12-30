@@ -115,6 +115,14 @@ export function useBrowserBridgeEvents(props: {
       if (embedded && !isGlobalBrowserFocused()) return
       closeActiveBrowserTab({ refs })
     })
+    const unsubscribeFocusTab = bridge?.onPreviewFocusTab?.((request) => {
+      if (!request.tabId.startsWith(GLOBAL_PREVIEW_PREFIX)) return
+      const panel = refs.dock.current?.getPanel(
+        request.tabId.slice(GLOBAL_PREVIEW_PREFIX.length),
+      )
+      panel?.api.setActive()
+      window.dispatchEvent(new Event('workspace-preview-update'))
+    })
     return () => {
       unsubscribePopup?.()
       unsubscribeAgentTab?.()
@@ -124,6 +132,7 @@ export function useBrowserBridgeEvents(props: {
       unsubscribeReopenTab?.()
       unsubscribeCycleTab?.()
       unsubscribeCloseActive?.()
+      unsubscribeFocusTab?.()
     }
   }, [embedded])
 }

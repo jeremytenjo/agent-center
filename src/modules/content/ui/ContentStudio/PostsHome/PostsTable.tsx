@@ -18,6 +18,7 @@ import {
   type CalendarEvent,
 } from './utils/calendarEvents/calendarEvents'
 import { publishingOrder } from './utils/publishingOrder/publishingOrder'
+import { relativeDay } from './utils/relativeDay/relativeDay'
 
 export type PostRow = StudioList['entries'][number]
 
@@ -113,24 +114,7 @@ export function PostsTable(props: {
                   {row.updatedAt ? new Date(row.updatedAt).toLocaleDateString() : '—'}
                 </TableCell>
                 <TableCell className='pr-8 whitespace-nowrap text-muted-foreground tabular-nums'>
-                  {date ? (
-                    <span
-                      title={
-                        (date.kind === 'published' ? 'Published ' : 'Scheduled for ') +
-                        date.at.toLocaleString()
-                      }
-                    >
-                      {date.at.toLocaleString(undefined, {
-                        year: 'numeric',
-                        month: 'numeric',
-                        day: 'numeric',
-                        hour: 'numeric',
-                        minute: '2-digit',
-                      })}
-                    </span>
-                  ) : (
-                    '—'
-                  )}
+                  {date ? <PostDate kind={date.kind} at={date.at} /> : '—'}
                 </TableCell>
                 <TableCell className='pr-4'>
                   {row.status && <Badge variant={status.tone}>{status.label}</Badge>}
@@ -141,5 +125,26 @@ export function PostsTable(props: {
         </TableBody>
       </Table>
     </div>
+  )
+}
+
+function PostDate(props: { kind: 'published' | 'scheduled'; at: Date }) {
+  const day = relativeDay({ at: props.at })
+  return (
+    <span
+      title={
+        (props.kind === 'published' ? 'Published ' : 'Scheduled for ') +
+        props.at.toLocaleString()
+      }
+    >
+      {props.at.toLocaleString(undefined, {
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      })}
+      {day && ` (${day})`}
+    </span>
   )
 }

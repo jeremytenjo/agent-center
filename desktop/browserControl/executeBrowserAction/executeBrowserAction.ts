@@ -243,6 +243,31 @@ export async function executeBrowserAction(props: {
     }
   }
 
+  if (action === 'focus_tab') {
+    const resolved = resolveTab({
+      target: props.target,
+      scope: props.scope,
+      agentId: props.agentId,
+      ...(readString({ value: props.payload.tabId })
+        ? { tabId: readString({ value: props.payload.tabId }) }
+        : {}),
+    })
+    props.target.onAgentAction?.({ tabId: resolved.tabId })
+    const state = props.target.focusTab
+      ? await props.target.focusTab({ tabId: resolved.tabId })
+      : {
+          visible: resolved.view.getVisible(),
+          bounds: resolved.view.getBounds(),
+        }
+    return {
+      tabId: resolved.tabId,
+      url: resolved.view.webContents.getURL(),
+      title: resolved.view.webContents.getTitle(),
+      visible: state.visible,
+      bounds: state.bounds,
+    }
+  }
+
   if (!TAB_ACTIONS.has(action))
     throw new Error(`Unsupported browser action: "${action}".`)
   const resolved = resolveTab({

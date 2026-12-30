@@ -333,6 +333,8 @@ declare global {
       onPreviewAgentTab?: (
         callback: (request: { panelId: string; url: string }) => void,
       ) => () => void
+      /** An agent asked to reveal and activate Browser panel tab `tabId`. */
+      onPreviewFocusTab?: (callback: (request: { tabId: string }) => void) => () => void
       /** The page closed itself (`window.close()`); close its tab. */
       onPreviewClosed?: (callback: (request: { id: string }) => void) => () => void
       onPreviewCloseTabRequest: (

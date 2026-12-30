@@ -1,0 +1,3 @@
+Opening a plain email in a dark app and getting blasted by a white box is jarring.
+
+Plain text and simple HTML now follow the dark theme, even when webmail pastes default black text. Branded mail with tables, images, or colors keeps a light canvas.

@@ -54,10 +54,17 @@ export function usePreviewBridgeTabs(props: {
       panel.api.close()
       save()
     })
+    const unsubscribeFocusTab = bridge?.onPreviewFocusTab?.((request) => {
+      if (!request.tabId.startsWith(prefix)) return
+      const panel = dock.current?.getPanel(request.tabId.slice(prefix.length))
+      panel?.api.setActive()
+      window.dispatchEvent(new Event('workspace-preview-update'))
+    })
     return () => {
       unsubscribePopup?.()
       unsubscribeAgentTab?.()
       unsubscribeClosed?.()
+      unsubscribeFocusTab?.()
     }
   }, [])
 
