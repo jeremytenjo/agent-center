@@ -55,3 +55,20 @@ test('setup is told the Mac’s time zone so it never writes UTC cron', () => {
     assert.match(note, /never UTC/)
   })
 })
+
+test('every Scheduled conversation may edit any Scheduled agent when asked', async () => {
+  const { mkdtemp } = await import('node:fs/promises')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const { scheduledAgentGuidance } =
+    await import('../src/modules/scheduledAgents/core/scheduledAgentGuidance/scheduledAgentGuidance')
+  const root = await mkdtemp(join(tmpdir(), 'scheduled-guidance-'))
+  const { guidance } = await scheduledAgentGuidance({
+    root,
+    typeId: 'scheduled',
+    conversationId: 'run-1',
+    subject: { kind: 'scheduled', agentId: 'nightly', purpose: 'run' },
+  })
+  assert.match(guidance ?? '', /scheduled-agents\/<name>\//)
+  assert.match(guidance ?? '', /may change any of them/)
+})

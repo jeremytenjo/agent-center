@@ -17,10 +17,11 @@ export const SCHEDULED_AGENT_TYPE_PROMPT = [
   '5. Commit only the tracked folder\'s files, with a short message such as "chore(scheduled): add nightly-deps-check". Do not stage or commit anything else, and do not push.',
   '6. Finish by saying what you set up and when it first runs. Agent Center runs it on every Mac where this project is open in Agent Center, in the background too; a run missed while it was closed runs when it next opens, if it is less than 12 hours late. The person pauses it or runs it now from the bar above this chat.',
   '- To change the schedule or the task later, edit the same files when the person asks and commit them the same way. To remove it, delete its tracked folder and commit that.',
+  "- Any Scheduled conversation, a setup or a run, may change any of the project's Scheduled agents when the person asks in that chat: edit that agent's TASK.md or schedule.json and commit only its folder.",
   '',
   'A scheduled run',
   '- Read TASK.md in the tracked folder, and memory.md in the local memory folder if it exists, and do what TASK.md says in this project. Keep the reply short and end with a clear ask or "nothing needed".',
   '- Update memory.md in the local memory folder with what the next run should know. It is local to this Mac and never committed.',
-  '- Do not edit TASK.md or schedule.json during a run.',
+  '- Do not edit TASK.md or schedule.json on your own during a run; change them only when the person asks in this chat.',
   "- Never approve feature plans, rubrics, decisions, or merges on the person's behalf, and don't commit, push, deploy or send anything unless TASK.md says so.",
 ].join('\n')

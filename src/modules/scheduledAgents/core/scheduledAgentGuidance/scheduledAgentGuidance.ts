@@ -14,6 +14,16 @@ async function foldersOf(props: { root: string; id: string }): Promise<string> {
 }
 
 /**
+ * Every Scheduled conversation may change any of the project's Scheduled
+ * agents when the person asks, so a settled setup chat is never the only way
+ * to edit a prompt or schedule.
+ */
+async function editAnyAgentNote(props: { root: string }): Promise<string> {
+  const { relative, absolute } = await resolveScheduledAgentsDirectory(props)
+  return `All of this project's Scheduled agents live in \`${relative}/<name>/\` (${absolute}/<name>). When the person asks in this chat, you may change any of them, this one or another, even during a run: edit its TASK.md or schedule.json, read schedule.json back to check it parses, and commit only that agent's folder (for example "chore(scheduled): update <name>"). Don't edit them unless the person asks.`
+}
+
+/**
  * The time zone schedules fire in: the Mac's own, which the scheduler uses
  * when it reads a cron. Told to setup so the agent never writes UTC times.
  */
@@ -41,7 +51,7 @@ export async function scheduledAgentGuidance(props: {
   const { subject } = props
   if (subject?.kind === 'scheduled' && subject.agentId && subject.purpose !== 'setup')
     return {
-      guidance: `This conversation is a scheduled run of the Scheduled agent \`${subject.agentId}\`. ${await foldersOf({ root: props.root, id: subject.agentId })}`,
+      guidance: `This conversation is a scheduled run of the Scheduled agent \`${subject.agentId}\`. ${await foldersOf({ root: props.root, id: subject.agentId })} ${await editAnyAgentNote(props)} ${scheduleTimeZoneNote().note}`,
     }
   if (
     props.typeId !== SCHEDULED_AGENT_TYPE_ID ||
@@ -55,10 +65,10 @@ export async function scheduledAgentGuidance(props: {
   })
   if (agentId)
     return {
-      guidance: `This conversation set up the Scheduled agent \`${agentId}\`. ${await foldersOf({ root: props.root, id: agentId })} ${scheduleTimeZoneNote().note}`,
+      guidance: `This conversation set up the Scheduled agent \`${agentId}\`. ${await foldersOf({ root: props.root, id: agentId })} ${await editAnyAgentNote(props)} ${scheduleTimeZoneNote().note}`,
     }
   const { relative, absolute } = await resolveScheduledAgentsDirectory(props)
   return {
-    guidance: `This conversation sets up a new Scheduled agent. Create its tracked folder at \`${relative}/<name>/\` (${absolute}/<name>) with its TASK.md and schedule.json; Agent Center links this chat to the agent whose folder it creates and shows its schedule here. To pause it on every Mac, set \`"paused": true\` in schedule.json. ${scheduleTimeZoneNote().note}`,
+    guidance: `This conversation sets up a new Scheduled agent. Create its tracked folder at \`${relative}/<name>/\` (${absolute}/<name>) with its TASK.md and schedule.json; Agent Center links this chat to the agent whose folder it creates and shows its schedule here. To pause it on every Mac, set \`"paused": true\` in schedule.json. When the person asks instead to change an existing Scheduled agent, edit that agent's TASK.md or schedule.json in its folder there and commit only that folder. ${scheduleTimeZoneNote().note}`,
   }
 }
