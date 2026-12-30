@@ -1,3 +1,4 @@
+import { measureEmailFrame } from './utils/measureEmailFrame/measureEmailFrame'
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 
 import { cn } from 'cn'
@@ -154,16 +155,8 @@ export function EmailMessageBody(props: EmailMessageBodyProps) {
 
   const measureIframe = (): void => {
     const iframe = iframeRef.current
-    const body = iframe?.contentDocument?.body
-    if (!body) return
-    // Measure the body, never the document: the document is at least as tall as
-    // the iframe, so including it would only ever let the height grow.
-    const nextHeight = Math.max(
-      Math.ceil(body.getBoundingClientRect().height),
-      body.scrollHeight,
-      24,
-    )
-    setIframeHeight(nextHeight)
+    if (!iframe) return
+    setIframeHeight(measureEmailFrame({ iframe }).height)
   }
 
   const attachToIframeDocument = (options?: {

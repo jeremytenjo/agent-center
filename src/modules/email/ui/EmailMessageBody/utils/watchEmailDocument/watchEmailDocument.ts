@@ -12,6 +12,17 @@ export function watchEmailDocument(props: {
 }): { stop: () => void } {
   const { doc } = props
   const cleanups: (() => void)[] = []
+  // Input inside an iframe does not bubble to the surrounding thread.
+  const onInput = (): void => {
+    doc.defaultView?.frameElement?.dispatchEvent(
+      new Event('email-reader-input', { bubbles: true }),
+    )
+  }
+  const inputEvents = ['wheel', 'touchmove', 'keydown'] as const
+  inputEvents.forEach((name) => doc.addEventListener(name, onInput, { passive: true }))
+  cleanups.push(() =>
+    inputEvents.forEach((name) => doc.removeEventListener(name, onInput)),
+  )
 
   if (typeof ResizeObserver !== 'undefined') {
     const resizeObserver = new ResizeObserver(props.onChange)

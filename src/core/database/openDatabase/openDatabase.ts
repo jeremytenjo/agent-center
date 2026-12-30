@@ -13,6 +13,36 @@ import {
   databaseFileName,
 } from '../resolveDatabasePath/resolveDatabasePath'
 
+const SQLITE_BUSY = 5
+const WAL_RETRY_MS = 25
+
+/**
+ * Switches the connection to WAL. The switch needs an exclusive lock, and
+ * SQLite answers busy at once instead of using the busy timeout when other
+ * processes open a new database at the same moment, so it is retried here
+ * until the busy timeout runs out.
+ */
+function enableWal(props: { database: DatabaseSync; timeoutMs: number }): {
+  journal: { journal_mode?: string } | undefined
+} {
+  const deadline = Date.now() + props.timeoutMs
+  const pause = new Int32Array(new SharedArrayBuffer(4))
+  for (;;) {
+    try {
+      return {
+        journal: props.database.prepare('PRAGMA journal_mode = WAL').get() as
+          | { journal_mode?: string }
+          | undefined,
+      }
+    } catch (error) {
+      const code = (error as { errcode?: unknown }).errcode
+      const busy = typeof code === 'number' && (code & 0xff) === SQLITE_BUSY
+      if (!busy || Date.now() >= deadline) throw error
+      Atomics.wait(pause, 0, 0, WAL_RETRY_MS)
+    }
+  }
+}
+
 /**
  * Connection settings, applied to every connection (see docs/local-database.md):
  * - WAL lets readers in other processes continue while one process writes.
@@ -85,9 +115,10 @@ export function openDatabase(props: {
     database.exec(
       `PRAGMA busy_timeout = ${props.busyTimeoutMs ?? databaseSettings.busyTimeoutMs}`,
     )
-    const journal = database.prepare('PRAGMA journal_mode = WAL').get() as
-      | { journal_mode?: string }
-      | undefined
+    const { journal } = enableWal({
+      database,
+      timeoutMs: props.busyTimeoutMs ?? databaseSettings.busyTimeoutMs,
+    })
     if (journal?.journal_mode !== databaseSettings.journalMode)
       throw new DatabaseError({
         reason: DATABASE_ERROR_REASONS.unsupportedFilesystem,

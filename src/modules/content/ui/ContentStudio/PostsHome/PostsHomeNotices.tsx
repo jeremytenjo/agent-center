@@ -1,6 +1,6 @@
 import { StudioDraftRecovery } from '../StudioDraftRecovery/StudioDraftRecovery'
 import type { GenerationTarget } from '../ContentGeneration'
-import type { OpenStudioEntry } from '../OpportunityDetail/OpportunityDetail'
+import type { OpenStudioEntry } from '../studioApi'
 import { PlannedSchedule } from './PlannedSchedule'
 import { SectionErrorBoundary } from '../../../../../components/ui/SectionErrorBoundary/SectionErrorBoundary'
 

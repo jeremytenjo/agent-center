@@ -10,7 +10,6 @@ import { contentApi, type ContentReference, type StudioList } from './studioApi'
 import { StudioError } from './StudioControls'
 import { ContentEditor } from './ContentEditor'
 import { retainedContentReferences } from './utils/retainedContentDrafts/retainedContentDrafts'
-import { ContentOpportunities } from './ContentOpportunities'
 import { ContentGeneration, type GenerationTarget } from './ContentGeneration'
 import { PostsHome } from './PostsHome/PostsHome'
 import { StudioSettings } from './StudioSettings/StudioSettings'
@@ -23,7 +22,7 @@ import {
 import { SectionErrorBoundary } from '../../../../components/ui/SectionErrorBoundary/SectionErrorBoundary'
 import { CreatePostDialog } from './CreatePostDialog/CreatePostDialog'
 
-type StudioPage = 'posts' | 'opportunities' | 'settings'
+type StudioPage = 'posts' | 'settings'
 
 const studioCacheKeys = [
   'studio-list',
@@ -117,8 +116,8 @@ function OpenPost(props: {
 }
 
 /**
- * The project's Content Studio: the posts homepage, opportunities, Content
- * Studio Settings, and one open post with its Content Agent chat.
+ * The project's Content Studio: the posts homepage, Content Studio Settings,
+ * and one open post with its Content Agent chat.
  */
 export function ContentStudio(props: {
   workspaceId?: string
@@ -166,10 +165,8 @@ export function ContentStudio(props: {
         [
           'studio-list',
           'studio-entry',
-          'content-opportunities',
           'generation-pending',
           'generation-recovery-list',
-          'opportunity-related',
         ].includes(key[0]),
     )
   }
@@ -185,20 +182,6 @@ export function ContentStudio(props: {
             onBack={() => setPage('posts')}
           />
         </SectionErrorBoundary>
-      ) : page === 'opportunities' ? (
-        <div className='min-h-0 flex-1 overflow-auto'>
-          <SectionErrorBoundary label='Opportunities'>
-            <ContentOpportunities
-              key={props.workspaceId}
-              active={visible}
-              projectId={currentProjectId}
-              onGenerate={setGeneration}
-              onOpen={openGenerated}
-              onOpenFile={onOpenFile}
-              onBack={() => setPage('posts')}
-            />
-          </SectionErrorBoundary>
-        </div>
       ) : (
         <>
           {catalog.error && (
@@ -225,7 +208,6 @@ export function ContentStudio(props: {
                   onOpen={openPost}
                   onCreate={openCreate}
                   onOpenSettings={() => setPage('settings')}
-                  onOpenOpportunities={() => setPage('opportunities')}
                   onGenerate={setGeneration}
                   onOpenGenerated={openGenerated}
                   onOpenFile={onOpenFile}

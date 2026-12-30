@@ -1,6 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react'
 import {
-  BinocularsIcon,
   CalendarDaysIcon,
   KanbanSquareIcon,
   ListFilterIcon,
@@ -240,7 +239,6 @@ export function PostsLoading(props: { calendar: boolean; board: boolean }) {
 export function PostsHeader(props: {
   canCreate: boolean
   onOpenSettings: () => void
-  onOpenOpportunities: () => void
   onCreate: () => void
 }) {
   return (
@@ -250,10 +248,6 @@ export function PostsHeader(props: {
         <Button size='sm' variant='outline' onClick={props.onOpenSettings}>
           <Settings2Icon data-icon='inline-start' />
           Settings
-        </Button>
-        <Button size='sm' variant='outline' onClick={props.onOpenOpportunities}>
-          <BinocularsIcon data-icon='inline-start' />
-          Opportunities
         </Button>
         <Button size='sm' onClick={props.onCreate} disabled={!props.canCreate}>
           <PlusIcon data-icon='inline-start' />

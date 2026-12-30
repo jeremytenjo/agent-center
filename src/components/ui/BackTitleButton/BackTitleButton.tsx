@@ -21,6 +21,7 @@ export function BackTitleButton(props: {
   titleClassName?: string
 }) {
   const titleId = useId()
+  const Heading = props.heading
   const button = (
     <Button
       type='button'
@@ -30,7 +31,8 @@ export function BackTitleButton(props: {
       disabled={props.disabled}
       onClick={props.onBack}
       className={cn(
-        '-ml-2 h-auto min-w-0 max-w-full justify-start gap-1.5 px-2 py-1 text-left',
+        !Heading && '-ml-2',
+        'h-auto min-w-0 max-w-full shrink justify-start gap-1.5 px-2 py-1 text-left',
         props.className,
       )}
     >
@@ -41,9 +43,8 @@ export function BackTitleButton(props: {
       </span>
     </Button>
   )
-  const Heading = props.heading
   return Heading ? (
-    <Heading aria-labelledby={titleId} className='flex min-w-0'>
+    <Heading aria-labelledby={titleId} className='-ml-2 flex min-w-0'>
       {button}
     </Heading>
   ) : (

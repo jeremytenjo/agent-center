@@ -1,9 +1,8 @@
 import useSWR from 'swr'
 import { Button } from '../../../../../components/ui/button'
 import { StudioError } from '../StudioControls'
-import { generationApi } from '../studioApi'
+import { generationApi, type OpenStudioEntry } from '../studioApi'
 import type { GenerationTarget } from '../ContentGeneration'
-import type { OpenStudioEntry } from '../OpportunityDetail/OpportunityDetail'
 
 export function StudioDraftRecovery(props: {
   active: boolean

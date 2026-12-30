@@ -13,7 +13,7 @@ the manual authoring format.
 ## Content Studio
 
 Each project has its own Content Studio tab; there is no app-level Content Studio
-page. Its views are **Posts** and **Opportunities**.
+page. Its views are **Posts** and **Content Studio Settings**.
 
 - **Posts** is the homepage: every post with its editorial status and publishing
   status, as a table or a board (the choice is remembered). **Create post** and

@@ -10,6 +10,11 @@ import { apiPost, apiUrl } from '../../../../utils/api/api/api'
 
 export type StudioProject = { projectId: string; name: string }
 export type ContentReference = { projectId: string; id: string }
+export type OpenStudioEntry = (entry: {
+  projectId: string
+  id: string
+  category: 'posts'
+}) => void
 export type StudioMedia = { name: string; size: number; lfsPointer: boolean }
 export type StudioEntry = {
   path: string

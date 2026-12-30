@@ -72,7 +72,7 @@ export function buildEmailSrcDoc(props: {
     '<style>',
     `:root { color-scheme: ${colorScheme}; }`,
     '*, *::before, *::after { box-sizing: border-box; }',
-    `html, body { margin: 0; padding: 0; background: ${bodyBackground}; color: ${bodyColor}; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.55; -webkit-text-size-adjust: 100%; overflow-x: auto; overflow-y: hidden; overflow-wrap: anywhere; word-break: break-word; }`,
+    `html, body { margin: 0; padding: 0; background: ${bodyBackground}; color: ${bodyColor}; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.55; -webkit-text-size-adjust: 100%; overflow-x: auto; overflow-y: auto; overflow-wrap: anywhere; word-break: break-word; }`,
     `body { padding: ${padding}; }`,
     // The iframe is sized to the content, so the document must never stretch to
     // the viewport; these beat an email's own `html, body { height: 100% }`.

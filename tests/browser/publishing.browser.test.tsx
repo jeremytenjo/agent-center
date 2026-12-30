@@ -36,22 +36,31 @@ const preview = {
     revision: 'a'.repeat(64),
     text: [entry.body],
     media: [],
-    destination: 'x',
+    destination: 'bluesky',
     options: {},
   },
+}
+const bluesky = {
+  id: 'bluesky',
+  label: 'Bluesky',
+  api: true,
+  capabilities: ['text', 'threads'],
+  manualUrl: 'https://bsky.app/',
 }
 const catalog = {
   currentProjectId: projectId,
   projects: [{ projectId, name: 'Project one' }],
   accounts: [],
+  // DEV is the inspector's default destination; these flows choose Bluesky.
   destinations: [
     {
-      id: 'x',
-      label: 'X',
+      id: 'dev-to',
+      label: 'DEV (dev.to)',
       api: true,
-      capabilities: ['text', 'threads'],
-      manualUrl: 'https://x.com/compose/post',
+      capabilities: ['text'],
+      manualUrl: 'https://dev.to/new',
     },
+    bluesky,
   ],
   jobs: [
     {
@@ -59,7 +68,7 @@ const catalog = {
       projectId,
       featureId: 'fixture-feature',
       contentId: 'launch',
-      destination: 'x',
+      destination: 'bluesky',
       accountId: null,
       title: 'Release preview',
       createdAt: Date.parse(generatedAt),
@@ -74,6 +83,12 @@ const catalog = {
 }
 
 afterEach(() => vi.unstubAllGlobals())
+
+/** Picks Bluesky in the one-destination form; DEV is the default. */
+async function chooseBluesky(mount: Awaited<ReturnType<typeof render>>) {
+  await mount.getByRole('combobox', { name: 'Destination' }).click()
+  await mount.getByRole('option', { name: 'Bluesky' }).click()
+}
 
 test('manual preview and confirmation preserve the approved payload', async () => {
   const confirmPublishing = vi.fn(async () => ({ job: { status: 'recording' } }))
@@ -96,16 +111,17 @@ test('manual preview and confirmation preserve the approved payload', async () =
   )
   // Publishing everywhere is the default; this flow posts to one destination.
   await mount.getByRole('tab', { name: 'One Destination' }).click()
+  await chooseBluesky(mount)
   await mount.getByRole('button', { name: 'Prepare preview' }).click()
   await expect.element(mount.getByText(entry.body)).toBeVisible()
   await expect.element(mount.getByText(preview.warnings[0])).toBeVisible()
   await expect
-    .element(mount.getByRole('link', { name: 'Open X' }))
-    .toHaveAttribute('href', 'https://x.com/compose/post')
+    .element(mount.getByRole('link', { name: 'Open Bluesky' }))
+    .toHaveAttribute('href', 'https://bsky.app/')
   expect(confirmPublishing).not.toHaveBeenCalled()
   await mount
     .getByRole('textbox', { name: 'Published URL' })
-    .fill('https://x.com/i/web/status/42')
+    .fill('https://bsky.app/profile/ada.bsky.social/post/42')
   await mount.getByRole('button', { name: 'Confirm manual publication' }).click()
   await expect.poll(() => confirmPublishing.mock.calls.length).toBe(1)
   expect(confirmPublishing).toHaveBeenCalledWith(
@@ -115,10 +131,12 @@ test('manual preview and confirmation preserve the approved payload', async () =
       selection: expect.objectContaining({
         projectId,
         contentId: 'launch',
-        destination: 'x',
+        destination: 'bluesky',
         accountId: undefined,
       }),
-      evidence: expect.objectContaining({ url: 'https://x.com/i/web/status/42' }),
+      evidence: expect.objectContaining({
+        url: 'https://bsky.app/profile/ada.bsky.social/post/42',
+      }),
     }),
   )
 })
@@ -152,7 +170,7 @@ test('a post shows its own publishing jobs and their reconciliation details', as
     .getByRole('button', { name: 'Connect one in Content Studio Settings' })
     .click()
   expect(onOpenSettings).toHaveBeenCalled()
-  await mount.getByRole('button', { name: 'X', exact: true }).click()
+  await mount.getByRole('button', { name: 'Bluesky', exact: true }).click()
   await expect.element(mount.getByRole('dialog')).toBeVisible()
   await expect.element(mount.getByText('Provider outcome is uncertain.')).toBeVisible()
   await expect.element(mount.getByText(entry.body)).toBeVisible()
@@ -167,8 +185,8 @@ const threadEntry = {
   ],
 }
 const account = {
-  id: 'x-api-ada',
-  destination: 'x',
+  id: 'bluesky-ada',
+  destination: 'bluesky',
   connected: true,
   displayName: 'Ada',
   username: 'ada',
@@ -178,8 +196,9 @@ const accountCatalog = {
   ...catalog,
   accounts: [account],
   destinations: [
+    catalog.destinations[0],
     {
-      ...catalog.destinations[0],
+      ...bluesky,
       options: [
         { id: 'replies', label: 'Allow replies', type: 'boolean' },
         { id: 'community', label: 'Community', type: 'text' },
@@ -222,6 +241,7 @@ async function mountAccountInspector(props: { previews: unknown[] }) {
     </SWRConfig>,
   )
   await mount.getByRole('tab', { name: 'One Destination' }).click()
+  await chooseBluesky(mount)
   await mount.getByRole('combobox', { name: 'Publishing account' }).click()
   await mount.getByRole('option', { name: 'Ada · @ada' }).click()
   return { mount, onRecorded }
@@ -249,7 +269,7 @@ test('a connected account sends its options, thread, attachments and schedule fo
   expect(previews).toEqual([
     expect.objectContaining({
       accountId: account.id,
-      destination: 'x',
+      destination: 'bluesky',
       media: ['shot.png'],
       options: { replies: true, community: 'builders' },
       segments: ['First post.', 'Second post.'],

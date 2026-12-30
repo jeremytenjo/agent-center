@@ -103,3 +103,21 @@ test('opening a tall email thread inside an overflow-hidden shell does not scrol
 
   expect(shell.scrollTop).toBe(0)
 })
+
+test('viewport-height email layouts settle instead of feeding frame growth', async () => {
+  const screen = await render(
+    <EmailMessageBody
+      html='<table style="height:100vh"><tr><td>Short newsletter</td></tr></table>'
+      title='Viewport email'
+    />,
+  )
+  const iframe = screen.getByTitle('Viewport email').element() as HTMLIFrameElement
+  await expect
+    .poll(() => iframe.contentDocument?.body.textContent)
+    .toContain('Short newsletter')
+  await new Promise((resolve) => setTimeout(resolve, 150))
+  const height = Number.parseInt(iframe.style.height, 10)
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  expect(Number.parseInt(iframe.style.height, 10)).toBe(height)
+  expect(height).toBeLessThan(200)
+})

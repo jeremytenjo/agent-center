@@ -4,7 +4,6 @@ import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
 import { SWRConfig } from 'swr'
 import { App } from '../../src/app/App'
-import { ContentOpportunities } from '../../src/modules/content/ui/ContentStudio/ContentOpportunities'
 import { ContentStudio } from '../../src/modules/content/ui/ContentStudio/ContentStudio'
 import { PostsBoard } from '../../src/modules/content/ui/ContentStudio/PostsHome/PostsBoard'
 import { StudioMarkdown } from '../../src/modules/content/ui/ContentStudio/StudioControls'
@@ -286,7 +285,7 @@ test('generation asks for model authorization after showing its evidence', async
   await expect.element(generate).toBeEnabled()
 })
 
-test('opportunity controls keep advanced filters out of the browsing view', async () => {
+test('Content Studio header omits Opportunities', async () => {
   stubApi(async ({ url, body }) => {
     if (body.operation === 'projects' || body.operation === 'list')
       return Response.json({
@@ -295,9 +294,6 @@ test('opportunity controls keep advanced filters out of the browsing view', asyn
         entries: [],
         diagnostics: [],
       })
-    if (body.operation === 'opportunities') return Response.json({ opportunities: [] })
-    if (body.operation === 'generation.pending') return Response.json({ drafts: [] })
-    if (body.operation === 'recovery.list') return Response.json({ edits: [] })
     return studioBackground({ url, body })
   })
   const screen = await render(
@@ -305,16 +301,10 @@ test('opportunity controls keep advanced filters out of the browsing view', asyn
       <ContentStudio workspaceId='main' onOpenFile={() => {}} />
     </SWRConfig>,
   )
-  await screen.getByRole('button', { name: 'Opportunities', exact: true }).click()
-  await expect.element(screen.getByText('No opportunities yet')).toBeVisible()
-  expect(screen.getByRole('textbox', { name: 'Feature ID' }).elements()).toHaveLength(0)
-  await screen.getByRole('button', { name: 'Filters', exact: true }).click()
-  await screen.getByRole('textbox', { name: 'Feature ID' }).fill('test-feature')
-  await expect.element(screen.getByText('No matching opportunities')).toBeVisible()
-  await screen.getByRole('button', { name: 'Clear filters', exact: true }).click()
-  await expect.element(screen.getByText('No opportunities yet')).toBeVisible()
-  await screen.getByRole('button', { name: 'Opportunity actions' }).click()
-  expect(screen.getByRole('menuitem', { name: /changelog/i }).elements()).toHaveLength(0)
+  await expect.element(screen.getByRole('button', { name: 'Create post' })).toBeVisible()
+  expect(
+    screen.getByRole('button', { name: 'Opportunities', exact: true }).elements(),
+  ).toHaveLength(0)
 })
 
 test('conversations tab lists tracked conversation titles and their discovery outcome', async () => {
@@ -433,106 +423,6 @@ test('exploring a conversation starts a Content Agent chat with the conversation
     { uploadId: 'upload-1', name: 'conversation.md' },
   ])
   expect(window.location.hash).toContain('conversation=creator-chat')
-})
-
-test('opportunities show their evidence and support generation and multi-selection', async () => {
-  const opportunity = (id: string, projectId: string, title: string) => ({
-    id,
-    projectId,
-    title: 'pipeline',
-    angle: 'Explain the implementation.',
-    fingerprint: 'current',
-    status: 'suggested',
-    updatedAt: '2026-12-08T10:00:00.000Z',
-    reasons: [],
-    limitations: [],
-    formats: ['development-update'],
-    recordIds: [],
-    milestones: [],
-    brief: {
-      title,
-      summary: 'The lookup uses a smaller index.',
-      source: 'Development record',
-      evidenceId: 'proof',
-      verification: 'recorded',
-      merge: 'unconfirmed',
-      topicOnly: false,
-    },
-  })
-  stubApi(async ({ url, body }) => {
-    if (body.operation === 'opportunities')
-      return Response.json({
-        opportunities: [
-          opportunity('first', 'one', 'Search uses a smaller index'),
-          opportunity('second', 'one', 'Cache keeps repeated work local'),
-          opportunity('third', 'one', 'Sync queues offline writes'),
-        ],
-      })
-    if (body.operation === 'opportunity.evidence')
-      return Response.json({
-        facts: [
-          {
-            id: 'proof',
-            text: 'The fixture scanned 20 rows.',
-            provenance: 'verified',
-            kind: 'knowledge',
-          },
-        ],
-        factSources: [{ id: 'proof', references: ['https://example.com/review'] }],
-        limitations: ['Only the fixture was measured.'],
-      })
-    if (body.operation === 'opportunity.related') return Response.json({ entries: [] })
-    return studioBackground({ url, body })
-  })
-  const generate = vi.fn()
-  const screen = await render(
-    <div className='@container'>
-      <SWRConfig value={{ provider: () => new Map(), shouldRetryOnError: false }}>
-        <ContentOpportunities
-          active
-          projectId='one'
-          onGenerate={generate}
-          onOpen={() => {}}
-        />
-      </SWRConfig>
-    </div>,
-  )
-  await expect.element(screen.getByText('The fixture scanned 20 rows.')).toBeVisible()
-  await expect
-    .element(screen.getByRole('link', { name: 'Open source' }))
-    .toHaveAttribute('href', 'https://example.com/review')
-  await expect.element(screen.getByText('Approved merge unconfirmed')).toBeVisible()
-  await screen.getByRole('button', { name: 'View evidence and limitations' }).click()
-  await expect.element(screen.getByText('Only the fixture was measured.')).toBeVisible()
-  await screen.getByRole('button', { name: 'Generate draft', exact: true }).click()
-  expect(generate).toHaveBeenLastCalledWith({
-    projectId: 'one',
-    sources: { opportunityIds: ['first'] },
-  })
-
-  await screen.getByRole('button', { name: 'Start from context' }).click()
-  expect(generate).toHaveBeenLastCalledWith({
-    projectId: 'one',
-    sources: { featureIds: [] },
-  })
-
-  await screen.getByRole('button', { name: 'Select multiple' }).click()
-  const combined = screen.getByRole('button', {
-    name: 'Generate combined draft',
-  })
-  await screen
-    .getByRole('checkbox', { name: 'Select Search uses a smaller index' })
-    .click()
-  await expect.element(combined).toBeDisabled()
-  await screen
-    .getByRole('checkbox', { name: 'Select Cache keeps repeated work local' })
-    .click()
-  await expect.element(screen.getByRole('status')).toHaveTextContent('2 selected')
-  await combined.click()
-  expect(generate).toHaveBeenLastCalledWith({
-    projectId: 'one',
-    sources: { opportunityIds: ['first', 'second'] },
-  })
 })
 
 const studioCatalog = {

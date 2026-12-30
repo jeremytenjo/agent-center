@@ -115,7 +115,13 @@ function useSidebarConversationList({
     () =>
       agentConversationGroups
         .flatMap((group) => group.conversations)
-        .filter((conversation) => Boolean(conversation.archivedAt)),
+        .filter((conversation) => Boolean(conversation.archivedAt))
+        .sort(
+          (left, right) =>
+            agentConversationTimestamp(right).localeCompare(
+              agentConversationTimestamp(left),
+            ) || left.id.localeCompare(right.id),
+        ),
     [agentConversationGroups],
   )
   const listedConversations = useMemo(

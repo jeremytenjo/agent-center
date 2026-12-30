@@ -47,6 +47,7 @@ export function EmailMessageStream(props: {
   const lastInputRef = useRef(-Infinity)
   const markInput = (): void => {
     lastInputRef.current = performance.now()
+    pinnedRef.current = false
   }
 
   useEffect(() => {
@@ -54,6 +55,12 @@ export function EmailMessageStream(props: {
     const stream = streamRef.current
     if (stream) stream.scrollTop = stream.scrollHeight
   }, [props.threadId, props.messages.length])
+
+  useEffect(() => {
+    const stream = streamRef.current
+    stream?.addEventListener('email-reader-input', markInput)
+    return () => stream?.removeEventListener('email-reader-input', markInput)
+  }, [])
 
   // Message bodies render in iframes that grow as they load, and the phone's
   // floating bars pad the stream once measured: follow both to the bottom.

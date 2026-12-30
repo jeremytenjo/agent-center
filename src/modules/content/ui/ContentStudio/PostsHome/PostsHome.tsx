@@ -2,10 +2,9 @@ import { FileTextIcon } from 'lucide-react'
 import { Button } from '../../../../../components/ui/button'
 import { EmptyState } from '../../../../../components/ui/Ui'
 import { handleSearchNavigation } from '../../../../../utils/navigation/searchNavigation/searchNavigation'
-import { type ContentReference } from '../studioApi'
+import { type ContentReference, type OpenStudioEntry } from '../studioApi'
 import { StudioError } from '../StudioControls'
 import type { GenerationTarget } from '../ContentGeneration'
-import type { OpenStudioEntry } from '../OpportunityDetail/OpportunityDetail'
 import { PostsBoard } from './PostsBoard'
 import { PostsCalendar } from './PostsCalendar'
 import { PostsTable } from './PostsTable'
@@ -19,7 +18,6 @@ export function PostsHome(props: {
   onOpen: (reference: ContentReference) => void
   onCreate: () => void
   onOpenSettings: () => void
-  onOpenOpportunities: () => void
   onGenerate: (target: GenerationTarget) => void
   onOpenGenerated: OpenStudioEntry
   onOpenFile?: (path: string) => void
@@ -51,7 +49,6 @@ export function PostsHome(props: {
         <PostsHeader
           canCreate={Boolean(props.projectId)}
           onOpenSettings={props.onOpenSettings}
-          onOpenOpportunities={props.onOpenOpportunities}
           onCreate={props.onCreate}
         />
         <PostsHomeNotices
@@ -81,7 +78,7 @@ export function PostsHome(props: {
             body={
               hasListFilters
                 ? 'Adjust the filters to see more results.'
-                : 'Create a post or start one from an opportunity.'
+                : 'Create a post to get started.'
             }
           />
         ) : calendar ? (
