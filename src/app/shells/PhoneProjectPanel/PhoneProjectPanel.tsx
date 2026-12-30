@@ -53,6 +53,11 @@ const HandoffsPanel = lazy(() =>
     default: module.HandoffsPanel,
   })),
 )
+const ScheduledAgentsPanel = lazy(() =>
+  import('../../../modules/scheduledAgents/ui/ScheduledAgentsPanel/ScheduledAgentsPanel').then(
+    (module) => ({ default: module.ScheduledAgentsPanel }),
+  ),
+)
 const ContentStudio = lazy(() =>
   import('../../../modules/content/ui/ContentStudio/ContentStudio').then((module) => ({
     default: module.ContentStudio,
@@ -160,6 +165,10 @@ export function PhoneProjectPanel(props: {
           <HqAnalytics />
         ) : props.panel === 'handoffs' ? (
           <HandoffsPanel />
+        ) : props.panel === 'scheduled' ? (
+          <div className='min-h-0 flex-1 overflow-y-auto'>
+            <ScheduledAgentsPanel />
+          </div>
         ) : props.panel === 'content-studio' ? (
           <ContentStudio
             workspaceId='main'

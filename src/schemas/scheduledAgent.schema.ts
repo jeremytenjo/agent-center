@@ -81,3 +81,13 @@ export const scheduledAgentViewSchema = z
   .strict()
 
 export type ScheduledAgentView = z.infer<typeof scheduledAgentViewSchema>
+
+/** `GET /api/scheduled-agents`: every Scheduled agent with a schedule.json, by name. */
+export const scheduledAgentListSchema = z
+  .object({ agents: z.array(scheduledAgentViewSchema) })
+  .strict()
+
+export type ScheduledAgentList = z.infer<typeof scheduledAgentListSchema>
+
+/** `GET /api/scheduled-agents/:id/task`: its TASK.md, or null without one. */
+export const scheduledAgentTaskSchema = z.object({ task: z.string().nullable() }).strict()

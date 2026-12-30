@@ -51,16 +51,25 @@ export async function readScheduledAgentSchedule(props: {
   return { found: true, schedule: parsed.data, writtenAt: mtime.toISOString() }
 }
 
-/** Every Scheduled agent in the project's tracked folder with a schedule that runs. */
-export async function listScheduledAgentSchedules(props: { root: string }): Promise<{
-  agents: { id: string; schedule: ScheduledAgentSchedule; writtenAt: string }[]
-}> {
+/** The names of the folders in the project's tracked Scheduled agents folder, sorted. */
+export async function listScheduledAgentIds(props: {
+  root: string
+}): Promise<{ ids: string[] }> {
   const parent = (await resolveScheduledAgentsDirectory(props)).absolute
   const entries = await readdir(parent, { withFileTypes: true }).catch(() => [])
   const ids = entries
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .filter((name) => scheduledAgentIdSchema.safeParse(name).success)
+    .sort()
+  return { ids }
+}
+
+/** Every Scheduled agent in the project's tracked folder with a schedule that runs. */
+export async function listScheduledAgentSchedules(props: { root: string }): Promise<{
+  agents: { id: string; schedule: ScheduledAgentSchedule; writtenAt: string }[]
+}> {
+  const { ids } = await listScheduledAgentIds(props)
   const reads = await Promise.all(
     ids.map(async (id) => ({
       id,

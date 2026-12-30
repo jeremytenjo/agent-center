@@ -10,6 +10,7 @@ import type {
   ScheduledAgentView,
 } from '../../../../schemas/scheduledAgent.schema'
 import {
+  listScheduledAgentIds,
   listScheduledAgentSchedules,
   nextScheduledAgentRun,
   planScheduledAgent,
@@ -182,4 +183,19 @@ export async function readScheduledAgentView(props: {
     ...(at ? { nextAt: at.toISOString() } : {}),
     runs,
   }
+}
+
+/**
+ * Every Scheduled agent that wrote a schedule.json, valid or not, for the
+ * project's Scheduled tab. Folders still waiting for one are left out.
+ */
+export async function listScheduledAgentViews(props: {
+  root: string
+  now?: Date
+}): Promise<{ agents: ScheduledAgentView[] }> {
+  const { ids } = await listScheduledAgentIds(props)
+  const views = await Promise.all(
+    ids.map((id) => readScheduledAgentView({ ...props, id })),
+  )
+  return { agents: views.filter((view) => view.state !== 'waiting') }
 }

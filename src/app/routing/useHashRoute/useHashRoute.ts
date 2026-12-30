@@ -51,6 +51,7 @@ export type ProjectPanelId =
   | 'npm-scripts'
   | 'analytics'
   | 'handoffs'
+  | 'scheduled'
   | 'content-studio'
 
 const PROJECT_PANEL_IDS = new Set<string>([
@@ -61,6 +62,7 @@ const PROJECT_PANEL_IDS = new Set<string>([
   'npm-scripts',
   'analytics',
   'handoffs',
+  'scheduled',
   'content-studio',
 ])
 

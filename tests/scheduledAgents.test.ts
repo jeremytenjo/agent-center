@@ -315,7 +315,30 @@ test('Scheduled agent API: setup link, view, pause, and host-only scheduled runs
     const early = await call({ url: `${base}/deps-check/paused`, body: { paused: true } })
     assert.ok(early.status >= 400)
 
+    // The Scheduled tab lists agents once they wrote schedule.json.
+    assert.deepEqual((await call({ url: base })).body, { agents: [] })
     await writeSchedule({ root, id: 'deps-check', writtenAt: new Date() })
+    await writeSchedule({ root, id: 'broken', writtenAt: new Date(), schedule: {} })
+    const listed = await call({ url: base })
+    assert.deepEqual(
+      listed.body.agents.map((agent: { id: string; state: string }) => [
+        agent.id,
+        agent.state,
+      ]),
+      [
+        ['broken', 'invalid'],
+        ['deps-check', 'on'],
+      ],
+    )
+    assert.deepEqual((await call({ url: `${base}/deps-check/task` })).body, {
+      task: null,
+    })
+    const { absolute } = await resolveScheduledAgentsDirectory({ root })
+    await writeFile(join(absolute, 'deps-check', 'TASK.md'), '# Check dependencies\n')
+    assert.deepEqual((await call({ url: `${base}/deps-check/task` })).body, {
+      task: '# Check dependencies\n',
+    })
+    assert.ok((await call({ url: `${base}/missing/task` })).status >= 400)
     const paused = await call({
       url: `${base}/deps-check/paused`,
       body: { paused: true },

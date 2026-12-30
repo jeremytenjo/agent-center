@@ -1,6 +1,7 @@
 import { lazy } from 'react'
 import {
   BarChart3Icon,
+  CalendarClockIcon,
   GlobeIcon,
   FolderIcon,
   ListChecksIcon,
@@ -64,6 +65,11 @@ const HqPanel = lazy(() =>
   import('../../../modules/hq/ui/HqPanel/HqPanel').then((module) => ({
     default: module.HqPanel,
   })),
+)
+const ScheduledAgentsPanel = lazy(() =>
+  import('../../../modules/scheduledAgents/ui/ScheduledAgentsPanel/ScheduledAgentsPanel').then(
+    (module) => ({ default: module.ScheduledAgentsPanel }),
+  ),
 )
 const HqAnalytics = lazy(() =>
   import('../../../modules/hq/ui/HqAnalytics/HqAnalytics').then((module) => ({
@@ -157,6 +163,56 @@ export function workspaceFeaturePanel(props: {
       : null
 }
 
+/** The project tools that take nothing from the workspace: Handoffs to Email. */
+function projectToolPanels(): DockableWorkspacePanel[] {
+  return [
+    {
+      id: HANDOFFS_PANEL_ID,
+      title: <HandoffsTabTitle />,
+      label: 'Handoffs',
+      mountOnFirstShow: true,
+      scrollable: false,
+      content: <HandoffsPanel />,
+      ...besideBrowser,
+    },
+    {
+      id: 'hq',
+      title: <HqTabTitle />,
+      label: 'HQ',
+      mountOnFirstShow: true,
+      scrollable: false,
+      content: <HqPanel />,
+      ...besideBrowser,
+    },
+    {
+      id: 'scheduled',
+      title: <PanelTitle icon={CalendarClockIcon} label='Scheduled' />,
+      label: 'Scheduled',
+      mountOnFirstShow: true,
+      content: <ScheduledAgentsPanel />,
+      ...besideBrowser,
+    },
+    {
+      id: 'analytics',
+      title: <PanelTitle icon={BarChart3Icon} label='Analytics' />,
+      label: 'Analytics',
+      mountOnFirstShow: true,
+      scrollable: false,
+      content: <HqAnalytics />,
+      ...besideBrowser,
+    },
+    {
+      id: 'email',
+      title: <PanelTitle icon={MailIcon} label='Email' />,
+      label: 'Email',
+      mountOnFirstShow: true,
+      scrollable: false,
+      content: <EmailClient compact />,
+      ...besideBrowser,
+    },
+  ]
+}
+
 /** Every workspace panel, in the order the tab menu lists them. */
 export function workspacePanels(props: {
   workspaces: ReturnType<typeof useWorkspaces>['data']
@@ -221,42 +277,7 @@ export function workspacePanels(props: {
       content: <FilesPanel key={workspaceId} />,
       ...besideBrowser,
     },
-    {
-      id: HANDOFFS_PANEL_ID,
-      title: <HandoffsTabTitle />,
-      label: 'Handoffs',
-      mountOnFirstShow: true,
-      scrollable: false,
-      content: <HandoffsPanel />,
-      ...besideBrowser,
-    },
-    {
-      id: 'hq',
-      title: <HqTabTitle />,
-      label: 'HQ',
-      mountOnFirstShow: true,
-      scrollable: false,
-      content: <HqPanel />,
-      ...besideBrowser,
-    },
-    {
-      id: 'analytics',
-      title: <PanelTitle icon={BarChart3Icon} label='Analytics' />,
-      label: 'Analytics',
-      mountOnFirstShow: true,
-      scrollable: false,
-      content: <HqAnalytics />,
-      ...besideBrowser,
-    },
-    {
-      id: 'email',
-      title: <PanelTitle icon={MailIcon} label='Email' />,
-      label: 'Email',
-      mountOnFirstShow: true,
-      scrollable: false,
-      content: <EmailClient compact />,
-      ...besideBrowser,
-    },
+    ...projectToolPanels(),
     {
       id: 'source-code',
       title: <SourceControlTabTitle />,

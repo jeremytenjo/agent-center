@@ -29,6 +29,10 @@ For recurring work that isn't tied to a project, use a Personal Assistant [job](
 
 To change the schedule or the task, ask any Scheduled conversation: the setup conversation, any run, or another Scheduled agent's chat. Each one's instructions name the project's `scheduled-agents/` folder and let it edit any agent's `TASK.md` or `schedule.json` when the person asks, committing only that agent's folder. A settled setup conversation is not the only way to change it. To remove an agent, choose **Delete scheduled job** under **Delete conversation** in the actions menu of its setup conversation or any of its runs. After you confirm, `deleteScheduledAgent` deletes the tracked folder and commits only that deletion (`chore(scheduled): remove <name>`), so the agent stops on every Mac that pulls. It also clears the agent's local `memory.md`. The conversation and run history stay. You can also ask the setup conversation to delete the folder and commit it.
 
+## The Scheduled tab
+
+The project's **Scheduled** tab (`ScheduledAgentsPanel`; `#/panel/scheduled` on a phone) lists every agent in `scheduled-agents/` that has written a `schedule.json`, valid or not (`GET /api/scheduled-agents`, `listScheduledAgentViews`), with its schedule, next run and whether it is on. Opening one shows its page: the prompt (`TASK.md`, from `GET /api/scheduled-agents/<name>/task`), its settings (schedule, cron, next run, first message, folder), recent runs, and the same pause switch and **Run now** as the strip.
+
 ## Runs
 
 Scheduled conversations, setup and runs, are left out of **All agents** in the agents rail. Choose **Scheduled** in its filter menu to list them (`useAgentTypeFilter`); the option shows whenever there is one, even as the only type.
@@ -50,12 +54,12 @@ Scheduled agents are a source of the shared desktop scheduler (`desktop/schedule
 
 ## Code
 
-| Layer   | Where                                                                                              |
-| ------- | -------------------------------------------------------------------------------------------------- |
-| Schemas | `src/schemas/scheduledAgent.schema.ts`                                                             |
-| Core    | `src/modules/scheduledAgents/core` (type and prompt, paths, guidance, setup link, schedule, state) |
-| Server  | `src/modules/scheduledAgents/server` (`/api/scheduled-agents` routes, starting a run)              |
-| UI      | `src/modules/scheduledAgents/ui/ScheduledAgentBar`, shown by `PaneScheduleStrip` in the chat pane  |
-| Desktop | `desktop/scheduler/scheduledAgentSource`                                                           |
+| Layer   | Where                                                                                                                                        |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Schemas | `src/schemas/scheduledAgent.schema.ts`                                                                                                       |
+| Core    | `src/modules/scheduledAgents/core` (type and prompt, paths, guidance, setup link, schedule, state)                                           |
+| Server  | `src/modules/scheduledAgents/server` (`/api/scheduled-agents` routes, starting a run)                                                        |
+| UI      | `src/modules/scheduledAgents/ui/ScheduledAgentBar`, shown by `PaneScheduleStrip` in the chat pane; `ScheduledAgentsPanel`, the Scheduled tab |
+| Desktop | `desktop/scheduler/scheduledAgentSource`                                                                                                     |
 
 `scheduledAgentType.ts` is imported by the UI, so it stays free of Node APIs; paths and guidance live in their own core files.

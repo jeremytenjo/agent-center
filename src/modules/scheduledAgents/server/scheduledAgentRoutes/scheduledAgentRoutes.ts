@@ -7,11 +7,13 @@ import { isTrustedHostRequest } from '../../../handoffs/server/handoffRoutes/han
 import { getAgentConversation } from '../../../../core/agents/agentConversations/agentConversations'
 import {
   claimDueScheduledRuns,
+  listScheduledAgentViews,
   readScheduledAgentView,
   setScheduledAgentPaused,
 } from '../../core/scheduledAgentActions/scheduledAgentActions'
 import { deleteScheduledAgent } from '../../core/deleteScheduledAgent/deleteScheduledAgent'
 import { readScheduledAgentSchedule } from '../../core/scheduledAgentSchedule/scheduledAgentSchedule'
+import { readScheduledAgentTask } from '../../core/scheduledAgentTask/scheduledAgentTask'
 import { readScheduledAgentSetupLink } from '../../core/scheduledAgentSetupLink/scheduledAgentSetupLink'
 import { SCHEDULED_AGENT_TYPE_ID } from '../../core/scheduledAgentType/scheduledAgentType'
 import { startScheduledRun } from '../startScheduledRun/startScheduledRun'
@@ -44,6 +46,29 @@ async function agentId(props: RouteProps): Promise<string> {
 }
 
 export const scheduledAgentRoutes: Route[] = [
+  {
+    method: 'GET',
+    path: '/api/scheduled-agents',
+    handle: async (props) => {
+      sendJson({
+        response: props.response,
+        status: 200,
+        body: await listScheduledAgentViews({ root: props.options.root }),
+      })
+    },
+  },
+  {
+    method: 'GET',
+    path: agentPath('/task'),
+    handle: async (props) => {
+      const id = await agentId(props)
+      sendJson({
+        response: props.response,
+        status: 200,
+        body: await readScheduledAgentTask({ root: props.options.root, id }),
+      })
+    },
+  },
   {
     method: 'GET',
     path: /^\/api\/scheduled-agents\/setups\/([A-Za-z0-9][A-Za-z0-9-]{0,79})$/,

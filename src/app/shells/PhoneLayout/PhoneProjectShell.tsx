@@ -2,6 +2,7 @@ import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import useSWR from 'swr'
 import {
   BarChart3Icon,
+  CalendarClockIcon,
   BookOpenIcon,
   FolderIcon,
   GitBranchIcon,
@@ -91,6 +92,12 @@ const SECTIONS: {
     label: 'Handoffs',
     href: '#/panel/handoffs',
     icon: <HandshakeIcon />,
+  },
+  {
+    value: 'scheduled',
+    label: 'Scheduled',
+    href: '#/panel/scheduled',
+    icon: <CalendarClockIcon />,
   },
   {
     value: 'content-studio',
