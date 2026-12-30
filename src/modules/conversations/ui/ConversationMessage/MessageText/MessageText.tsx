@@ -11,6 +11,7 @@ import {
 } from '../../../lib/chatFileLinks/chatFileLinks'
 import Markdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { remarkInlineCodeLinks } from '../../../lib/remarkInlineCodeLinks/remarkInlineCodeLinks'
 import { openWorkspaceBrowser } from '../../../../workspace/lib/workspaceBrowser/workspaceBrowser'
 import { usePhoneLayout } from '../../../../../utils/host/host/usePhoneLayout'
 import { ChatFileDialog } from '../../ChatFileDialog/ChatFileDialog'
@@ -157,7 +158,7 @@ export const MessageText = memo(function MessageText(props: {
   return (
     <div className='chat-markdown min-w-0 max-w-full [overflow-wrap:anywhere]'>
       <Markdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkInlineCodeLinks]}
         urlTransform={(url) =>
           chatMarkdownUrlTransform({ url, fallback: defaultUrlTransform }).url
         }
