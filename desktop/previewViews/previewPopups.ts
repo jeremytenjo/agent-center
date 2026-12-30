@@ -32,8 +32,19 @@ export function openPopupsAsTabs(
 ): void {
   const { window, pendingPopups } = target
   props.view.webContents.setWindowOpenHandler(({ url, disposition }) => {
-    if (readPreviewPopupAction({ url, disposition }).action !== 'tab')
+    const { action } = readPreviewPopupAction({ url, disposition })
+    if (action === 'deny') return { action: 'deny' }
+    // Cmd-click: add a tab that stays in the background and loads when shown,
+    // like a browser. No opener is kept, so no popup window is needed.
+    if (action === 'background-tab') {
+      window.webContents.send('preview:popup-tab', {
+        openerId: props.openerId,
+        panelId: randomUUID(),
+        url,
+        background: true,
+      })
       return { action: 'deny' }
+    }
     return {
       action: 'allow',
       outlivesOpener: true,

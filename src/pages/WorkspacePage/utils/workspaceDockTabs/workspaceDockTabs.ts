@@ -100,6 +100,7 @@ export function addWebsitePanel(props: {
   groupId?: string
   url?: string
   title?: string
+  inactive?: boolean
 }): void {
   const panel = props.api.addPanel({
     id: props.id ?? crypto.randomUUID(),
@@ -110,6 +111,7 @@ export function addWebsitePanel(props: {
     ...(props.groupId
       ? { position: { referenceGroup: props.groupId, direction: 'within' as const } }
       : {}),
+    ...(props.inactive ? { inactive: true } : {}),
   })
   if (props.url) return
   focusAddressInput(panel)

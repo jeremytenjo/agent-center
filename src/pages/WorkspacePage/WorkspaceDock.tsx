@@ -186,6 +186,7 @@ export function WorkspaceDock(props: {
     groupId?: string
     url?: string
     title?: string
+    inactive?: boolean
   }): void => {
     if (!dock.current || !layoutReady.current) return
     addWebsitePanel({ api: dock.current, ...props })

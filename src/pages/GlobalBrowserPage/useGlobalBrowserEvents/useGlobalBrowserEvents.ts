@@ -51,6 +51,7 @@ export function useBrowserBridgeEvents(props: {
         url: request.url,
         title,
         groupId: opener?.api.group.id,
+        inactive: request.background === true,
       })
     })
     const unsubscribeAgentTab = embedded

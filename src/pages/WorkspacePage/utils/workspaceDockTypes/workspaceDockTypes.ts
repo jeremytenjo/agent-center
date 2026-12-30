@@ -19,6 +19,8 @@ export type AddWebsiteTab = (props: {
   groupId?: string
   url?: string
   title?: string
+  /** Adds the tab without activating it. */
+  inactive?: boolean
 }) => void
 
 export type WorkspaceProjectPanel = {

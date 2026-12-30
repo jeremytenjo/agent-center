@@ -33,6 +33,7 @@ export function usePreviewBridgeTabs(props: {
         url: request.url,
         title,
         groupId: opener?.api.group.id,
+        inactive: request.background === true,
       })
     })
     // An agent's own tab opens in the workspace the user is looking at, so

@@ -325,9 +325,17 @@ declare global {
       onPreviewFindRequest: (callback: (request: { id: string }) => void) => () => void
       onPreviewFocusAddress: (callback: (request: { id: string }) => void) => () => void
       onPreviewNewTabRequest: (callback: (request: { id: string }) => void) => () => void
-      /** A page in `openerId` opened a popup (OAuth); add it as tab `panelId`. */
+      /**
+       * A page in `openerId` opened a popup (OAuth) or a link; add it as tab
+       * `panelId`. `background` (Cmd-click) adds it without activating it.
+       */
       onPreviewPopupTab?: (
-        callback: (request: { openerId: string; panelId: string; url: string }) => void,
+        callback: (request: {
+          openerId: string
+          panelId: string
+          url: string
+          background?: boolean
+        }) => void,
       ) => () => void
       /** An agent opened a Browser panel tab; the active workspace adds it as tab `panelId`. */
       onPreviewAgentTab?: (

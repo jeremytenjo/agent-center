@@ -132,6 +132,8 @@ export type AddBrowserTab = (props: {
   url?: string
   title?: string
   focusAddress?: boolean
+  /** Adds the tab without activating it. */
+  inactive?: boolean
 }) => void
 
 /** Opens a website tab in a group (the active one by default), focusing its address when blank. */
@@ -151,6 +153,7 @@ export function addBrowserTab(
     ...(group
       ? { position: { referenceGroup: group.id, direction: 'within' as const } }
       : {}),
+    ...(props.inactive ? { inactive: true } : {}),
   })
   if (props.url || props.focusAddress === false) return
   requestAnimationFrame(() => focusAddressInput({ panel }))

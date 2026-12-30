@@ -30,7 +30,7 @@ test('opens plain links as in-app tabs and blocks other schemes', () => {
       url: 'https://example.com/docs',
       disposition: 'background-tab',
     }),
-    { action: 'tab' },
+    { action: 'background-tab' },
   )
   assert.deepEqual(
     readPreviewPopupAction({
