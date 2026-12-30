@@ -1,25 +1,29 @@
-import { randomUUID } from 'node:crypto'
 import {
   resolveActivityProject,
   type ActivityProject,
 } from '../../../../core/activity/projectActivity/projectActivity'
 import type { RouteServices } from '../../../../server/api/routeContext/routeContext'
-import { contentFieldsSchema } from '../../../../schemas/content.schema'
+import { createAgentConversation } from '../../../../core/agents/agentConversations/agentConversations'
+import { CONTENT_AGENT_TYPE_ID } from '../../../../schemas/agentType.schema'
 import { readContentScheduling } from '../../core/scheduling/contentScheduling/contentScheduling'
 import {
   dailyContentTiming,
   localContentDay,
+  openPostingSlots,
 } from '../../core/scheduling/dailyContentTiming/dailyContentTiming'
 import { mutateDailyContentState } from '../../core/scheduling/dailyContentState/dailyContentState'
 import { readPublishesHere } from '../../core/publishing/publishingPublisher/publishingPublisher'
 import { readPostSchedules } from '../../core/publishing/postSchedule/postSchedule'
-import {
-  mutateContent,
-  queryContentIndex,
-} from '../../core/content/contentIndex/contentIndex'
-import { postConversation } from '../../core/content/postConversation/postConversation'
+import { queryContentIndex } from '../../core/content/contentIndex/contentIndex'
 
-/** Claims a day before starting agents. Failures remain visible and are never automatically retried. */
+/** How far ahead the run offers posting slots for one batch of drafts. */
+const SLOT_DAYS = 30
+
+/**
+ * Claims a day, then starts one Content Agent conversation (the type's preferred
+ * model) that drafts every post worth writing from that day's work and schedules
+ * them in order into the open slots. Failures stay visible and are never retried.
+ */
 export async function runDailyContent(props: {
   root: string
   conversationRunner: Pick<RouteServices['conversationRunner'], 'send'>
@@ -40,76 +44,58 @@ export async function runDailyContent(props: {
       state.runs.push({
         day: timing.day,
         at: now.toISOString(),
-        status: timing.slots.length ? 'started' : 'skipped',
+        status: 'started',
         conversationIds: [],
       })
       return timing
     },
   })
   if (!timing) return { started: 0 }
-  let started = 0
   try {
     const { project } = await resolveActivityProject({ root: props.root })
     const { sends } = await readPostSchedules({ project })
     const dayOf = (at: string) =>
       localContentDay({ now: new Date(at), timeZone: effective.timeZone }).day
     const { planned } = plannedPostsByDay({ project, sends, dayOf })
-    const remaining = { ...timing.perDay }
-    Object.keys(remaining).forEach((day) => {
-      remaining[day] = Math.max(0, remaining[day]! - (planned.get(day)?.size ?? 0))
+    const { slots } = openPostingSlots({
+      settings: effective,
+      now,
+      days: SLOT_DAYS,
+      plannedOn: (day) => planned.get(day)?.size ?? 0,
+      taken: (at) =>
+        sends.some((send) => Date.parse(send.scheduledAt) === Date.parse(at)),
     })
-    const slots = timing.slots.filter((at) => {
-      if (sends.some((send) => Date.parse(send.scheduledAt) === Date.parse(at)))
-        return false
-      const day = dayOf(at)
-      if (!remaining[day]) return false
-      remaining[day] -= 1
-      return true
-    })
-    for (const scheduledAt of slots) {
-      const title = `Daily post · ${dayOf(scheduledAt)} · ${scheduledAt.slice(11, 16)} UTC`
-      const result = await mutateContent({
-        project,
-        createId: randomUUID(),
-        request: {
-          action: 'create',
-          category: 'posts',
-          fields: contentFieldsSchema.parse({ title, type: 'social', status: 'draft' }),
-          body: '',
-        },
-      })
-      if (!('entry' in result)) throw new Error('Could not create the daily draft.')
-      const { conversation } = await postConversation({
-        root: props.root,
-        project,
-        contentId: result.entry.id,
-        title,
-        create: true,
-      })
-      if (!conversation)
-        throw new Error('Could not create the Content Agent conversation.')
+    if (!slots.length) {
       await mutateDailyContentState({
         root: props.root,
         mutate: (state) => {
-          state.runs
-            .find((run) => run.day === timing.day)!
-            .conversationIds.push(conversation.id)
+          state.runs.find((run) => run.day === timing.day)!.status = 'skipped'
         },
       })
-      await props.conversationRunner.send({
-        conversationId: conversation.id,
-        message: [
-          `Complete this automatically generated draft at ${result.entry.path} (post ${result.entry.id}).`,
-          `Use this project's content strategy, writing preferences and relevant recent context. Write about development work that no other post or draft covers yet, with a topic distinct from the other posts and drafts. Work only on this post; do not create additional posts.`,
-          'If there is no new development work left to write about, set this post to `status: archived` with no schedule and say so. Do not repeat a topic another post already covers.',
-          `The intended publication time is ${scheduledAt}, in time zone ${effective.timeZone}.`,
-          'When the draft is complete, propose its publishing schedule in the post front matter using the existing Content Studio workflow, with one entry at that time for every publishing destination configured for this project. Leave scheduling to Agent Center; do not publish immediately or bypass confirmation settings.',
-          'If that publication time has passed by the time you finish, leave the post as a draft with no schedule and explain why. If context or destinations are missing, leave a draft and report what is needed.',
-        ].join('\n\n'),
-      })
-      started += 1
+      return { started: 0 }
     }
-    return { started }
+    const conversation = await createAgentConversation({
+      root: props.root,
+      id: `daily-content-${timing.day}`,
+      input: { typeId: CONTENT_AGENT_TYPE_ID, title: `Daily posts · ${timing.day}` },
+    })
+    await mutateDailyContentState({
+      root: props.root,
+      mutate: (state) => {
+        state.runs
+          .find((run) => run.day === timing.day)!
+          .conversationIds.push(conversation.id)
+      },
+    })
+    await props.conversationRunner.send({
+      conversationId: conversation.id,
+      message: dailyContentMessage({
+        day: timing.day,
+        timeZone: effective.timeZone,
+        slots,
+      }),
+    })
+    return { started: 1 }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     await mutateDailyContentState({
@@ -122,6 +108,18 @@ export async function runDailyContent(props: {
     })
     throw error
   }
+}
+
+function dailyContentMessage(props: { day: string; timeZone: string; slots: string[] }) {
+  return [
+    `This is the daily content run for ${props.day} (time zone ${props.timeZone}).`,
+    `1. Review the development work done on ${props.day}: the commits on main that day and the posts already under content/posts.`,
+    "2. Write one draft post for each distinct change worth sharing that no existing post or draft covers, following this project's writing preferences and your usual post workflow. If nothing new is worth a post, create none and say so.",
+    '3. Order the new posts, strongest first, and give them these open slots in order, one post per slot:',
+    props.slots.map((at) => `- ${at}`).join('\n'),
+    "4. Schedule each post in its front matter with one entry at its slot for every publishing destination configured for this project. Leave posts beyond the listed slots as drafts without a schedule. Leave sending to Agent Center's publishing queue: do not publish now or bypass confirmation settings.",
+    '5. Report each post with its slot, and any post left unscheduled and why.',
+  ].join('\n\n')
 }
 
 /** Distinct posts already planned, scheduled or published on each local day. */

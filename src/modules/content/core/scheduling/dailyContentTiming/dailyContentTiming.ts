@@ -49,20 +49,36 @@ function addDays(props: { day: string; days: number }) {
 }
 
 /**
- * A posting time after the generation time is published the same day; one at or
- * before it (drafts at 21:00, posts at 09:00) is published the next day.
+ * The open posting slots from `now` on, in order: every future posting time of
+ * each day, up to the day's post count minus the posts already planned that day
+ * and never a time another post already takes. Drafts made at 21:00 therefore
+ * start on the next day's slots, and a long batch spreads over the days after.
  */
-export function postingTargets(props: { settings: ContentScheduling; day: string }) {
-  const nextDay = addDays({ day: props.day, days: 1 })
-  return {
-    targets: props.settings.postingTimes.map((time) => {
-      const day = time > props.settings.generationTime ? props.day : nextDay
-      return {
-        day,
-        at: contentDayTimes({ day, timeZone: props.settings.timeZone }).times.get(time),
-      }
-    }),
-  }
+export function openPostingSlots(props: {
+  settings: ContentScheduling
+  now: Date
+  days: number
+  plannedOn: (day: string) => number
+  taken: (at: string) => boolean
+}) {
+  const { day: today } = localContentDay({
+    now: props.now,
+    timeZone: props.settings.timeZone,
+  })
+  const slots: string[] = []
+  Array.from({ length: props.days }).forEach((_, offset) => {
+    const day = addDays({ day: today, days: offset })
+    const { times } = contentDayTimes({ day, timeZone: props.settings.timeZone })
+    let free = props.settings.postingTimes.length - props.plannedOn(day)
+    ;[...props.settings.postingTimes].sort().forEach((time) => {
+      const at = times.get(time)
+      if (free <= 0 || !at || Date.parse(at) <= props.now.getTime() || props.taken(at))
+        return
+      slots.push(at)
+      free -= 1
+    })
+  })
+  return { slots }
 }
 
 export function dailyContentTiming(props: {
@@ -77,17 +93,6 @@ export function dailyContentTiming(props: {
     props.settings.enabled &&
     props.lastDay !== day &&
     Boolean(generationAt && Date.parse(generationAt) <= props.now.getTime())
-  const { targets } = postingTargets({ settings: props.settings, day })
-  /** Posting times per publication day, so a run fills each day only up to its count. */
-  const perDay: Record<string, number> = {}
-  targets.forEach((target) => {
-    perDay[target.day] = (perDay[target.day] ?? 0) + 1
-  })
-  const slots = targets
-    .flatMap((target) =>
-      target.at && Date.parse(target.at) > props.now.getTime() ? [target.at] : [],
-    )
-    .sort()
   let nextAt: string | null = null
   if (props.settings.enabled) {
     Array.from({ length: 3 }).some((_, offset) => {
@@ -103,5 +108,5 @@ export function dailyContentTiming(props: {
       return false
     })
   }
-  return { day, due, slots, perDay, nextAt }
+  return { day, due, nextAt }
 }

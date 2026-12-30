@@ -32,24 +32,22 @@ selected to publish the project. Keep that setting enabled on one Mac only. Prev
 keeps its scheduler disabled by default. Run claims and conversation ids are stored
 in the project's machine-local `daily-content-runs.json`, outside the checkout.
 
-Each posting time belongs to a publication day. A time after the generation time
-publishes the same day; a time at or before it publishes the next day. With drafts
-at `21:00` and posts at `09:00`, `13:00` and `18:00`, each evening's run drafts the
-next day's three posts. Times may mix both.
+At the generation time, a run starts one Content Agent conversation (titled
+`Daily posts · <day>`, with the Content Agent type's preferred model). It reviews
+that day's work, writes one draft for each change no existing post covers, orders
+them strongest first and schedules them into the open posting slots it is given, one
+post per slot, with an entry for every configured destination. When nothing new is
+worth a post, it writes none.
 
-A run counts distinct posts already planned, scheduled or published on each
-publication day, then creates drafts for that day's remaining future slots. Each draft has its own Content Agent
-conversation and uses the project's context and writing preferences. The agent
-writes about development work no other post covers and proposes a schedule for
-every configured destination only after completing the draft. When there is no new
-work left to write about, it archives the empty draft, so the routine schedules up
-to the daily count until it runs out of new posts; incomplete drafts and drafts
-finished after their intended time remain unscheduled. Missing context or publishing
-destinations are reported in the post conversation.
+Open slots are every future posting time over the next 30 days, filled day by day.
+A day offers its post count minus the distinct posts already planned, scheduled or
+published that day, and never a time another post already takes. With drafts at
+`21:00` and posts at `09:00`, `13:00` and `18:00`, five drafts take tomorrow's three
+slots and the first two of the day after. Drafts beyond the offered slots stay
+unscheduled.
 
-Late starts fill only the current run's future slots; they do not generate a backlog for past
-days. Nonexistent DST times are skipped; repeated times use their first occurrence.
+Late starts never backfill past slots or missed days. Nonexistent DST times are skipped; repeated times use their first occurrence.
 A day is claimed before agent work begins. Restarts and concurrent servers cannot
 start it again. A startup failure is recorded and not automatically retried; inspect
-the run error and any created post conversations. A `started` run means agent work
-was dispatched, not that the generated drafts finished successfully.
+the run error and its conversation. A `started` run means agent work was
+dispatched, not that the drafts finished successfully.

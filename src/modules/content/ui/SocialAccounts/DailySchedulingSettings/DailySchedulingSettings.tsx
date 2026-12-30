@@ -85,10 +85,10 @@ export function DailySchedulingSettings(props: { projectId?: string }) {
               reset={reset}
             />
             <p className='text-sm text-muted-foreground'>
-              Posting times after the generation time publish the same day; earlier ones
-              publish the next day, so drafts at 9:00 PM fill tomorrow’s posts. Late runs
-              fill future slots only. Enable “Run this project’s content automation on
-              this Mac” on just one Mac.
+              At the generation time, one Content Agent drafts posts from that day’s work
+              and schedules them into the next open posting times, filling each day up to
+              its post count. Enable “Run this project’s content automation on this Mac”
+              on just one Mac.
             </p>
             <div className='flex gap-2'>
               <Button disabled={draft === null} onClick={() => void save()}>
