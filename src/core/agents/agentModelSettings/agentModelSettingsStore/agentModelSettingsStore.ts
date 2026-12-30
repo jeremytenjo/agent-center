@@ -6,15 +6,18 @@ import {
   type ProviderSource,
   writeProviderSource,
 } from '../../providerSource/providerSource'
-import { z } from 'zod'
 import {
-  agentModelTypeDefaultSchema,
   type AgentModelSettings,
   type AgentModelSettingsView,
   agentModelSettingsSchema,
   type AgentModelConfig,
 } from '../../../../schemas/agentModel.schema'
-import { migrateAgentTypeKeys } from '../../../../schemas/agentType.schema'
+import { normalizeTypeFallbacks } from '../normalizeTypeFallbacks/normalizeTypeFallbacks'
+import {
+  defaultKeys,
+  projectDefaultsSchema,
+  projectOverrides,
+} from '../projectModelDefaults/projectModelDefaults'
 import { mkdir, chmod, writeFile, rename, readFile } from 'node:fs/promises'
 import {
   knownModelEfforts,
@@ -54,23 +57,6 @@ const accountKeys = [
   'codexAccountId',
   'claudeAccount',
 ] as const
-
-const projectDefaultsSchema = z
-  .object({
-    defaultModelId: z.string().min(1).optional(),
-    defaultEffort: z.string().trim().min(1).max(40).optional(),
-    commitMessageModelId: z.string().min(1).max(64).optional(),
-    commitMessageEffort: z.string().trim().min(1).max(40).optional(),
-    planningModelId: z.string().min(1).max(64).optional(),
-    planningEffort: z.string().trim().min(1).max(40).optional(),
-    guideModelId: z.string().min(1).max(64).optional(),
-    guideEffort: z.string().trim().min(1).max(40).optional(),
-    typeDefaults: z
-      .record(z.string().trim().min(1).max(64), agentModelTypeDefaultSchema)
-      .transform(migrateAgentTypeKeys)
-      .optional(),
-  })
-  .strip()
 
 async function writePrivateJson(props: { file: string; value: unknown }): Promise<void> {
   const directory = dirname(props.file)
@@ -181,12 +167,17 @@ export function normalizeSettings(props: {
         : efforts[0]
     typeDefaults[typeId] = { modelId: model.id, effort }
   }
+  const { typeFallbacks } = normalizeTypeFallbacks({
+    models,
+    typeFallbacks: props.settings.typeFallbacks,
+  })
   return {
     ...props.settings,
     configuredProviders,
     models,
     providerDefaults,
     typeDefaults,
+    typeFallbacks,
     defaultModelId,
     defaultEffort,
     commitMessageModelId,
@@ -228,6 +219,7 @@ export function settingsView(props: {
       ),
     ),
     typeDefaults: settings.typeDefaults,
+    typeFallbacks: settings.typeFallbacks,
     models: settings.models
       .filter((model) => configuredProviders.includes(model.providerName))
       .map((model) =>
@@ -269,6 +261,10 @@ export async function readAgentModelSettings(props: {
         ...provider.settings,
         ...defaults,
         typeDefaults: { ...provider.settings.typeDefaults, ...defaults.typeDefaults },
+        typeFallbacks: {
+          ...provider.settings.typeFallbacks,
+          ...defaults.typeFallbacks,
+        },
       },
       file: provider.file,
     }
@@ -409,37 +405,6 @@ export async function writeAgentModelSettings(props: {
   })
 }
 
-const defaultKeys = [
-  'defaultModelId',
-  'defaultEffort',
-  'commitMessageModelId',
-  'commitMessageEffort',
-  'planningModelId',
-  'planningEffort',
-  'guideModelId',
-  'guideEffort',
-] as const
-
-/** The project defaults that differ from the ones it inherits. */
-function projectOverrides(props: {
-  settings: Partial<AgentModelSettings>
-  inherited: AgentModelSettings
-}): { overrides: z.infer<typeof projectDefaultsSchema> } {
-  const overrides: z.infer<typeof projectDefaultsSchema> = {}
-  defaultKeys.forEach((key) => {
-    const value = props.settings[key]
-    if (value !== undefined && value !== props.inherited[key]) overrides[key] = value
-  })
-  const typeDefaults = Object.fromEntries(
-    Object.entries(props.settings.typeDefaults ?? {}).filter(([typeId, value]) => {
-      const inherited = props.inherited.typeDefaults[typeId]
-      return inherited?.modelId !== value.modelId || inherited.effort !== value.effort
-    }),
-  )
-  if (Object.keys(typeDefaults).length) overrides.typeDefaults = typeDefaults
-  return { overrides: projectDefaultsSchema.parse(overrides) }
-}
-
 /**
  * Which defaults a project on shared or Agent Center accounts sets itself,
  * as setting keys and `typeDefaults:<type id>` entries.
@@ -462,6 +427,9 @@ export async function listProjectDefaultOverrides(props: {
       ...defaultKeys.filter((key) => key in overrides),
       ...Object.keys(overrides.typeDefaults ?? {}).map(
         (typeId) => `typeDefaults:${typeId}`,
+      ),
+      ...Object.keys(overrides.typeFallbacks ?? {}).map(
+        (typeId) => `typeFallbacks:${typeId}`,
       ),
     ],
   }

@@ -54,6 +54,12 @@ export const agentModelTypeDefaultSchema = z
   })
   .strict()
 
+/**
+ * The models a conversation of one agent type moves to, in order, when its
+ * model runs out of credits or hits its usage limit.
+ */
+export const agentModelTypeFallbacksSchema = z.array(agentModelTypeDefaultSchema).max(8)
+
 export const agentModelSettingsSchema = z
   .object({
     schemaVersion: z.literal(1),
@@ -78,6 +84,10 @@ export const agentModelSettingsSchema = z
       .default({}),
     typeDefaults: z
       .record(z.string().trim().min(1).max(64), agentModelTypeDefaultSchema)
+      .default({})
+      .transform(migrateAgentTypeKeys),
+    typeFallbacks: z
+      .record(z.string().trim().min(1).max(64), agentModelTypeFallbacksSchema)
       .default({})
       .transform(migrateAgentTypeKeys),
     models: z.array(agentModelConfigSchema).min(1),
@@ -190,6 +200,8 @@ export type AgentModelSettingsView = {
   guideEffort: string
   providerDefaults: Record<string, string>
   typeDefaults: Record<string, AgentModelTypeDefault>
+  /** Each agent type's ordered fallback models; absent in older responses. */
+  typeFallbacks?: Record<string, AgentModelTypeDefault[]>
   models: AgentModelSummary[]
 }
 

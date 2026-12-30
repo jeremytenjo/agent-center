@@ -15,6 +15,7 @@ import {
   cheapestFallbackModel,
   fallbackEffort,
   isOutOfCreditsFailure,
+  listedFallbackModel,
 } from '../../../../modules/providers/core/modelFallback/modelFallback'
 import type { AgentConversation } from '../../../../schemas/agentType.schema'
 import type { AgentModelConfig } from '../../../../schemas/agentModel.schema'
@@ -63,17 +64,19 @@ export async function retryOnCheaperModel(
 
   // Settings that never listed their providers treat every provider as connected.
   const { configuredProviders } = settingsView({ settings })
-  const next = cheapestFallbackModel({
-    models: settings.models.filter(
-      (model) =>
-        (!configuredProviders.length ||
-          configuredProviders.includes(model.providerName)) &&
-        state.readinessFor(model) === null,
-    ),
+  const usable = settings.models.filter(
+    (model) =>
+      (!configuredProviders.length || configuredProviders.includes(model.providerName)) &&
+      state.readinessFor(model) === null,
+  )
+  const { choice } = nextFallback({
+    fallbacks: settings.typeFallbacks[conversation.typeId] ?? [],
+    models: usable,
     excludeProviders: providers,
+    effort: conversation.effort,
   })
-  if (!next) return
-  const effort = fallbackEffort({ model: next, effort: conversation.effort })
+  if (!choice) return
+  const { model: next, effort, listed } = choice
   const moved = await enqueueSettle(async () => {
     await updateAgentConversation({
       root: props.root,
@@ -86,7 +89,7 @@ export async function retryOnCheaperModel(
       messages: [
         {
           role: 'agent',
-          text: `${failed.label} ran out of credits, so this conversation moved to ${next.label}, the cheapest model available. Sending your last message again.`,
+          text: `${failed.label} ran out of credits, so this conversation moved to ${next.label}, ${listed ? 'the next fallback model for this agent type' : 'the cheapest model available'}. Sending your last message again.`,
         },
       ],
     })
@@ -132,6 +135,28 @@ export async function retryOnCheaperModel(
 }
 
 /**
+ * The model a conversation moves to: the next usable entry in its agent type's
+ * fallback list when the type has one, else the cheapest usable model.
+ */
+export function nextFallback(props: {
+  fallbacks: { modelId: string; effort: string }[]
+  models: AgentModelConfig[]
+  excludeProviders: ReadonlySet<string>
+  effort: string
+}): { choice: { model: AgentModelConfig; effort: string; listed: boolean } | null } {
+  if (props.fallbacks.length) {
+    const listed = listedFallbackModel(props)
+    return { choice: listed ? { ...listed, listed: true } : null }
+  }
+  const model = cheapestFallbackModel(props)
+  return {
+    choice: model
+      ? { model, effort: fallbackEffort({ model, effort: props.effort }), listed: false }
+      : null,
+  }
+}
+
+/**
  * The person's last message for the new model. A model on another runtime
  * cannot resume the old session, so it also gets the recent conversation.
  */
@@ -160,7 +185,7 @@ export function retryMessage(props: {
   const message = [lastUser.text, ...attached].filter(Boolean).join('\n')
   if (!earlier.length) return message
   return [
-    `This conversation moved to you from ${props.failed.label}, which ran out of credits. The recent conversation, for context:`,
+    `This conversation moved to you from ${props.failed.label}, which ran out of credits. It may have changed files before it stopped, so check the current state and continue from there instead of redoing finished work. The recent conversation, for context:`,
     '',
     ...earlier,
     '',

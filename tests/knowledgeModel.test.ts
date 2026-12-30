@@ -42,6 +42,7 @@ test('uses configured provider and model with tool-free payloads and provider us
       configuredProviders: models.map((model) => model.providerName),
       providerDefaults: {},
       typeDefaults: {},
+      typeFallbacks: {},
       models,
     },
   })

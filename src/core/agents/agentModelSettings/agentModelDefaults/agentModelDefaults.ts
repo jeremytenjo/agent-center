@@ -1,6 +1,7 @@
 import type {
   AgentModelSettingsView,
   AgentModelSettings,
+  AgentModelTypeDefault,
 } from '../../../../schemas/agentModel.schema'
 import {
   readAgentModelSettings,
@@ -130,6 +131,37 @@ export async function setAgentTypeDefault(props: {
     settings: {
       ...settings,
       typeDefaults: { ...settings.typeDefaults, [typeId]: { modelId, effort } },
+    },
+  })
+  await writeAgentModelSettings({ root: props.root, settings: next })
+  return settingsView({ settings: next })
+}
+
+/**
+ * Saves the ordered models a conversation of one agent type moves to when its
+ * model runs out of credits. An empty list stops the type using one.
+ */
+export async function setAgentTypeFallbacks(props: {
+  root: string
+  typeId: string
+  fallbacks: AgentModelTypeDefault[]
+}): Promise<AgentModelSettingsView> {
+  const typeId = props.typeId.trim()
+  if (!typeId) throw new Error('Choose an agent type.')
+  const { settings } = await readAgentModelSettings({ root: props.root })
+  const view = settingsView({ settings })
+  for (const entry of props.fallbacks) {
+    if (!view.models.some((model) => model.id === entry.modelId && model.enabled))
+      throw new Error('Choose enabled models for the fallback list.')
+  }
+  if (
+    new Set(props.fallbacks.map((entry) => entry.modelId)).size !== props.fallbacks.length
+  )
+    throw new Error('List each fallback model once.')
+  const next = normalizeSettings({
+    settings: {
+      ...settings,
+      typeFallbacks: { ...settings.typeFallbacks, [typeId]: props.fallbacks },
     },
   })
   await writeAgentModelSettings({ root: props.root, settings: next })

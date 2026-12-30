@@ -77,6 +77,7 @@ export const defaultAgentModelSettings: AgentModelSettings = {
     Claude: 'claude-opus-5-5',
   },
   typeDefaults: {},
+  typeFallbacks: {},
   models: [
     {
       id: 'gpt-6.1-terra',

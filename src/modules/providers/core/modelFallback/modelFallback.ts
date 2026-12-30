@@ -11,7 +11,7 @@ const outOfCreditsPattern = new RegExp(
     'credit balance is too low',
     'insufficient[ _](?:quota|credits?|balance|funds)',
     'exceeded your current quota',
-    'quota (?:exceeded|exhausted)',
+    'quota (?:exceeded|exhausted|reached)',
     'usage limit',
     // "Rate limit reached" is a short wait, not an empty account.
     '(?<!rate )limit reached',
@@ -73,6 +73,25 @@ export function cheapestFallbackModel(props: {
     )
     .sort((a, b) => a.tier - b.tier || a.index - b.index)
   return ranked[0]?.model ?? null
+}
+
+/**
+ * The first usable model in an agent type's fallback list, in the person's
+ * order. Models of a provider that already ran out for this message share its
+ * account, so they are skipped, as are models that cannot run here.
+ */
+export function listedFallbackModel(props: {
+  fallbacks: { modelId: string; effort: string }[]
+  /** Enabled, connected models that can run here. */
+  models: AgentModelConfig[]
+  excludeProviders: ReadonlySet<string>
+}): { model: AgentModelConfig; effort: string } | null {
+  for (const entry of props.fallbacks) {
+    const model = props.models.find((candidate) => candidate.id === entry.modelId)
+    if (model?.enabled && !props.excludeProviders.has(model.providerName))
+      return { model, effort: fallbackEffort({ model, effort: entry.effort }) }
+  }
+  return null
 }
 
 /** The conversation's effort when the new model supports it, else the model's own default. */

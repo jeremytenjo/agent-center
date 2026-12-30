@@ -18,6 +18,8 @@ import {
   ERROR_CODES,
 } from '../../../../../core/errors/AgentCenterError'
 import { z } from 'zod'
+import { setAgentTypeFallbacks } from '../../../../../core/agents/agentModelSettings/agentModelDefaults/agentModelDefaults'
+import { agentModelTypeFallbacksSchema } from '../../../../../schemas/agentModel.schema'
 
 export const agentModelDefaultRoutes: Route[] = [
   {
@@ -89,6 +91,45 @@ export const agentModelDefaultRoutes: Route[] = [
             error instanceof Error
               ? error.message
               : 'Could not set the agent type default.',
+        })
+      }
+    },
+  },
+  {
+    method: 'POST',
+    path: '/api/agent-models/type-fallbacks',
+    handle: async ({ request, response, modelRoot, options }) => {
+      const parsed = z
+        .object({
+          typeId: z.string().trim().min(1).max(64),
+          fallbacks: agentModelTypeFallbacksSchema,
+        })
+        .strict()
+        .safeParse(await readBody({ request }))
+      if (!parsed.success)
+        throw new AgentCenterError({
+          code: ERROR_CODES.invalidArguments,
+          message: 'Choose an agent type and up to eight fallback models.',
+        })
+      const { types } = await listAgentTypes({ root: options.root })
+      if (!types.some((type) => type.id === parsed.data.typeId))
+        throw new AgentCenterError({
+          code: ERROR_CODES.selectionNotFound,
+          message: 'That agent type no longer exists.',
+        })
+      try {
+        sendJson({
+          response,
+          status: 200,
+          body: await setAgentTypeFallbacks({ root: modelRoot, ...parsed.data }),
+        })
+      } catch (error) {
+        throw new AgentCenterError({
+          code: ERROR_CODES.invalidArguments,
+          message:
+            error instanceof Error
+              ? error.message
+              : 'Could not save the fallback models.',
         })
       }
     },
