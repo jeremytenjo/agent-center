@@ -14,7 +14,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useConnectedModelLabel } from '../../../../../modules/providers/lib/useConnectedModelLabel/useConnectedModelLabel'
 import useSWR from 'swr'
-import { SETUP_ASSISTANT_AGENT_TYPE_ID } from '../../../../../schemas/agentType.schema'
+import { conversationInWorkspace } from '../../../utils/conversationInWorkspace/conversationInWorkspace'
 import {
   writeStoredAgentConversation,
   writeAgentCenterParams,
@@ -81,12 +81,7 @@ function useSidebarAgents(props: { workspace: AgentSidebarProps['workspace'] }) 
       groups: raw.groups.map((group) => ({
         ...group,
         conversations: group.conversations.filter((conversation) =>
-          !conversation.workspaceId
-            ? ws.id === 'main' ||
-              conversation.typeId === SETUP_ASSISTANT_AGENT_TYPE_ID ||
-              (conversation.typeId === 'task' && conversation.title === 'Project setup')
-            : conversation.workspaceId === ws.id &&
-              (conversation.workspaceBranch ?? null) === ws.branch,
+          conversationInWorkspace({ conversation, workspace: ws }),
         ),
       })),
     }
