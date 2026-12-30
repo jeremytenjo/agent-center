@@ -852,7 +852,7 @@ test('Content Studio Settings holds sources, writing settings, publishing accoun
   await expect
     .element(
       screen.getByRole('switch', {
-        name: 'Publish this project’s scheduled posts from this Mac',
+        name: 'Run this project’s content automation on this Mac',
       }),
     )
     .toHaveAttribute('aria-checked', 'true')

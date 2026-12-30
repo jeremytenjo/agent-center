@@ -28,7 +28,10 @@ test('automatic scheduling of agent plans is on until the person turns it off', 
           'utf8',
         ),
       ),
-      { autoSchedulePlans: false },
+      {
+        autoSchedulePlans: false,
+        daily: readPublishingPreferences({ root }).preferences.daily,
+      },
     )
   } finally {
     await rm(root, { recursive: true, force: true })

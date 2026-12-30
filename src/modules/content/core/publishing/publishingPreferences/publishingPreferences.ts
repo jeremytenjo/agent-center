@@ -1,3 +1,7 @@
+import {
+  contentSchedulingSchema,
+  DEFAULT_CONTENT_SCHEDULING,
+} from '../../../../../schemas/contentScheduling.schema'
 import { projectDataDirectory } from '../../../../../core/storage/projectDataDirectory/projectDataDirectory'
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -8,10 +12,14 @@ import { contentError } from '../../content/contentRepository/utils/contentFiles
 const publishingPreferencesSchema = z.strictObject({
   /** Schedule an agent's publishing plan without asking the person to confirm it. */
   autoSchedulePlans: z.boolean(),
+  daily: contentSchedulingSchema.default(DEFAULT_CONTENT_SCHEDULING),
 })
 export type PublishingPreferences = z.output<typeof publishingPreferencesSchema>
 
-const DEFAULTS: PublishingPreferences = { autoSchedulePlans: true }
+const DEFAULTS: PublishingPreferences = {
+  autoSchedulePlans: true,
+  daily: DEFAULT_CONTENT_SCHEDULING,
+}
 
 /**
  * App-wide Content Studio publishing preferences, beside Agent Center's other
@@ -41,7 +49,7 @@ export function readPublishingPreferences(props: { root: string | null }): {
 
 export function writePublishingPreferences(props: {
   root: string
-  preferences: PublishingPreferences
+  preferences: z.input<typeof publishingPreferencesSchema>
 }): { preferences: PublishingPreferences } {
   const preferences = publishingPreferencesSchema.parse(props.preferences)
   mkdirSync(projectDataDirectory({ root: props.root }), { recursive: true, mode: 0o700 })

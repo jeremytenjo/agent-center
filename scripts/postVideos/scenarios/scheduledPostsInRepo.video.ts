@@ -58,7 +58,7 @@ test('scheduled posts that travel with your repo', async () => {
         await sections.waitFor({ timeout: 10_000 })
         await demo.click(sections.getByRole('tab', { name: 'Scheduling', exact: true }))
         const toggle = page.getByRole('switch', {
-          name: 'Publish this project’s scheduled posts from this Mac',
+          name: 'Run this project’s content automation on this Mac',
         })
         await toggle.waitFor({ timeout: 10_000 })
         await demo.pause(1600)

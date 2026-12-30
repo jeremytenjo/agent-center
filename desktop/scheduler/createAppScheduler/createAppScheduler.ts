@@ -1,3 +1,4 @@
+import { dailyContentSource } from '../dailyContentSource/dailyContentSource'
 import { formatNextRun } from '../../../src/modules/jobs/core/formatNextRun/formatNextRun'
 import type { AgentCenterBuild } from '../../buildIdentity/buildIdentity'
 import type { AppHeadlessServers } from '../../headlessServers/createAppHeadlessServers/createAppHeadlessServers'
@@ -28,6 +29,11 @@ export function createAppScheduler(props: {
   const { enabled } = schedulerEnabled({ build: props.build, env: process.env })
   const scheduler = createScheduler({
     sources: [
+      dailyContentSource({
+        projects: props.projects,
+        globalRoot: props.globalRoot,
+        reportError: props.reportError,
+      }),
       jobSource({ globalRoot: props.globalRoot }),
       publishingSource({ projects: props.projects, globalRoot: props.globalRoot }),
       scheduledAgentSource({ projects: props.projects }),

@@ -1,3 +1,7 @@
+import {
+  contentSchedulingView,
+  setContentScheduling,
+} from '../../scheduling/contentScheduling/contentScheduling'
 import { publishingRequestSchema } from '../../../../../schemas/publishing.schema'
 import { contentError } from '../../content/contentRepository/utils/contentFiles'
 import { resolveContentProjects } from '../../content/resolveContentProjects/resolveContentProjects'
@@ -99,6 +103,8 @@ export async function publishingRequest(props: {
  * preview shapes stay distinct members a caller can pick with Extract.
  */
 type PublishingResult =
+  | Awaited<ReturnType<typeof contentSchedulingView>>
+  | Awaited<ReturnType<typeof setContentScheduling>>
   | Awaited<ReturnType<typeof setAutoSchedulePlans>>
   | Awaited<ReturnType<typeof publishingCatalog>>
   | Awaited<ReturnType<typeof setPublishesHere>>
@@ -137,6 +143,7 @@ async function handlePublishingRequest(props: {
   const request = parsed.data
   // Reading or discarding a proposed plan publishes nothing.
   const publicOperation = [
+    'scheduling-settings',
     'catalog',
     'preview',
     'details',
@@ -148,6 +155,22 @@ async function handlePublishingRequest(props: {
       code: ERROR_CODES.repositoryBoundary,
       message: 'Complete this publishing action in the Agent Center desktop window.',
     })
+  if (
+    request.operation === 'scheduling-settings' ||
+    request.operation === 'set-scheduling-settings'
+  ) {
+    const root = request.projectId
+      ? (await resolveContentProjects({ root: props.root, projectId: request.projectId }))
+          .project.repositoryRoot
+      : undefined
+    return request.operation === 'scheduling-settings'
+      ? contentSchedulingView({ root })
+      : setContentScheduling({
+          root,
+          settings: request.settings,
+          describe: props.describe,
+        })
+  }
   if (request.operation === 'set-auto-schedule')
     return setAutoSchedulePlans({ enabled: request.enabled, describe: props.describe })
   const projectId =

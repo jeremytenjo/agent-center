@@ -29,7 +29,7 @@ test.describe('publish this project from this Mac', () => {
     }
     await sections.getByRole('tab', { name: 'Scheduling', exact: true }).click()
     return window.getByRole('switch', {
-      name: 'Publish this project’s scheduled posts from this Mac',
+      name: 'Run this project’s content automation on this Mac',
     })
   }
 
@@ -48,7 +48,7 @@ test.describe('publish this project from this Mac', () => {
     await toggle.click()
     await expect
       .poll(() => askedDialogs(launched))
-      .toEqual(['Stop publishing this project’s scheduled posts from this Mac?'])
+      .toEqual(['Stop this project’s content automation on this Mac?'])
     await expect(toggle).toBeEnabled()
     await expect(toggle).toBeChecked()
   })
@@ -67,7 +67,7 @@ test.describe('publish this project from this Mac', () => {
     await reloaded.click()
     await expect
       .poll(async () => (await askedDialogs(launched)).at(-1))
-      .toBe('Publish this project’s scheduled posts from this Mac?')
+      .toBe('Run this project’s content automation on this Mac?')
     await expect(reloaded).toBeChecked()
   })
 })

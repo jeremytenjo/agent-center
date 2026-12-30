@@ -25,7 +25,7 @@ const hostOnly: { method: string; path: RegExp }[] = [
   { method: 'POST', path: /^\/api\/desktop\/shutdown$/ },
   {
     method: 'POST',
-    path: /^\/api\/(?:jobs|recipes|scheduled-agents|content\/publishing)\/scheduled-runs$/,
+    path: /^\/api\/(?:jobs|recipes|scheduled-agents|content\/(?:publishing|generation))\/scheduled-runs$/,
   },
   { method: 'POST', path: /^\/api\/content\/publishing\/scheduled-plan$/ },
 ]

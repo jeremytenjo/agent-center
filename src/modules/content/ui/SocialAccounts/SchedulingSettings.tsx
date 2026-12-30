@@ -1,3 +1,4 @@
+import { DailySchedulingSettings } from './DailySchedulingSettings/DailySchedulingSettings'
 import { useState } from 'react'
 import useSWR from 'swr'
 import {
@@ -61,6 +62,7 @@ export function SchedulingSettings(props: { projectId?: string }) {
 
   return (
     <div className='flex flex-col gap-4'>
+      <DailySchedulingSettings projectId={props.projectId} />
       <StudioError error={failure ?? catalog.error ?? plan.error} />
       {props.projectId ? null : (
         <Card size='sm'>
@@ -93,12 +95,10 @@ export function SchedulingSettings(props: { projectId?: string }) {
           <CardHeader>
             <div className='flex flex-wrap items-center justify-between gap-3'>
               <div className='flex flex-col gap-1'>
-                <CardTitle>
-                  Publish this project’s scheduled posts from this Mac
-                </CardTitle>
+                <CardTitle>Run this project’s content automation on this Mac</CardTitle>
                 <CardDescription className='text-pretty'>
                   {native
-                    ? 'Post schedules are saved in the project, so every Mac with it sees them. Keep this on for one Mac only, so each post is sent once.'
+                    ? 'Let this Mac generate daily drafts and automatically schedule planned posts when those features are enabled. If you use only this Mac, leave this on. If you use this project on multiple Macs, turn it on for just one to avoid duplicate drafts and posts. Turning it off does not cancel posts already scheduled.'
                     : 'Open Agent Center desktop to change this setting.'}
                 </CardDescription>
               </div>
@@ -106,7 +106,7 @@ export function SchedulingSettings(props: { projectId?: string }) {
                 <Skeleton className='h-5 w-9 rounded-full' />
               ) : (
                 <Switch
-                  aria-label='Publish this project’s scheduled posts from this Mac'
+                  aria-label='Run this project’s content automation on this Mac'
                   checked={publishesHere}
                   disabled={busy || !native}
                   onCheckedChange={(next) => void toggle(next, 'set-publisher')}

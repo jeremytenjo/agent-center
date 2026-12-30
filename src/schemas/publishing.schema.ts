@@ -1,3 +1,4 @@
+import { contentSchedulingOverridesSchema } from './contentScheduling.schema'
 import { z } from 'zod'
 import { contentIdSchema, mediaNameSchema } from './content.schema'
 
@@ -32,6 +33,12 @@ export const manualEvidence = z
     'Enter a publication URL or external identifier.',
   )
 export const publishingRequestSchema = z.discriminatedUnion('operation', [
+  z.strictObject({ operation: z.literal('scheduling-settings'), ...scope }),
+  z.strictObject({
+    operation: z.literal('set-scheduling-settings'),
+    ...scope,
+    settings: contentSchedulingOverridesSchema,
+  }),
   z.strictObject({
     operation: z.literal('catalog'),
     ...scope,

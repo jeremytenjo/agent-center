@@ -1,3 +1,4 @@
+import { runDailyContent } from '../dailyContentRuns/dailyContentRuns'
 import { timingSafeEqual } from 'node:crypto'
 import { PublishingFailure } from '../../core/publishing/publishingAdapters/publishingAdapters'
 import { publishingRequest } from '../../core/publishing/publishingRequest/publishingRequest'
@@ -21,6 +22,28 @@ import { readBody, sendJson } from '../../../../server/api/http/http'
 import type { Route } from '../../../../server/api/routeContext/routeContext'
 
 export const contentRoutes: Route[] = [
+  {
+    method: 'POST',
+    path: '/api/content/generation/scheduled-runs',
+    handle: async ({
+      request,
+      response,
+      options,
+      publishingHostToken,
+      conversationRunner,
+    }) => {
+      if (!isTrustedHostRequest({ request, hostToken: publishingHostToken }).trusted)
+        throw new AgentCenterError({
+          code: ERROR_CODES.repositoryBoundary,
+          message: 'Only the desktop scheduler generates daily drafts.',
+        })
+      sendJson({
+        response,
+        status: 200,
+        body: await runDailyContent({ root: options.root, conversationRunner }),
+      })
+    },
+  },
   {
     // Sends this project's due scheduled posts. Only the desktop scheduler
     // calls it; publishing now starts the worker from the publishing request.

@@ -38,14 +38,14 @@ export function setPublishesHere(props: {
     return {
       confirmation: props.enabled
         ? {
-            title: 'Publish this project’s scheduled posts from this Mac?',
+            title: 'Run this project’s content automation on this Mac?',
             detail:
-              'This Mac schedules and sends the posts planned in this project. Turn this off on every other Mac with the project, so each post is sent once.',
+              'This Mac will generate daily drafts and automatically schedule planned posts when those features are enabled. If you use only this Mac, leave this on. Turn it off on other Macs with this project to avoid duplicate drafts and posts.',
           }
         : {
-            title: 'Stop publishing this project’s scheduled posts from this Mac?',
+            title: 'Stop this project’s content automation on this Mac?',
             detail:
-              'Planned posts stay in the project and another Mac with this turned on sends them. Sends this Mac already scheduled still go out.',
+              'This Mac will stop starting daily draft generation and automatically scheduling new planned posts. Work already started can finish, and posts already scheduled will still go out. Your drafts and project settings stay unchanged. Another Mac can run the automation if you enable it there.',
           },
     }
   const file = publisherFile(props)
