@@ -23,6 +23,7 @@ import { listCodexAccounts } from '../../codexAccounts/codexAccounts'
 import {
   claudeModels,
   agentModelShortName,
+  defaultAgentModelSettings,
 } from '../../../../modules/providers/core/agentModels/agentModels'
 import {
   withClaudeAccount,
@@ -80,18 +81,35 @@ export async function setProviderApiKey(props: {
   if (!providerName) throw new Error('Choose a provider.')
   if (!apiKey) throw new Error('Enter an API key.')
   const { settings } = await readAgentModelSettings({ root: props.root })
+  const hasProvider = settings.models.some((model) => model.providerName === providerName)
+  // A removed provider has no models left; reconnecting it starts from its
+  // built-in API-key models, as a fresh install does.
+  const builtIn = hasProvider
+    ? []
+    : defaultAgentModelSettings.models.filter(
+        (model) => model.providerName === providerName && model.auth.type === 'api-key',
+      )
   const targets = settings.models.filter(
     (model) => model.providerName === providerName && model.auth.type === 'api-key',
   )
-  if (targets.length === 0) throw new Error('This provider does not use an API key.')
+  if (targets.length === 0 && builtIn.length === 0)
+    throw new Error('This provider does not use an API key.')
   const targetIds = new Set(targets.map((model) => model.id))
+  const models = settings.models.map((model) =>
+    targetIds.has(model.id) ? { ...model, apiKey } : model,
+  )
+  builtIn.forEach((model) => {
+    models.push({
+      ...model,
+      id: uniqueId({ models, candidate: model.id }),
+      apiKey,
+    })
+  })
   const next = normalizeSettings({
     settings: addConfiguredProvider({
       settings: {
         ...settings,
-        models: settings.models.map((model) =>
-          targetIds.has(model.id) ? { ...model, apiKey } : model,
-        ),
+        models,
       },
       providerName,
     }),

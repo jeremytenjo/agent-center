@@ -2,6 +2,10 @@ import assert from 'node:assert/strict'
 import { rm } from 'node:fs/promises'
 import test from 'node:test'
 
+import {
+  deleteAgentProvider,
+  setProviderDefaultAgentModel,
+} from '../src/core/agents/agentModelSettings/agentModelSettings'
 import { checkProviderApiKey } from '../src/core/agents/providerKeyCheck/providerKeyCheck'
 import { createTempRepository } from './helpers/fixtures'
 
@@ -88,6 +92,27 @@ test('a provider without a known endpoint is saved unchecked', async () => {
       }) as typeof fetch,
     })
     assert.deepEqual(result, { checked: false })
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true })
+  }
+})
+
+test('a removed built-in API-key provider is still checked before reconnecting', async () => {
+  const fixture = await createTempRepository()
+  try {
+    await setProviderDefaultAgentModel({ root: fixture.root, id: 'gpt-6.1-terra' })
+    await setProviderDefaultAgentModel({ root: fixture.root, id: 'deepseek-flash' })
+    await deleteAgentProvider({ root: fixture.root, providerName: 'DeepSeek' })
+    const seen: { url: string; headers: Record<string, string> }[] = []
+    const result = await checkProviderApiKey({
+      root: fixture.root,
+      providerName: 'DeepSeek',
+      apiKey: 'sk-reconnected',
+      fetchImpl: respond(200, seen) as typeof fetch,
+    })
+    assert.deepEqual(result, { checked: true })
+    assert.equal(seen[0]?.url, 'https://api.deepseek.com/models')
+    assert.equal(seen[0]?.headers.Authorization, 'Bearer sk-reconnected')
   } finally {
     await rm(fixture.root, { recursive: true, force: true })
   }

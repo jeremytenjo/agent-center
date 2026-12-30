@@ -1,4 +1,5 @@
 import type { AgentModelConfig } from '../../../schemas/agentModel.schema'
+import { defaultAgentModelSettings } from '../../../modules/providers/core/agentModels/agentModels'
 import { readAgentModelSettings } from '../agentModelSettings/agentModelSettings'
 
 type Provider = AgentModelConfig['provider']
@@ -41,10 +42,20 @@ export async function checkProviderApiKey(props: {
   const providerName = props.providerName.trim()
   const apiKey = props.apiKey.trim()
   const { settings } = await readAgentModelSettings({ root: props.root })
-  const model = settings.models.find(
-    (candidate) =>
-      candidate.providerName === providerName && candidate.auth.type === 'api-key',
+  const hasProvider = settings.models.some(
+    (candidate) => candidate.providerName === providerName,
   )
+  const model =
+    settings.models.find(
+      (candidate) =>
+        candidate.providerName === providerName && candidate.auth.type === 'api-key',
+    ) ??
+    (hasProvider
+      ? undefined
+      : defaultAgentModelSettings.models.find(
+          (candidate) =>
+            candidate.providerName === providerName && candidate.auth.type === 'api-key',
+        ))
   const request = model ? checks[model.provider]?.(apiKey) : undefined
   if (!request) return { checked: false }
   const fetchImpl = props.fetchImpl ?? fetch

@@ -328,6 +328,30 @@ test('reconnects a removed provider from its built-in model template', async () 
   }
 })
 
+test('reconnects a removed API-key provider from its built-in template', async () => {
+  const fixture = await createTempRepository()
+  try {
+    await setProviderDefaultAgentModel({ root: fixture.root, id: 'gpt-6.1-terra' })
+    await setProviderDefaultAgentModel({ root: fixture.root, id: 'deepseek-flash' })
+    await deleteAgentProvider({ root: fixture.root, providerName: 'DeepSeek' })
+    const reconnected = await setProviderApiKey({
+      root: fixture.root,
+      providerName: 'DeepSeek',
+      apiKey: 'sk-deepseek-reconnected',
+    })
+    const flash = reconnected.models.find(
+      (candidate) => candidate.id === 'deepseek-flash',
+    )
+    assert.ok(flash)
+    assert.equal(flash.providerName, 'DeepSeek')
+    assert.equal(flash.hasApiKey, true)
+    assert.equal(reconnected.providerDefaults.DeepSeek, 'deepseek-flash')
+    assert.ok(reconnected.configuredProviders.includes('DeepSeek'))
+  } finally {
+    await rm(fixture.root, { recursive: true, force: true })
+  }
+})
+
 test('saves a provider API key for all of its API-key models without exposing it', async () => {
   const fixture = await createTempRepository()
   try {
