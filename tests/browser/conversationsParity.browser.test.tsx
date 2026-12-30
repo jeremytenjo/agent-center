@@ -285,18 +285,27 @@ describe.each(shells)('$name conversations', (shell) => {
     )
   })
 
-  test('Scheduled agents stay out of All agents and have their own filter option', async () => {
+  test('Scheduled agents stay out of All agents and have their own button', async () => {
     stubApi({ scheduled: true })
     const screen = await shell.render()
     await expect.element(screen.getByText('Fix the checkout bug')).toBeVisible()
     expect(screen.getByText('Nightly deps check').query()).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Filter conversations' }))
-    await expect
-      .element(screen.getByRole('menuitemradio', { name: /^Scheduled/ }))
-      .toHaveTextContent('Scheduled1')
-    await userEvent.click(screen.getByRole('menuitemradio', { name: /^Scheduled/ }))
+    const scheduled = screen.getByRole('button', {
+      name: 'Scheduled agents, 1 conversation',
+    })
+    await userEvent.click(scheduled)
+    await expect.element(scheduled).toHaveAttribute('aria-pressed', 'true')
     await expect.element(screen.getByText('Nightly deps check')).toBeVisible()
     expect(screen.getByText('Fix the checkout bug').query()).toBeNull()
+    await userEvent.click(scheduled)
+    await expect.element(screen.getByText('Fix the checkout bug')).toBeVisible()
+  })
+
+  test('no Scheduled button without scheduled agents', async () => {
+    stubApi()
+    const screen = await shell.render()
+    await expect.element(screen.getByText('Fix the checkout bug')).toBeVisible()
+    expect(screen.getByRole('button', { name: /^Scheduled agents/ }).query()).toBeNull()
   })
 
   test('only Scheduled conversations offer to delete a scheduled job', async () => {
@@ -316,8 +325,7 @@ describe.each(shells)('$name conversations', (shell) => {
     const api = stubApi({ scheduled: true })
     const screen = await shell.render()
     await expect.element(screen.getByText('Fix the checkout bug')).toBeVisible()
-    await userEvent.click(screen.getByRole('button', { name: 'Filter conversations' }))
-    await userEvent.click(screen.getByRole('menuitemradio', { name: /^Scheduled/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Scheduled agents/ }))
     await userEvent.click(screen.getByText('Nightly deps check'))
     await expect.element(screen.getByText('Every day at 4:00 AM')).toBeVisible()
     await userEvent.click(screen.getByRole('button', { name: 'Conversation actions' }))
@@ -337,20 +345,6 @@ describe.each(shells)('$name conversations', (shell) => {
     expect(
       screen.getByRole('menuitem', { name: 'Delete scheduled job' }).query(),
     ).toBeNull()
-  })
-
-  test('the Scheduled option is there before any Scheduled agent exists', async () => {
-    stubApi()
-    const screen = await shell.render()
-    await expect.element(screen.getByText('Fix the checkout bug')).toBeVisible()
-    await userEvent.click(screen.getByRole('button', { name: 'Filter conversations' }))
-    await expect
-      .element(screen.getByRole('menuitemradio', { name: /^Scheduled/ }))
-      .toHaveTextContent('Scheduled0')
-    await userEvent.click(screen.getByRole('menuitemradio', { name: /^Scheduled/ }))
-    await expect
-      .element(screen.getByText('No active Scheduled conversations.'))
-      .toBeVisible()
   })
 
   test('archiving a feature from its row records the reason and drops the row', async () => {

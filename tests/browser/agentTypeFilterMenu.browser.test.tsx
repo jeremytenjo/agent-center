@@ -3,6 +3,7 @@ import { render } from 'vitest-browser-react'
 import { userEvent } from 'vitest/browser'
 
 import { AgentTypeFilterMenu } from '../../src/pages/AgentCenterPage/AgentSidebar/AgentTypeFilter/AgentTypeFilter'
+import { ScheduledAgentsButton } from '../../src/pages/AgentCenterPage/AgentSidebar/ScheduledAgentsButton/ScheduledAgentsButton'
 
 const options = [
   { id: 'task', label: 'Task' },
@@ -66,40 +67,39 @@ test('no filter button when there is nothing to choose between', async () => {
     .not.toBeInTheDocument()
 })
 
-test('Scheduled has its own option below the rest, even as the only type', async () => {
-  const onSelect = vi.fn()
+test('Scheduled is not a filter option', async () => {
   const screen = await render(
     <AgentTypeFilterMenu
-      options={[{ id: 'scheduled', label: 'Scheduled' }]}
+      options={[...options, { id: 'scheduled', label: 'Scheduled' }]}
       active={null}
-      onSelect={onSelect}
+      onSelect={() => undefined}
       status='active'
       onStatusChange={() => undefined}
       hasSettled={false}
     />,
   )
   await userEvent.click(screen.getByRole('button', { name: 'Filter conversations' }))
+  await expect.element(screen.getByRole('menuitemradio', { name: 'Task' })).toBeVisible()
   await expect
-    .element(screen.getByRole('menuitemradio', { name: 'All agents' }))
-    .toHaveAttribute('aria-checked', 'true')
-  await userEvent.click(screen.getByRole('menuitemradio', { name: 'Scheduled' }))
-  expect(onSelect).toHaveBeenCalledWith('scheduled')
+    .element(screen.getByRole('menuitemradio', { name: 'Scheduled' }))
+    .not.toBeInTheDocument()
 })
 
-test('the filter button shows a badge with the unread Scheduled runs', async () => {
+test('the Scheduled button toggles the Scheduled view and shows unread runs', async () => {
+  const onToggle = vi.fn()
   const screen = await render(
-    <AgentTypeFilterMenu
-      options={[{ id: 'scheduled', label: 'Scheduled' }]}
-      active={null}
-      onSelect={() => undefined}
-      status='active'
-      onStatusChange={() => undefined}
-      hasSettled={false}
-      scheduledUnreadCount={3}
+    <ScheduledAgentsButton
+      pressed={false}
+      onToggle={onToggle}
+      count={2}
+      unreadCount={3}
     />,
   )
   const button = screen.getByRole('button', {
-    name: 'Filter conversations, 3 unread scheduled runs',
+    name: 'Scheduled agents, 2 conversations, 3 unread runs',
   })
+  await expect.element(button).toHaveAttribute('aria-pressed', 'false')
   await expect.element(button).toHaveTextContent('3')
+  await userEvent.click(button)
+  expect(onToggle).toHaveBeenCalledOnce()
 })

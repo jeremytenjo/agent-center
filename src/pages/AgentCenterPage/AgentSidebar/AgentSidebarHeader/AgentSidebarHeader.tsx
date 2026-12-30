@@ -14,6 +14,7 @@ import { formatStatusLabel } from '../../../../components/ui/Ui'
 import { SettleConversationButton } from '../../../../modules/conversations/ui/SettleConversationButton/SettleConversationButton'
 import { NewAgentHeader } from '../NewAgentPane/NewAgentPane'
 import { AgentTypeFilterMenu } from '../AgentTypeFilter/AgentTypeFilter'
+import { ScheduledAgentsButton } from '../ScheduledAgentsButton/ScheduledAgentsButton'
 import { NotificationPopover } from '../../../../app/shells/NotificationPopover/NotificationPopover'
 import { writeAgentCenterParams } from '../../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { cn } from 'cn'
@@ -231,6 +232,20 @@ function RailHeaderActions({ model }: { model: AgentSidebarModel }) {
         </>
       ) : railIsEmpty || showNewAgent ? null : (
         <>
+          {typeFilter.hasScheduled ? (
+            <ScheduledAgentsButton
+              pressed={typeFilter.active?.id === SCHEDULED_AGENT_TYPE_ID}
+              onToggle={() =>
+                typeFilter.select(
+                  typeFilter.active?.id === SCHEDULED_AGENT_TYPE_ID
+                    ? null
+                    : SCHEDULED_AGENT_TYPE_ID,
+                )
+              }
+              count={typeFilter.scheduledCount}
+              unreadCount={typeFilter.scheduledUnreadCount}
+            />
+          ) : null}
           <AgentTypeFilterMenu
             options={typeFilter.options}
             active={typeFilter.active}
@@ -238,8 +253,6 @@ function RailHeaderActions({ model }: { model: AgentSidebarModel }) {
             status={typeFilter.status}
             onStatusChange={typeFilter.selectStatus}
             hasSettled={typeFilter.hasSettled}
-            scheduledCount={typeFilter.scheduledCount}
-            scheduledUnreadCount={typeFilter.scheduledUnreadCount}
           />
           <Button
             type='button'

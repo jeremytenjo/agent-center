@@ -10,7 +10,6 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '../../../../components/ui/dropdown-menu'
 import { capitalizeName } from '../../../../utils/lib/formatName/formatName'
@@ -25,7 +24,7 @@ import type { ListedAgentConversation, ListedFeature } from '../../agentCenterTy
 
 type Entry = SidebarConversationEntry<ListedFeature, ListedAgentConversation>
 
-/** Scheduled agents and their runs stay out of All agents; they have their own option. */
+/** Scheduled agents and their runs stay out of All agents; they have their own button. */
 const inAllAgents = (typeId: string): boolean => typeId !== SCHEDULED_AGENT_TYPE_ID
 
 /** Which conversations the rail lists: the active ones or the settled ones. */
@@ -33,7 +32,8 @@ export type ConversationStatusFilter = 'active' | 'settled'
 
 /**
  * Narrows the agents rail to active or settled conversations, and to one agent
- * type. All agents leaves out Scheduled conversations, which always have their own option. Feature rows belong to the Feature
+ * type. All agents leaves out Scheduled conversations, which have their own
+ * button while the project has any (`hasScheduled`). Feature rows belong to the Feature
  * Agent type; the options are the types that have conversations, settled ones
  * included, so a type whose conversations are all settled can still be shown.
  */
@@ -59,8 +59,6 @@ export function useAgentTypeFilter(props: {
           typeId: conversation.typeId,
           typeName: capitalizeName(conversation.typeName),
         })),
-        // Always offered: All agents leaves Scheduled out, so this is where they are.
-        { typeId: SCHEDULED_AGENT_TYPE_ID, typeName: 'Scheduled' },
       ]),
     [props.conversations, props.features],
   )
@@ -81,6 +79,10 @@ export function useAgentTypeFilter(props: {
   // With nothing settled left, the Settled view falls back to the active list.
   const shownStatus: ConversationStatusFilter = hasSettled ? status : 'active'
   const isScheduled = (typeId: string) => !inAllAgents(typeId)
+  // The project has scheduled agents once any Scheduled conversation exists, settled included.
+  const hasScheduled = props.conversations.some((conversation) =>
+    isScheduled(conversation.typeId),
+  )
   // Scheduled conversations the current view would list once Scheduled is chosen.
   const scheduledCount =
     shownStatus === 'settled'
@@ -88,7 +90,7 @@ export function useAgentTypeFilter(props: {
       : props.entries.filter(
           (entry) => entry.kind !== 'feature' && isScheduled(entry.conversation.typeId),
         ).length
-  // Finished Scheduled runs nobody has opened yet; the filter button shows the count.
+  // Finished Scheduled runs nobody has opened yet; the Scheduled button shows the count.
   const scheduledUnreadCount = props.conversations.filter(
     (conversation) =>
       isScheduled(conversation.typeId) &&
@@ -102,6 +104,7 @@ export function useAgentTypeFilter(props: {
     status: shownStatus,
     selectStatus: setStatus,
     hasSettled,
+    hasScheduled,
     scheduledCount,
     scheduledUnreadCount,
     entries,
@@ -113,7 +116,8 @@ export function useAgentTypeFilter(props: {
 
 /**
  * The filter button left of New Agent: active or settled conversations, then
- * the agent type. Hidden while there is nothing to choose between.
+ * the agent type. Scheduled is not offered here: it has its own button
+ * (`ScheduledAgentsButton`). Hidden while there is nothing to choose between.
  */
 export function AgentTypeFilterMenu(props: {
   options: AgentTypeFilterOption[]
@@ -122,32 +126,18 @@ export function AgentTypeFilterMenu(props: {
   status: ConversationStatusFilter
   onStatusChange: (status: ConversationStatusFilter) => void
   hasSettled: boolean
-  /** Scheduled conversations in the current view, shown beside the Scheduled option. */
-  scheduledCount?: number
-  /** Unread Scheduled runs, shown as a badge on the filter button. */
-  scheduledUnreadCount?: number
 }) {
-  const scheduled = props.options.find((option) => !inAllAgents(option.id))
   const others = props.options.filter((option) => inAllAgents(option.id))
-  // Scheduled is never in All agents, so its option always shows.
-  const showTypes = props.options.length >= 2 || Boolean(scheduled)
+  const showTypes = others.length >= 2
   if (!showTypes && !props.hasSettled) return null
+  const typeApplied = props.active && inAllAgents(props.active.id) ? props.active : null
   const applied = [
     ...(props.status === 'settled' ? ['Settled'] : []),
-    ...(props.active ? [props.active.label] : []),
+    ...(typeApplied ? [typeApplied.label] : []),
   ]
-  const unread = props.scheduledUnreadCount ?? 0
-  const unreadLabel = unread
-    ? `${unread} unread scheduled ${unread === 1 ? 'run' : 'runs'}`
-    : ''
-  const label = [
-    applied.length
-      ? `Filter conversations: ${applied.join(', ')}`
-      : 'Filter conversations',
-    unreadLabel,
-  ]
-    .filter(Boolean)
-    .join(', ')
+  const label = applied.length
+    ? `Filter conversations: ${applied.join(', ')}`
+    : 'Filter conversations'
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -155,19 +145,11 @@ export function AgentTypeFilterMenu(props: {
           type='button'
           variant={applied.length ? 'secondary' : 'ghost'}
           size='icon-sm'
-          className='relative shrink-0'
+          className='shrink-0'
           aria-label={label}
           title={label}
         >
           <ListFilterIcon />
-          {unread ? (
-            <span
-              aria-hidden
-              className='absolute -top-1 -right-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none font-medium text-primary-foreground tabular-nums'
-            >
-              {unread > 99 ? '99+' : unread}
-            </span>
-          ) : null}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='end' className='min-w-48'>
@@ -190,7 +172,7 @@ export function AgentTypeFilterMenu(props: {
           <>
             <DropdownMenuLabel>Agent type</DropdownMenuLabel>
             <DropdownMenuRadioGroup
-              value={props.active?.id ?? 'all'}
+              value={props.active ? (typeApplied?.id ?? '') : 'all'}
               onValueChange={(value) => props.onSelect(value === 'all' ? null : value)}
             >
               <DropdownMenuRadioItem value='all'>All agents</DropdownMenuRadioItem>
@@ -199,19 +181,6 @@ export function AgentTypeFilterMenu(props: {
                   {option.label}
                 </DropdownMenuRadioItem>
               ))}
-              {scheduled ? (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuRadioItem value={scheduled.id}>
-                    {scheduled.label}
-                    {props.scheduledCount === undefined ? null : (
-                      <DropdownMenuShortcut className='tracking-normal tabular-nums'>
-                        {props.scheduledCount}
-                      </DropdownMenuShortcut>
-                    )}
-                  </DropdownMenuRadioItem>
-                </>
-              ) : null}
             </DropdownMenuRadioGroup>
           </>
         ) : null}
