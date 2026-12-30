@@ -42,8 +42,8 @@ worth a post, it writes none.
 Open slots are every future posting time over the next 30 days, filled day by day.
 A day offers its post count minus the distinct posts already planned, scheduled or
 published that day, and never a time another post already takes. With drafts at
-`00:00` and posts at `09:00`, `13:00` and `18:00`, five drafts take that day's three
-slots and the first two of the next day. Drafts beyond the offered slots stay
+`23:30` and posts at `09:00`, `13:00` and `18:00`, five drafts take the next day's
+three slots and the first two of the day after. Drafts beyond the offered slots stay
 unscheduled.
 
 Late starts never backfill past slots or missed days. Nonexistent DST times are skipped; repeated times use their first occurrence.
