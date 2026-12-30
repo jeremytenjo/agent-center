@@ -6,7 +6,11 @@ import {
   buildEmailSrcDoc,
   isRichEmailHtml,
 } from '../src/modules/email/ui/EmailMessageBody/utils/buildEmailSrcDoc/buildEmailSrcDoc'
-import { openEmailLinkInBrowser } from '../src/modules/email/ui/EmailMessageBody/utils/openEmailLink/openEmailLink'
+import {
+  isIosStandaloneWebApp,
+  openEmailLinkInBrowser,
+  safariExternalUrl,
+} from '../src/modules/email/ui/EmailMessageBody/utils/openEmailLink/openEmailLink'
 import { extractEmailBodyBackground } from '../src/modules/email/ui/EmailMessageBody/utils/sanitizeEmailHtml/sanitizeEmailHtml'
 import { emailMessageSchema } from '../src/schemas/email.schema'
 
@@ -299,4 +303,54 @@ test('openEmailLinkInBrowser opens external links from the top-level document an
       removed: false,
     },
   ])
+})
+
+test('openEmailLinkInBrowser hands http links to Safari itself in an iOS home screen web app', () => {
+  const clicked: { href: string; target: string }[] = []
+  const previousDocument = globalThis.document
+  const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  ;(globalThis as unknown as { document: unknown }).document = {
+    createElement: () => {
+      const entry = {
+        href: '',
+        target: '',
+        rel: '',
+        style: { display: '' },
+        click: () => clicked.push({ href: entry.href, target: entry.target }),
+        remove: () => undefined,
+      }
+      return entry
+    },
+    body: { appendChild: () => undefined },
+  }
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: {
+      standalone: true,
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)',
+    },
+  })
+
+  try {
+    assert.equal(isIosStandaloneWebApp(), true)
+    assert.equal(
+      openEmailLinkInBrowser({ url: 'https://example.com/offer' }).handled,
+      true,
+    )
+    assert.equal(openEmailLinkInBrowser({ url: 'mailto:hi@example.com' }).handled, true)
+  } finally {
+    ;(globalThis as unknown as { document: unknown }).document = previousDocument
+    if (previousNavigator)
+      Object.defineProperty(globalThis, 'navigator', previousNavigator)
+    else delete (globalThis as { navigator?: unknown }).navigator
+  }
+
+  assert.deepEqual(clicked, [
+    { href: 'x-safari-https://example.com/offer', target: '' },
+    { href: 'mailto:hi@example.com', target: '' },
+  ])
+  assert.equal(
+    safariExternalUrl({ url: 'https://example.com/offer' }),
+    'https://example.com/offer',
+  )
 })

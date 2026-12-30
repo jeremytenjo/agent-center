@@ -6,6 +6,10 @@ import {
   buildEmailSrcDoc,
   isRichEmailHtml,
 } from './utils/buildEmailSrcDoc/buildEmailSrcDoc'
+import {
+  isIosStandaloneWebApp,
+  openEmailLinkInBrowser,
+} from './utils/openEmailLink/openEmailLink'
 import { watchEmailDocument } from './utils/watchEmailDocument/watchEmailDocument'
 import { parseRawMime } from './utils/parseRawMime/parseRawMime'
 import { sanitizeEmailHtml } from './utils/sanitizeEmailHtml/sanitizeEmailHtml'
@@ -45,7 +49,14 @@ function PlainTextWithLinks(props: { text: string; className?: string }) {
                 {...(isMailto ? {} : { target: '_blank', rel: 'noopener noreferrer' })}
                 className='underline underline-offset-2 hover:opacity-80'
                 onClick={(event) => {
-                  if (openGlobalBrowser({ url: href }).handled) event.preventDefault()
+                  if (
+                    openGlobalBrowser({ url: href }).handled ||
+                    (!isMailto &&
+                      isIosStandaloneWebApp() &&
+                      openEmailLinkInBrowser({ url: href }).handled)
+                  ) {
+                    event.preventDefault()
+                  }
                 }}
               >
                 {href}
