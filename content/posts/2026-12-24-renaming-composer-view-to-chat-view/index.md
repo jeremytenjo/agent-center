@@ -23,6 +23,10 @@ schedule:
     account: x:@jeremy_tenjo
     scheduledAt: 2026-12-31T14:00:00.000Z
     timeZone: America/Toronto
+  - destination: bluesky
+    account: bluesky:@jeremytenjo
+    scheduledAt: 2026-12-31T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 
 "Composer View" always sounded like it was just about the text input, when the mode is really about collapsing Agent Center into a narrow window focused on your agent conversation.

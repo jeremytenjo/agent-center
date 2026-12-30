@@ -36,6 +36,12 @@ publications:
     url: https://x.com/jeremy_tenjo/status/2138275980494204968
     externalId: "2138275980494204968"
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:32:31.753Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w4mj3zfc24
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w4mj3zfc24
+    verification: verified
 ---
 Opening a plain email in a dark app and getting blasted by a white box is jarring.
 

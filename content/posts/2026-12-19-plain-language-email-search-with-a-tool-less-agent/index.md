@@ -39,6 +39,12 @@ publications:
     url: https://dev.to/jeremytenjo/letting-an-agent-search-my-email-safely-12l3
     externalId: "5370733"
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:10:49.954Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w3fpn2p224
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w3fpn2p224
+    verification: verified
 ---
 
 I wanted to ask my inbox "how much did I pay for hosting?" instead of guessing at subject lines. But letting a model read email means letting strangers write part of its prompt.

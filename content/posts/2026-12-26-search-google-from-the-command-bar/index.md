@@ -29,6 +29,12 @@ publications:
     publishedAt: 2026-12-26T23:06:00.000Z
     url: https://dev.to/jeremytenjo/search-google-from-the-command-bar-2k3l
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:31:06.152Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w4jxg6ss24
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w4jxg6ss24
+    verification: verified
 ---
 Search Google directly from the command bar!
 

@@ -23,6 +23,10 @@ schedule:
     account: x:@jeremy_tenjo
     scheduledAt: 2026-12-31T14:00:00.000Z
     timeZone: America/Toronto
+  - destination: bluesky
+    account: bluesky:@jeremytenjo
+    scheduledAt: 2026-12-31T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 Some HQ pages are reference docs you only check once in a while. Others are active notes or decisions you want right in front of you.
 

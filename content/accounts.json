@@ -2,6 +2,10 @@
   "schemaVersion": 1,
   "accounts": [
     {
+      "destination": "bluesky",
+      "handle": "@jeremytenjo"
+    },
+    {
       "destination": "dev-to",
       "handle": "@jeremytenjo"
     },

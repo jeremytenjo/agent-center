@@ -28,6 +28,10 @@ schedule:
     account: x:@jeremy_tenjo
     scheduledAt: 2027-01-04T14:00:00.000Z
     timeZone: America/Toronto
+  - destination: bluesky
+    account: bluesky:@jeremytenjo
+    scheduledAt: 2027-01-04T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 Starred threads already pin to the top of the inbox, so the Starred tab is now Drafts, backed by Gmail drafts.
 

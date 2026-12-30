@@ -30,6 +30,10 @@ schedule:
     account: x:@jeremy_tenjo
     scheduledAt: 2027-01-01T14:00:00.000Z
     timeZone: America/Toronto
+  - destination: bluesky
+    account: bluesky:@jeremytenjo
+    scheduledAt: 2027-01-01T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 Removed the X API integration from Content Studio.
 

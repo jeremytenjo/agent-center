@@ -28,6 +28,10 @@ schedule:
     account: x:@jeremy_tenjo
     scheduledAt: 2027-01-02T14:00:00.000Z
     timeZone: America/Toronto
+  - destination: bluesky
+    account: bluesky:@jeremytenjo
+    scheduledAt: 2027-01-02T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 When you have agents working across a few repos, you shouldn't have to open each project to see what's still going.
 

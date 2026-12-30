@@ -39,6 +39,12 @@ publications:
     url: https://dev.to/jeremytenjo/browser-and-email-beside-your-project-ijj
     externalId: "5370774"
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:09:37.254Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w3dk4pyc24
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w3dk4pyc24
+    verification: verified
 ---
 I was bouncing between Chrome, Gmail and Agent Center all day. Now email and a browser can sit right next to the project I'm working on.
 

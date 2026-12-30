@@ -29,6 +29,10 @@ schedule:
     account: x:@jeremy_tenjo
     scheduledAt: 2027-01-01T14:00:00.000Z
     timeZone: America/Toronto
+  - destination: bluesky
+    account: bluesky:@jeremytenjo
+    scheduledAt: 2027-01-01T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 Tapping a file link in an agent message on your phone used to pull you out of the thread.
 

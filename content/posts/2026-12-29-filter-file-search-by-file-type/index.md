@@ -35,6 +35,12 @@ publications:
     url: https://x.com/jeremy_tenjo/status/2138276816528007255
     externalId: "2138276816528007255"
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:33:53.958Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w4oxcx5c24
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w4oxcx5c24
+    verification: verified
 ---
 Searching a repo by filename often buries the file you want under tests, configs, or docs.
 

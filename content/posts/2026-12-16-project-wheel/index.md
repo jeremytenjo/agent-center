@@ -28,6 +28,12 @@ publications:
     url: https://dev.to/jeremytenjo/project-wheel-1pcm
     externalId: "5370717"
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:01:24.547Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w2uu3uek24
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w2uu3uek24
+    verification: verified
 ---
 Built a radial project switcher for Agent Center called the Project Wheel.
 

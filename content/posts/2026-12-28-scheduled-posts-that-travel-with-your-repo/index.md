@@ -30,6 +30,10 @@ schedule:
     account: x:@jeremy_tenjo
     scheduledAt: 2027-01-02T14:00:00.000Z
     timeZone: America/Toronto
+  - destination: bluesky
+    account: bluesky:@jeremytenjo
+    scheduledAt: 2027-01-02T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 If you switch between Macs, a post schedule tied to one machine's database is easy to lose track of.
 

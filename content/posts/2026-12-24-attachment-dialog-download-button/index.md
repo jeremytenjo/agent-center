@@ -29,6 +29,12 @@ publications:
     publishedAt: 2026-12-30T15:12:00.000Z
     url: https://dev.to/jeremytenjo/a-clearer-download-button-for-attachments-2kfa
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:26:58.748Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w4clgjik24
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w4clgjik24
+    verification: verified
 ---
 When you queue a message for a busy agent, you can click the attachment thumbnail to preview the files. The "Download" action there was a plain text link tucked beside the filename and size, so it was easy to miss.
 

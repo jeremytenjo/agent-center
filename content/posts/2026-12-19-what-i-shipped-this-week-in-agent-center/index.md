@@ -34,6 +34,12 @@ publications:
     url: https://dev.to/jeremytenjo/this-week-in-agent-center-1n11
     externalId: "5370718"
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:16:16.243Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w3pgodlc24
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w3pgodlc24
+    verification: verified
 ---
 193 commits this week, most of them aimed at one goal: spending my whole day in Agent Center instead of only checking on agents there.
 

@@ -35,6 +35,12 @@ publications:
     url: https://x.com/jeremy_tenjo/status/2138289615266103426
     externalId: "2138289615266103426"
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:29:37.246Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w4hci3d224
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w4hci3d224
+    verification: verified
 ---
 When you drop a screenshot or diagram into a note, getting it back out to paste somewhere else shouldn't mean hunting for the file on disk.
 

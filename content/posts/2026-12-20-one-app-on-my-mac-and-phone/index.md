@@ -37,6 +37,12 @@ publications:
     url: https://dev.to/jeremytenjo/one-app-on-my-mac-and-phone-2i6o
     externalId: "5370732"
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:21:31.151Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w3yswdn224
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w3yswdn224
+    verification: verified
 ---
 
 When agents are running and I step away from my desk, I want to check in from my phone without it feeling like a second, worse app. So the phone now runs the same Agent Center app as my Mac.

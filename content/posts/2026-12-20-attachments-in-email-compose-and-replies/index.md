@@ -35,6 +35,12 @@ publications:
     url: https://dev.to/jeremytenjo/email-attachments-22j4
     externalId: "5370723"
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:17:28.346Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w3rlhsts24
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w3rlhsts24
+    verification: verified
 ---
 
 Every time someone asked me to send a file, I had to leave Agent Center and open Gmail. Now new emails and replies can carry attachments.

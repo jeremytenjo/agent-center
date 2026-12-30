@@ -29,6 +29,10 @@ schedule:
     account: x:@jeremy_tenjo
     scheduledAt: 2027-01-01T14:00:00.000Z
     timeZone: America/Toronto
+  - destination: bluesky
+    account: bluesky:@jeremytenjo
+    scheduledAt: 2027-01-01T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 Dropping a screen recording into agent chat used to hit an upload size cap or show up as a plain file chip.
 

@@ -37,6 +37,12 @@ publications:
     url: https://dev.to/jeremytenjo/project-wheel-shortcuts-2od5
     externalId: "5370755"
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:18:43.650Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w3ttdqis24
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w3ttdqis24
+    verification: verified
 ---
 
 Half the time I open the Project Wheel, I don't want a project at all. I want my email or the assistant.

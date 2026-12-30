@@ -29,6 +29,10 @@ schedule:
     account: x:@jeremy_tenjo
     scheduledAt: 2027-01-03T14:00:00.000Z
     timeZone: America/Toronto
+  - destination: bluesky
+    account: bluesky:@jeremytenjo
+    scheduledAt: 2027-01-03T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 Scroll up in a long agent thread and it's hard to tell how far back you are.
 

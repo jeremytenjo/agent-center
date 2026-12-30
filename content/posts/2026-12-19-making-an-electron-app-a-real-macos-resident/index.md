@@ -37,6 +37,12 @@ publications:
     url: https://dev.to/jeremytenjo/keeping-agent-center-running-on-macos-1eab
     externalId: "5370735"
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:06:59.343Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w36tarts24
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w36tarts24
+    verification: verified
 ---
 
 If you run background agents, scheduled jobs, or a global launcher on your Mac, accidentally hitting `⌘Q` shouldn't kill everything mid-run. So Agent Center now behaves like a proper menu bar app.

@@ -37,6 +37,12 @@ publications:
     url: https://dev.to/jeremytenjo/keeping-replies-when-agents-fail-24m6
     externalId: "5370728"
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:20:10.140Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w3wfn7yc24
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w3wfn7yc24
+    verification: verified
 ---
 
 You watch an agent write something useful, then the provider errors out and the whole reply disappears. That used to happen in Agent Center. Now the text survives.

@@ -39,6 +39,12 @@ publications:
     url: https://dev.to/jeremytenjo/better-alerts-on-mac-and-phone-4pc1
     externalId: "5370756"
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:14:45.043Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w3mppmpc24
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w3mppmpc24
+    verification: verified
 ---
 
 A notification badge is useless when it counts everything you haven't archived. So I rebuilt how alerts work in Agent Center, on the Mac and on the phone.

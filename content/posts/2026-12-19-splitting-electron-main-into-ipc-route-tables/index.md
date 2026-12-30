@@ -39,6 +39,12 @@ publications:
     url: https://dev.to/jeremytenjo/breaking-up-electrons-maints-3803
     externalId: "5370747"
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:13:25.140Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w3kdfxvc24
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w3kdfxvc24
+    verification: verified
 ---
 
 If you've maintained an Electron app for more than a few months, `main.ts` has probably turned into a junk drawer of window helpers and `ipcMain.handle` calls. Agent Center's hit 2,091 lines, so I split it down to a 417-line composition root and moved every desktop IPC handler into declarative route tables.

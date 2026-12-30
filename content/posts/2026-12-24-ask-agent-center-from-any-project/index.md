@@ -35,6 +35,12 @@ publications:
     url: https://x.com/jeremy_tenjo/status/2138290143865807347
     externalId: "2138290143865807347"
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:25:32.141Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w47ymlnc24
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w47ymlnc24
+    verification: verified
 ---
 An agent working in one of your projects only knows what's in that project. When you ask it to set up a recipe, schedule a post or use HQ, it has to guess how Agent Center handles it.
 

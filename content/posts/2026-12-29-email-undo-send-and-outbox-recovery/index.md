@@ -30,6 +30,10 @@ schedule:
     account: x:@jeremy_tenjo
     scheduledAt: 2027-01-03T14:00:00.000Z
     timeZone: America/Toronto
+  - destination: bluesky
+    account: bluesky:@jeremytenjo
+    scheduledAt: 2027-01-03T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 Hitting Send and spotting a typo two seconds later is the worst.
 

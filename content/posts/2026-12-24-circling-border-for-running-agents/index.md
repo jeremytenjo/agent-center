@@ -34,6 +34,12 @@ publications:
     url: https://x.com/jeremy_tenjo/status/2138278648222241126
     externalId: "2138278648222241126"
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:28:22.041Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w4f2m2qc24
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w4f2m2qc24
+    verification: verified
 ---
 
 When you have a handful of conversations open in the Agents sidebar, a tiny spinner is easy to miss.

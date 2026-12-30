@@ -36,6 +36,12 @@ publications:
     url: https://dev.to/jeremytenjo/shared-logins-across-projects-4a4e
     externalId: "5370736"
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:12:10.852Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w3i4lscs24
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w3i4lscs24
+    verification: verified
 ---
 
 Signing into the same Google account and dashboards in every project's built-in browser gets old fast. Now your logins follow you across projects.

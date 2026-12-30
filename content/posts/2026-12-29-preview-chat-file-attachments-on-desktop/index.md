@@ -29,6 +29,10 @@ schedule:
     account: x:@jeremy_tenjo
     scheduledAt: 2026-12-31T14:00:00.000Z
     timeZone: America/Toronto
+  - destination: bluesky
+    account: bluesky:@jeremytenjo
+    scheduledAt: 2026-12-31T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 Dropping a PDF, Word doc, or text file into chat on desktop used to leave you with a plain link that wouldn't preview in the app.
 

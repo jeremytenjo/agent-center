@@ -28,6 +28,10 @@ schedule:
     account: x:@jeremy_tenjo
     scheduledAt: 2027-01-05T14:00:00.000Z
     timeZone: America/Toronto
+  - destination: bluesky
+    account: bluesky:@jeremytenjo
+    scheduledAt: 2027-01-05T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 Hard-coding Claude models goes stale every time a new one ships.
 

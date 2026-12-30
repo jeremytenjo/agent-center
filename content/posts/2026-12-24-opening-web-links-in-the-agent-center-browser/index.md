@@ -23,6 +23,10 @@ schedule:
     account: x:@jeremy_tenjo
     scheduledAt: 2026-12-31T14:00:00.000Z
     timeZone: America/Toronto
+  - destination: bluesky
+    account: bluesky:@jeremytenjo
+    scheduledAt: 2026-12-31T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 
 Clicking a link inside Agent Center used to kick you out to your Mac's default browser and pull you out of your workspace.

@@ -38,6 +38,12 @@ publications:
     url: https://dev.to/jeremytenjo/one-agents-sidebar-across-agent-center-1hge
     externalId: "5370763"
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:08:19.342Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w3b7vzqs24
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w3b7vzqs24
+    verification: verified
 ---
 
 Switching tabs shouldn't kick you out of an active agent conversation. So the top nav and the Agents sidebar now stay put across all of Agent Center's global pages: Projects, Personal Assistant, Email, and Settings.

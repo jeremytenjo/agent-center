@@ -38,6 +38,12 @@ publications:
     url: https://dev.to/jeremytenjo/one-place-to-debug-agent-center-g83
     externalId: "5370764"
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:22:47.243Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w433ltnk24
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w433ltnk24
+    verification: verified
 ---
 When something in Agent Center gets stuck, the first question is always what's actually running. Settings → Debug now answers that in one place, next to the controls to fix it.
 

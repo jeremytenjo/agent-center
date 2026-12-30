@@ -30,6 +30,10 @@ schedule:
     account: x:@jeremy_tenjo
     scheduledAt: 2027-01-02T14:00:00.000Z
     timeZone: America/Toronto
+  - destination: bluesky
+    account: bluesky:@jeremytenjo
+    scheduledAt: 2027-01-02T14:00:00.000Z
+    timeZone: America/Toronto
 ---
 Writing an email shouldn't block your inbox or cramp you on a phone.
 

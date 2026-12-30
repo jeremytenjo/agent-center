@@ -37,6 +37,12 @@ publications:
     url: https://dev.to/jeremytenjo/see-which-browser-tab-an-agent-is-using-1lbo
     externalId: "5370727"
     verification: verified
+  - destination: bluesky
+    status: published
+    publishedAt: 2026-12-30T21:24:03.242Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n5w45e3k4k24
+    externalId: at://did:plc:iia7ndjz6ootndiafj5ojpxg/app.bsky.feed.post/3n5w45e3k4k24
+    verification: verified
 ---
 When an agent tests your app in the built-in browser, it helps to know which tab is the agent's and which one is yours.
 
