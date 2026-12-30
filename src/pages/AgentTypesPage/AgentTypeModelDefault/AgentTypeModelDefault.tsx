@@ -13,6 +13,7 @@ import type { AgentModelSettingsView } from '../../../schemas/agentModel.schema'
 import type { AgentType } from '../../../schemas/agentType.schema'
 import { apiPost } from '../../../utils/api/api/api'
 import { effortDisplay } from '../../AgentModelsPage/agentModelsForm'
+import { ModelCombobox } from '../../../modules/providers/ui/ModelCombobox/ModelCombobox'
 import {
   ModelFallbackList,
   type ModelFallback,
@@ -71,30 +72,15 @@ export function AgentTypeModelDefault(props: {
           >
             Model
           </FieldLabel>
-          <Select
+          <ModelCombobox
+            id={`${id}-model`}
+            models={models}
             value={modelId}
-            onValueChange={(next) => void save({ modelId: next })}
             disabled={saving}
-          >
-            <SelectTrigger
-              id={`${id}-model`}
-              size='sm'
-              className='w-full bg-background/60'
-              aria-label={`${name} default model`}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {models.map((candidate) => (
-                <SelectItem key={candidate.id} value={candidate.id}>
-                  {candidate.label}
-                  <span className='ml-auto text-xs text-foreground/65'>
-                    {candidate.providerName}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            ariaLabel={`${name} default model`}
+            className='w-full'
+            onChange={(next) => void save({ modelId: next })}
+          />
         </Field>
         <Field className='w-32 gap-1.5'>
           <FieldLabel

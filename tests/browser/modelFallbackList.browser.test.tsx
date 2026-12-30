@@ -96,7 +96,7 @@ test('adds fallbacks without the primary model, reorders by drag and removes the
   await expect.element(add).toBeEnabled()
 })
 
-test('a row only offers its own model and the unused ones, never the primary', async () => {
+test('a row offers its own model and the unused ones, never the primary, and filters them', async () => {
   const onChange = vi.fn()
   const screen = await render(
     <Harness
@@ -112,6 +112,10 @@ test('a row only offers its own model and the unused ones, never the primary', a
   await expect
     .poll(() => options.elements().map((option) => option.textContent))
     .toEqual(['BProvider b', 'DProvider d'])
+  await screen.getByRole('combobox', { name: 'Filter models' }).fill('provider d')
+  await expect
+    .poll(() => options.elements().map((option) => option.textContent))
+    .toEqual(['DProvider d'])
   await screen.getByRole('option', { name: /^D/ }).click()
   expect(onChange).toHaveBeenLastCalledWith([
     { modelId: 'd', effort: 'low' },

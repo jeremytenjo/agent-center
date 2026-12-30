@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../../../components/ui/select'
+import { ModelCombobox } from '../ModelCombobox/ModelCombobox'
 import { dragDropSensors } from '../../../../utils/lib/dragDropSensors/dragDropSensors'
 import type {
   AgentModelSummary,
@@ -62,10 +63,13 @@ function FallbackRow(props: {
       <span className='w-4 text-xs text-muted-foreground tabular-nums'>
         {props.index + 1}
       </span>
-      <Select
+      <ModelCombobox
+        models={props.choices}
         value={entry.modelId}
         disabled={props.disabled}
-        onValueChange={(modelId) => {
+        ariaLabel={`Fallback ${props.index + 1} model`}
+        className='w-56'
+        onChange={(modelId) => {
           const next = props.choices.find((candidate) => candidate.id === modelId)
           const efforts = effortsOf(next)
           props.onChange({
@@ -75,25 +79,7 @@ function FallbackRow(props: {
               : (next?.defaultEffort ?? efforts[0]),
           })
         }}
-      >
-        <SelectTrigger
-          size='sm'
-          className='w-56 bg-background/60'
-          aria-label={`Fallback ${props.index + 1} model`}
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {props.choices.map((candidate) => (
-            <SelectItem key={candidate.id} value={candidate.id}>
-              {candidate.label}
-              <span className='ml-auto text-xs text-foreground/65'>
-                {candidate.providerName}
-              </span>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      />
       <Select
         value={entry.effort}
         disabled={props.disabled}
