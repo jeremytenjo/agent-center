@@ -47,7 +47,16 @@ published that day, and never a time another post already takes. With drafts at
 three slots and the first two of the day after. Drafts beyond the offered slots stay
 unscheduled.
 
-Late starts never backfill past slots or missed days. Nonexistent DST times are skipped; repeated times use their first occurrence.
+Projects take turns. The scheduler starts one project's nightly run at a time
+(`dailyContentSource`) and starts the next due project only once the previous
+run's conversation has finished, or after three hours. A run that waits past
+midnight still counts for its night for up to eight hours after its generation
+time. Beyond that, late starts never backfill past slots or missed days.
+
+A run also keeps clear of other projects on this Mac: a slot within 15 minutes of
+another project's post to one of the same destinations moves 15 minutes later, up
+to two hours (`spreadPostingSlots`), so projects sharing an account do not all
+post at 09:00. Nonexistent DST times are skipped; repeated times use their first occurrence.
 A day is claimed before agent work begins. Restarts and concurrent servers cannot
 start it again. A startup failure is recorded and not automatically retried; inspect
 the run error and its conversation. A `started` run means agent work was

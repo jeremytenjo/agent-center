@@ -1,9 +1,15 @@
 import { readContentScheduling } from '../../../src/modules/content/core/scheduling/contentScheduling/contentScheduling'
 import { readDailyContentState } from '../../../src/modules/content/core/scheduling/dailyContentState/dailyContentState'
 import { dailyContentTiming } from '../../../src/modules/content/core/scheduling/dailyContentTiming/dailyContentTiming'
+import { dailyRunInProgress } from '../../../src/modules/content/core/scheduling/dailyRunInProgress/dailyRunInProgress'
 import { readPublishesHere } from '../../../src/modules/content/core/publishing/publishingPublisher/publishingPublisher'
 import { postScheduledRuns, type ScheduleSource } from '../scheduler'
 
+/**
+ * Nightly Content Studio runs in every registered project, one at a time:
+ * the queue starts the next due project once the previous run's conversation
+ * has finished, so runs never share the Mac, the browser or usage limits.
+ */
 export function dailyContentSource(props: {
   projects: () => { path: string; available: boolean }[]
   globalRoot: () => string
@@ -30,7 +36,8 @@ export function dailyContentSource(props: {
               now,
               lastDay: state.runs.at(-1)?.day,
             })
-            return { directory: project.path, ...timing }
+            const running = await dailyRunInProgress({ root: project.path, now })
+            return { directory: project.path, running, ...timing }
           }),
       )
       const active = results.flatMap((result) => {
@@ -43,8 +50,12 @@ export function dailyContentSource(props: {
       const nextAt = active
         .flatMap((item) => (item.nextAt ? [item.nextAt] : []))
         .sort()[0]
+      // One nightly run at a time across projects: the next due project starts
+      // only once no project's run is still going.
+      const running = active.some((item) => item.running)
+      const due = running ? [] : active.filter((item) => item.due).slice(0, 1)
       return {
-        due: active.filter((item) => item.due).map((item) => item.directory),
+        due: due.map((item) => item.directory),
         active: active.length > 0,
         ...(nextAt ? { next: { at: nextAt, label: 'Generate post drafts' } } : {}),
       }

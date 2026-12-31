@@ -81,14 +81,40 @@ export function openPostingSlots(props: {
   return { slots }
 }
 
+/**
+ * How long after its generation time a night's run may still start. It covers
+ * a run that waited in the nightly queue past midnight; it is not a backfill
+ * of nights Agent Center missed.
+ */
+export const DAILY_RUN_GRACE_MS = 8 * 60 * 60_000
+
 export function dailyContentTiming(props: {
   settings: ContentScheduling
   now: Date
   lastDay?: string
 }) {
-  const { day } = localContentDay({ now: props.now, timeZone: props.settings.timeZone })
-  const { times } = contentDayTimes({ day, timeZone: props.settings.timeZone })
-  const generationAt = times.get(props.settings.generationTime)
+  const { day: today } = localContentDay({
+    now: props.now,
+    timeZone: props.settings.timeZone,
+  })
+  const generationOn = (day: string) =>
+    contentDayTimes({ day, timeZone: props.settings.timeZone }).times.get(
+      props.settings.generationTime,
+    )
+  const todayAt = generationOn(today)
+  const yesterday = addDays({ day: today, days: -1 })
+  const yesterdayAt = generationOn(yesterday)
+  // Before today's generation time, yesterday's run is still due within the grace.
+  const waiting =
+    !(todayAt && Date.parse(todayAt) <= props.now.getTime()) &&
+    props.lastDay !== yesterday &&
+    Boolean(
+      yesterdayAt &&
+      Date.parse(yesterdayAt) <= props.now.getTime() &&
+      props.now.getTime() - Date.parse(yesterdayAt) <= DAILY_RUN_GRACE_MS,
+    )
+  const day = waiting ? yesterday : today
+  const generationAt = waiting ? yesterdayAt : todayAt
   const due =
     props.settings.enabled &&
     props.lastDay !== day &&

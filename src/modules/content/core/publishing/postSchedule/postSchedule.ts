@@ -64,6 +64,33 @@ export async function readPostSchedules(props: {
   }
 }
 
+/**
+ * Sends other projects on this Mac have planned, from the shared content index.
+ * Each project's own server keeps its index current, so this may trail a
+ * project whose server is not running.
+ */
+export function readOtherProjectsSends(props: { project: ActivityProject }): {
+  sends: { destination: string; scheduledAt: string }[]
+} {
+  const { database } = getDatabase({ repositoryRoot: props.project.repositoryRoot })
+  const rows = database
+    .prepare(`
+    SELECT f.value AS value FROM content_facets f
+    WHERE f.kind = 'schedule' AND NOT (f.project_id = ? AND f.checkout = ?)
+  `)
+    .all(props.project.projectId, props.project.repositoryRoot) as { value: string }[]
+  return {
+    sends: rows.flatMap((row) => {
+      try {
+        const send = JSON.parse(row.value) as ScheduledSend
+        return [{ destination: send.destination, scheduledAt: send.scheduledAt }]
+      } catch {
+        return []
+      }
+    }),
+  }
+}
+
 /** Rewrites one post's schedule. Returns whether anything changed. */
 async function changeSchedule(props: {
   project: ActivityProject

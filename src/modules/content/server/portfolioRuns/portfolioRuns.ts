@@ -13,12 +13,17 @@ import {
   removeScheduledSends,
 } from '../../core/publishing/postSchedule/postSchedule'
 import { PORTFOLIO_DESTINATION } from '../../core/publishing/portfolioSite/portfolioSite'
+import {
+  publishLockHolder,
+  takePublishLock,
+} from '../../core/publishing/publishLock/publishLock'
 import { syncEditorialStatus } from '../../core/publishing/syncEditorialStatus/syncEditorialStatus'
 
 /**
- * Starts every due agent-run publish (portfolio and computer-use social
- * accounts): groups due items for the same post into one Content Agent message
- * so concurrent destinations don't collide on the same conversation. Only the
+ * Starts the earliest due agent-run publish (portfolio and computer-use social
+ * accounts): the post's due destinations go to its Content Agent in one
+ * message, and it takes the Mac-wide publishing lock. While another publish
+ * holds the lock, due publishes wait for a later tick. Only the
  * desktop scheduler reaches this, through the host-token scheduled-runs route.
  */
 export async function runDuePortfolioPublishes(props: {
@@ -28,7 +33,13 @@ export async function runDuePortfolioPublishes(props: {
   now?: Date
 }): Promise<{ started: { id: string; conversationId?: string; error?: string }[] }> {
   const repositoryRoot = props.project.repositoryRoot
-  const { claimed } = await claimDuePortfolioPublishes({ repositoryRoot, now: props.now })
+  // Browser and desktop publishes run one at a time across every project.
+  const { holder } = await publishLockHolder({ now: props.now })
+  const { claimed } = await claimDuePortfolioPublishes({
+    repositoryRoot,
+    now: props.now,
+    hold: Boolean(holder),
+  })
   const accounts = claimed.length
     ? publishingAccounts({ project: props.project }).list().accounts
     : []
@@ -116,6 +127,12 @@ export async function runDuePortfolioPublishes(props: {
         scheduledAt: pending[0]!.item.scheduledAt,
       })
       await props.conversationRunner.send({ conversationId: conversation.id, message })
+      await takePublishLock({
+        root: props.root,
+        conversationId: conversation.id,
+        contentId,
+        startedAt: (props.now ?? new Date()).toISOString(),
+      })
       for (const { item, account } of pending) {
         await recordPortfolioRun({
           repositoryRoot,

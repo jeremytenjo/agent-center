@@ -13,7 +13,12 @@ import {
 } from '../../core/scheduling/dailyContentTiming/dailyContentTiming'
 import { mutateDailyContentState } from '../../core/scheduling/dailyContentState/dailyContentState'
 import { readPublishesHere } from '../../core/publishing/publishingPublisher/publishingPublisher'
-import { readPostSchedules } from '../../core/publishing/postSchedule/postSchedule'
+import {
+  readOtherProjectsSends,
+  readPostSchedules,
+} from '../../core/publishing/postSchedule/postSchedule'
+import { publishingAccounts } from '../../core/publishing/publishingAccounts/publishingAccounts'
+import { spreadPostingSlots } from '../../core/scheduling/spreadPostingSlots/spreadPostingSlots'
 import { queryContentIndex } from '../../core/content/contentIndex/contentIndex'
 
 /** How far ahead the run offers posting slots for one batch of drafts. */
@@ -60,13 +65,26 @@ export async function runDailyContent(props: {
     const dayOf = (at: string) =>
       localContentDay({ now: new Date(at), timeZone: effective.timeZone }).day
     const { planned } = plannedPostsByDay({ project, sends, dayOf })
-    const { slots } = openPostingSlots({
+    const taken = (at: string) =>
+      sends.some((send) => Date.parse(send.scheduledAt) === Date.parse(at))
+    const open = openPostingSlots({
       settings: effective,
       now,
       days: SLOT_DAYS,
       plannedOn: (day) => planned.get(day)?.size ?? 0,
-      taken: (at) =>
-        sends.some((send) => Date.parse(send.scheduledAt) === Date.parse(at)),
+      taken,
+    })
+    // Keep clear of other projects posting to the same destinations.
+    const { slots } = spreadPostingSlots({
+      slots: open.slots,
+      destinations: new Set(
+        publishingAccounts({ project })
+          .list()
+          .accounts.filter((account) => account.connected)
+          .map((account) => account.destination),
+      ),
+      others: readOtherProjectsSends({ project }).sends,
+      taken,
     })
     if (!slots.length) {
       await mutateDailyContentState({

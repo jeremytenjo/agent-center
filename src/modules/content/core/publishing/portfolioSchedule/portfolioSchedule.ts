@@ -12,6 +12,13 @@ import { projectDataDirectory } from '../../../../../core/storage/projectDataDir
  */
 export const PORTFOLIO_RUN_WINDOW_MS = 15 * 60_000
 
+/**
+ * How late a publish that waited for the publishing lock may still start.
+ * Waiting is recorded on the item, so Agent Center being closed still counts
+ * as missed after the normal window.
+ */
+export const PORTFOLIO_QUEUE_WINDOW_MS = 6 * 60 * 60_000
+
 const timestamp = z.iso.datetime({ offset: true })
 const portfolioScheduleItem = z.strictObject({
   id: z.uuid(),
@@ -25,6 +32,8 @@ const portfolioScheduleItem = z.strictObject({
   status: z.enum(['scheduled', 'started', 'failed', 'cancelled']),
   conversationId: z.string().max(200).optional(),
   startedAt: timestamp.optional(),
+  /** When it first waited for another publish to finish. */
+  waitingSince: timestamp.optional(),
   error: z.string().max(2000).optional(),
 })
 const portfolioScheduleFile = z.strictObject({
@@ -158,35 +167,56 @@ export function cancelPortfolioPublish(props: { repositoryRoot: string; id: stri
 
 /**
  * Claims the publishes that are due: each is marked started before its agent
- * turn begins, so a second caller never starts it twice. One that is later
- * than the run window is marked missed instead.
+ * turn begins, so a second caller never starts it twice. Only one post starts
+ * at a time, the earliest due; the rest wait. With `hold`, another publish
+ * holds the publishing lock and every due publish waits. A waiting publish may
+ * start up to the queue window late; any other one later than the run window
+ * is marked missed instead.
  */
 export function claimDuePortfolioPublishes(props: {
   repositoryRoot: string
   now?: Date
+  hold?: boolean
 }) {
   const now = (props.now ?? new Date()).getTime()
+  const stamp = new Date(now).toISOString()
   return mutatePortfolioSchedule({
     repositoryRoot: props.repositoryRoot,
     change: (items) => {
+      const late = (item: PortfolioScheduleItem) =>
+        now - Date.parse(item.scheduledAt) >
+        (item.waitingSince ? PORTFOLIO_QUEUE_WINDOW_MS : PORTFOLIO_RUN_WINDOW_MS)
+      const due = items.filter(
+        (item) =>
+          item.status === 'scheduled' &&
+          Date.parse(item.scheduledAt) <= now &&
+          !late(item),
+      )
+      const first = props.hold
+        ? undefined
+        : [...due].sort(
+            (left, right) =>
+              Date.parse(left.scheduledAt) - Date.parse(right.scheduledAt) ||
+              left.contentId.localeCompare(right.contentId),
+          )[0]
       const claimed: PortfolioScheduleItem[] = []
       const next = items.map((item): PortfolioScheduleItem => {
         const at = Date.parse(item.scheduledAt)
         if (item.status !== 'scheduled' || at > now) return item
-        if (now - at > PORTFOLIO_RUN_WINDOW_MS)
+        if (late(item))
           return {
             ...item,
             status: 'failed',
-            error:
-              'Agent Center was not running at the scheduled time. Schedule it again.',
+            error: item.waitingSince
+              ? 'It waited too long for other publishes to finish. Schedule it again.'
+              : 'Agent Center was not running at the scheduled time. Schedule it again.',
           }
-        const started = {
-          ...item,
-          status: 'started' as const,
-          startedAt: new Date(now).toISOString(),
+        if (first && item.contentId === first.contentId) {
+          const started = { ...item, status: 'started' as const, startedAt: stamp }
+          claimed.push(started)
+          return started
         }
-        claimed.push(started)
-        return started
+        return item.waitingSince ? item : { ...item, waitingSince: stamp }
       })
       return { items: next, result: { claimed } }
     },
