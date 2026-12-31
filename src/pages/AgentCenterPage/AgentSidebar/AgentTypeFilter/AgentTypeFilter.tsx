@@ -106,10 +106,13 @@ export function useAgentTypeFilter(props: {
       : props.entries.filter(
           (entry) => entry.kind !== 'feature' && isScheduled(entry.conversation),
         ).length
-  // Finished Scheduled runs nobody has opened yet; the Scheduled button shows the count.
+  // Finished, unsettled Scheduled runs nobody has opened yet; the Scheduled button shows the count.
   const scheduledUnreadCount = props.conversations.filter(
     (conversation) =>
-      isScheduled(conversation) && conversation.unread && !conversation.workingSince,
+      isScheduled(conversation) &&
+      conversation.unread &&
+      !conversation.workingSince &&
+      !conversation.archivedAt,
   ).length
   return {
     options,

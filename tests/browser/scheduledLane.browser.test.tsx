@@ -34,11 +34,18 @@ const conversations = [
   }),
 ]
 
+// Settled runs leave the active list but stay in `conversations`; their unread state must not count.
+const settledRun = conversation('Settled publish', 'content-agent', {
+  subject: { kind: 'post', scheduled: true },
+  unread: true,
+  archivedAt: '2026-12-30T01:00:00.000Z',
+})
+
 function Harness() {
   const filter = useAgentTypeFilter({
     features: [],
-    conversations,
-    settled: [],
+    conversations: [...conversations, settledRun],
+    settled: [settledRun],
     entries: conversations.map((item) => ({
       kind: 'agent' as const,
       key: item.id,
