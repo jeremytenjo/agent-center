@@ -10,6 +10,8 @@ type TrayProps = {
   quit: () => void
   /** Set while scheduled work (jobs, posts) is running: what runs next. */
   background?: string
+  /** Scheduled posts being published now and how many wait. */
+  posting?: string
   /** Agents running now across projects; computer use ones are marked. */
   runningAgents?: {
     project: string
@@ -60,6 +62,7 @@ function buildTrayMenu(props: TrayProps): TrayItem[] {
           { label: props.background, enabled: false },
         ]
       : []),
+    ...(props.posting ? [{ label: props.posting, enabled: false }] : []),
     ...runningAgentItems(props),
     { type: 'separator' },
     { label: 'Projects', enabled: false },
@@ -111,15 +114,29 @@ function runningAgentItems(props: TrayProps): TrayItem[] {
 
 /** Shown in the menu bar badge while any agent is using computer use. */
 const COMPUTER_USE_BADGE = '🖥'
+/** Shown, with the number of posts waiting, while scheduled posts are published. */
+const POSTING_BADGE = '📤'
 
 /**
- * Menu bar text beside the icon: the unread notification count, led by the
- * computer use icon while an agent is using computer use; or nothing.
+ * Menu bar text beside the icon: the computer use icon while an agent is using
+ * computer use, the outbox and the number of scheduled posts queued while they
+ * are being published, then the unread notification count; or nothing.
  */
-function trayCountTitle(props: { count: number; computerUse?: boolean }): string {
+function trayCountTitle(props: {
+  count: number
+  computerUse?: boolean
+  posting?: { queued: number }
+}): string {
   const count = props.count <= 0 ? '' : props.count > 99 ? '99+' : String(props.count)
-  if (!props.computerUse) return count
-  return count ? `${COMPUTER_USE_BADGE} ${count}` : COMPUTER_USE_BADGE
+  return [
+    props.computerUse ? COMPUTER_USE_BADGE : '',
+    props.posting
+      ? `${POSTING_BADGE}${props.posting.queued > 0 ? props.posting.queued : ''}`
+      : '',
+    count,
+  ]
+    .filter(Boolean)
+    .join(' ')
 }
 
 export { buildTrayMenu, trayCountTitle }

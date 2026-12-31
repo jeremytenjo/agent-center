@@ -42,6 +42,17 @@ const portfolioScheduleFile = z.strictObject({
 })
 export type PortfolioScheduleItem = z.output<typeof portfolioScheduleItem>
 
+/** Whether a due publish is past the window in which it may still start. */
+export function isLatePortfolioPublish(props: {
+  item: Pick<PortfolioScheduleItem, 'scheduledAt' | 'waitingSince'>
+  now: number
+}): boolean {
+  return (
+    props.now - Date.parse(props.item.scheduledAt) >
+    (props.item.waitingSince ? PORTFOLIO_QUEUE_WINDOW_MS : PORTFOLIO_RUN_WINDOW_MS)
+  )
+}
+
 /**
  * Portfolio publishes the person authorized for a later time. The portfolio
  * is written by the post's Content Agent, not a publishing API, so these live
@@ -183,9 +194,7 @@ export function claimDuePortfolioPublishes(props: {
   return mutatePortfolioSchedule({
     repositoryRoot: props.repositoryRoot,
     change: (items) => {
-      const late = (item: PortfolioScheduleItem) =>
-        now - Date.parse(item.scheduledAt) >
-        (item.waitingSince ? PORTFOLIO_QUEUE_WINDOW_MS : PORTFOLIO_RUN_WINDOW_MS)
+      const late = (item: PortfolioScheduleItem) => isLatePortfolioPublish({ item, now })
       const due = items.filter(
         (item) =>
           item.status === 'scheduled' &&

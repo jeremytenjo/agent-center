@@ -3,6 +3,7 @@ import path from 'node:path'
 import type { AppWindow } from '../appWindows/appWindow'
 import { quitForReal } from '../quitPolicy/quitPolicy'
 import { buildTrayMenu } from './tray'
+import { postingQueueLine, readPostingQueue } from './postingQueue/postingQueue'
 import { readRunningAgents } from './runningAgents/runningAgents'
 
 type TrayMenu = Parameters<typeof buildTrayMenu>[0]
@@ -62,9 +63,18 @@ export async function showTrayMenu(props: {
     // The only quit that leaves the menu bar too.
     quit: quitForReal,
     background: props.background,
+    posting: postingQueueLine(await postingQueue(props)),
     runningAgents: runningAgentRows(props),
   })
   props.tray.popUpContextMenu(Menu.buildFromTemplate(items.map(nativeItem)))
+}
+
+async function postingQueue(props: { projects: TrayMenu['projects'] }) {
+  return readPostingQueue({
+    directories: props.projects
+      .filter((project) => project.available)
+      .map((project) => project.path),
+  }).catch(() => ({ queue: undefined }))
 }
 
 function runningAgentRows(props: {
