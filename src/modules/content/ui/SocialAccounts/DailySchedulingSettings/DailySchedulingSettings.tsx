@@ -42,13 +42,17 @@ export function DailySchedulingSettings(props: { projectId?: string }) {
     setBusy(true)
     setError(undefined)
     try {
-      const { result } = await confirmPublishing({
-        request: {
-          operation: 'set-scheduling-settings',
-          projectId: props.projectId,
-          settings,
-        },
-      })
+      const request = {
+        operation: 'set-scheduling-settings' as const,
+        projectId: props.projectId,
+        settings,
+      }
+      // The desktop app asks for a native confirmation; a phone saves directly.
+      const { result } = desktopBridge()?.confirmPublishing
+        ? await confirmPublishing({ request })
+        : await apiPost({ path: '/api/content/publishing', body: request }).then(() => ({
+            result: { cancelled: false },
+          }))
       if (!result.cancelled) {
         await view.mutate()
         setDraft(null)
@@ -72,10 +76,7 @@ export function DailySchedulingSettings(props: { projectId?: string }) {
         </CardDescription>
         <StudioError error={error ?? view.error} />
         {data ? (
-          <fieldset
-            disabled={busy || !desktopBridge()?.confirmPublishing}
-            className='flex flex-col gap-4'
-          >
+          <fieldset disabled={busy} className='flex flex-col gap-4'>
             <DailySchedulingFields
               project={Boolean(props.projectId)}
               settings={settings}

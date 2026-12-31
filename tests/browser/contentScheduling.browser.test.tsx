@@ -54,3 +54,33 @@ test('project edits save only overrides and reset removes them', async () => {
   await expect.poll(() => confirmPublishing.mock.calls.length).toBe(2)
   expect(confirmPublishing.mock.calls[1]![0].settings).toEqual({})
 })
+
+test('a phone without the desktop bridge saves the routine directly', async () => {
+  let saved: Record<string, unknown> | undefined
+  stubApi(({ body }) => {
+    if (body.operation === 'scheduling-settings')
+      return Response.json({
+        defaults,
+        overrides: saved ?? {},
+        effective: { ...defaults, ...saved },
+        nextAt: null,
+        lastRun: null,
+      })
+    if (body.operation === 'set-scheduling-settings') {
+      saved = body.settings
+      return Response.json({ defaults, overrides: saved, effective: defaults })
+    }
+    return undefined
+  })
+  const mount = await render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <DailySchedulingSettings projectId='project-one' />
+    </SWRConfig>,
+  )
+  const toggle = mount.getByRole('switch', { name: 'Daily automation' })
+  await expect.element(toggle).toBeEnabled()
+  await toggle.click()
+  await mount.getByRole('button', { name: 'Save routine' }).click()
+  await expect.poll(() => saved).toEqual({ enabled: true })
+  await expect.element(toggle).toBeChecked()
+})

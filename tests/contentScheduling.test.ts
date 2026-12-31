@@ -23,6 +23,9 @@ import {
 } from '../src/modules/content/core/publishing/publishingPreferences/publishingPreferences'
 import { projectDataDirectory } from '../src/core/storage/projectDataDirectory/projectDataDirectory'
 import { isPhoneApiRequestAllowed } from '../src/modules/phoneAccess/core/phoneApiAccess/phoneApiAccess'
+import { publishingRequest } from '../src/modules/content/core/publishing/publishingRequest/publishingRequest'
+import { resolveActivityProject } from '../src/core/activity/projectActivity/projectActivity'
+import { execFileSync } from 'node:child_process'
 
 const settings = {
   enabled: true,
@@ -88,6 +91,35 @@ test('global defaults preserve old auto-scheduling preferences and project value
     (await readContentScheduling({ root: project, globalRoot: root })).effective
       .postingTimes,
     ['12:00'],
+  )
+})
+
+test('a paired phone saves the daily routine without the desktop confirmation', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'daily-phone-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  execFileSync('git', ['init', '-q', root])
+  const { project } = await resolveActivityProject({ root })
+  assert.equal(
+    isPhoneApiRequestAllowed({ method: 'POST', pathname: '/api/content/publishing' })
+      .allowed,
+    true,
+  )
+  await publishingRequest({
+    root,
+    request: {
+      operation: 'set-scheduling-settings',
+      projectId: project.projectId,
+      settings: { enabled: true },
+    },
+  })
+  assert.deepEqual((await readContentScheduling({ root })).overrides, { enabled: true })
+  // Publishing itself still needs the desktop window.
+  await assert.rejects(
+    publishingRequest({
+      root,
+      request: { operation: 'set-auto-schedule', enabled: true },
+    }),
+    /desktop/,
   )
 })
 

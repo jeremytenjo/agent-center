@@ -141,9 +141,12 @@ async function handlePublishingRequest(props: {
           .join(' '),
     })
   const request = parsed.data
-  // Reading or discarding a proposed plan publishes nothing.
+  // Reading or discarding a proposed plan publishes nothing. Saving the daily
+  // routine is allowed from a paired phone too (an approved decision): it only
+  // writes settings, and every later publish still goes through its own checks.
   const publicOperation = [
     'scheduling-settings',
+    'set-scheduling-settings',
     'catalog',
     'preview',
     'details',
