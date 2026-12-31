@@ -1,6 +1,5 @@
-import { projectDataDirectory } from '../../src/core/storage/projectDataDirectory/projectDataDirectory'
 import { promotionCandidates } from '../../src/core/git/previewPromotion/previewPromotion'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 
 import type { AgentCenterBuild } from '../buildIdentity/buildIdentity'
@@ -15,6 +14,7 @@ import {
 } from '../hostSnapshot/snapshotUsage/snapshotUsage'
 import { readHostState } from '../hostSnapshot/hostState/hostState'
 import { readUpdateLog } from '../hostUpdateLog/hostUpdateLog'
+import { readRunningJournals } from '../runningJournals/runningJournals'
 import {
   findAgentCenterRepository,
   isHostRepository,
@@ -31,45 +31,9 @@ export type HostUpdatePhase =
   | { phase: 'waiting'; reason: string }
   | { phase: 'failed'; message: string }
 
-const pidAlive = (pid: number): boolean => {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM'
-  }
-}
-
-/**
- * Agent runs keep a journal under `.agent-center/agent-runtime/`; a journal
- * still starting or running with a live owner is a running agent.
- */
+/** How many agents are running in a project (see `readRunningJournals`). */
 export function runningAgentCount(props: { root: string }): { count: number } {
-  const directory = path.join(projectDataDirectory({ root: props.root }), 'agent-runtime')
-  let files: string[] = []
-  try {
-    files = readdirSync(directory).filter((file) => file.endsWith('.json'))
-  } catch {
-    return { count: 0 }
-  }
-  return {
-    count: files.filter((file) => {
-      try {
-        const journal = JSON.parse(readFileSync(path.join(directory, file), 'utf8')) as {
-          status?: string
-          ownerPid?: number
-        }
-        return (
-          (journal.status === 'starting' || journal.status === 'running') &&
-          Number.isInteger(journal.ownerPid) &&
-          pidAlive(Number(journal.ownerPid))
-        )
-      } catch {
-        /* An unreadable journal is not a running agent. */
-        return false
-      }
-    }).length,
-  }
+  return { count: readRunningJournals(props).journals.length }
 }
 
 /** Restarting the host would cut off a running agent; any one means wait. */

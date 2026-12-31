@@ -3,7 +3,7 @@ import path from 'node:path'
 import { z } from 'zod'
 import { appRoute } from '../appWindows/appWindow'
 import type { WindowRegistry } from '../appWindows/windowRegistry'
-import { trayCountTitle } from '../tray/tray'
+import { createTrayBadge } from '../tray/trayBadge/trayBadge'
 import { isPersonAtMac } from './isPersonAtMac/isPersonAtMac'
 import type { HostNotification } from './notificationProtocol'
 import { createNotificationHub } from './notifications'
@@ -65,6 +65,15 @@ export function createHostNotifications(props: {
     notification.show()
   }
 
+  const badge = createTrayBadge({
+    tray: props.tray,
+    appName: app.getName(),
+    roots: () => [
+      ...props.projects(),
+      { name: 'Personal Assistant', path: props.emailRoot() },
+    ],
+  })
+
   const hub = createNotificationHub({
     worker: () => startNotificationWorker({ buildDirectory: props.buildDirectory }),
     projects: props.projects,
@@ -78,16 +87,8 @@ export function createHostNotifications(props: {
       props.onChange()
     },
     onFresh: props.onFresh,
-    onUnreadCount: (count) => {
-      const tray = props.tray()
-      // The menu bar shows the unread count beside the Agent Center icon.
-      tray?.setTitle(trayCountTitle({ count }), { fontType: 'monospacedDigit' })
-      tray?.setToolTip(
-        count > 0
-          ? `${app.getName()} · ${count} unread notification${count === 1 ? '' : 's'}`
-          : app.getName(),
-      )
-    },
+    // The menu bar shows the unread count beside the Agent Center icon.
+    onUnreadCount: (count) => badge.setUnreadCount(count),
   })
 
   const notificationItem = z.object({ projectPath: z.string(), id: z.string() })

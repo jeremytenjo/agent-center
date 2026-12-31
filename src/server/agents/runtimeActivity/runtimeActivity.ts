@@ -7,6 +7,7 @@ import {
 import type { AgentModelConfig } from '../../../schemas/agentModel.schema'
 import type { ProviderEvent } from '../../../schemas/providerEvent.schema'
 import { beginComputerUseTurn } from '../computerUseTurns/computerUseTurns'
+import { computerUseMark } from './utils/computerUseMark/computerUseMark'
 import { createActivityBuffer } from './utils/activityBuffer/activityBuffer'
 import {
   providerItemActivity,
@@ -33,6 +34,10 @@ export function createRuntimeActivity(props: {
   // Every runner creates one of these per turn and finishes it when the turn
   // settles, so it also marks turns for restoring computer use windows.
   const computerUseTurn = beginComputerUseTurn()
+  const computerUse = computerUseMark({
+    root: props.root,
+    agentId: props.identity.agentId,
+  })
   const session = (): DevelopmentSession => ({
     ...props.identity,
     id,
@@ -98,6 +103,7 @@ export function createRuntimeActivity(props: {
           flush()
         }
         if (item.kind === 'activity') {
+          computerUse.observe(item)
           const event = providerItemActivity({
             item,
             aggregateFileChanges: args.aggregateFileChanges,
@@ -135,6 +141,7 @@ export function createRuntimeActivity(props: {
       if (finished) return
       finished = true
       computerUseTurn.end()
+      computerUse.clear()
       if (args.changes)
         record({
           key: 'changes',

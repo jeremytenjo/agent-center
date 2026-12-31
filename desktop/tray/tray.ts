@@ -10,6 +10,13 @@ type TrayProps = {
   quit: () => void
   /** Set while scheduled work (jobs, posts) is running: what runs next. */
   background?: string
+  /** Agents running now across projects; computer use ones are marked. */
+  runningAgents?: {
+    project: string
+    projectPath?: string
+    title: string
+    computerUse: boolean
+  }[]
 }
 /** Menu data is derived from the active project server and local project registry. */
 type TrayItem = {
@@ -19,6 +26,8 @@ type TrayItem = {
   sublabel?: string
   click?: () => void
   submenu?: TrayItem[]
+  /** A system icon: `computer-use` marks an agent using computer use. */
+  icon?: 'computer-use'
 }
 function buildTrayMenu(props: TrayProps): TrayItem[] {
   const projects = props.projects.map((project) => ({
@@ -51,6 +60,7 @@ function buildTrayMenu(props: TrayProps): TrayItem[] {
           { label: props.background, enabled: false },
         ]
       : []),
+    ...runningAgentItems(props),
     { type: 'separator' },
     { label: 'Projects', enabled: false },
     ...(projects.length ? projects : [{ label: 'No projects yet', enabled: false }]),
@@ -79,10 +89,37 @@ function buildTrayMenu(props: TrayProps): TrayItem[] {
     { label: 'Quit Agent Center', click: props.quit },
   ]
 }
-/** Menu bar text beside the icon: the unread notification count, or nothing. */
-function trayCountTitle(props: { count: number }): string {
-  if (props.count <= 0) return ''
-  return props.count > 99 ? '99+' : String(props.count)
+/** The Running agents section: one row per agent, computer use ones marked. */
+function runningAgentItems(props: TrayProps): TrayItem[] {
+  if (!props.runningAgents?.length) return []
+  return [
+    { type: 'separator' },
+    { label: `Running agents · ${props.runningAgents.length}`, enabled: false },
+    ...props.runningAgents.map((agent): TrayItem => {
+      const path = agent.projectPath
+      return {
+        label: agent.title,
+        sublabel: agent.computerUse
+          ? `${agent.project} · Using computer use`
+          : agent.project,
+        ...(agent.computerUse ? { icon: 'computer-use' as const } : {}),
+        ...(path ? { click: () => props.openProject(path) } : { enabled: false }),
+      }
+    }),
+  ]
+}
+
+/** Shown in the menu bar badge while any agent is using computer use. */
+const COMPUTER_USE_BADGE = '🖥'
+
+/**
+ * Menu bar text beside the icon: the unread notification count, led by the
+ * computer use icon while an agent is using computer use; or nothing.
+ */
+function trayCountTitle(props: { count: number; computerUse?: boolean }): string {
+  const count = props.count <= 0 ? '' : props.count > 99 ? '99+' : String(props.count)
+  if (!props.computerUse) return count
+  return count ? `${COMPUTER_USE_BADGE} ${count}` : COMPUTER_USE_BADGE
 }
 
 export { buildTrayMenu, trayCountTitle }

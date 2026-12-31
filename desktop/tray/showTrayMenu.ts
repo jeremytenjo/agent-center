@@ -1,8 +1,9 @@
-import { Menu, type Tray } from 'electron'
+import { Menu, nativeImage, type MenuItemConstructorOptions, type Tray } from 'electron'
 import path from 'node:path'
 import type { AppWindow } from '../appWindows/appWindow'
 import { quitForReal } from '../quitPolicy/quitPolicy'
 import { buildTrayMenu } from './tray'
+import { readRunningAgents } from './runningAgents/runningAgents'
 
 type TrayMenu = Parameters<typeof buildTrayMenu>[0]
 
@@ -13,6 +14,8 @@ export async function showTrayMenu(props: {
   current: AppWindow | undefined
   projects: TrayMenu['projects']
   background: TrayMenu['background']
+  /** The Personal Assistant's global workspace, whose agents are listed too. */
+  personalRoot: string
   openProjectsWindow: () => Promise<void>
   openProjectWindow: (directory: string) => Promise<void>
   reportError: (error: unknown) => unknown
@@ -59,6 +62,45 @@ export async function showTrayMenu(props: {
     // The only quit that leaves the menu bar too.
     quit: quitForReal,
     background: props.background,
+    runningAgents: runningAgentRows(props),
   })
-  props.tray.popUpContextMenu(Menu.buildFromTemplate(items))
+  props.tray.popUpContextMenu(Menu.buildFromTemplate(items.map(nativeItem)))
+}
+
+function runningAgentRows(props: {
+  projects: TrayMenu['projects']
+  personalRoot: string
+}): TrayMenu['runningAgents'] {
+  const available = props.projects.filter((project) => project.available)
+  const { agents } = readRunningAgents({
+    roots: [
+      ...available.map((project) => ({ name: project.name, path: project.path })),
+      { name: 'Personal Assistant', path: props.personalRoot },
+    ],
+  })
+  return agents.map(({ root, ...agent }) => ({
+    ...agent,
+    // Personal Assistant conversations have no project window to open.
+    ...(root === props.personalRoot ? {} : { projectPath: root }),
+  }))
+}
+
+type Item = ReturnType<typeof buildTrayMenu>[number]
+
+/** Gives marked rows their system icon (an SF Symbol, as a template image). */
+function nativeItem(item: Item): MenuItemConstructorOptions {
+  const { icon, submenu, ...rest } = item
+  return {
+    ...rest,
+    ...(submenu ? { submenu: submenu.map(nativeItem) } : {}),
+    ...(icon === 'computer-use' ? { icon: computerUseIcon() } : {}),
+  }
+}
+
+function computerUseIcon() {
+  const image = nativeImage.createFromNamedImage('desktopcomputer')
+  if (image.isEmpty()) return undefined
+  const sized = image.resize({ height: 14 })
+  sized.setTemplateImage(true)
+  return sized
 }

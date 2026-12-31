@@ -25,3 +25,55 @@ test('the menu bar shows the unread count and hides zero', () => {
   assert.equal(trayCountTitle({ count: 7 }), '7')
   assert.equal(trayCountTitle({ count: 120 }), '99+')
 })
+
+test('the menu lists running agents and marks the ones using computer use', () => {
+  const opened: string[] = []
+  const menu = buildTrayMenu({
+    projects: [],
+    previews: [],
+    serverRunning: false,
+    showWindow: () => undefined,
+    openProject: (path: string) => opened.push(path),
+    controlPreview: () => undefined,
+    quit: () => undefined,
+    runningAgents: [
+      {
+        project: 'storefront',
+        projectPath: '/storefront',
+        title: 'Post a demo',
+        computerUse: true,
+      },
+      { project: 'Personal Assistant', title: 'Morning brief', computerUse: false },
+    ],
+  })
+  assert.ok(menu.some((item) => item.label === 'Running agents · 2'))
+  const working = menu.find((item) => item.label === 'Post a demo')
+  assert.equal(working?.sublabel, 'storefront · Using computer use')
+  assert.equal(working?.icon, 'computer-use')
+  working?.click?.()
+  assert.deepEqual(opened, ['/storefront'])
+  const personal = menu.find((item) => item.label === 'Morning brief')
+  assert.equal(personal?.sublabel, 'Personal Assistant')
+  assert.equal(personal?.icon, undefined)
+  assert.equal(personal?.enabled, false)
+})
+
+test('the menu has no running agents section while none run', () => {
+  const menu = buildTrayMenu({
+    projects: [],
+    previews: [],
+    serverRunning: false,
+    showWindow: () => undefined,
+    openProject: () => undefined,
+    controlPreview: () => undefined,
+    quit: () => undefined,
+    runningAgents: [],
+  })
+  assert.ok(!menu.some((item) => item.label?.startsWith('Running agents')))
+})
+
+test('the badge leads with the computer use icon while an agent uses it', () => {
+  assert.equal(trayCountTitle({ count: 7, computerUse: true }), '🖥 7')
+  assert.equal(trayCountTitle({ count: 0, computerUse: true }), '🖥')
+  assert.equal(trayCountTitle({ count: 7, computerUse: false }), '7')
+})

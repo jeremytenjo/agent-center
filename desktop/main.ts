@@ -343,6 +343,7 @@ if (hasSingleInstanceLock) {
           current: windows.recentProject(),
           projects: registeredProjects(),
           background: backgroundServices.trayLine(),
+          personalRoot: globalSettingsRoot(),
           openProjectsWindow,
           openProjectWindow: (directory) => openProjectWindow({ directory }),
           reportError,
