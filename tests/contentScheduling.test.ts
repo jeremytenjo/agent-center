@@ -240,6 +240,10 @@ test('a daily run starts one Content Agent conversation with the open slots, onc
   const run = (await readDailyContentState({ root })).state.runs[0]!
   assert.equal(run.day, '2026-12-30')
   assert.deepEqual(run.conversationIds, [sent[0]!.conversationId])
+  const { getAgentConversation } =
+    await import('../src/core/agents/agentConversations/agentConversations')
+  const created = await getAgentConversation({ root, id: sent[0]!.conversationId })
+  assert.deepEqual(created.subject, { kind: 'daily-content', day: '2026-12-30' })
 })
 
 test('a generation startup failure is visible and is not retried on the next tick', async (t) => {

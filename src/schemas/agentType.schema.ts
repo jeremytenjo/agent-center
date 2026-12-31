@@ -409,6 +409,11 @@ export const agentConversationSubjectSchema = z.discriminatedUnion('kind', [
       .max(64),
     purpose: z.enum(['setup', 'run']),
   }),
+  /** A night's Content Studio routine run, which drafts and schedules that day's posts. */
+  z.strictObject({
+    kind: z.literal('daily-content'),
+    day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  }),
   /** Legacy recipe subject kept readable for existing conversations. */
   z.strictObject({
     kind: z.literal('recipe'),

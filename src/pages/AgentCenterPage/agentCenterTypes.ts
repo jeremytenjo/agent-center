@@ -37,6 +37,8 @@ export type ListedAgentConversation = {
   effort: string
   workspaceId?: string
   workspaceBranch?: string
+  /** What the conversation belongs to, such as a post or a nightly routine run. */
+  subject?: { kind: string }
   messageCount: number
   /** Messages waiting to send until the shared checkout is free. */
   queuedCount?: number

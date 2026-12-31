@@ -3,6 +3,20 @@
 /** The built-in Scheduled type: an agent that runs in this project on a schedule. */
 export const SCHEDULED_AGENT_TYPE_ID = 'scheduled'
 
+/**
+ * Conversations the agents rail lists under Scheduled instead of All agents:
+ * Scheduled agents and their runs, and Content Studio's nightly routine runs.
+ */
+export function listedUnderScheduled(conversation: {
+  typeId: string
+  subject?: { kind: string }
+}): boolean {
+  return (
+    conversation.typeId === SCHEDULED_AGENT_TYPE_ID ||
+    conversation.subject?.kind === 'daily-content'
+  )
+}
+
 /** The first message of a run when the schedule names none. */
 export const DEFAULT_SCHEDULED_RUN_MESSAGE = 'Read TASK.md in this folder and do it.'
 

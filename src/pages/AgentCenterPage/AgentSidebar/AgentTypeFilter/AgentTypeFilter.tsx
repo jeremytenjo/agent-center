@@ -19,13 +19,23 @@ import {
   type SidebarConversationEntry,
 } from '../../../../modules/conversations/lib/sidebarConversations/sidebarConversations'
 import { FEATURE_AGENT_TYPE_ID } from '../../../../schemas/agentType.schema'
-import { SCHEDULED_AGENT_TYPE_ID } from '../../../../modules/scheduledAgents/core/scheduledAgentType/scheduledAgentType'
+import {
+  SCHEDULED_AGENT_TYPE_ID,
+  listedUnderScheduled,
+} from '../../../../modules/scheduledAgents/core/scheduledAgentType/scheduledAgentType'
 import type { ListedAgentConversation, ListedFeature } from '../../agentCenterTypes'
 
 type Entry = SidebarConversationEntry<ListedFeature, ListedAgentConversation>
 
 /** Scheduled agents and their runs stay out of All agents; they have their own button. */
 const inAllAgents = (typeId: string): boolean => typeId !== SCHEDULED_AGENT_TYPE_ID
+
+/**
+ * The filter a conversation belongs to: Scheduled for Scheduled agents and
+ * nightly content runs, else its own type.
+ */
+const laneOf = (conversation: ListedAgentConversation): string =>
+  listedUnderScheduled(conversation) ? SCHEDULED_AGENT_TYPE_ID : conversation.typeId
 
 /** Which conversations the rail lists: the active ones or the settled ones. */
 export type ConversationStatusFilter = 'active' | 'settled'
@@ -55,10 +65,14 @@ export function useAgentTypeFilter(props: {
           typeId: FEATURE_AGENT_TYPE_ID,
           typeName: 'Feature Agent',
         })),
-        ...props.conversations.map((conversation) => ({
-          typeId: conversation.typeId,
-          typeName: capitalizeName(conversation.typeName),
-        })),
+        ...props.conversations.map((conversation) =>
+          listedUnderScheduled(conversation)
+            ? { typeId: SCHEDULED_AGENT_TYPE_ID, typeName: 'Scheduled' }
+            : {
+                typeId: conversation.typeId,
+                typeName: capitalizeName(conversation.typeName),
+              },
+        ),
       ]),
     [props.conversations, props.features],
   )
@@ -68,34 +82,32 @@ export function useAgentTypeFilter(props: {
     ? props.entries.filter((entry) =>
         entry.kind === 'feature'
           ? active.id === FEATURE_AGENT_TYPE_ID
-          : entry.conversation.typeId === active.id,
+          : laneOf(entry.conversation) === active.id,
       )
     : props.entries.filter(
-        (entry) => entry.kind === 'feature' || inAllAgents(entry.conversation.typeId),
+        (entry) => entry.kind === 'feature' || inAllAgents(laneOf(entry.conversation)),
       )
   const settled = active
-    ? props.settled.filter((conversation) => conversation.typeId === active.id)
-    : props.settled.filter((conversation) => inAllAgents(conversation.typeId))
+    ? props.settled.filter((conversation) => laneOf(conversation) === active.id)
+    : props.settled.filter((conversation) => inAllAgents(laneOf(conversation)))
   // With nothing settled left, the Settled view falls back to the active list.
   const shownStatus: ConversationStatusFilter = hasSettled ? status : 'active'
-  const isScheduled = (typeId: string) => !inAllAgents(typeId)
+  const isScheduled = listedUnderScheduled
   // The project has scheduled agents once any Scheduled conversation exists, settled included.
   const hasScheduled = props.conversations.some((conversation) =>
-    isScheduled(conversation.typeId),
+    isScheduled(conversation),
   )
   // Scheduled conversations the current view would list once Scheduled is chosen.
   const scheduledCount =
     shownStatus === 'settled'
-      ? props.settled.filter((conversation) => isScheduled(conversation.typeId)).length
+      ? props.settled.filter((conversation) => isScheduled(conversation)).length
       : props.entries.filter(
-          (entry) => entry.kind !== 'feature' && isScheduled(entry.conversation.typeId),
+          (entry) => entry.kind !== 'feature' && isScheduled(entry.conversation),
         ).length
   // Finished Scheduled runs nobody has opened yet; the Scheduled button shows the count.
   const scheduledUnreadCount = props.conversations.filter(
     (conversation) =>
-      isScheduled(conversation.typeId) &&
-      conversation.unread &&
-      !conversation.workingSince,
+      isScheduled(conversation) && conversation.unread && !conversation.workingSince,
   ).length
   return {
     options,

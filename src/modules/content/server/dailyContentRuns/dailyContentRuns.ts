@@ -80,7 +80,12 @@ export async function runDailyContent(props: {
     const conversation = await createAgentConversation({
       root: props.root,
       id: `daily-content-${timing.day}`,
-      input: { typeId: CONTENT_AGENT_TYPE_ID, title: `Daily posts · ${timing.day}` },
+      input: {
+        typeId: CONTENT_AGENT_TYPE_ID,
+        title: `Daily posts · ${timing.day}`,
+        // Lists it under Scheduled and keeps it from becoming one post's chat.
+        subject: { kind: 'daily-content', day: timing.day },
+      },
     })
     await mutateDailyContentState({
       root: props.root,
