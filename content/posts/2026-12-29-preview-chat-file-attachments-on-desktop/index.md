@@ -1,11 +1,11 @@
 ---
 title: Preview chat file attachments in a dialog on desktop
 type: development-update
-status: scheduled
+status: published
 id: 25a0d27a-0b0b-46bb-9218-6b647d93c685
 schemaVersion: 1
 createdAt: 2026-12-29T23:48:00.000Z
-updatedAt: 2026-12-30T00:28:35.002Z
+updatedAt: 2026-12-31T14:07:00.000Z
 description: Non-media file attachments in chat (PDFs, Word docs, text files)
   now open in an in-app preview dialog on desktop instead of a plain link.
 tags:
@@ -18,21 +18,23 @@ media:
       conversation and an attached release-checklist.txt file. Clicking the
       attachment chip opens an in-app preview dialog with the file contents and
       a Download button, then closes back to the thread.
-schedule:
+publications:
   - destination: portfolio
-    scheduledAt: 2026-12-31T14:00:00.000Z
-    timeZone: America/Toronto
-  - destination: dev-to
-    scheduledAt: 2026-12-31T14:00:00.000Z
-    timeZone: America/Toronto
+    status: published
+    publishedAt: 2026-12-31T14:02:00.000Z
+    url: https://www.jeremytenjo.com/build-log/preview-chat-file-attachments-on-desktop
+    verification: verified
   - destination: x
-    account: x:@jeremy_tenjo
-    scheduledAt: 2026-12-31T14:00:00.000Z
-    timeZone: America/Toronto
-  - destination: bluesky
-    account: bluesky:@jeremytenjo
-    scheduledAt: 2026-12-31T14:00:00.000Z
-    timeZone: America/Toronto
+    status: published
+    publishedAt: 2026-12-31T14:04:00.000Z
+    url: https://x.com/jeremy_tenjo/status/2138638277410263092
+    externalId: "2138638277410263092"
+    verification: verified
+  - destination: dev-to
+    status: published
+    publishedAt: 2026-12-31T14:06:30.000Z
+    url: https://dev.to/jeremytenjo/preview-chat-file-attachments-in-a-dialog-on-desktop-5d68
+    verification: verified
 ---
 Dropping a PDF, Word doc, or text file into chat on desktop used to leave you with a plain link that wouldn't preview in the app.
 
