@@ -24,6 +24,7 @@ import { previewMedia } from './utils/previewMedia/previewMedia'
 import { previewEvidenceWarnings } from './utils/previewEvidenceWarnings/previewEvidenceWarnings'
 import { previewPayload } from './utils/previewPayload/previewPayload'
 import { publishingAccounts } from '../publishingAccounts/publishingAccounts'
+import { POST_VIDEO_REQUIRED, hasPostVideo } from '../postVideo/postVideo'
 
 export function publicationHash(props: { value: unknown }) {
   return {
@@ -105,6 +106,8 @@ export async function publishingPreview(props: {
     )
   if (entry.metadata.publications.length >= 32)
     errors.push('This entry has reached its portable publication history limit.')
+  if (!hasPostVideo({ media: entry.metadata.media.map((item) => item.path) }))
+    errors.push(POST_VIDEO_REQUIRED)
   entry.diagnostics
     .filter((item) => item.severity === 'error')
     .forEach((item) => errors.push(item.message))

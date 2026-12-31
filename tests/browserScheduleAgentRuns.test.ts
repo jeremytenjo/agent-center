@@ -10,6 +10,7 @@ import { defaultPublishingRegistry } from '../src/modules/content/core/publishin
 import { plannedSends } from '../src/modules/content/core/publishing/plannedSends/plannedSends'
 import { readPortfolioSchedule } from '../src/modules/content/core/publishing/portfolioSchedule/portfolioSchedule'
 import { publishingAccounts } from '../src/modules/content/core/publishing/publishingAccounts/publishingAccounts'
+import { MP4_BYTES } from './helpers/postVideo'
 import { runDuePortfolioPublishes } from '../src/modules/content/server/portfolioRuns/portfolioRuns'
 
 test('defaultPublishingRegistry has no X API adapter', () => {
@@ -46,7 +47,7 @@ test('plannedSends resolves browser-mode X accounts without an API adapter', () 
       {
         id: '11111111-1111-4111-8111-111111111111',
         title: 'Clickable option checklists',
-        media: [],
+        media: [{ name: 'demo.mp4' }],
       },
     ],
     chosen: {},
@@ -81,6 +82,9 @@ test('due browser-mode X schedule wakes up the Content Agent with computer-use i
       'description: Short demo post.',
       'tags:',
       '  - agent-center',
+      'media:',
+      '  - path: demo.mp4',
+      '    alt: A demo with fictional data',
       'schedule:',
       '  - destination: x',
       '    account: x:@jeremy_tenjo',
@@ -91,6 +95,8 @@ test('due browser-mode X schedule wakes up the Content Agent with computer-use i
       '',
     ].join('\n'),
   )
+
+  await writeFile(join(postDir, 'demo.mp4'), MP4_BYTES)
 
   const { project } = await resolveActivityProject({ root })
   const { account } = publishingAccounts({ project }).connectBrowser({

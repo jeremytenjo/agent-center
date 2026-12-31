@@ -3,6 +3,7 @@ import type {
   PublishingPlan,
 } from '../../../../../schemas/publishing.schema'
 import { matchesAccountKey } from '../accountKey/accountKey'
+import { POST_VIDEO_REQUIRED, hasPostVideo, isVideoName } from '../postVideo/postVideo'
 
 type Post = {
   id: string | null
@@ -52,8 +53,6 @@ const BROWSER_DESTINATION_LABELS: Record<string, string> = {
   facebook: 'Facebook',
   threads: 'Threads',
 }
-
-const isVideo = (name: string) => /\.(mp4|webm|mov)$/i.test(name)
 
 /**
  * Turns an agent's planned sends into publication selections: picks the
@@ -125,6 +124,8 @@ export function plannedSends<A extends Account>(props: {
       account,
     }
     if (!post) return { ...base, problem: 'This post no longer exists.' }
+    if (!hasPostVideo({ media: post.media.map((asset) => asset.name) }))
+      return { ...base, problem: POST_VIDEO_REQUIRED }
     if (!destination?.api)
       return { ...base, problem: 'This destination cannot be scheduled.' }
     if (!accounts.length)
@@ -157,7 +158,7 @@ export function plannedSends<A extends Account>(props: {
       post.media
         .filter((asset) => !asset.lfsPointer)
         .map((asset) => asset.name)
-        .filter((name) => capabilities.includes(isVideo(name) ? 'video' : 'images'))
+        .filter((name) => capabilities.includes(isVideoName(name) ? 'video' : 'images'))
     return {
       ...base,
       selection: {

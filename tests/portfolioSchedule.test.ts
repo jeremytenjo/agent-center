@@ -24,11 +24,13 @@ import { writePublishingPreferences } from '../src/modules/content/core/publishi
 import { publishingRequest } from '../src/modules/content/core/publishing/publishingRequest/publishingRequest'
 import { runDuePortfolioPublishes } from '../src/modules/content/server/portfolioRuns/portfolioRuns'
 import { publishingRequestSchema } from '../src/schemas/publishing.schema'
+import { POST_VIDEO_REQUIRED } from '../src/modules/content/core/publishing/postVideo/postVideo'
+import { addPostVideo } from './helpers/postVideo'
 
 const inMinutes = (minutes: number) =>
   new Date(Date.now() + minutes * 60_000).toISOString()
 
-async function fixture(props: { t: TestContext }) {
+async function fixture(props: { t: TestContext; video?: boolean }) {
   const root = await mkdtemp(join(tmpdir(), 'agent-portfolio-schedule-'))
   props.t.after(() => rm(root, { recursive: true, force: true }))
   execFileSync('git', ['init', '-q', root])
@@ -44,6 +46,7 @@ async function fixture(props: { t: TestContext }) {
     },
   })
   assert.ok('entry' in created && created.entry)
+  if (props.video !== false) await addPostVideo({ project, id: created.entry.id })
   const site = join(root, 'site')
   await mkdir(site)
   const { account } = publishingAccounts({ project }).connectPortfolio({
@@ -193,6 +196,41 @@ test('a due portfolio publish starts the post agent once; a missed one is report
   const after = await readPortfolioSchedule({ repositoryRoot })
   assert.match(after.items.at(-1)!.error ?? '', /not running at the scheduled time/)
   assert.equal(sent.length, 1)
+})
+
+test('a due publish of a post without a video fails instead of posting text only', async (t) => {
+  const result = await fixture({ t, video: false })
+  const repositoryRoot = result.project.repositoryRoot
+  const now = new Date()
+  await schedulePortfolioPublishes({
+    repositoryRoot,
+    items: [
+      {
+        contentId: result.contentId,
+        accountId: result.accountId,
+        scheduledAt: new Date(now.getTime() - 60_000).toISOString(),
+      },
+    ],
+  })
+  const sent: unknown[] = []
+  const { started } = await runDuePortfolioPublishes({
+    root: result.root,
+    project: result.project,
+    conversationRunner: {
+      send: async (props) => {
+        sent.push(props)
+        return undefined as never
+      },
+    },
+    now,
+  })
+  assert.deepEqual(
+    started.map((item) => item.error),
+    [POST_VIDEO_REQUIRED],
+  )
+  assert.equal(sent.length, 0)
+  const { items } = await readPortfolioSchedule({ repositoryRoot })
+  assert.equal(items[0]!.error, POST_VIDEO_REQUIRED)
 })
 
 test('cancelling a scheduled portfolio publish needs the desktop host', async (t) => {

@@ -814,6 +814,9 @@ test('global writing style applies across projects with optional per-project ove
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /Do not add a link to the portfolio page/)
   assert.doesNotMatch(CONTENT_AGENT_TYPE_PROMPT, /23-character link/)
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /Do not include portfolio links in posts/)
-  assert.match(CONTENT_AGENT_TYPE_PROMPT, /Never post X text without the post's video/)
+  assert.match(
+    CONTENT_AGENT_TYPE_PROMPT,
+    /Never post a post without its video, to any destination/,
+  )
   assert.match(CONTENT_AGENT_TYPE_PROMPT, /Never edit Agent Center's publishing queue/)
 })

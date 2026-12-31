@@ -13,6 +13,7 @@ import { devToAdapter } from '../src/modules/content/core/publishing/publishingA
 import { redditAdapter } from '../src/modules/content/core/publishing/publishingAdapters/reddit/reddit'
 import { publishingRequest } from '../src/modules/content/core/publishing/publishingRequest/publishingRequest'
 import { publishingRequestSchema } from '../src/schemas/publishing.schema'
+import { addPostVideo } from './helpers/postVideo'
 
 async function fixture(props: { t: TestContext }) {
   const root = await mkdtemp(join(tmpdir(), 'agent-publish-everywhere-'))
@@ -29,6 +30,7 @@ async function fixture(props: { t: TestContext }) {
     },
   })
   assert.ok('entry' in created && created.entry)
+  await addPostVideo({ project, id: created.entry.id })
   const accounts = publishingAccounts({
     project,
     readCredential: async () => ({ credential: { accessToken: 'mock-token-value' } }),

@@ -12,12 +12,34 @@ import {
   isDestinationPublished,
   removeScheduledSends,
 } from '../../core/publishing/postSchedule/postSchedule'
+import {
+  POST_VIDEO_REQUIRED,
+  hasPostVideo,
+} from '../../core/publishing/postVideo/postVideo'
 import { PORTFOLIO_DESTINATION } from '../../core/publishing/portfolioSite/portfolioSite'
 import {
   publishLockHolder,
   takePublishLock,
 } from '../../core/publishing/publishLock/publishLock'
 import { syncEditorialStatus } from '../../core/publishing/syncEditorialStatus/syncEditorialStatus'
+
+/** Fails a post's due sends when it has no video, so the agent never posts text only; they stay planned. */
+async function refuseWithoutVideo(props: {
+  project: ActivityProject
+  contentId: string
+  ids: string[]
+}): Promise<{ failed: { id: string; error: string }[] }> {
+  const { repositoryRoot } = props.project
+  for (const id of props.ids)
+    await recordPortfolioRun({ repositoryRoot, id, error: POST_VIDEO_REQUIRED }).catch(
+      () => undefined,
+    )
+  await syncEditorialStatus({
+    project: props.project,
+    contentId: props.contentId,
+  }).catch(() => undefined)
+  return { failed: props.ids.map((id) => ({ id, error: POST_VIDEO_REQUIRED })) }
+}
 
 /**
  * Starts the earliest due agent-run publish (portfolio and computer-use social
@@ -108,6 +130,12 @@ export async function runDuePortfolioPublishes(props: {
         await syncEditorialStatus({ project: props.project, contentId }).catch(
           () => undefined,
         )
+        continue
+      }
+      if (!hasPostVideo({ media: entry.metadata.media.map((item) => item.path) })) {
+        const ids = pending.map(({ item }) => item.id)
+        const { failed } = await refuseWithoutVideo({ ...props, contentId, ids })
+        started.push(...failed)
         continue
       }
       const { conversation } = await postConversation({

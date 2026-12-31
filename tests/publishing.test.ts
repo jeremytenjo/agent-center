@@ -41,6 +41,8 @@ import {
   syncEditorialStatus,
 } from '../src/modules/content/core/publishing/syncEditorialStatus/syncEditorialStatus'
 import { publicationSelection } from '../src/schemas/publishing.schema'
+import { POST_VIDEO_REQUIRED } from '../src/modules/content/core/publishing/postVideo/postVideo'
+import { addPostVideo } from './helpers/postVideo'
 
 // These tests connect fixture accounts ("Fixture account", `future-destination`).
 // Before the isolation guard, a run wrote them into the installation's database;
@@ -81,6 +83,7 @@ async function fixture(props: {
   update?: PublishingAdapter['update']
   remove?: PublishingAdapter['remove']
   body?: string
+  video?: boolean
 }) {
   const root = await mkdtemp(join(tmpdir(), 'agent-publishing-'))
   props.t.after(() => rm(root, { recursive: true, force: true }))
@@ -96,6 +99,10 @@ async function fixture(props: {
     },
   })
   assert.ok('entry' in result && result.entry)
+  const { entry } =
+    props.video === false
+      ? await loadContent({ project, id: result.entry.id })
+      : await addPostVideo({ project, id: result.entry.id })
   const capabilities: PublishingAdapter['capabilities'] = [
     'text',
     'immediate',
@@ -154,11 +161,11 @@ async function fixture(props: {
   })
   const selection = publicationSelection.parse({
     accountId: account.id,
-    contentId: result.entry.id,
+    contentId: entry.id,
     destination: adapter.id,
     projectId: project.projectId,
   })
-  return { project, root, adapter, adapters, selection, entry: result.entry, account }
+  return { project, root, adapter, adapters, selection, entry, account }
 }
 
 test('a future adapter registers, validates, schedules, claims once and records without a core change', async (t) => {
@@ -231,6 +238,12 @@ test('a future adapter registers, validates, schedules, claims once and records 
     ).preview.fingerprint,
     preview.fingerprint,
   )
+})
+
+test('a post without a video cannot be approved for publishing', async (t) => {
+  const { project, adapter, selection } = await fixture({ t, video: false })
+  const { preview } = await publishingPreview({ project, adapter, selection })
+  assert.ok(preview.errors.includes(POST_VIDEO_REQUIRED))
 })
 
 test('a stale content or media approval never sends', async (t) => {

@@ -20,6 +20,7 @@ import { publishingAccounts } from '../src/modules/content/core/publishing/publi
 import { devToAdapter } from '../src/modules/content/core/publishing/publishingAdapters/devTo/devTo'
 import { publishingRequest } from '../src/modules/content/core/publishing/publishingRequest/publishingRequest'
 import { publishingRequestSchema } from '../src/schemas/publishing.schema'
+import { addPostVideo } from './helpers/postVideo'
 
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString()
 
@@ -39,6 +40,7 @@ async function fixture(props: { t: TestContext }) {
       },
     })
     assert.ok('entry' in created && created.entry)
+    await addPostVideo({ project, id: created.entry.id })
     return created.entry.id
   }
   const posts = [await create('Faster builds'), await create('Quieter alerts')]

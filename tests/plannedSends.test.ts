@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import { plannedSends } from '../src/modules/content/core/publishing/plannedSends/plannedSends'
+import { POST_VIDEO_REQUIRED } from '../src/modules/content/core/publishing/postVideo/postVideo'
 import type { PublishingCatalog } from '../src/modules/content/ui/ContentStudio/Publishing/publishingApi'
 
 const later = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString()
@@ -76,4 +77,23 @@ test('planned sends explain what blocks them instead of guessing', () => {
     ],
   )
   assert.ok(sends.every((send) => !send.selection))
+})
+
+test('planned sends refuse a post without a video', () => {
+  const { sends } = plannedSends({
+    projectId: 'project',
+    items: [{ contentId: 'text-only', destination: 'x', scheduledAt: later(1) }],
+    catalog,
+    posts: [
+      {
+        id: 'text-only',
+        title: 'No video yet',
+        media: [{ name: 'cover.png', lfsPointer: false }],
+      },
+    ],
+    chosen: {},
+    options: () => ({}),
+  })
+  assert.equal(sends[0]!.problem, POST_VIDEO_REQUIRED)
+  assert.equal(sends[0]!.selection, undefined)
 })
