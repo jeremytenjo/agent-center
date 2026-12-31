@@ -49,8 +49,32 @@ test('shows recently selected npm scripts first and preselects the top script', 
   )
 
   await expect.element(second.getByRole('button', { name: /^reinstall\./ })).toBeVisible()
-  const items = second.container.querySelectorAll('ul[aria-label="NPM scripts"] > li')
+  const items = second.container.querySelectorAll(
+    'ul[aria-label="NPM scripts"] > li:not([role="presentation"])',
+  )
   expect(items.length).toBe(4)
+  // The recent script sits under a Recent label, the rest under Other scripts.
+  const labels = [
+    ...second.container.querySelectorAll(
+      'ul[aria-label="NPM scripts"] > li[role="presentation"]',
+    ),
+  ].map((item) => item.textContent)
+  expect(labels).toEqual(['Recent', 'Other scripts'])
   expect(items[0]?.textContent).toContain('reinstall')
   expect(items[0]?.querySelector('button[aria-current="true"]')).not.toBeNull()
+})
+
+test('shows no group labels before any script is pinned or run', async () => {
+  stubScriptsApi()
+  const view = await render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <WorkspaceNpmScripts />
+    </SWRConfig>,
+  )
+  await expect.element(view.getByRole('button', { name: /^app:build\./ })).toBeVisible()
+  expect(
+    view.container.querySelectorAll(
+      'ul[aria-label="NPM scripts"] > li[role="presentation"]',
+    ).length,
+  ).toBe(0)
 })

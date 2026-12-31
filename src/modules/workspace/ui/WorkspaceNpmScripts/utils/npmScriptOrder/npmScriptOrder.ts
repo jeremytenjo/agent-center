@@ -127,3 +127,48 @@ export function sortNpmScripts(props: {
   })
   return { scripts }
 }
+
+export type NpmScriptGroup = 'pinned' | 'recent' | 'other'
+
+/** The list labels, in the order `sortNpmScripts` puts the groups. */
+export const NPM_SCRIPT_GROUP_LABELS: Record<NpmScriptGroup, string> = {
+  pinned: 'Pinned',
+  recent: 'Recent',
+  other: 'Other scripts',
+}
+
+/** Which group a script is listed in: pinned first, then recent, then the rest. */
+export function npmScriptGroup(props: {
+  script: NpmScript
+  pinned: Set<string>
+  recents: string[]
+}): NpmScriptGroup {
+  if (props.pinned.has(props.script.name)) return 'pinned'
+  return props.recents.includes(props.script.name) ? 'recent' : 'other'
+}
+
+/**
+ * The label to show above the visible script at `index`: its group's, when it
+ * starts a group. Labels appear only once some script is pinned or recent, so
+ * there are groups to tell apart.
+ */
+export function npmScriptGroupHeading(props: {
+  scripts: NpmScript[]
+  visible: NpmScript[]
+  index: number
+  pinned: Set<string>
+  recents: string[]
+}): { heading: string | null } {
+  const { pinned, recents } = props
+  const groupOf = (script: NpmScript) => npmScriptGroup({ script, pinned, recents })
+  if (props.scripts.every((script) => groupOf(script) === 'other'))
+    return { heading: null }
+  const script = props.visible[props.index]
+  if (!script) return { heading: null }
+  const previous = props.visible[props.index - 1]
+  const group = groupOf(script)
+  return {
+    heading:
+      previous && groupOf(previous) === group ? null : NPM_SCRIPT_GROUP_LABELS[group],
+  }
+}

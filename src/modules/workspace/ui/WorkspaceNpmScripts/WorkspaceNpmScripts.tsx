@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useId,
   useMemo,
@@ -9,12 +10,11 @@ import {
   type RefObject,
 } from 'react'
 import useSWR from 'swr'
-import { PlayIcon, SearchIcon, SquareTerminalIcon, XIcon } from 'lucide-react'
+import { PlayIcon, SquareTerminalIcon } from 'lucide-react'
 
 import { Button } from '../../../../components/ui/button'
 import { ErrorMessage } from '../../../../components/ui/ErrorMessage/ErrorMessage'
 import { PinStateIcon } from '../../../../components/ui/PinStateIcon'
-import { Input } from '../../../../components/ui/input'
 import { cn } from 'cn'
 import { apiGet } from '../../../../utils/api/api/api'
 import { useActiveWorkspaceId } from '../../lib/workspaceScope/workspaceScope'
@@ -23,6 +23,7 @@ import {
   subscribeNpmScriptRuns,
 } from '../../lib/npmScriptRuns/npmScriptRuns'
 import {
+  npmScriptGroupHeading,
   readPinnedScripts,
   readRecentScripts,
   recordRecentScript,
@@ -31,6 +32,7 @@ import {
   writePinnedScripts,
   type NpmScript,
 } from './utils/npmScriptOrder/npmScriptOrder'
+import { ScriptFilter } from './ScriptFilter/ScriptFilter'
 
 function quoteShellArg(value: string): string {
   if (/^[A-Za-z0-9_./:@+-]+$/.test(value)) return value
@@ -196,23 +198,36 @@ export function WorkspaceNpmScripts(
           </p>
         ) : (
           <ul id={listId} aria-label='NPM scripts' className='flex flex-col gap-1'>
-            {visibleScripts.map((script, index) => (
-              <ScriptRow
-                key={script.name}
-                script={script}
-                index={index}
-                count={visibleScripts.length}
-                selected={script.name === activeSelectedName}
-                isPinned={pinned.has(script.name)}
-                isRunning={runningScripts.has(script.name)}
-                runOnSelect={props.runOnSelect}
-                rowButtons={rowButtons}
-                filter={filter}
-                setSelectedName={setSelectedName}
-                run={run}
-                togglePin={togglePin}
-              />
-            ))}
+            {visibleScripts.map((script, index) => {
+              const { heading } = npmScriptGroupHeading({
+                scripts,
+                visible: visibleScripts,
+                index,
+                pinned,
+                recents,
+              })
+              return (
+                <Fragment key={script.name}>
+                  {heading ? (
+                    <ScriptGroupLabel label={heading} first={index === 0} />
+                  ) : null}
+                  <ScriptRow
+                    script={script}
+                    index={index}
+                    count={visibleScripts.length}
+                    selected={script.name === activeSelectedName}
+                    isPinned={pinned.has(script.name)}
+                    isRunning={runningScripts.has(script.name)}
+                    runOnSelect={props.runOnSelect}
+                    rowButtons={rowButtons}
+                    filter={filter}
+                    setSelectedName={setSelectedName}
+                    run={run}
+                    togglePin={togglePin}
+                  />
+                </Fragment>
+              )
+            })}
           </ul>
         )}
       </div>
@@ -220,66 +235,17 @@ export function WorkspaceNpmScripts(
   )
 }
 
-function ScriptFilter(props: {
-  filter: RefObject<HTMLInputElement | null>
-  query: string
-  setQuery: (query: string) => void
-  listId: string
-  onFirst: () => void
-  onLast: () => void
-  onEnter: () => void
-}) {
-  const { filter, query, setQuery, listId } = props
+function ScriptGroupLabel(props: { label: string; first: boolean }) {
   return (
-    <div className='relative mt-3'>
-      <SearchIcon
-        aria-hidden='true'
-        className='pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground'
-      />
-      <Input
-        ref={filter}
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        placeholder='Filter scripts'
-        aria-label='Filter npm scripts'
-        aria-controls={listId}
-        spellCheck={false}
-        className='h-8 pr-8 pl-8 text-xs'
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) return
-          if (event.key === 'ArrowDown') {
-            event.preventDefault()
-            props.onFirst()
-          } else if (event.key === 'ArrowUp') {
-            event.preventDefault()
-            props.onLast()
-          } else if (event.key === 'Enter') {
-            event.preventDefault()
-            props.onEnter()
-          } else if (event.key === 'Escape') {
-            event.preventDefault()
-            if (query) setQuery('')
-            else event.currentTarget.blur()
-          }
-        }}
-      />
-      {query ? (
-        <Button
-          type='button'
-          variant='ghost'
-          size='icon-sm'
-          aria-label='Clear filter'
-          title='Clear filter'
-          onClick={() => {
-            setQuery('')
-            filter.current?.focus()
-          }}
-          className='absolute top-1/2 right-1 -translate-y-1/2'
-        >
-          <XIcon className='size-3.5' />
-        </Button>
-      ) : null}
-    </div>
+    <li
+      role='presentation'
+      className={cn(
+        'px-3 pb-1 text-[11px] font-medium text-muted-foreground',
+        props.first ? 'pt-1' : 'pt-3',
+      )}
+    >
+      {props.label}
+    </li>
   )
 }
 
