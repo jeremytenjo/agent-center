@@ -1,3 +1,5 @@
+import { createEventWaiters } from './utils/createEventWaiters/createEventWaiters'
+
 /** The parts of Electron's `webContents.debugger` this module uses. */
 export type BrowserControlDebugger = {
   attach: (protocolVersion?: string) => void
@@ -58,6 +60,11 @@ export type TabDebugger = {
   beginAgentAction: () => void
   endAgentAction: () => void
   isAttached: () => boolean
+  /** Resolves with the params of the next `method` event, or undefined after `timeoutMs`. */
+  waitForEvent: (props: {
+    method: string
+    timeoutMs: number
+  }) => Promise<Record<string, unknown> | undefined>
   dispose: () => void
 }
 
@@ -129,6 +136,7 @@ export function createTabDebugger(props: { webContents: TabDebuggerWebContents }
   cdp.attach('1.3')
 
   const { consoleEntries, network, onMessage, dialogState } = createDebugLog()
+  const events = createEventWaiters()
   let attached = true
   let userActivity = 0
   let lastUserActivity: string | undefined
@@ -208,6 +216,7 @@ export function createTabDebugger(props: { webContents: TabDebuggerWebContents }
   }
 
   cdp.on('message', onMessage)
+  cdp.on('message', events.onMessage)
   cdp.on('detach', onDetach)
   props.webContents.on(
     'did-start-navigation',
@@ -244,8 +253,10 @@ export function createTabDebugger(props: { webContents: TabDebuggerWebContents }
       agentUntil = Date.now() + AGENT_TAIL_MS
     },
     isAttached: () => attached && !props.webContents.isDestroyed(),
+    waitForEvent: events.waitFor,
     dispose: () => {
       cdp.off('message', onMessage)
+      cdp.off('message', events.onMessage)
       cdp.off('detach', onDetach)
       if (props.webContents.isDestroyed()) return
       props.webContents.off(

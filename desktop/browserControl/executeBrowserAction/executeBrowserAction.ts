@@ -16,6 +16,7 @@ import {
 
 import { runPageAction } from './runPageAction/runPageAction'
 import { runInputAction } from './runInputAction/runInputAction'
+import { runUploadAction } from './runUploadAction/runUploadAction'
 import {
   readString,
   readNumber,
@@ -46,6 +47,7 @@ const TAB_ACTIONS = new Set([
   'type',
   'fill_form',
   'select_option',
+  'upload_file',
   'press_key',
   'scroll',
   'mouse_wheel',
@@ -121,6 +123,8 @@ async function runTabAction(props: {
   if (page) return page
   const input = await runInputAction(props)
   if (input) return input
+  const upload = await runUploadAction(props)
+  if (upload) return upload
 
   if (props.action === 'eval') {
     const expression = typeof payload.expression === 'string' ? payload.expression : ''

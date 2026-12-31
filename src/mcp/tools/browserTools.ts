@@ -149,7 +149,7 @@ export const BROWSER_TOOLS: BrowserToolDefinition[] = [
     }),
     title: 'Browser panel tabs',
     description:
-      'list: tabs you can use, yours ("own") and the user\'s ("shared"); "current" is the default for calls without tabId. Call list first: when a tab already shows the site you need, use it by tabId instead of opening a duplicate. open: a new tab of your own at url, which becomes current; only when no listed tab fits. focus: reveal and activate a tab (and its Browser panel if hidden) so it has visible bounds for clicking or native file pickers. close: a tab you opened.',
+      'list: tabs you can use, yours ("own") and the user\'s ("shared"); "current" is the default for calls without tabId. Call list first: when a tab already shows the site you need, use it by tabId instead of opening a duplicate. open: a new tab of your own at url, which becomes current; only when no listed tab fits. focus: reveal and activate a tab (and its Browser panel if hidden) so it has visible bounds for clicking. close: a tab you opened.',
     inputSchema: {
       action: z
         .enum(['list', 'open', 'close', 'focus'])
@@ -295,6 +295,19 @@ export const BROWSER_TOOLS: BrowserToolDefinition[] = [
     description:
       'Pick options of a native <select> by value or label. For custom dropdowns, click instead.',
     inputSchema: { ref, selector, values: z.array(z.string()).min(1), tabId },
+  },
+  {
+    name: 'browser_upload_file',
+    action: 'upload_file',
+    title: 'Upload files',
+    description:
+      'Upload local files in one call, without the native file picker: ref is the upload button, drop zone or file input. Never open the picker to upload.',
+    inputSchema: {
+      paths: z.array(z.string()).min(1).max(20).describe('Absolute file paths.'),
+      ref,
+      selector,
+      tabId,
+    },
   },
   {
     name: 'browser_press_key',

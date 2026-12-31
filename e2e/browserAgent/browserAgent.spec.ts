@@ -1,4 +1,7 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 
 import { expect, test } from '@playwright/test'
@@ -17,6 +20,14 @@ const PAGE = `<!doctype html><html><head><title>E2E page</title></head><body>
 <h1>E2E page</h1>
 <button onclick="document.getElementById('out').textContent = 'Hello clicked'">Say hello</button>
 <p id="out">Not clicked</p>
+</body></html>`
+
+/** An upload button that opens a hidden file input, as most sites build it. */
+const UPLOAD_PAGE = `<!doctype html><html><head><title>Upload page</title></head><body>
+<button onclick="document.getElementById('file').click()">Upload video</button>
+<input id="file" type="file" style="display:none"
+  onchange="document.getElementById('picked').textContent = 'Picked ' + [...this.files].map((f) => f.name + ':' + f.size).join(',')">
+<p id="picked">Nothing picked</p>
 </body></html>`
 
 /** Sends one message and waits for the agent's reply, which the fake CLI writes as JSON. */
@@ -61,9 +72,9 @@ test.describe('an agent conversation driving the Browser panel', () => {
   let siteUrl: string
 
   test.beforeAll(async () => {
-    site = createServer((_request, response) => {
+    site = createServer((request, response) => {
       response.writeHead(200, { 'content-type': 'text/html' })
-      response.end(PAGE)
+      response.end(request.url === '/upload' ? UPLOAD_PAGE : PAGE)
     })
     await new Promise<void>((resolve) => site.listen(0, '127.0.0.1', resolve))
     siteUrl = `http://127.0.0.1:${(site.address() as AddressInfo).port}/`
@@ -128,5 +139,50 @@ test.describe('an agent conversation driving the Browser panel', () => {
     expect(turns[1]?.pid).toBe(turns[0]?.pid)
     expect(second.pid).toBe(first.pid)
     expect(turns[0]?.args).toContain('--input-format')
+  })
+
+  test('uploads a local file through an upload button without the native picker', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'ac-e2e-upload-'))
+    const file = join(directory, 'clip.mp4')
+    await writeFile(file, 'twelve bytes')
+    try {
+      await connectClaude({ launched })
+      const { conversation } = await launched.api<{ conversation: { id: string } }>({
+        path: '/api/agent-conversations',
+        body: { typeId: 'task', ...E2E_AGENT_MODEL },
+      })
+      const first = await agentTurn({
+        launched,
+        conversationId: conversation.id,
+        calls: [
+          { tool: 'browser_tabs', args: { action: 'open', url: `${siteUrl}upload` } },
+          { tool: 'browser_snapshot' },
+        ],
+      })
+      const ref = /button "Upload video" \[ref=(e\d+)\]/.exec(
+        first.results[1]?.text ?? '',
+      )?.[1]
+      expect(ref, first.results[1]?.text).toBeTruthy()
+
+      const second = await agentTurn({
+        launched,
+        conversationId: conversation.id,
+        calls: [
+          { tool: 'browser_upload_file', args: { ref, paths: [file] } },
+          { tool: 'browser_wait', args: { text: 'Picked clip.mp4:12' } },
+        ],
+      })
+      expect(
+        second.results.map((result) => result.isError),
+        second.results[0]?.text,
+      ).toEqual([false, false])
+      expect(JSON.parse(second.results[0]?.text ?? '{}')).toMatchObject({
+        uploaded: ['clip.mp4'],
+        via: 'file chooser',
+      })
+      expect(JSON.parse(second.results[1]?.text ?? '{}')).toMatchObject({ matched: true })
+    } finally {
+      await rm(directory, { recursive: true, force: true })
+    }
   })
 })
