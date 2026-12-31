@@ -10,7 +10,11 @@ test('relativeDay labels today and tomorrow by local calendar day', () => {
   assert.equal(relativeDay({ at: new Date(2026, 11, 31, 0, 5), now }), 'Tomorrow')
 })
 
-test('relativeDay leaves other days unlabeled', () => {
+test('relativeDay counts the days left after tomorrow', () => {
+  assert.equal(relativeDay({ at: new Date(2027, 0, 1, 9, 0), now }), 'In 2 days')
+  assert.equal(relativeDay({ at: new Date(2027, 0, 6, 9, 0), now }), 'In 7 days')
+})
+
+test('relativeDay leaves past days unlabeled', () => {
   assert.equal(relativeDay({ at: new Date(2026, 11, 29, 9, 0), now }), undefined)
-  assert.equal(relativeDay({ at: new Date(2027, 0, 1, 9, 0), now }), undefined)
 })
