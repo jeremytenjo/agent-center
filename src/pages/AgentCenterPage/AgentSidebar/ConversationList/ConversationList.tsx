@@ -11,6 +11,8 @@ import {
   AgentTypeFilterEmpty,
   SettledConversationList,
 } from '../AgentTypeFilter/AgentTypeFilter'
+import { ScheduledAgentsEmpty } from '../ScheduledAgentsEmpty/ScheduledAgentsEmpty'
+import { SCHEDULED_AGENT_TYPE_ID } from '../../../../modules/scheduledAgents/core/scheduledAgentType/scheduledAgentType'
 import { AgentConversationErrors } from '../AgentConversationErrors/AgentConversationErrors'
 import type { AgentSidebarModel } from '../useAgentSidebarModel/useAgentSidebarModel'
 
@@ -100,7 +102,11 @@ export function ConversationList({ model }: { model: AgentSidebarModel }) {
             renderRow={renderConversationRow}
           />
         ) : conversationEntries.length === 0 ? (
-          typeFilter.active && allConversationEntries.length > 0 ? (
+          typeFilter.active?.id === SCHEDULED_AGENT_TYPE_ID &&
+          !typeFilter.hasScheduled &&
+          !search ? (
+            <ScheduledAgentsEmpty />
+          ) : typeFilter.active && allConversationEntries.length > 0 ? (
             <AgentTypeFilterEmpty
               active={typeFilter.active}
               status='active'

@@ -43,7 +43,7 @@ export type ConversationStatusFilter = 'active' | 'settled'
 /**
  * Narrows the agents rail to active or settled conversations, and to one agent
  * type. All agents leaves out Scheduled conversations, which have their own
- * button while the project has any (`hasScheduled`). Feature rows belong to the Feature
+ * button (always shown; `hasScheduled` says whether the project has any). Feature rows belong to the Feature
  * Agent type; the options are the types that have conversations, settled ones
  * included, so a type whose conversations are all settled can still be shown.
  */
@@ -61,6 +61,8 @@ export function useAgentTypeFilter(props: {
   const options = useMemo(
     () =>
       agentTypeFilterOptions([
+        // Always offered: the Scheduled button stays visible and explains how to add one.
+        { typeId: SCHEDULED_AGENT_TYPE_ID, typeName: 'Scheduled' },
         ...(props.features ?? []).map(() => ({
           typeId: FEATURE_AGENT_TYPE_ID,
           typeName: 'Feature Agent',

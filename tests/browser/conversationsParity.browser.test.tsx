@@ -301,11 +301,20 @@ describe.each(shells)('$name conversations', (shell) => {
     await expect.element(screen.getByText('Fix the checkout bug')).toBeVisible()
   })
 
-  test('no Scheduled button without scheduled agents', async () => {
+  test('the Scheduled button explains how to add scheduled agents when there are none', async () => {
     stubApi()
     const screen = await shell.render()
     await expect.element(screen.getByText('Fix the checkout bug')).toBeVisible()
-    expect(screen.getByRole('button', { name: /^Scheduled agents/ }).query()).toBeNull()
+    const scheduled = screen.getByRole('button', {
+      name: 'Scheduled agents, 0 conversations',
+    })
+    await userEvent.click(scheduled)
+    await expect.element(scheduled).toHaveAttribute('aria-pressed', 'true')
+    await expect.element(screen.getByText('No scheduled agents')).toBeVisible()
+    await expect
+      .element(screen.getByText(/Scheduled agent type.*Content Studio scheduler/))
+      .toBeVisible()
+    expect(screen.getByText('Fix the checkout bug').query()).toBeNull()
   })
 
   test('only Scheduled conversations offer to delete a scheduled job', async () => {

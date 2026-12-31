@@ -3,8 +3,8 @@ import { CalendarClockIcon } from 'lucide-react'
 import { Button } from '../../../../components/ui/button'
 
 /**
- * The Scheduled button left of the filter button, shown while the project has
- * scheduled agents. It toggles the rail between Scheduled conversations and
+ * The Scheduled button left of the filter button, always shown so people can
+ * find scheduled agents before they have any. It toggles the rail between Scheduled conversations and
  * everything else, and its badge counts the Scheduled runs nobody opened yet.
  */
 export function ScheduledAgentsButton(props: {

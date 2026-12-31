@@ -232,20 +232,18 @@ function RailHeaderActions({ model }: { model: AgentSidebarModel }) {
         </>
       ) : railIsEmpty || showNewAgent ? null : (
         <>
-          {typeFilter.hasScheduled ? (
-            <ScheduledAgentsButton
-              pressed={typeFilter.active?.id === SCHEDULED_AGENT_TYPE_ID}
-              onToggle={() =>
-                typeFilter.select(
-                  typeFilter.active?.id === SCHEDULED_AGENT_TYPE_ID
-                    ? null
-                    : SCHEDULED_AGENT_TYPE_ID,
-                )
-              }
-              count={typeFilter.scheduledCount}
-              unreadCount={typeFilter.scheduledUnreadCount}
-            />
-          ) : null}
+          <ScheduledAgentsButton
+            pressed={typeFilter.active?.id === SCHEDULED_AGENT_TYPE_ID}
+            onToggle={() =>
+              typeFilter.select(
+                typeFilter.active?.id === SCHEDULED_AGENT_TYPE_ID
+                  ? null
+                  : SCHEDULED_AGENT_TYPE_ID,
+              )
+            }
+            count={typeFilter.scheduledCount}
+            unreadCount={typeFilter.scheduledUnreadCount}
+          />
           <AgentTypeFilterMenu
             options={typeFilter.options}
             active={typeFilter.active}
