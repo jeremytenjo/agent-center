@@ -3,7 +3,7 @@
 Settings → Content Studio → Scheduling defines a daily routine: enable it, choose
 1–24 posts and their distinct publication times, a draft-generation time, and an
 IANA time zone. Daily automation is off until enabled. Until changed, drafts are
-generated at 23:30 for one post at 09:00 the next day, in the Mac's time zone. The existing automatic
+generated at 23:30 for three posts the next day, at 09:00, 13:00 and 18:00, in the Mac's time zone. The existing automatic
 plan-scheduling switch still decides whether completed drafts' proposed schedules
 are automatically accepted or await confirmation.
 
