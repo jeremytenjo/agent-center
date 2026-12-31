@@ -95,6 +95,8 @@ export async function postConversation(props: {
   contentId: string
   title?: string
   create?: boolean
+  /** A scheduled publish starts it; the agents rail lists it under Scheduled. */
+  scheduled?: boolean
 }): Promise<{ conversation: AgentConversationSummary | null }> {
   const { conversations } = await postConversationMap(props)
   const existing = conversations.get(props.contentId)
@@ -108,7 +110,11 @@ export async function postConversation(props: {
     input: {
       typeId: CONTENT_AGENT_TYPE_ID,
       title: title.length > 120 ? title.slice(0, 119).trimEnd() + '…' : title,
-      subject: { kind: 'post', contentId: props.contentId },
+      subject: {
+        kind: 'post',
+        contentId: props.contentId,
+        ...(props.scheduled ? { scheduled: true as const } : {}),
+      },
     },
   })
   return { conversation: summarizeAgentConversation({ conversation }) }

@@ -25,6 +25,9 @@ const conversations = [
   conversation('Post chat', 'content-agent', {
     subject: { kind: 'post' },
   }),
+  conversation('Scheduled publish', 'content-agent', {
+    subject: { kind: 'post', scheduled: true },
+  }),
   conversation('Daily posts', 'content-agent', {
     subject: { kind: 'daily-content' },
     unread: true,
@@ -75,15 +78,15 @@ const listed = (screen: Awaited<ReturnType<typeof render>>) =>
     .elements()
     .map((item) => item.textContent)
 
-test('nightly content runs leave All agents and list under Scheduled', async () => {
+test('nightly content runs and scheduled publishes leave All agents and list under Scheduled', async () => {
   const screen = await render(<Harness />)
   await expect.element(screen.getByText('hasScheduled true')).toBeVisible()
-  await expect.element(screen.getByText('scheduledCount 1')).toBeVisible()
+  await expect.element(screen.getByText('scheduledCount 2')).toBeVisible()
   await expect.element(screen.getByText('scheduledUnread 1')).toBeVisible()
   await expect.poll(() => listed(screen)).toEqual(['Post chat'])
 
   await screen.getByRole('button', { name: 'Scheduled' }).click()
-  await expect.poll(() => listed(screen)).toEqual(['Daily posts'])
+  await expect.poll(() => listed(screen)).toEqual(['Scheduled publish', 'Daily posts'])
 
   await screen.getByRole('button', { name: 'Content Agent' }).click()
   await expect.poll(() => listed(screen)).toEqual(['Post chat'])

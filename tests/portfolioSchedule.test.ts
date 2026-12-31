@@ -144,6 +144,18 @@ test('a due portfolio publish starts the post agent once; a missed one is report
   assert.equal(first.started.length, 1)
   assert.ok(first.started[0]!.conversationId)
   assert.equal(sent.length, 1)
+  // A conversation the schedule starts is listed under Scheduled.
+  const { getAgentConversation } =
+    await import('../src/core/agents/agentConversations/agentConversations')
+  const started = await getAgentConversation({
+    root: result.root,
+    id: first.started[0]!.conversationId!,
+  })
+  assert.deepEqual(started.subject, {
+    kind: 'post',
+    contentId: result.contentId,
+    scheduled: true,
+  })
   assert.match(sent[0]!.message, new RegExp(result.site.replace(/[/.]/g, '\\$&')))
   assert.match(sent[0]!.message, /scheduled this publish/)
   assert.doesNotMatch(sent[0]!.message, /computer use/)

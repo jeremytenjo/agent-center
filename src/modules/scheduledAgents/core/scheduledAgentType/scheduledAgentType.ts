@@ -5,15 +5,17 @@ export const SCHEDULED_AGENT_TYPE_ID = 'scheduled'
 
 /**
  * Conversations the agents rail lists under Scheduled instead of All agents:
- * Scheduled agents and their runs, and Content Studio's nightly routine runs.
+ * Scheduled agents and their runs, Content Studio's nightly routine runs, and
+ * post conversations a scheduled publish started.
  */
 export function listedUnderScheduled(conversation: {
   typeId: string
-  subject?: { kind: string }
+  subject?: { kind: string; scheduled?: boolean }
 }): boolean {
   return (
     conversation.typeId === SCHEDULED_AGENT_TYPE_ID ||
-    conversation.subject?.kind === 'daily-content'
+    conversation.subject?.kind === 'daily-content' ||
+    (conversation.subject?.kind === 'post' && conversation.subject.scheduled === true)
   )
 }
 

@@ -375,6 +375,8 @@ export const agentConversationSubjectSchema = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('post'),
     contentId: contentIdSchema,
+    /** Started by a scheduled publish, so the agents rail lists it under Scheduled. */
+    scheduled: z.literal(true).optional(),
   }),
   /** A job's setup conversation or one of its scheduled runs. */
   z.strictObject({

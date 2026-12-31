@@ -105,6 +105,7 @@ export async function runDuePortfolioPublishes(props: {
         contentId: entry.metadata.id,
         title: entry.metadata.title,
         create: true,
+        scheduled: true,
       })
       if (!conversation)
         throw new Error('Could not start the Content Agent conversation.')
