@@ -31,7 +31,8 @@ export type ContentSchedulingOverrides = z.output<typeof contentSchedulingOverri
 export const DEFAULT_CONTENT_SCHEDULING: ContentScheduling = {
   enabled: false,
   postingTimes: ['09:00'],
-  generationTime: '07:00',
+  // Late evening, so each night's drafts fill the next day's posting times.
+  generationTime: '23:30',
   timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 }
 export const dailyContentRunSchema = z.strictObject({
