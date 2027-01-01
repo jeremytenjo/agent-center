@@ -114,6 +114,11 @@ export function useAgentTypeFilter(props: {
       !conversation.workingSince &&
       !conversation.archivedAt,
   ).length
+  // Scheduled runs working right now; the Scheduled button shows a running badge.
+  const scheduledRunningCount = props.conversations.filter(
+    (conversation) =>
+      isScheduled(conversation) && conversation.workingSince && !conversation.archivedAt,
+  ).length
   return {
     options,
     active,
@@ -124,6 +129,7 @@ export function useAgentTypeFilter(props: {
     hasScheduled,
     scheduledCount,
     scheduledUnreadCount,
+    scheduledRunningCount,
     entries,
     settled,
     /** Rows the current view lists. */

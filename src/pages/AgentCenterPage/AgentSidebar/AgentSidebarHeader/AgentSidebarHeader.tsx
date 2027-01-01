@@ -246,6 +246,7 @@ function RailHeaderActions({ model }: { model: AgentSidebarModel }) {
             }
             count={typeFilter.scheduledCount}
             unreadCount={typeFilter.scheduledUnreadCount}
+            runningCount={typeFilter.scheduledRunningCount}
           />
           <AgentTypeFilterMenu
             options={typeFilter.options}

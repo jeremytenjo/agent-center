@@ -27,6 +27,7 @@ const conversations = [
   }),
   conversation('Scheduled publish', 'content-agent', {
     subject: { kind: 'post', scheduled: true },
+    workingSince: '2026-12-30T00:30:00.000Z',
   }),
   conversation('Daily posts', 'content-agent', {
     subject: { kind: 'daily-content' },
@@ -68,6 +69,7 @@ function Harness() {
       <p>hasScheduled {String(filter.hasScheduled)}</p>
       <p>scheduledCount {filter.scheduledCount}</p>
       <p>scheduledUnread {filter.scheduledUnreadCount}</p>
+      <p>scheduledRunning {filter.scheduledRunningCount}</p>
       <ul aria-label='Listed'>
         {filter.entries.map((entry) =>
           entry.kind === 'agent' ? (
@@ -90,6 +92,7 @@ test('nightly content runs and scheduled publishes leave All agents and list und
   await expect.element(screen.getByText('hasScheduled true')).toBeVisible()
   await expect.element(screen.getByText('scheduledCount 2')).toBeVisible()
   await expect.element(screen.getByText('scheduledUnread 1')).toBeVisible()
+  await expect.element(screen.getByText('scheduledRunning 1')).toBeVisible()
   await expect.poll(() => listed(screen)).toEqual(['Post chat'])
 
   await screen.getByRole('button', { name: 'Scheduled' }).click()

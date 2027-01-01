@@ -103,3 +103,28 @@ test('the Scheduled button toggles the Scheduled view and shows unread runs', as
   await userEvent.click(button)
   expect(onToggle).toHaveBeenCalledOnce()
 })
+
+test('the Scheduled button shows a running badge while scheduled runs work', async () => {
+  const screen = await render(
+    <ScheduledAgentsButton
+      pressed={false}
+      onToggle={() => {}}
+      count={3}
+      unreadCount={1}
+      runningCount={2}
+    />,
+  )
+  await expect
+    .element(
+      screen.getByRole('button', {
+        name: 'Scheduled agents, 3 conversations, 2 running, 1 unread run',
+      }),
+    )
+    .toBeVisible()
+  await expect
+    .element(screen.getByTestId('scheduled-running-badge'))
+    .toHaveTextContent('2')
+  await expect
+    .element(screen.getByTestId('scheduled-unread-badge'))
+    .toHaveTextContent('1')
+})
