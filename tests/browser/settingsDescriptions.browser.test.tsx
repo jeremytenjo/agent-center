@@ -1,4 +1,8 @@
-import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
+import {
+  stubApi as mockApi,
+  expectEveryRequestMocked,
+  phoneEmailBadgeResponse,
+} from './utils/stubApi'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
@@ -22,6 +26,8 @@ test('paired phone settings offers every tab except the Mac-only ones', async ()
   window.history.replaceState(null, '', '/personal/#/settings/ai-providers')
   const requests: string[] = []
   mockApi(async ({ url: input }) => {
+    const emailBadge = phoneEmailBadgeResponse(input)
+    if (emailBadge) return emailBadge
     if (input === '/gateway/host-update')
       return Response.json({ available: false, preparing: false, phase: 'idle' })
     if (input === '/gateway/session') return Response.json({ paired: true })
@@ -56,6 +62,8 @@ describe.each([
   test('AI providers shows one descriptive subtitle and the settings actions', async () => {
     await page.viewport(width, height)
     mockApi(async ({ url: input }) => {
+      const emailBadge = phoneEmailBadgeResponse(input)
+      if (emailBadge) return emailBadge
       if (input === '/gateway/host-update')
         return Response.json({ available: false, preparing: false, phase: 'idle' })
       if (input === '/gateway/session') return Response.json({ paired: true })

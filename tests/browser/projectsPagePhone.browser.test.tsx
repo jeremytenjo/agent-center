@@ -1,4 +1,8 @@
-import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
+import {
+  stubApi as mockApi,
+  expectEveryRequestMocked,
+  phoneEmailBadgeResponse,
+} from './utils/stubApi'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
@@ -19,6 +23,8 @@ test('on a phone, project search is a header button that opens a search sheet', 
   await page.viewport(390, 844)
   window.history.replaceState(null, '', '/personal/')
   mockApi(async ({ url: input }) => {
+    const emailBadge = phoneEmailBadgeResponse(input)
+    if (emailBadge) return emailBadge
     if (input.startsWith('/gateway/notifications?'))
       return Response.json({ notifications: [], unreadCount: 0 })
     if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
@@ -70,6 +76,8 @@ test('on a phone, a project list that cannot load explains how to reconnect', as
   await page.viewport(390, 844)
   window.history.replaceState(null, '', '/personal/')
   const stubbed = mockApi(async ({ url: input }) => {
+    const emailBadge = phoneEmailBadgeResponse(input)
+    if (emailBadge) return emailBadge
     if (input.startsWith('/gateway/notifications?'))
       return Response.json({ notifications: [], unreadCount: 0 })
     if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))

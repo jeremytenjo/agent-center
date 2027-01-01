@@ -61,12 +61,14 @@ export function emailThreadsPath(props: {
   folder: EmailFolder
   query?: string
   pageToken?: string
+  maxResults?: number
 }): string {
   const params = new URLSearchParams({
     accountId: props.accountId,
     folder: props.folder,
     ...(props.query?.trim() ? { q: props.query.trim() } : {}),
     ...(props.pageToken ? { pageToken: props.pageToken } : {}),
+    ...(props.maxResults ? { maxResults: String(props.maxResults) } : {}),
   })
   return `/api/email/threads?${params}`
 }

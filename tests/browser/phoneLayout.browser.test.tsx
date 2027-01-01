@@ -1,7 +1,12 @@
-import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
+import {
+  stubApi as mockApi,
+  expectEveryRequestMocked,
+  phoneEmailBadgeResponse,
+} from './utils/stubApi'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
+import { SWRConfig } from 'swr'
 
 import { PhoneHeader, PhoneLayout } from '../../src/app/shells/PhoneLayout/PhoneLayout'
 import {
@@ -23,6 +28,8 @@ function pairedProject() {
   resetHostCapabilities()
   window.history.replaceState(null, '', '/p/0123456789abcdef/')
   mockApi(async ({ url: input }) => {
+    const emailBadge = phoneEmailBadgeResponse(input)
+    if (emailBadge) return emailBadge
     if (input.startsWith('/gateway/notifications?'))
       return Response.json({ notifications: [], unreadCount: 0 })
     if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
@@ -146,6 +153,8 @@ test('a paired phone opens any project panel through a deep link', async () => {
 test('a panel the gateway does not offer shows the Mac-only notice', async () => {
   pairedProject()
   mockApi(async ({ url: input }) => {
+    const emailBadge = phoneEmailBadgeResponse(input)
+    if (emailBadge) return emailBadge
     if (input.startsWith('/gateway/notifications?'))
       return Response.json({ notifications: [], unreadCount: 0 })
     if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
@@ -267,3 +276,33 @@ test('an email chat clears the status bar with its email thread still mounted', 
 })
 
 afterEach(expectEveryRequestMocked)
+
+test('the Email tab shows how many inbox threads are unread across accounts', async () => {
+  resetHostCapabilities()
+  await page.viewport(390, 844)
+  const unread = (id: string) => ({ id, unread: true })
+  mockApi(async ({ url: input }) => {
+    if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
+      return Response.json({ notifications: [], unreadCount: 0 })
+    const url = new URL(input, window.location.origin)
+    if (url.pathname === '/api/email/accounts')
+      return Response.json({ accounts: [{ id: 'a' }, { id: 'b' }], detectedClis: [] })
+    if (url.pathname === '/api/email/threads') {
+      expect(url.searchParams.get('folder')).toBe('unread')
+      return Response.json(
+        url.searchParams.get('accountId') === 'a'
+          ? { threads: [unread('1'), unread('2')] }
+          : { threads: [unread('3')], nextPageToken: 'next' },
+      )
+    }
+  })
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <PhoneLayout tab='projects'>
+        <PhoneHeader title='Projects' />
+      </PhoneLayout>
+    </SWRConfig>,
+  )
+  const email = screen.getByRole('link', { name: /Email/ })
+  await expect.element(email.getByLabelText('3+ unread')).toHaveTextContent('3+')
+})

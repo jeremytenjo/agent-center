@@ -1,5 +1,9 @@
 import { conversationBackground } from './utils/conversationBackground'
-import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
+import {
+  stubApi as mockApi,
+  expectEveryRequestMocked,
+  phoneEmailBadgeResponse,
+} from './utils/stubApi'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page, userEvent } from 'vitest/browser'
@@ -69,6 +73,8 @@ function stubApi(
   let archived = false
   let jobDeleted = false
   mockApi(async ({ url: input, init }) => {
+    const emailBadge = phoneEmailBadgeResponse(input)
+    if (emailBadge) return emailBadge
     if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
       return Response.json({ notifications: [], unreadCount: 0 })
     const background = conversationBackground(input)

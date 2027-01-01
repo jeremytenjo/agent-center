@@ -1,5 +1,9 @@
 import { conversationBackground } from './utils/conversationBackground'
-import { stubApi as mockApi, expectEveryRequestMocked } from './utils/stubApi'
+import {
+  stubApi as mockApi,
+  expectEveryRequestMocked,
+  phoneEmailBadgeResponse,
+} from './utils/stubApi'
 import { afterEach, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
 import { page } from 'vitest/browser'
@@ -105,6 +109,8 @@ test('using shared content creates an assistant draft without sending it', async
   const posted: string[] = []
   const openConversation = vi.fn()
   mockApi(async ({ url: input, init }) => {
+    const emailBadge = phoneEmailBadgeResponse(input)
+    if (emailBadge) return emailBadge
     if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
       return Response.json({ notifications: [], unreadCount: 0 })
     const background = conversationBackground(input)
@@ -183,6 +189,8 @@ test.each([
     await page.viewport(props.width, props.height)
     const posted: { path: string; body: unknown }[] = []
     mockApi(async ({ url: input, init }) => {
+      const emailBadge = phoneEmailBadgeResponse(input)
+      if (emailBadge) return emailBadge
       if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
         return Response.json({ notifications: [], unreadCount: 0 })
       const background = conversationBackground(input)
@@ -241,6 +249,8 @@ test('settling a working assistant conversation asks for confirmation first', as
   const working = { ...assistantConversation, workingSince: '2026-12-20T10:00:00.000Z' }
   const posted: { path: string; body: unknown }[] = []
   mockApi(async ({ url: input, init }) => {
+    const emailBadge = phoneEmailBadgeResponse(input)
+    if (emailBadge) return emailBadge
     if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
       return Response.json({ notifications: [], unreadCount: 0 })
     const background = conversationBackground(input)
@@ -286,6 +296,8 @@ test('settling a working assistant conversation asks for confirmation first', as
 test('on a phone the assistant list scrolls under the header, with Chat and Jobs in it', async () => {
   await page.viewport(390, 844)
   mockApi(async ({ url: input }) => {
+    const emailBadge = phoneEmailBadgeResponse(input)
+    if (emailBadge) return emailBadge
     if (/^\/(?:personal\/)?api\/notifications(?:\/sync|\?.*)?$/.test(input))
       return Response.json({ notifications: [], unreadCount: 0 })
     const background = conversationBackground(input)

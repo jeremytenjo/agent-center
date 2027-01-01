@@ -63,3 +63,13 @@ export function expectEveryRequestMocked() {
         "Answer each one in the test's stubApi handler with the shape the page expects.",
     )
 }
+
+/**
+ * Answers the phone bottom bar's unread email badge request with no connected
+ * accounts. Phone layout tests that do not test email return it first.
+ */
+export function phoneEmailBadgeResponse(url: string): Response | undefined {
+  if (/^(?:\/p\/[^/]+|\/personal)?\/api\/email\/accounts$/.test(url))
+    return Response.json({ accounts: [], detectedClis: [] })
+  return undefined
+}

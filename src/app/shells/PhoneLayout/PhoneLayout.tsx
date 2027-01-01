@@ -18,6 +18,10 @@ import { requestOpenNotification } from '../../../utils/navigation/openNotificat
 import { cn } from 'cn'
 import { usePhoneConnected } from '../../../modules/phoneAccess/ui/phonePwaState/phonePwaState'
 import { usePhoneWakeLock } from '../../../modules/phoneAccess/ui/phoneWakeLock/phoneWakeLock'
+import {
+  useEmailUnreadCount,
+  type EmailUnreadCount,
+} from '../../../modules/email/ui/useEmailUnreadCount/useEmailUnreadCount'
 
 export type PhoneMainTab = 'projects' | 'personal' | 'email' | 'settings'
 
@@ -79,6 +83,7 @@ function PhoneFrame(props: PhoneLayoutProps) {
   const headerHeight = usePhoneHeaderHeight()
   const [navHeight, setNavHeight] = useState<number | null>(null)
   const navRef = useHeightRef(setNavHeight)
+  const emailUnread = useEmailUnreadCount()
   const insets = {
     // Without a header (a full-screen conversation) the page clears the status bar.
     '--phone-top-inset':
@@ -150,7 +155,10 @@ function PhoneFrame(props: PhoneLayoutProps) {
                         : 'text-muted-foreground hover:text-foreground',
                     )}
                   >
-                    {item.icon}
+                    <span className='relative flex'>
+                      {item.icon}
+                      {item.tab === 'email' ? <UnreadBadge unread={emailUnread} /> : null}
+                    </span>
                     {item.label}
                   </a>
                 </li>
@@ -160,6 +168,21 @@ function PhoneFrame(props: PhoneLayoutProps) {
         </nav>
       )}
     </div>
+  )
+}
+
+/** The unread count on a bottom bar icon, hidden at zero. */
+function UnreadBadge(props: { unread: EmailUnreadCount }) {
+  const { count, more } = props.unread
+  if (count === 0) return null
+  const label = `${count}${more ? '+' : ''}`
+  return (
+    <span
+      aria-label={`${label} unread`}
+      className='absolute -top-1.5 left-3 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none font-semibold text-primary-foreground tabular-nums'
+    >
+      {label}
+    </span>
   )
 }
 
