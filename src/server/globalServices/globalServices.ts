@@ -2,6 +2,7 @@ import { watch, type FSWatcher } from 'node:fs'
 import { resolve } from 'node:path'
 import { createAgentConversationSummaryReader } from '../../core/agents/agentConversations/agentConversations'
 import type { ApiBroadcastEvent } from '../api/routeContext/routeContext'
+import { MESSAGE_QUEUE_FILE } from '../agents/messageQueue/messageQueueStore/messageQueueStore'
 import { createConversationRuntimeSupervisor } from '../agents/runtimeRecovery/supervisor'
 import { createWorkspaceRoots } from '../workspaces/workspaceRoots'
 
@@ -30,7 +31,11 @@ export function createGlobalServices(props: {
         (_event, filename) => {
           if (!filename) return
           const normalized = filename.replaceAll('\\', '/')
-          if (normalized.startsWith('conversations/'))
+          if (
+            normalized.startsWith('conversations/') ||
+            // The Personal Assistant's message queue, shared by every build and device.
+            normalized === `agent-runtime/${MESSAGE_QUEUE_FILE}`
+          )
             props.broadcast({
               type: 'agent-conversations-changed',
               at: new Date().toISOString(),

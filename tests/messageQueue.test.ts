@@ -6,7 +6,12 @@ import { test } from 'node:test'
 
 import { AgentCenterError, ERROR_CODES } from '../src/core/errors/AgentCenterError'
 import { stagedAttachmentsDirectory } from '../src/server/agents/attachments/attachments'
-import type { MessageQueueTarget } from '../src/server/agents/messageQueue/messageQueueStore/messageQueueStore'
+import {
+  newQueuedMessage,
+  updateTargetQueue,
+  type MessageQueueTarget,
+} from '../src/server/agents/messageQueue/messageQueueStore/messageQueueStore'
+import { watchProjectFileEvents } from '../src/server/projectFileEvents/projectFileEvents'
 import { writtenAt } from '../src/modules/conversations/lib/useAdoptLocalQueue/useAdoptLocalQueue'
 import { queueIfBusy } from '../src/server/agents/runtimeRecovery/utils/handleConversationMethod/handleConversationMethod'
 import { createMessageQueueCoordinator } from '../src/server/agents/runtimeRecovery/utils/messageQueueCoordination/messageQueueCoordination'
@@ -457,4 +462,46 @@ test('only typed messages asking for it, with uploaded attachments, may wait in 
     }),
     null,
   )
+})
+
+test('a queue change on disk reaches every server watching the project', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'ac-message-queue-events-'))
+  const events: { type: string; paths?: string[] }[] = []
+  // Each build (Agent Center and Agent Center Preview) runs its own watcher.
+  const servers = [1, 2].map(() =>
+    watchProjectFileEvents({
+      root,
+      broadcast: (event) => events.push(event),
+      activityChanged: () => undefined,
+    }),
+  )
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    await updateTargetQueue({
+      root,
+      target: conversation,
+      change: (queue) => ({
+        queue: {
+          ...queue,
+          messages: [newQueuedMessage({ text: 'from the phone', attachments: [] })],
+        },
+        result: null,
+      }),
+    })
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    assert.equal(
+      events.filter((event) => event.type === 'agent-conversations-changed').length,
+      2,
+    )
+    assert.ok(
+      !events.some(
+        (event) =>
+          event.type === 'project-files-changed' &&
+          event.paths?.some((path) => path.includes('agent-runtime')),
+      ),
+    )
+  } finally {
+    servers.forEach((server) => server.close())
+    await rm(root, { recursive: true, force: true })
+  }
 })

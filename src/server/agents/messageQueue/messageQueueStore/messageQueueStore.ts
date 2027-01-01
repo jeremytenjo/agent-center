@@ -72,8 +72,11 @@ export const messageQueueKey = (target: MessageQueueTarget): string =>
     ? `conversation/${target.conversationId}`
     : `feature/${target.featureId}/${target.agentId}`
 
+/** The queue's file in `<project data>/agent-runtime/`; servers watch it to announce changes. */
+export const MESSAGE_QUEUE_FILE = 'message-queue.json'
+
 const storePath = (root: string): string =>
-  join(projectDataDirectory({ root }), 'agent-runtime', 'message-queue.json')
+  join(projectDataDirectory({ root }), 'agent-runtime', MESSAGE_QUEUE_FILE)
 
 export async function readMessageQueueStore(props: { root: string }): Promise<Store> {
   try {

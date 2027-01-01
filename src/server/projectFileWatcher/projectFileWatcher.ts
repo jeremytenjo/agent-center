@@ -1,6 +1,8 @@
 import { watch, type FSWatcher } from 'node:fs'
 import { join, sep } from 'node:path'
 
+import { MESSAGE_QUEUE_FILE } from '../agents/messageQueue/messageQueueStore/messageQueueStore'
+
 // Folders whose churn no file view shows: git internals, installed packages,
 // and Agent Center's own state. Agent worktrees are watched, since an agent's
 // workspace shows its files.
@@ -12,6 +14,9 @@ const ignored = (path: string): boolean => {
     return parts.length > 3 || (parts.length === 3 && !parts[2].endsWith('.json'))
   // The runtime supervisor's handoff change signal (see handoffChanges).
   if (parts[1] === 'handoffs') return parts.length !== 3 || parts[2] !== 'changes.json'
+  // The server message queue, which every build and device shares.
+  if (parts[1] === 'agent-runtime')
+    return parts.length !== 3 || parts[2] !== MESSAGE_QUEUE_FILE
   return parts[1] !== 'worktrees' && parts[1] !== 'agent-types.json'
 }
 
