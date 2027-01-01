@@ -116,6 +116,63 @@ export function writeStoredAgentConversation(props: {
   }
 }
 
+/**
+ * Opens a chat address as a new history entry, tagged with the address it was
+ * opened from, so leaving it can go back instead of stacking another entry.
+ */
+function pushChatHash(next: string): void {
+  const from = window.location.hash || '#/'
+  window.location.hash = next
+  window.history.replaceState({ acChatFrom: from }, '', window.location.hash)
+}
+
+const chatOpenedFrom = (): string | null => {
+  const state: unknown = window.history.state
+  if (!state || typeof state !== 'object' || !('acChatFrom' in state)) return null
+  return typeof state.acChatFrom === 'string' ? state.acChatFrom : null
+}
+
+/**
+ * Leaves a chat view for `next`. When the current entry was opened from exactly
+ * that address, it goes back in history, so the browser's back gesture never
+ * returns to a chat that was closed. Otherwise (a reload, a shared link) it
+ * replaces the entry and announces the change.
+ */
+function leaveChatHash(next: string): void {
+  const current = window.location.hash || '#/'
+  if (current === next) return
+  if (chatOpenedFrom() === next) {
+    window.history.back()
+    return
+  }
+  const oldURL = window.location.href
+  window.history.replaceState(null, '', next)
+  window.dispatchEvent(
+    new HashChangeEvent('hashchange', { oldURL, newURL: window.location.href }),
+  )
+}
+
+function leaveChatParams(props: { drop: string[] }): void {
+  if (typeof window === 'undefined') return
+  const hash = window.location.hash || '#/'
+  const [path] = hash.split('?')
+  const search = new URLSearchParams(queryFor(hash))
+  for (const name of props.drop) search.delete(name)
+  rememberAgentChat({ search })
+  leaveChatHash(`${path}${search.size ? `?${search.toString()}` : ''}`)
+}
+
+/** Closes the rail's open conversation, back to the address it was opened from. */
+export const closeAgentConversation = (): void =>
+  leaveChatParams({ drop: ['conversation'] })
+
+/** Closes the open feature agent, back to the feature's agent list. */
+export const closeAgentChat = (): void => leaveChatParams({ drop: ['agent'] })
+
+/** Closes the open feature, back to the conversation list. */
+export const closeAgentFeature = (): void =>
+  leaveChatParams({ drop: ['agentFeature', 'agent'] })
+
 export function writeAgentConversationParam(
   params: { conversationId: string | null },
   options: { replace?: boolean } = {},
@@ -130,7 +187,7 @@ export function writeAgentConversationParam(
   const next = `${path}${search.size ? `?${search.toString()}` : ''}`
   if (window.location.hash === next) return
   if (options.replace) window.history.replaceState(null, '', next)
-  else window.location.hash = next
+  else pushChatHash(next)
 }
 
 export function writeAgentCenterParams(
@@ -154,7 +211,7 @@ export function writeAgentCenterParams(
   const next = `${path}${search.size ? `?${search.toString()}` : ''}`
   if (window.location.hash === next) return
   if (options.replace) window.history.replaceState(null, '', next)
-  else window.location.hash = next
+  else pushChatHash(next)
 }
 
 /**

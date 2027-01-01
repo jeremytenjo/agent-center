@@ -16,7 +16,10 @@ import { NewAgentHeader } from '../NewAgentPane/NewAgentPane'
 import { AgentTypeFilterMenu } from '../AgentTypeFilter/AgentTypeFilter'
 import { ScheduledAgentsButton } from '../ScheduledAgentsButton/ScheduledAgentsButton'
 import { NotificationPopover } from '../../../../app/shells/NotificationPopover/NotificationPopover'
-import { writeAgentCenterParams } from '../../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
+import {
+  closeAgentChat,
+  closeAgentFeature,
+} from '../../../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
 import { cn } from 'cn'
 import { featureStatusDot } from '../../utils/agentCenterFormat'
 import { SCHEDULED_AGENT_TYPE_ID } from '../../../../modules/scheduledAgents/core/scheduledAgentType/scheduledAgentType'
@@ -73,7 +76,7 @@ function SidebarHeaderTitle({ model }: { model: AgentSidebarModel }) {
         setSelectedAgentId(null)
         setUrlAgentId(null)
         setSearch('')
-        writeAgentCenterParams({ agentId: null })
+        closeAgentChat()
       }}
       title='Back to feature agents'
     >
@@ -97,7 +100,7 @@ function SidebarHeaderTitle({ model }: { model: AgentSidebarModel }) {
         setUrlFeatureId(null)
         setUrlAgentId(null)
         setSearch('')
-        writeAgentCenterParams({ featureId: null, agentId: null })
+        closeAgentFeature()
       }}
       title={selectedFeature.title}
     >

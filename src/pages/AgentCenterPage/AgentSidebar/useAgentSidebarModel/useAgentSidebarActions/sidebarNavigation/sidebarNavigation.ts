@@ -1,6 +1,7 @@
 import { readAgentDraft } from '../../../../../../modules/conversations/lib/agentDrafts/agentDrafts'
 import { requestComposerFocus } from '../../../../../../modules/conversations/lib/composerFocus/composerFocus'
 import {
+  closeAgentConversation,
   writeStoredAgentConversation,
   writeAgentCenterParams,
   writeAgentConversationParam,
@@ -90,13 +91,15 @@ export function sidebarNavigation(props: { previous: Selection }) {
     setUrlFeatureId(null)
     setUrlAgentId(null)
     setSelectedConversationId(conversationId)
-    writeAgentCenterParams({ featureId: null, agentId: null })
+    // One history entry per opened chat: the feature it was opened from is
+    // replaced, and the conversation is pushed.
+    writeAgentCenterParams({ featureId: null, agentId: null }, { replace: true })
     writeAgentConversationParam({ conversationId })
   }
   const closeConversation = (): void => {
     setSelectedConversationId(null)
     writeStoredAgentConversation({ conversationId: null })
-    writeAgentConversationParam({ conversationId: null })
+    closeAgentConversation()
   }
   const startedConversation = (started: { conversationId: string }): void => {
     openConversation(started.conversationId)
