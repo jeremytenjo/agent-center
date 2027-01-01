@@ -11,6 +11,8 @@ import { StudioMarkdown } from '../../src/modules/content/ui/ContentStudio/Studi
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  // A layout saved by one test must not open the next one on another view.
+  localStorage.removeItem('agent-center:content-studio:posts-layout')
 })
 afterEach(expectEveryRequestMocked)
 
@@ -599,7 +601,8 @@ test('the posts calendar shows published posts and scheduled sends on their days
   const now = new Date()
   const published = new Date(now.getFullYear(), now.getMonth(), 2, 9, 30)
   const scheduled = new Date(now.getFullYear(), now.getMonth(), 27, 14)
-  const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 5, 11)
+  // Past the trailing days of this month's grid, which can reach the 14th.
+  const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 15, 11)
   const rows = [
     {
       ...postRow({ id: 'live', title: 'Live post', status: 'published' }),
@@ -686,7 +689,6 @@ test('the posts calendar shows published posts and scheduled sends on their days
     .getByRole('button', { name: /^Live post/ })
     .click()
   await expect.poll(() => opened).toContain('live')
-  localStorage.removeItem('agent-center:content-studio:posts-layout')
 })
 
 test('Content Studio Settings holds sources, writing settings, publishing accounts and scheduling', async () => {
