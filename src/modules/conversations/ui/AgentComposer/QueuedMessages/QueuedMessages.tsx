@@ -109,6 +109,7 @@ export function QueuedMessages(props: {
   messages: ComposerQueuedMessage[]
   open: boolean
   disabled: boolean
+  paused?: { reason: string } | null
   onToggle: () => void
   onUpdate: (id: string, text: string) => void
   onDelete: (id: string) => void
@@ -149,6 +150,14 @@ export function QueuedMessages(props: {
             {props.messages.length} queued{' '}
             {props.messages.length === 1 ? 'message' : 'messages'}
           </span>
+          {props.paused ? (
+            <span
+              title={props.paused.reason}
+              className='shrink-0 rounded-sm bg-warning/15 px-1.5 py-0.5 text-xs text-warning'
+            >
+              Paused
+            </span>
+          ) : null}
           {props.open ? (
             <ChevronUpIcon
               aria-hidden='true'
@@ -166,7 +175,7 @@ export function QueuedMessages(props: {
           onClick={props.onSendAll}
           className='shrink-0 rounded-md px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
         >
-          Send all
+          {props.paused ? 'Resume' : 'Send all'}
         </button>
       </div>
       {props.open ? (

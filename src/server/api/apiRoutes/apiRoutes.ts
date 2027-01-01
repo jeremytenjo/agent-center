@@ -6,6 +6,7 @@ import { providerAccountRoutes } from '../routes/providerAccountRoutes/providerA
 import { agentModelRoutes } from '../routes/agentModelRoutes/agentModelRoutes'
 import { agentTypeRoutes } from '../routes/agentTypeRoutes/agentTypeRoutes'
 import { conversationRoutes } from '../routes/conversationRoutes/conversationRoutes'
+import { messageQueueRoutes } from '../routes/messageQueueRoutes/messageQueueRoutes'
 import { agentRoutes } from '../routes/agentRoutes/agentRoutes'
 import { featureImplementationRoutes } from '../routes/featureImplementationRoutes/featureImplementationRoutes'
 import { featureAgentRoutes } from '../routes/featureAgentRoutes/featureAgentRoutes'
@@ -35,6 +36,7 @@ export const apiRoutes: Route[] = [
   ...agentModelRoutes,
   ...agentTypeRoutes,
   ...conversationRoutes,
+  ...messageQueueRoutes,
   ...agentRoutes,
   ...featureImplementationRoutes,
   ...featureAgentRoutes,

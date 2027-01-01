@@ -264,6 +264,176 @@ test('a first message queued before the pane opens shows with the working state 
   expect(posts).toEqual(['/api/agent-conversations/first-message/messages'])
 })
 
+test('a message written while the agent works waits in the server queue, where it can be deleted', async () => {
+  const requests: { method: string; path: string; body: unknown }[] = []
+  let queue: { messages: unknown[]; paused: { reason: string } | null } = {
+    messages: [],
+    paused: null,
+  }
+  mockApi(async ({ url: path, init, body }) => {
+    const method = init?.method ?? 'GET'
+    if (path.startsWith('/api/agent-conversations/busy/queue')) {
+      requests.push({ method, path, body })
+      if (method === 'POST' && path === '/api/agent-conversations/busy/queue')
+        queue = {
+          messages: [{ id: 'q-1', text: body.message, attachments: [] }],
+          paused: null,
+        }
+      if (method === 'DELETE') queue = { messages: [], paused: null }
+      return Response.json({ ...queue, delivered: false })
+    }
+    const responses: Record<string, unknown> = {
+      '/api/agent-conversations/busy': {
+        conversation: {
+          id: 'busy',
+          typeId: 'task',
+          typeName: 'Task',
+          modelId: 'deepseek-flash',
+          effort: 'medium',
+          messages: [],
+        },
+        busy: true,
+        progress: 'Working',
+        messageQueue: queue,
+      },
+      '/api/agent-models': readyModels,
+      '/api/project/config': {
+        source: 'config',
+        diagnostics: [],
+        config: { preview: {} },
+      },
+      '/api/project/git-checkout': { isRepo: true },
+    }
+    return Object.hasOwn(responses, path)
+      ? Response.json(responses[path])
+      : conversationBackground(path)
+  })
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <AgentConversationPane conversationId='busy' />
+    </SWRConfig>,
+  )
+  const composer = screen.getByRole('textbox', { name: 'Message this agent' })
+  await composer.fill('Also add tests')
+  await composer.click()
+  await userEvent.keyboard('{Enter}')
+
+  await expect.element(screen.getByText('1 queued message')).toBeVisible()
+  expect(requests[0]).toEqual({
+    method: 'POST',
+    path: '/api/agent-conversations/busy/queue',
+    body: { message: 'Also add tests', attachments: [] },
+  })
+  await screen.getByRole('button', { name: 'Delete queued message' }).click()
+  await expect.element(screen.getByText('1 queued message')).not.toBeInTheDocument()
+  expect(requests.at(-1)).toMatchObject({
+    method: 'DELETE',
+    path: '/api/agent-conversations/busy/queue/q-1',
+  })
+})
+
+test('a message another device got ahead of is queued by the server, not shown twice', async () => {
+  const posts: unknown[] = []
+  let queued = false
+  mockApi(async ({ url: path, init, body }) => {
+    if (init?.method === 'POST' && path === '/api/agent-conversations/raced/messages') {
+      posts.push(body)
+      queued = true
+      return Response.json({ delivered: false, queued: true })
+    }
+    const responses: Record<string, unknown> = {
+      '/api/agent-conversations/raced': {
+        conversation: {
+          id: 'raced',
+          typeId: 'task',
+          typeName: 'Task',
+          modelId: 'deepseek-flash',
+          effort: 'medium',
+          messages: [],
+        },
+        busy: queued,
+        messageQueue: {
+          messages: queued ? [{ id: 'q-1', text: 'Ship it', attachments: [] }] : [],
+          paused: null,
+        },
+      },
+      '/api/agent-models': readyModels,
+      '/api/project/config': {
+        source: 'config',
+        diagnostics: [],
+        config: { preview: {} },
+      },
+      '/api/project/git-checkout': { isRepo: true },
+    }
+    return Object.hasOwn(responses, path)
+      ? Response.json(responses[path])
+      : conversationBackground(path)
+  })
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <AgentConversationPane conversationId='raced' />
+    </SWRConfig>,
+  )
+  const composer = screen.getByRole('textbox', { name: 'Message this agent' })
+  await composer.fill('Ship it')
+  await composer.click()
+  await userEvent.keyboard('{Enter}')
+  await expect.element(screen.getByText('1 queued message')).toBeVisible()
+  expect(posts).toEqual([{ message: 'Ship it', attachments: [], queueIfBusy: true }])
+  // It shows once, in the queue, not also as a sent message in the thread.
+  await expect.poll(() => screen.getByText('Ship it').elements().length).toBe(1)
+})
+
+test('a paused server queue says so and offers to resume', async () => {
+  const resumed: string[] = []
+  mockApi(async ({ url: path, init }) => {
+    if (
+      init?.method === 'POST' &&
+      path === '/api/agent-conversations/paused/queue/resume'
+    ) {
+      resumed.push(path)
+      return Response.json({ messages: [], paused: null, delivered: true })
+    }
+    const responses: Record<string, unknown> = {
+      '/api/agent-conversations/paused': {
+        conversation: {
+          id: 'paused',
+          typeId: 'task',
+          typeName: 'Task',
+          modelId: 'deepseek-flash',
+          effort: 'medium',
+          messages: [],
+        },
+        busy: false,
+        messageQueue: {
+          messages: [{ id: 'q-1', text: 'Run the build', attachments: [] }],
+          paused: { reason: 'Stopped' },
+        },
+      },
+      '/api/agent-models': readyModels,
+      '/api/project/config': {
+        source: 'config',
+        diagnostics: [],
+        config: { preview: {} },
+      },
+      '/api/project/git-checkout': { isRepo: true },
+    }
+    return Object.hasOwn(responses, path)
+      ? Response.json(responses[path])
+      : conversationBackground(path)
+  })
+  const screen = await render(
+    <SWRConfig value={{ provider: () => new Map() }}>
+      <AgentConversationPane conversationId='paused' />
+    </SWRConfig>,
+  )
+  await expect.element(screen.getByText('Paused')).toHaveAttribute('title', 'Stopped')
+  await screen.getByRole('button', { name: 'Resume' }).click()
+  await expect
+    .poll(() => resumed)
+    .toEqual(['/api/agent-conversations/paused/queue/resume'])
+})
+
 test('scrolling up shows a button that returns to the latest message', async () => {
   const messages = Array.from({ length: 40 }, (_, index) => ({
     id: `message-${index}`,

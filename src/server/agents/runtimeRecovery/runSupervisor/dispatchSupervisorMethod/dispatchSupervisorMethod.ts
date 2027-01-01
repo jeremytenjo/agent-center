@@ -6,9 +6,13 @@ import {
 } from '../../utils/handleConversationMethod/handleConversationMethod'
 import { alive, groupAlive } from '../../utils/processAlive/processAlive'
 import { conversationAttention } from '../../utils/conversationAttention/conversationAttention'
-import { saveJournal, transition } from '../../runtimeJournal/runtimeJournal'
-import { startFeatureTurn } from './utils/startFeatureTurn/startFeatureTurn'
+import {
+  sendFeatureOrQueue,
+  startFeatureTurn,
+} from './utils/startFeatureTurn/startFeatureTurn'
 import { inspectSupervisedFeature } from './utils/inspectSupervisedFeature/inspectSupervisedFeature'
+import { stopSupervisedAgent } from './utils/stopSupervisedAgent/stopSupervisedAgent'
+import { messageQueueRequestSchema } from '../../utils/messageQueueCoordination/messageQueueRequest'
 
 /** Runs one supervisor method other than ping, stamp, bridge and restart. */
 export async function dispatchSupervisorMethod(
@@ -31,6 +35,7 @@ export async function dispatchSupervisorMethod(
     stopConversation,
     workspace,
     handoffs,
+    messageQueue,
   } = state
   const args = message.args ?? {}
   let value: unknown
@@ -55,8 +60,18 @@ export async function dispatchSupervisorMethod(
       withAgentLock,
       isProcessAlive: (pid) => alive(pid) || groupAlive(pid),
       stopConversation,
-      onConversationRetired: (retired) => handoffs.conversationRetired(retired),
+      onConversationRetired: async (retired) => {
+        await messageQueue.removeTarget({
+          kind: 'conversation',
+          conversationId: retired.conversationId,
+        })
+        await handoffs.conversationRetired(retired)
+      },
+      messageQueue,
     })
+  } else if (message.method === 'messageQueue') {
+    const request = messageQueueRequestSchema.parse(args)
+    value = await messageQueue.handle(request.target, request.request)
   } else if (message.method === 'conversationAttention') {
     value = await conversationAttention({
       conversations,
@@ -64,6 +79,8 @@ export async function dispatchSupervisorMethod(
       features: runner,
       activeFeatureAgents: [...active.values()].map((entry) => entry.journal),
     })
+  } else if (message.method === 'sendFeature' && args.queueIfBusy === true) {
+    value = await sendFeatureOrQueue({ state, args })
   } else if (message.method === 'sendFeature' || message.method === 'launch') {
     value = await startFeatureTurn({ state, method: message.method, args })
   } else if (message.method === 'featureAgentBusy') {
@@ -101,31 +118,21 @@ export async function dispatchSupervisorMethod(
       return fn(args as never)
     })
   } else if (message.method === 'stopAgent') {
-    const agentId = await resolveAgentId(args)
-    const id = key(String(args.featureId ?? ''), agentId)
-    value = await withAgentLock(id, async () => {
-      const entry = active.get(id)
-      const current = entry
-        ? await runner.inspectFeature({
-            featureId: String(args.featureId ?? ''),
-            agentId,
-          })
-        : null
-      const result =
-        entry && !current?.busy
-          ? { stopped: true }
-          : await runner.stopAgent(args as Parameters<Runner['stopAgent']>[0])
-      if (entry) {
-        await saveJournal({
-          root: props.root,
-          journal: transition(entry.journal, 'stopped'),
-        })
-        active.delete(id)
-      }
-      return result
-    })
+    value = await stopSupervisedAgent({ state, args })
   } else if (message.method === 'inspectFeature') {
-    value = await inspectSupervisedFeature({ state, args })
+    const inspected = await inspectSupervisedFeature({ state, args })
+    // A chat agent has a message queue; a task run does not.
+    value =
+      typeof args.agentId === 'string'
+        ? {
+            ...(inspected as object),
+            messageQueue: await messageQueue.view({
+              kind: 'featureAgent',
+              featureId: String(args.featureId ?? ''),
+              agentId: args.agentId,
+            }),
+          }
+        : inspected
   } else {
     if (['setModel', 'deleteAgent', 'readAgentHistory'].includes(message.method)) {
       const agentId = await resolveAgentId(args)
@@ -140,7 +147,14 @@ export async function dispatchSupervisorMethod(
           const fn = runner[
             message.method as 'setModel' | 'deleteAgent' | 'readAgentHistory'
           ] as (args: never) => unknown
-          return fn(args as never)
+          const result = await fn(args as never)
+          if (message.method === 'deleteAgent')
+            await messageQueue.removeTarget({
+              kind: 'featureAgent',
+              featureId: String(args.featureId ?? ''),
+              agentId,
+            })
+          return result
         },
       )
     } else {

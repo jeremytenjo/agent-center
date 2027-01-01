@@ -36,7 +36,6 @@ export function useConversationSending(props: {
   const sendingRef = useRef(false)
   const [stopping, setStopping] = useState(false)
   const [continuing, setContinuing] = useState(false)
-  const queuePaused = useRef(false)
 
   const send = async (override?: { text: string; files: File[] }): Promise<boolean> => {
     const text = (override?.text ?? draft).trim()
@@ -56,16 +55,21 @@ export function useConversationSending(props: {
         files,
         ...(props.pane.scope === 'global' ? { scope: 'global' } : {}),
       })
-      await apiPost({
+      // Another device may have started a turn or queued messages since this
+      // one looked; the server then queues this message behind them.
+      const result = await apiPost<{ queued?: boolean }>({
         path: conversationPath('/messages'),
-        body: { message: text, attachments: uploaded.attachments },
+        body: { message: text, attachments: uploaded.attachments, queueIfBusy: true },
       })
+      if (result?.queued) {
+        optimistic.remove(optimisticId)
+        pending.clear()
+      }
       await refresh()
       return true
     } catch (error) {
       // The failed bubble shows the reason with Retry; a second alert repeats it.
       optimistic.markFailed(optimisticId, messageOf(error))
-      queuePaused.current = true
       pending.clear()
       return false
     } finally {
@@ -79,7 +83,10 @@ export function useConversationSending(props: {
     loadedId: conversation?.id,
     busy,
     sending,
-    paused: queuePaused,
+    conversationPath,
+    view: props.pane.inspection.data?.messageQueue,
+    refresh,
+    scope: props.pane.scope,
     send,
   })
 
@@ -105,8 +112,7 @@ export function useConversationSending(props: {
       composerDraft.clearText()
       return
     }
-    if (!busy && !sending) {
-      queuePaused.current = false
+    if (!busy && !sending && !queue.composer.messages.length) {
       void send()
       return
     }
@@ -122,7 +128,6 @@ export function useConversationSending(props: {
     setActionError,
   })
   const stop = async (): Promise<void> => {
-    queuePaused.current = true
     pending.clear()
     setStopping(true)
     setActionError(null)

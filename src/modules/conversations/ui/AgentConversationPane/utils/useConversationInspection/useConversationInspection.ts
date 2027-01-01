@@ -13,6 +13,7 @@ type LiveState = {
   approval?: unknown
   question?: unknown
   conversation?: { workingSince?: string }
+  messageQueue?: { messages: unknown[]; paused: unknown }
 }
 
 const CONVERSATION_EVENTS = ['agent-conversations-changed'] as const
@@ -33,6 +34,8 @@ export function useConversationInspection<T extends LiveState>(props: {
       data.approval ||
       data.question ||
       data.conversation?.workingSince ||
+      // The server sends a queued message within moments of the agent going idle.
+      (data.messageQueue?.messages.length && !data.messageQueue.paused) ||
       props.pending
         ? LIVE_CONVERSATION_POLL_MS
         : IDLE_CONVERSATION_POLL_MS,

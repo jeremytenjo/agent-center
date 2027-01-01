@@ -4,6 +4,7 @@ import {
   type ConversationItem,
 } from '../../../lib/useConversation/useConversation'
 import { ConversationThread } from '../../ConversationThread/ConversationThread'
+import type { MessageQueueView } from '../../../lib/useServerMessageQueue/useServerMessageQueue'
 import { ScrollToBottomButton } from '../../../../../components/ui/ScrollToBottomButton/ScrollToBottomButton'
 import { useStickToBottom } from '../../../../../utils/lib/useStickToBottom/useStickToBottom'
 import {
@@ -26,6 +27,8 @@ export type ConversationInspection = {
   /** The conversation currently holding the shared checkout. */
   waitingOnConversationId?: string | null
   queuedCount?: number
+  /** Messages the server sends when the agent is idle. */
+  messageQueue?: MessageQueueView
   question?: ConversationQuestion | null
   approval?: ConversationApproval | null
   model: string

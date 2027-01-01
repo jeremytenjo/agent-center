@@ -20,6 +20,7 @@ import {
   updateAgentConversationMessageCtas,
   appendAgentConversationMessages,
 } from '../../../../../core/agents/agentConversations/agentConversationMessages/agentConversationMessages'
+import { announceMessageQueueChange } from '../../messageQueueRoutes/messageQueueRoutes'
 import { agentModelRuntimeError } from '../../../../../core/agents/agentModelSettings/agentModelSettings'
 import {
   agentConversationMessageBodySchema,
@@ -146,6 +147,7 @@ export const conversationTurnRoutes: Route[] = [
     handle: async ({
       request,
       response,
+      broadcast,
       conversationRunner,
       match: agentConversationMessages,
     }) => {
@@ -157,15 +159,16 @@ export const conversationTurnRoutes: Route[] = [
           code: ERROR_CODES.invalidArguments,
           message: 'Write a message before sending.',
         })
-      sendJson({
-        response,
-        status: 200,
-        body: await conversationRunner.send({
-          conversationId: agentConversationMessages[1],
-          message: parsed.data.message,
-          attachments: parsed.data.attachments,
-        }),
-      })
+      const turn = {
+        conversationId: agentConversationMessages[1],
+        message: parsed.data.message,
+        attachments: parsed.data.attachments,
+      }
+      const result = parsed.data.queueIfBusy
+        ? await conversationRunner.sendOrQueue(turn)
+        : await conversationRunner.send(turn)
+      if ('queued' in result && result.queued) announceMessageQueueChange({ broadcast })
+      sendJson({ response, status: 200, body: result })
     },
   },
   {

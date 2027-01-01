@@ -20,6 +20,8 @@ export const agentConversationMessageBodySchema = z
   .object({
     message: z.string().trim().max(12_000),
     attachments: z.array(pendingAttachmentSchema).optional(),
+    /** Queue the message behind waiting ones, or while the agent is busy, instead of refusing it. */
+    queueIfBusy: z.boolean().optional(),
   })
   .strict()
   .refine((value) => Boolean(value.message || value.attachments?.length))

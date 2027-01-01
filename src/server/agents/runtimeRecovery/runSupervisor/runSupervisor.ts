@@ -24,8 +24,10 @@ export async function runSupervisor(props: SupervisorProps): Promise<void> {
     monitor,
     workspace,
     handoffs,
+    messageQueue,
   } = state
   void workspace.drainQueue()
+  void messageQueue.drain()
   const tick = setInterval(() => {
     active.forEach((entry) => {
       void monitor(entry)
@@ -36,6 +38,7 @@ export async function runSupervisor(props: SupervisorProps): Promise<void> {
       ).catch(() => undefined)
     })
     void workspace.drainQueue()
+    void messageQueue.drain()
   }, 1500)
   tick.unref()
   const lifecycle: SupervisorLifecycle = { retiring: false, shutdown: () => shutdown() }

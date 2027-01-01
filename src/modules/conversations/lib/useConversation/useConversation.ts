@@ -1,4 +1,5 @@
 import useSWR, { type KeyedMutator } from 'swr'
+import type { MessageQueueView } from '../useServerMessageQueue/useServerMessageQueue'
 
 import type { AgentRun } from '../../../../schemas/state.schema'
 import type { AgentPlanItem } from '../../../../schemas/providerEvent.schema'
@@ -90,6 +91,8 @@ export type Conversation = {
   model?: string
   runtime?: 'codex' | 'dsh' | 'claude' | 'antigravity'
   agent?: { id: string; name: string }
+  /** A chat agent's messages the server sends when it is idle. */
+  messageQueue?: MessageQueueView
 }
 
 // A feature agent's run state lives in the feature; its chat in conversation files.
@@ -121,6 +124,7 @@ export function useConversation(props: {
       current.busy ||
       current.approval ||
       current.question ||
+      (current.messageQueue?.messages.length && !current.messageQueue.paused) ||
       current.run?.status === 'starting' ||
       current.run?.status === 'running'
         ? LIVE_CONVERSATION_POLL_MS

@@ -16,6 +16,11 @@ import { startHandoffRuntime } from '../../utils/startHandoffRuntime/startHandof
 import { directoryFor } from '../../utils/supervisorSocket/supervisorSocket'
 import { createHandoffRuntimePort } from '../../utils/handoffRuntimePort/handoffRuntimePort'
 import { createAgentLocks } from './utils/agentLocks/agentLocks'
+import { createMessageQueueCoordinator } from '../../utils/messageQueueCoordination/messageQueueCoordination'
+import {
+  isQueueTargetIdle,
+  sendQueuedMessage,
+} from '../utils/queuedMessageTurn/queuedMessageTurn'
 import {
   agentResponses,
   conversationOwnershipUncertain,
@@ -138,7 +143,18 @@ export function createSupervisorState(props: SupervisorProps) {
       workspace,
     }),
   })
-  return {
+  // The queue calls back into the finished state to check and start turns.
+  let built: SupervisorState | null = null
+  const messageQueue = createMessageQueueCoordinator({
+    root: props.root,
+    withLock: withAgentLock,
+    isIdle: (target) => (built ? isQueueTargetIdle(built, target) : false),
+    send: (target, message) => {
+      if (!built) throw new Error('The agent runtime is still starting.')
+      return sendQueuedMessage(built, target, message)
+    },
+  })
+  const state = {
     props,
     stamp,
     runner,
@@ -159,7 +175,10 @@ export function createSupervisorState(props: SupervisorProps) {
     stopConversation,
     workspace,
     handoffs,
+    messageQueue,
   }
+  built = state
+  return state
 }
 
 export type SupervisorState = ReturnType<typeof createSupervisorState>

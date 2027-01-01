@@ -341,7 +341,8 @@ export function useComposerProps(props: {
     queued: {
       messages: queuedMessages,
       open: queueOpen,
-      disabled: sending,
+      disabled: false,
+      paused: featureAgentSession.messageQueue.paused,
       onToggle: () => setQueueOpen((open) => !open),
       onUpdate: updateQueuedMessage,
       onDelete: removeQueuedMessage,

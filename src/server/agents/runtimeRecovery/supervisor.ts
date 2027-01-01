@@ -22,6 +22,8 @@ import {
 } from './supervisorProtocol/supervisorProtocol'
 import { runSupervisor } from './runSupervisor/runSupervisor'
 export { runtimeStamp } from './supervisorProtocol/supervisorProtocol'
+import type { MessageQueueRequest } from './utils/messageQueueCoordination/messageQueueRequest'
+import type { MessageQueueView } from '../messageQueue/messageQueueStore/messageQueueStore'
 const delay = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -316,6 +318,19 @@ export function createConversationRuntimeSupervisor(props: {
   | 'close'
 > & {
   continueQueued: (args: { conversationId: string }) => Promise<{ delivered: boolean }>
+  /**
+   * Sends a typed message, or queues it behind messages already waiting or
+   * while the agent is busy, so messages from several devices keep their order.
+   */
+  sendOrQueue: (
+    args: Parameters<ConversationRunner['send']>[0],
+  ) => Promise<{ delivered: boolean; queued?: boolean }>
+  /** The same for a feature's chat agent. */
+  sendFeatureOrQueue: (args: Parameters<Supervisor['sendFeature']>[0]) => Promise<unknown>
+  /** The server message queue of a conversation or feature agent, in this root's supervisor. */
+  messageQueue: (
+    args: MessageQueueRequest,
+  ) => Promise<MessageQueueView & { delivered: boolean }>
 } {
   const call = (method: Method, args: unknown) =>
     callSupervisor({ ...props, method, args })
@@ -328,6 +343,9 @@ export function createConversationRuntimeSupervisor(props: {
     respondToApproval: (args) => call('conversationRespondApproval', args),
     send: (args) => call('conversationSend', args),
     continueQueued: (args) => call('conversationContinueQueued', args),
+    messageQueue: (args) => call('messageQueue', args),
+    sendOrQueue: (args) => call('conversationSend', { ...args, queueIfBusy: true }),
+    sendFeatureOrQueue: (args) => call('sendFeature', { ...args, queueIfBusy: true }),
     stop: (args) => call('conversationStop', args),
     close: () => undefined,
   }

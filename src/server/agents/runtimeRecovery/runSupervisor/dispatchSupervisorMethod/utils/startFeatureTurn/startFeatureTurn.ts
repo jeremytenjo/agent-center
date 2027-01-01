@@ -10,6 +10,7 @@ import {
   transition,
 } from '../../../../runtimeJournal/runtimeJournal'
 import { randomUUID } from 'node:crypto'
+import { queueIfBusy } from '../../../../utils/handleConversationMethod/handleConversationMethod'
 
 /**
  * Sends a feature agent's message or launches a task run with a run journal,
@@ -91,4 +92,25 @@ export async function startFeatureTurn(props: {
   } finally {
     starting.delete(id)
   }
+}
+
+/**
+ * Sends a person's message to a feature chat agent, or queues it behind
+ * messages already waiting or while the agent is busy (`queueIfBusy`).
+ */
+export async function sendFeatureOrQueue(props: {
+  state: SupervisorState
+  args: Record<string, unknown>
+}): Promise<unknown> {
+  const { state, args } = props
+  const message = queueIfBusy(args)
+  const { queueIfBusy: _queue, ...sendArgs } = args
+  if (!message) return startFeatureTurn({ state, method: 'sendFeature', args: sendArgs })
+  const agentId =
+    typeof args.agentId === 'string' ? args.agentId : await state.resolveAgentId(args)
+  return state.messageQueue.sendOrQueue(
+    { kind: 'featureAgent', featureId: String(args.featureId ?? ''), agentId },
+    message,
+    () => startFeatureTurn({ state, method: 'sendFeature', args: sendArgs }),
+  )
 }

@@ -28,7 +28,6 @@ export function usePendingRequestActions({ session }: { session: Session }) {
     setApprovalError,
     composerRef,
     stopping,
-    queuePaused,
     setStopping,
     setDelivery,
   } = session
@@ -82,7 +81,6 @@ export function usePendingRequestActions({ session }: { session: Session }) {
 
   const stopAgent = async (): Promise<void> => {
     if (!selected || selected.id !== 'feature' || !selectedAgentId || stopping) return
-    queuePaused.current = true
     setStopping(true)
     setDelivery('')
     try {
@@ -117,12 +115,11 @@ export function useSendMessage({
     selectedAgentId,
     conversation,
     mutateConversation,
-    setQueuedMessages,
+    messageQueue,
     setQueueOpen,
     setAttachments,
     composerRef,
     queuedMessages,
-    queuePaused,
     setDelivery,
     stickToBottom,
     message,
@@ -134,19 +131,11 @@ export function useSendMessage({
     setSending,
     agentsPath,
     mutateFeatureAgents,
-    queueReady,
   } = session
   const enqueueMessage = (text: string, files: File[]): void => {
     const value = text.trim()
     if (!value && files.length === 0) return
-    setQueuedMessages((current) => [
-      ...current,
-      {
-        id: `queued-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-        text: value,
-        files,
-      },
-    ])
+    void messageQueue.enqueue({ text: value, files })
     setQueueOpen(true)
     setMessage('')
     if (selected && draftAgentId) clearAgentDraft(selected.featureId, draftAgentId)
@@ -175,8 +164,13 @@ export function useSendMessage({
       .filter(Boolean)
       .join(' ')
     stickToBottom.current = true
-    queuePaused.current = false
-    if (!override?.force && (sending || conversation.busy)) {
+    // Behind queued messages a new one queues too, so the server keeps their order.
+    if (
+      !override?.force &&
+      (sending ||
+        conversation.busy ||
+        (selected.id === 'feature' && queuedMessages.length))
+    ) {
       enqueueMessage(outgoing, filesToSend)
       return
     }
@@ -196,13 +190,20 @@ export function useSendMessage({
       const { attachments: files } = await uploadChatAttachments({
         files: filesToSend,
       })
-      await apiPost({
-        path:
-          selected.id === 'feature'
-            ? `/api/features/${encodeURIComponent(selected.featureId)}/chat-agents/${encodeURIComponent(selectedAgentId ?? '')}/messages`
-            : `/api/features/${encodeURIComponent(selected.featureId)}/agents/${selected.id}/messages`,
-        body: { message: outgoing, attachments: files },
+      const chatAgent = selected.id === 'feature'
+      // A chat agent that another device made busy, or that has messages
+      // waiting, gets this one queued behind them on the server.
+      const result = await apiPost<{ queued?: boolean }>({
+        path: chatAgent
+          ? `/api/features/${encodeURIComponent(selected.featureId)}/chat-agents/${encodeURIComponent(selectedAgentId ?? '')}/messages`
+          : `/api/features/${encodeURIComponent(selected.featureId)}/agents/${selected.id}/messages`,
+        body: {
+          message: outgoing,
+          attachments: files,
+          ...(chatAgent ? { queueIfBusy: true } : {}),
+        },
       })
+      if (result?.queued) optimistic.remove(optimisticId)
       await mutateConversation()
     } catch (failure) {
       optimistic.markFailed(
@@ -233,48 +234,22 @@ export function useSendMessage({
     }).finally(() => props.onInitialMessageSent?.())
   }, [props.initialMessage, conversation, sending])
 
-  useEffect(() => {
-    if (
-      !queueReady ||
-      !conversation ||
-      conversation.busy ||
-      sending ||
-      queuePaused.current ||
-      queuedMessages.length === 0
-    )
-      return
-    const [next] = queuedMessages
-    setQueuedMessages((current) => current.filter((item) => item.id !== next.id))
-    void send({ text: next.text, files: next.files })
-  }, [conversation?.busy, sending, queuedMessages.length])
-
   return { send, initialMessageSent }
 }
 
-/** Editing, removing and sending the messages waiting in the queue. */
+/**
+ * Editing, removing and sending the messages waiting in the server's queue.
+ * The server sends them in order as the agent becomes idle.
+ */
 export function useQueueActions(props: { session: Session; send: Send }) {
-  const { setQueuedMessages, queuedMessages } = props.session
-  const { send } = props
-  const updateQueuedMessage = (id: string, text: string): void => {
-    setQueuedMessages((current) =>
-      current.map((item) => (item.id === id ? { ...item, text } : item)),
-    )
-  }
-
-  const removeQueuedMessage = (id: string): void =>
-    setQueuedMessages((current) => current.filter((item) => item.id !== id))
-
-  const sendQueuedNow = (message: ComposerQueuedMessage): void => {
-    setQueuedMessages((current) => current.filter((item) => item.id !== message.id))
-    void send({ text: message.text, files: message.files, force: true })
-  }
-
+  const { messageQueue } = props.session
+  const updateQueuedMessage = (id: string, text: string): void =>
+    void messageQueue.update(id, text)
+  const removeQueuedMessage = (id: string): void => void messageQueue.remove(id)
+  const sendQueuedNow = (message: ComposerQueuedMessage): void =>
+    void messageQueue.sendNow(message.id)
   const steerQueuedMessages = async (): Promise<void> => {
-    if (queuedMessages.length === 0) return
-    const batch = queuedMessages
-    setQueuedMessages([])
-    for (const message of batch)
-      await send({ text: message.text, files: message.files, force: true })
+    await messageQueue.resume()
   }
   return { updateQueuedMessage, removeQueuedMessage, sendQueuedNow, steerQueuedMessages }
 }

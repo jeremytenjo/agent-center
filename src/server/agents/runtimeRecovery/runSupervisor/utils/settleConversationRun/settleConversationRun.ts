@@ -33,5 +33,6 @@ export async function settleConversationRun(props: {
   })
   genericActive.delete(id)
   void workspace.drainQueue()
+  void state.messageQueue.drain()
   void handoffs.kick()
 }

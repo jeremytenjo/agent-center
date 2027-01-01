@@ -13,6 +13,7 @@ import {
   type Journal,
 } from '../../runtimeJournal/runtimeJournal'
 import type { createWorkspaceCoordinator } from '../workspaceCoordination/workspaceCoordination'
+import type { MessageQueueCoordinator } from '../messageQueueCoordination/messageQueueCoordination'
 
 type ConversationRunner = ReturnType<typeof createConversationRunner>
 type WorkspaceCoordinator = ReturnType<typeof createWorkspaceCoordinator>
@@ -42,6 +43,7 @@ export async function handleConversationMethod(props: {
     conversationId: string
     reason: 'archived' | 'deleted'
   }) => Promise<void>
+  messageQueue: MessageQueueCoordinator
 }): Promise<unknown> {
   const { root, method, args, conversations, genericActive, workspace } = props
   const conversationId = String(args.conversationId ?? '')
@@ -67,7 +69,12 @@ export async function handleConversationMethod(props: {
       await saveJournal({ root, journal })
     }
     if (method === 'conversationInspect') {
-      const state = await conversations.inspect({ conversationId })
+      const inspected = await conversations.inspect({ conversationId })
+      const queued = await props.messageQueue.view({
+        kind: 'conversation',
+        conversationId,
+      })
+      const state = { ...inspected, messageQueue: queued }
       const waiting = await workspace.waitingFor(conversationId)
       const withWaiting = waiting.waitingReason ? { ...state, ...waiting } : state
       if (uncertain)
@@ -149,20 +156,88 @@ export async function handleConversationMethod(props: {
       })
     if (method === 'conversationStop') {
       const stopped = await props.stopConversation(conversationId)
+      await props.messageQueue.pause({ kind: 'conversation', conversationId }, 'Stopped')
       void workspace.drainQueue()
       return stopped
     }
-    if (genericActive.has(conversationId) || conversations.busy({ conversationId }))
+    return sendConversationMessage({
+      method,
+      conversationId,
+      args,
+      busy: () =>
+        genericActive.has(conversationId) || conversations.busy({ conversationId }),
+      workspace,
+      messageQueue: props.messageQueue,
+    })
+  })
+}
+
+/**
+ * Sends a message or continues a held turn, refusing while the conversation
+ * responds. A typed message sent with `queueIfBusy` queues instead.
+ */
+function sendConversationMessage(props: {
+  method: ConversationMethodName
+  conversationId: string
+  args: Record<string, unknown>
+  busy: () => boolean
+  workspace: WorkspaceCoordinator
+  messageQueue: MessageQueueCoordinator
+}): Promise<unknown> {
+  const { conversationId, args, workspace } = props
+  const assertIdle = (): void => {
+    if (props.busy())
       throw new AgentCenterError({
         code: ERROR_CODES.conflict,
         message: 'This conversation is still responding. Try again when it finishes.',
       })
-    if (method === 'conversationContinueQueued')
-      return workspace.continueQueued({ conversationId })
-    return workspace.sendOrQueue({
+  }
+  const send = () =>
+    workspace.sendOrQueue({
       conversationId,
       message: String(args.message ?? ''),
       attachments: args.attachments as { name: string; data: string }[] | undefined,
     })
-  })
+  const queueable = props.method === 'conversationSend' && queueIfBusy(args)
+  if (queueable)
+    return props.messageQueue.sendOrQueue(
+      { kind: 'conversation', conversationId },
+      queueable,
+      async () => {
+        assertIdle()
+        return send()
+      },
+    )
+  assertIdle()
+  if (props.method === 'conversationContinueQueued')
+    return workspace.continueQueued({ conversationId })
+  return send()
+}
+
+/**
+ * A typed message that may wait in the message queue when the agent is busy
+ * (`queueIfBusy`), as the queue stores it. Only uploaded attachments can wait;
+ * a message with inline ones is sent or refused as before.
+ */
+export function queueIfBusy(
+  args: Record<string, unknown>,
+): { text: string; attachments: { name: string; uploadId: string }[] } | null {
+  if (args.queueIfBusy !== true) return null
+  const attachments = (Array.isArray(args.attachments) ? args.attachments : []) as {
+    name?: unknown
+    uploadId?: unknown
+  }[]
+  if (
+    !attachments.every(
+      (file) => typeof file.name === 'string' && typeof file.uploadId === 'string',
+    )
+  )
+    return null
+  return {
+    text: String(args.message ?? ''),
+    attachments: attachments.map((file) => ({
+      name: String(file.name),
+      uploadId: String(file.uploadId),
+    })),
+  }
 }

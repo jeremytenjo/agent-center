@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { announceMessageQueueChange } from '../../../../messageQueueRoutes/messageQueueRoutes'
 
 import {
   AgentCenterError,
@@ -112,6 +113,8 @@ export async function sendChatAgentMessage(props: ActionProps): Promise<unknown>
       message: z.string().trim().max(12000),
       attachments: z.array(pendingAttachmentSchema).optional(),
       model: z.string().min(1).max(80).optional(),
+      /** Queue the message behind waiting ones, or while the agent is busy, instead of refusing it. */
+      queueIfBusy: z.boolean().optional(),
     })
     .strict()
     .safeParse(
@@ -133,11 +136,16 @@ export async function sendChatAgentMessage(props: ActionProps): Promise<unknown>
       code: ERROR_CODES.invalidArguments,
       message: ENABLED_MODEL,
     })
-  return route.runner.sendFeature({
+  const turn = {
     featureId,
     agentId,
     message: parsed.data.message,
     attachments: parsed.data.attachments,
     model: model?.id,
-  })
+  }
+  if (!parsed.data.queueIfBusy) return route.runner.sendFeature(turn)
+  const result = await route.conversationRunner.sendFeatureOrQueue(turn)
+  if ((result as { queued?: boolean }).queued)
+    announceMessageQueueChange({ broadcast: route.broadcast })
+  return result
 }

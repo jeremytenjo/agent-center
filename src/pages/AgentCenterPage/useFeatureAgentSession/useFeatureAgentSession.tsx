@@ -1,7 +1,7 @@
 import { useHostCapability } from '../../../utils/host/host/hostCapabilities'
 import { useFeatureRuns } from '../useFeatureRuns/useFeatureRuns'
 import { featureConversationItems } from '../../../modules/conversations/lib/featureConversationItems/featureConversationItems'
-import { useConversationQueue } from '../../../modules/conversations/lib/useConversationQueue/useConversationQueue'
+import { useChatAgentQueue } from './useChatAgentQueue/useChatAgentQueue'
 import { useOptimisticMessages } from '../../../modules/conversations/lib/useOptimisticMessages/useOptimisticMessages'
 import { useDraftAttachments } from '../../../modules/conversations/lib/useDraftAttachments/useDraftAttachments'
 import { useConversation } from '../../../modules/conversations/lib/useConversation/useConversation'
@@ -65,16 +65,6 @@ export function useFeatureAgentSession(props: AgentCenterPageProps) {
     draftKey:
       selected && draftAgentId ? agentDraftKey(selected.featureId, draftAgentId) : null,
   })
-  const queueStorageKey =
-    selected?.id === 'feature' && selectedAgentId
-      ? `ac:agent-queue:${selected.featureId}:${selectedAgentId}`
-      : null
-  const {
-    messages: queuedMessages,
-    setMessages: setQueuedMessages,
-    ready: queueReady,
-    error: queueError,
-  } = useConversationQueue({ queueKey: queueStorageKey })
   const sourceControlState = useSessionSourceControl({
     selected,
     selectedAgentId,
@@ -107,6 +97,12 @@ export function useFeatureAgentSession(props: AgentCenterPageProps) {
     featureId: selected?.featureId ?? null,
     agentId: selected?.id === 'feature' ? selectedAgentId : null,
     runId: selected && selected.id !== 'feature' ? selected.id : null,
+  })
+  const { messageQueue, error: queueError } = useChatAgentQueue({
+    featureId: selected?.featureId ?? null,
+    agentId: selected?.id === 'feature' ? selectedAgentId : null,
+    conversation,
+    refresh: () => mutateConversation(),
   })
   const conversationItems = useMemo(
     () =>
@@ -167,12 +163,12 @@ export function useFeatureAgentSession(props: AgentCenterPageProps) {
     conversation,
     mutateConversation,
     conversationError,
-    setQueuedMessages,
     setAttachments,
-    queuedMessages,
+    messageQueue,
+    queuedMessages: messageQueue.messages,
     attachments,
     optimistic,
-    queueReady,
+    queueReady: true,
     attachmentDraftError,
     queueError,
     conversationItems,

@@ -21,7 +21,6 @@ export function useSessionUiState() {
   const [delivery, setDelivery] = useState('')
   const [sending, setSending] = useState(false)
   const [stopping, setStopping] = useState(false)
-  const queuePaused = useRef(false)
   const [queueOpen, setQueueOpen] = useState(true)
   const [changingModel, setChangingModel] = useState(false)
   const [agentActionError, setAgentActionError] = useState<string | null>(null)
@@ -58,7 +57,6 @@ export function useSessionUiState() {
     setSending,
     stopping,
     setStopping,
-    queuePaused,
     queueOpen,
     setQueueOpen,
     changingModel,

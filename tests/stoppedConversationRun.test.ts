@@ -45,6 +45,10 @@ async function inspectWith(status: Journal['status']) {
       isProcessAlive: () => false,
       stopConversation: async () => ({ stopped: true }),
       onConversationRetired: async () => undefined,
+      messageQueue: {
+        view: async () => ({ messages: [], paused: null }),
+        pause: async () => ({}),
+      } as never,
     })) as { runtimeError?: string }
     return {
       inspected,

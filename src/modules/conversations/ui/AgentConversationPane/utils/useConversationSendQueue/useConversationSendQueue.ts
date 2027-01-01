@@ -1,15 +1,20 @@
-import { useEffect, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import {
   conversationQueueKey,
   useConversationQueue,
-  type ComposerQueuedMessage,
 } from '../../../../lib/useConversationQueue/useConversationQueue'
+import {
+  useServerMessageQueue,
+  type MessageQueueView,
+} from '../../../../lib/useServerMessageQueue/useServerMessageQueue'
+import { useAdoptLocalQueue } from '../../../../lib/useAdoptLocalQueue/useAdoptLocalQueue'
 
 /**
- * Messages written while the agent is busy. The queue sends its first message
- * whenever the conversation is idle, unless a failed send or Stop paused it;
- * sending, steering, or queueing again resumes it.
+ * Messages written while the agent is busy, held in the server's message
+ * queue. The runtime supervisor sends them one at a time as the agent becomes
+ * idle, on every provider, even with this device closed. Stop or a failed send
+ * pauses the queue; queueing again or Send all resumes it.
  */
 export function useConversationSendQueue(props: {
   conversationId: string
@@ -17,70 +22,64 @@ export function useConversationSendQueue(props: {
   loadedId: string | undefined
   busy: boolean
   sending: boolean
-  paused: RefObject<boolean>
+  /** A path under the conversation's API route, scoped like the pane. */
+  conversationPath: (suffix?: string) => string
+  view: MessageQueueView | undefined
+  refresh: () => unknown
+  scope?: 'project' | 'global'
   send: (message: { text: string; files: File[] }) => Promise<boolean>
 }) {
   const [open, setOpen] = useState(true)
-  const { messages, setMessages, ready, error } = useConversationQueue({
+  const queuePath = (suffix = '', query?: string): string => {
+    const path = props.conversationPath(`/queue${suffix}`)
+    return query ? `${path}${path.includes('?') ? '&' : '?'}${query}` : path
+  }
+  const server = useServerMessageQueue({
+    queuePath: props.loadedId ? queuePath : null,
+    view: props.view,
+    refresh: props.refresh,
+    ...(props.scope === 'global' ? { uploadScope: 'global' as const } : {}),
+  })
+  // Messages this device stored before the queue moved to the server, and a
+  // first message a new conversation hands to its pane.
+  const local = useConversationQueue({
     queueKey: conversationQueueKey({ conversationId: props.conversationId }).key,
   })
   const idle = !props.busy && !props.sending
-
-  // A queued message leaves the queue as it is sent; a send that fails puts it back.
-  const sendQueued = async (message: ComposerQueuedMessage): Promise<void> => {
-    setMessages((current) => current.filter((item) => item.id !== message.id))
-    if (!(await props.send({ text: message.text, files: message.files })))
-      setMessages((current) => [message, ...current])
-  }
-
+  useAdoptLocalQueue({
+    local,
+    ready: Boolean(props.loadedId),
+    canSendFirst: idle && (props.view?.messages.length ?? 0) === 0,
+    send: props.send,
+    enqueue: server.enqueue,
+  })
+  const enqueued = useRef(0)
   useEffect(() => {
-    if (
-      !ready ||
-      !props.loadedId ||
-      !idle ||
-      props.paused.current ||
-      messages.length === 0
-    )
-      return
-    void sendQueued(messages[0])
-  }, [ready, props.busy, props.sending, props.loadedId, messages.length])
-
-  const enqueue = (message: { text: string; files: File[] }): void => {
-    setMessages((current) => [
-      ...current,
-      {
-        id: `queued-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-        text: message.text,
-        files: message.files,
-      },
-    ])
-    setOpen(true)
-    props.paused.current = false
-  }
+    if (server.messages.length > enqueued.current) setOpen(true)
+    enqueued.current = server.messages.length
+  }, [server.messages.length])
 
   return {
-    ready,
-    error,
-    enqueue,
+    ready: Boolean(props.loadedId),
+    error: server.error ?? local.error,
+    paused: server.paused,
+    enqueue: (message: { text: string; files: File[] }): void => {
+      setOpen(true)
+      void server.enqueue(message)
+    },
     /** The composer's `queued` props. */
     composer: {
-      messages,
+      messages: server.messages,
       open,
-      disabled: !idle,
+      disabled: false,
+      paused: server.paused,
       onToggle: () => setOpen((current) => !current),
-      onUpdate: (id: string, text: string) =>
-        setMessages((current) =>
-          current.map((item) => (item.id === id ? { ...item, text } : item)),
-        ),
-      onDelete: (id: string) =>
-        setMessages((current) => current.filter((item) => item.id !== id)),
-      onSend: (message: ComposerQueuedMessage) => void sendQueued(message),
-      onSendAll: () => {
-        props.paused.current = false
-        if (idle && messages[0]) void sendQueued(messages[0])
-      },
+      onUpdate: (id: string, text: string) => void server.update(id, text),
+      onDelete: (id: string) => void server.remove(id),
+      onSend: (message: { id: string }) => void server.sendNow(message.id),
+      onSendAll: () => void server.resume(),
       onSteer: () => {
-        props.paused.current = false
+        if (server.paused) void server.resume()
       },
     },
   }

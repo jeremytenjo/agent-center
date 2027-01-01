@@ -65,6 +65,8 @@ type AgentComposerProps = {
     messages: ComposerQueuedMessage[]
     open: boolean
     disabled?: boolean
+    /** Why the server holds the queue (Stop or a failed send), if it does. */
+    paused?: { reason: string } | null
     onToggle: () => void
     onUpdate: (id: string, text: string) => void
     onDelete: (id: string) => void
@@ -133,6 +135,7 @@ export function AgentComposer(props: AgentComposerProps) {
           messages={props.queued.messages}
           open={props.queued.open}
           disabled={Boolean(props.queued.disabled)}
+          paused={props.queued.paused ?? null}
           onToggle={props.queued.onToggle}
           onUpdate={props.queued.onUpdate}
           onDelete={props.queued.onDelete}

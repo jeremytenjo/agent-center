@@ -29,6 +29,7 @@ export const methods = [
   'conversationAnswerQuestion',
   'conversationRespondApproval',
   'conversationAttention',
+  'messageQueue',
 ] as const
 
 export type Method = (typeof methods)[number]
