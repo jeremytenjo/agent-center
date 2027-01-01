@@ -85,12 +85,13 @@ function SocialPlatformCard(props: {
 }) {
   const { platform, connected, projectId, state } = props
   const isAdding = state.addingFor === platform.destination
+  const supportsApi = Boolean(platform.api || platform.oauth)
   const hasApi = connected.some((item) => item.mode !== 'browser')
   const hasBrowser = connected.some((item) => item.mode === 'browser')
   const orderedConnected = [...connected].sort(
     (left, right) => Number(left.mode === 'browser') - Number(right.mode === 'browser'),
   )
-  const modeLabel = platform.api
+  const modeLabel = supportsApi
     ? hasBrowser && !hasApi
       ? 'Computer use'
       : 'API'
@@ -118,7 +119,7 @@ function SocialPlatformCard(props: {
           )}
         </div>
         <CardDescription className='text-pretty'>
-          {platform.api
+          {supportsApi
             ? 'Connect via direct API for fast publishing, or add a username for computer use.'
             : 'Add your username so agents can verify the signed-in browser account before posting.'}
           {projectId &&
@@ -135,8 +136,16 @@ function SocialPlatformCard(props: {
                 platformLabel={platform.label}
                 busy={state.busy}
                 scopeLabel={projectId && !item.projectId ? 'Global' : undefined}
+                supportsChannels={platform.supportsChannels}
+                channelPrefix={platform.channelPrefix}
+                channelsPlaceholder={platform.channelsPlaceholder}
+                onSaveChannels={
+                  platform.supportsChannels
+                    ? (channels) => state.saveChannels(item.id, channels)
+                    : undefined
+                }
                 onUpgrade={
-                  platform.api &&
+                  supportsApi &&
                   !hasApi &&
                   item.mode === 'browser' &&
                   (!projectId || Boolean(item.projectId))
@@ -175,11 +184,13 @@ function SocialPlatformCard(props: {
             username={state.username}
             profileUrl={state.profileUrl}
             secret={state.secret}
+            channelsText={state.channelsText}
             busy={state.busy}
             onMode={state.setMode}
             onUsername={state.setUsername}
             onProfileUrl={state.setProfileUrl}
             onSecret={state.setSecret}
+            onChannelsText={state.setChannelsText}
             onSave={() => void state.saveAccount(platform.destination)}
             onAutoSetup={() => void state.autoSetupAccount(platform)}
             onCancel={() => {

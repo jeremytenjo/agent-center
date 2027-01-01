@@ -27,6 +27,10 @@ import {
   availableInProject,
   projectAccountChoices,
 } from '../projectAccountChoices/projectAccountChoices'
+import {
+  normalizeChannels,
+  upgradeBrowserMatch,
+} from './utils/publishingAccountHelpers/publishingAccountHelpers'
 
 export function publishingAccounts(props: {
   project: ActivityProject
@@ -43,7 +47,7 @@ export function publishingAccounts(props: {
     find,
     usableCredential,
   })
-  const { connectBrowser, connectPortfolio } = localConnections({
+  const { connectBrowser, connectPortfolio, updateChannels } = localConnections({
     database,
     projectId,
     find,
@@ -98,6 +102,7 @@ export function publishingAccounts(props: {
     connect: recording(connect),
     connectBrowser: recording(connectBrowser),
     connectPortfolio: recording(connectPortfolio),
+    updateChannels,
     credentials,
     disconnect: recording(disconnect),
     selectForProject: recording(selectForProject),
@@ -224,9 +229,6 @@ function adapterConnections({
       checkedAt: Date.now(),
     }
     const owner = props.ownership === 'project' ? projectId : null
-    const browserExternalId = identity.username
-      ? 'browser:' + identity.username.trim().replace(/^@+/, '').toLowerCase()
-      : undefined
     const { result } = runTransaction({
       database,
       run: () => {
@@ -245,25 +247,16 @@ function adapterConnections({
             .run(props.reference, JSON.stringify(metadata), id)
           return find({ id, anyPersonal: true })
         }
-        // Upgrade an existing computer-use account for the same handle in place
-        // so projects that selected it automatically switch to the fast API path.
-        const browserMatch = browserExternalId
-          ? database
-              .prepare(`
-              SELECT id FROM publishing_accounts
-              WHERE destination = ? AND external_id = ? AND project_id IS ? AND connected = 1
-            `)
-              .get(props.adapter.id, browserExternalId, owner)
-          : undefined
-        if (browserMatch) {
-          const id = String(browserMatch.id)
-          database
-            .prepare(
-              'UPDATE publishing_accounts SET external_id = ?, reference = ?, metadata = ? WHERE id = ?',
-            )
-            .run(identity.externalId, props.reference, JSON.stringify(metadata), id)
-          return find({ id, anyPersonal: true })
-        }
+        const upgraded = upgradeBrowserMatch({
+          database,
+          destination: props.adapter.id,
+          username: identity.username,
+          owner,
+          externalId: identity.externalId,
+          reference: props.reference,
+          metadata,
+        })
+        if (upgraded.id) return find({ id: upgraded.id, anyPersonal: true })
         const id = randomUUID()
         database
           .prepare(`
@@ -340,11 +333,13 @@ function localConnections({ database, projectId, find }: AccountStore) {
     username: string
     displayName?: string
     profileUrl?: string
+    channels?: string[]
     ownership: 'personal' | 'project'
   }) {
     const cleanUsername = props.username.trim().replace(/^@+/, '')
     if (!cleanUsername)
       throw new PublishingFailure('rejected', 'Enter a username or handle.')
+    const channels = normalizeChannels(props.channels)
     const externalId = 'browser:' + cleanUsername.toLowerCase()
     const reference = 'browser:' + props.destination + ':' + cleanUsername.toLowerCase()
     const metadata = {
@@ -352,6 +347,7 @@ function localConnections({ database, projectId, find }: AccountStore) {
       displayName: props.displayName?.trim() || '@' + cleanUsername,
       username: cleanUsername,
       ...(props.profileUrl ? { profileUrl: props.profileUrl } : {}),
+      ...(channels.length ? { channels } : {}),
       mode: 'browser' as const,
       permissions: ['browser'],
       capabilities: [
@@ -469,7 +465,19 @@ function localConnections({ database, projectId, find }: AccountStore) {
     })
     return { account: result.account }
   }
-  return { connectBrowser, connectPortfolio }
+  function updateChannels(props: { id: string; channels: string[] }) {
+    const { row } = find({ id: props.id, active: true, anyPersonal: true })
+    const metadata = JSON.parse(row.metadata) as Record<string, unknown>
+    const channels = normalizeChannels(props.channels)
+    const next = { ...metadata }
+    if (channels.length) next.channels = channels
+    else delete next.channels
+    database
+      .prepare('UPDATE publishing_accounts SET metadata = ? WHERE id = ?')
+      .run(JSON.stringify(next), row.id)
+    return find({ id: row.id, anyPersonal: true })
+  }
+  return { connectBrowser, connectPortfolio, updateChannels }
 }
 
 function accountQueries({

@@ -10,8 +10,55 @@ import {
   API_EVENTS_RECONNECTED,
   subscribeApiEvents,
 } from '../../../../../utils/api/apiEvents/subscribeApiEvents/subscribeApiEvents'
+import { desktopBridge } from '../../../../../utils/host/host/host'
 import { SOCIAL_PLATFORMS, type SocialPlatform } from '../socialPlatforms/socialPlatforms'
 import { startApiSetupConversation } from '../startApiSetupConversation/startApiSetupConversation'
+
+export function parseChannelList(value: string): string[] {
+  return [
+    ...new Set(
+      value
+        .split(/[,\n]+/)
+        .map((item) =>
+          item
+            .trim()
+            .replace(/^\/?r\//i, '')
+            .replace(/\/+$/, ''),
+        )
+        .filter(Boolean),
+    ),
+  ]
+}
+
+async function connectOAuthAccount(props: {
+  destination: string
+  clientId: string
+  channels: string[]
+  projectId?: string
+}): Promise<{ cancelled?: boolean }> {
+  const connectOAuth = desktopBridge()?.connectPublishingOAuth
+  if (!connectOAuth)
+    throw new Error('Open Agent Center desktop on macOS to connect via OAuth.')
+  const ownership = props.projectId ? ('project' as const) : ('personal' as const)
+  const result = (await connectOAuth({
+    clientId: props.clientId,
+    projectId: props.projectId,
+    destination: props.destination,
+    ownership,
+    media: false,
+  })) as { cancelled?: boolean; account?: { id: string } }
+  if (!result.cancelled && props.channels.length && result.account?.id) {
+    await confirmPublishing({
+      request: {
+        operation: 'update-account-channels',
+        accountId: result.account.id,
+        channels: props.channels,
+        ...(props.projectId ? { projectId: props.projectId } : {}),
+      },
+    })
+  }
+  return result
+}
 
 function buildConnectRequest(props: {
   destination: string
@@ -19,6 +66,7 @@ function buildConnectRequest(props: {
   username: string
   profileUrl: string
   secret: string
+  channelsText: string
   projectId?: string
 }): { request: PublishingRequest } | null {
   const platform = SOCIAL_PLATFORMS.find((item) => item.destination === props.destination)
@@ -30,6 +78,7 @@ function buildConnectRequest(props: {
     return null
   }
   const ownership = props.projectId ? ('project' as const) : ('personal' as const)
+  const channels = platform?.supportsChannels ? parseChannelList(props.channelsText) : []
   const request: PublishingRequest = isApi
     ? {
         operation: 'connect-key',
@@ -44,32 +93,51 @@ function buildConnectRequest(props: {
         destination: props.destination,
         username: props.username.trim(),
         ...(props.profileUrl.trim() ? { profileUrl: props.profileUrl.trim() } : {}),
+        ...(channels.length ? { channels } : {}),
         ...(props.projectId ? { projectId: props.projectId } : {}),
         ownership,
       }
   return { request }
 }
 
-/**
- * Loads the social accounts a settings view manages and adds or removes them.
- * Without `projectId` they are the global accounts. With it, the project adds
- * its own accounts and selects global ones to use; removing a global account
- * only deselects it there.
- */
-export function useSocialAccounts({ projectId }: { projectId?: string }) {
+async function submitAccountForm(props: {
+  destination: string
+  mode: 'api' | 'browser'
+  username: string
+  profileUrl: string
+  secret: string
+  channelsText: string
+  projectId?: string
+}): Promise<{ submitted: boolean; cancelled?: boolean }> {
+  const platform = SOCIAL_PLATFORMS.find((item) => item.destination === props.destination)
+  if (props.mode === 'api' && platform?.oauth) {
+    if (!props.secret.trim()) return { submitted: false }
+    const result = await connectOAuthAccount({
+      destination: props.destination,
+      clientId: props.secret.trim(),
+      channels: platform.supportsChannels ? parseChannelList(props.channelsText) : [],
+      projectId: props.projectId,
+    })
+    return { submitted: true, cancelled: result.cancelled }
+  }
+  const built = buildConnectRequest(props)
+  if (!built) return { submitted: false }
+  const { result } = await confirmPublishing({ request: built.request })
+  return { submitted: true, cancelled: result.cancelled }
+}
+
+function useSocialAccountsCatalog(props: { projectId?: string }) {
   const catalog = useSWR<PublishingCatalog>(
-    ['publishing-accounts', projectId ?? 'all'],
+    ['publishing-accounts', props.projectId ?? 'all'],
     () =>
       publishingApi({
-        body: projectId
-          ? { operation: 'catalog', projectId }
+        body: props.projectId
+          ? { operation: 'catalog', projectId: props.projectId }
           : { operation: 'catalog', all: true },
       }),
     { revalidateOnFocus: true },
   )
   const mutateCatalog = catalog.mutate
-
-  // Refresh live when a setup agent finishes connecting an API account.
   useEffect(() => {
     const subscription = subscribeApiEvents({
       listener: (event) => {
@@ -82,11 +150,23 @@ export function useSocialAccounts({ projectId }: { projectId?: string }) {
     })
     return () => subscription.unsubscribe()
   }, [mutateCatalog])
+  return { catalog }
+}
+
+/**
+ * Loads the social accounts a settings view manages and adds or removes them.
+ * Without `projectId` they are the global accounts. With it, the project adds
+ * its own accounts and selects global ones to use; removing a global account
+ * only deselects it there.
+ */
+export function useSocialAccounts({ projectId }: { projectId?: string }) {
+  const { catalog } = useSocialAccountsCatalog({ projectId })
   const [addingFor, setAddingFor] = useState<string | null>(null)
   const [mode, setMode] = useState<'api' | 'browser'>('browser')
   const [username, setUsername] = useState('')
   const [profileUrl, setProfileUrl] = useState('')
   const [secret, setSecret] = useState('')
+  const [channelsText, setChannelsText] = useState('')
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<unknown>()
 
@@ -106,33 +186,34 @@ export function useSocialAccounts({ projectId }: { projectId?: string }) {
   ) => {
     const platform = SOCIAL_PLATFORMS.find((item) => item.destination === destination)
     setAddingFor(destination)
-    setMode(options?.mode ?? (platform?.api ? 'api' : 'browser'))
+    setMode(options?.mode ?? (platform?.api || platform?.oauth ? 'api' : 'browser'))
     setUsername(options?.username ?? '')
     setProfileUrl('')
     setSecret('')
+    setChannelsText('')
     setActionError(undefined)
   }
 
   const saveAccount = async (destination: string) => {
     if (busy) return
-    const built = buildConnectRequest({
-      destination,
-      mode,
-      username,
-      profileUrl,
-      secret,
-      projectId,
-    })
-    if (!built) return
     setBusy(true)
     setActionError(undefined)
     try {
-      const { result } = await confirmPublishing({ request: built.request })
-      if (!result.cancelled) {
+      const outcome = await submitAccountForm({
+        destination,
+        mode,
+        username,
+        profileUrl,
+        secret,
+        channelsText,
+        projectId,
+      })
+      if (outcome.submitted && !outcome.cancelled) {
         setAddingFor(null)
         setUsername('')
         setProfileUrl('')
         setSecret('')
+        setChannelsText('')
         await catalog.mutate()
       }
     } catch (failure) {
@@ -174,6 +255,15 @@ export function useSocialAccounts({ projectId }: { projectId?: string }) {
         : {}),
     })
 
+  /** Updates the configured target channels/subreddits on an account. */
+  const saveChannels = (accountId: string, channels: string[]) =>
+    accountAction({
+      operation: 'update-account-channels',
+      accountId,
+      channels,
+      ...(projectId ? { projectId } : {}),
+    })
+
   /** Lets this project use a global account. */
   const selectAccount = (accountId: string) =>
     accountAction({ operation: 'select-for-project', accountId, projectId })
@@ -210,11 +300,14 @@ export function useSocialAccounts({ projectId }: { projectId?: string }) {
     setProfileUrl,
     secret,
     setSecret,
+    channelsText,
+    setChannelsText,
     busy,
     actionError,
     setActionError,
     openAdd,
     saveAccount,
+    saveChannels,
     autoSetupAccount,
     removeAccount,
     checkAccount,

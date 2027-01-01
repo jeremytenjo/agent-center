@@ -196,7 +196,14 @@ export const publishingRequestSchema = z.discriminatedUnion('operation', [
     username: z.string().trim().min(1).max(120),
     displayName: z.string().trim().min(1).max(120).optional(),
     profileUrl: publicUrl.optional(),
+    channels: z.array(z.string().trim().min(1).max(80)).max(30).optional(),
     ownership: z.enum(['personal', 'project']).default('personal'),
+  }),
+  z.strictObject({
+    operation: z.literal('update-account-channels'),
+    ...scope,
+    accountId: z.uuid(),
+    channels: z.array(z.string().trim().min(1).max(80)).max(30),
   }),
   z.strictObject({
     operation: z.literal('connect-portfolio'),

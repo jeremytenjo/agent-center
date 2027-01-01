@@ -28,7 +28,10 @@ export function buildPublishMessage(props: {
   const accountLines = social.map((item) => {
     const handle = item.username ? '@' + item.username : item.displayName
     const url = item.profileUrl ? ` (${item.profileUrl})` : ''
-    return `- ${item.destination}: ${handle}${url}`
+    const channels = item.channels?.length
+      ? ` — channels: ${item.channels.map((ch) => (item.destination === 'reddit' ? 'r/' + ch : ch)).join(', ')}`
+      : ''
+    return `- ${item.destination}: ${handle}${url}${channels}`
   })
   const lines = [
     `Publish the post "${props.title}" (${props.path})${social.length || !portfolio ? ' using computer use' : ''}.`,

@@ -8,6 +8,7 @@
 const UNCONFIRMED_OPERATIONS = new Set([
   'connect-browser',
   'connect-portfolio',
+  'update-account-channels',
   'disconnect',
   'select-for-project',
   'remove-from-project',

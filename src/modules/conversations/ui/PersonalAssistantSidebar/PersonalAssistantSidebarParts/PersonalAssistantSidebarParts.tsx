@@ -57,7 +57,7 @@ export function AssistantConversationRow(props: {
           ? undefined
           : props.onToggleSettled
       }
-      onDelete={props.canDelete ? props.onDelete : undefined}
+      onDelete={conversation.archivedAt && props.canDelete ? props.onDelete : undefined}
     />
   )
 }

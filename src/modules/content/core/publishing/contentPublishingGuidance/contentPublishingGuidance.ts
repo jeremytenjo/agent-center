@@ -17,7 +17,10 @@ function formatAccountLine(account: PublishingAccount): string {
     : account.displayName
   const mode = account.mode === 'browser' ? 'computer use' : 'API'
   const url = account.profileUrl ? `, ${account.profileUrl}` : ''
-  return `- ${account.destination}: ${handle} (${mode}${url})`
+  const channels = account.channels?.length
+    ? `, channels: ${account.channels.map((ch) => (account.destination === 'reddit' ? 'r/' + ch : ch)).join(', ')}`
+    : ''
+  return `- ${account.destination}: ${handle} (${mode}${url}${channels})`
 }
 
 /**

@@ -17,6 +17,7 @@ type Account = {
   displayName: string
   username?: string
   mode?: 'api' | 'browser' | 'local'
+  channels?: string[]
 }
 type Catalog<A extends Account> = {
   destinations: {
@@ -170,6 +171,11 @@ export function plannedSends<A extends Account>(props: {
         .filter((asset) => !asset.lfsPointer)
         .map((asset) => asset.name)
         .filter((name) => capabilities.includes(isVideoName(name) ? 'video' : 'images'))
+    const baseOptions = item.options ?? props.options({ accountId: account.id })
+    const options =
+      item.destination === 'reddit' && !baseOptions.subreddit && account.channels?.[0]
+        ? { ...baseOptions, subreddit: account.channels[0] }
+        : baseOptions
     return {
       ...base,
       selection: {
@@ -178,7 +184,7 @@ export function plannedSends<A extends Account>(props: {
         destination: item.destination,
         accountId: account.id,
         media,
-        options: item.options ?? props.options({ accountId: account.id }),
+        options,
         scheduledAt: item.scheduledAt,
         ...(item.timeZone ? { timeZone: item.timeZone } : {}),
       },

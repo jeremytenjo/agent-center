@@ -34,6 +34,8 @@ export type PublishingAccount = {
   collections?: { id: string; route: string; types: string[] }[]
   /** True when a linked portfolio repository supports direct batched publishing. */
   directPublish?: boolean
+  /** Destination channels this account posts to, such as Reddit subreddits (without `r/`). */
+  channels?: string[]
   projectId?: string
   permissions: string[]
   capabilities: PublishingCapability[]

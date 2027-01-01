@@ -121,7 +121,14 @@ export async function publishingAccountRequest(
       username: request.username,
       displayName: request.displayName,
       profileUrl: request.profileUrl,
+      channels: request.channels,
       ownership: request.ownership,
+    })
+  }
+  if (request.operation === 'update-account-channels') {
+    return accounts.updateChannels({
+      id: request.accountId,
+      channels: request.channels,
     })
   }
   if (request.operation === 'connect-portfolio') {

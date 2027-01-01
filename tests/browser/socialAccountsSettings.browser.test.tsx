@@ -77,8 +77,8 @@ test('lists each connected account once, under its platform', async () => {
     .element(screen.getByRole('link', { name: 'Profile' }))
     .toHaveAttribute('href', 'https://x.com/ada')
   expect(screen.getByText('Old channel').elements()).toHaveLength(0)
-  // Twitter (X) has an account; the other five platforms do not.
-  expect(screen.getByText('No accounts added.').elements()).toHaveLength(5)
+  // Twitter (X) has an account; the other six platforms do not.
+  expect(screen.getByText('No accounts added.').elements()).toHaveLength(6)
   expect(requests).toEqual([{ operation: 'catalog', all: true }])
 })
 
@@ -117,6 +117,7 @@ test('sorts connected platforms ahead of unconnected ones', async () => {
     'YouTube',
     'Instagram',
     'Facebook',
+    'Reddit',
   ]) // Only the connected platforms show the connected checkmark.
   const checked = Array.from(document.querySelectorAll('[data-slot="card-title"]'))
     .filter((el) => el.querySelector('[aria-label="Connected"]'))
@@ -148,7 +149,7 @@ test('adding an account confirms it on the desktop and reloads the list', async 
   expect(devTo?.textContent).toContain('Dev.to')
   await addDevTo.click()
   await screen.getByRole('button', { name: 'Computer use' }).click()
-  const save = screen.getByRole('button', { name: 'Add account' }).last()
+  const save = screen.getByRole('button', { name: 'Add account' }).nth(5)
   await expect.element(save).toBeDisabled()
   await screen.getByRole('textbox', { name: 'Username / handle' }).fill('  grace  ')
   await screen
@@ -196,7 +197,7 @@ test('removing an account disconnects it, and a cancelled confirmation keeps it'
   await remove.click()
   await expect.poll(() => confirmPublishing.mock.calls.length).toBe(2)
   await expect.element(screen.getByText('@ada')).not.toBeInTheDocument()
-  expect(screen.getByText('No accounts added.').elements()).toHaveLength(6)
+  expect(screen.getByText('No accounts added.').elements()).toHaveLength(7)
 })
 
 test('outside the desktop app, adding an account explains where to confirm it', async () => {
@@ -326,7 +327,7 @@ describe('inside a project', () => {
     })
     await expect.element(use).toBeVisible()
     // Offered, not used: every platform still has no account.
-    expect(screen.getByText('No accounts added.').elements()).toHaveLength(6)
+    expect(screen.getByText('No accounts added.').elements()).toHaveLength(7)
     expect(screen.getByText('Global').elements()).toHaveLength(0)
 
     await use.click()
@@ -368,7 +369,7 @@ describe('inside a project', () => {
     await addDevTo.click()
     await screen.getByRole('button', { name: 'Computer use' }).click()
     await screen.getByRole('textbox', { name: 'Username / handle' }).fill('proj')
-    await screen.getByRole('button', { name: 'Add account' }).last().click()
+    await screen.getByRole('button', { name: 'Add account' }).nth(5).click()
     await expect.poll(() => confirmPublishing.mock.calls.length).toBe(1)
     expect(confirmPublishing).toHaveBeenLastCalledWith({
       operation: 'connect-browser',
@@ -618,4 +619,40 @@ test('places API accounts before Computer use and hides Upgrade to API when API 
   await expect
     .element(screen.getByRole('button', { name: 'Upgrade to API' }))
     .not.toBeInTheDocument()
+})
+
+test('Reddit card shows configured subreddits and lets you update channels inline', async () => {
+  let redditAccount: Account & { channels?: string[] } = {
+    id: 'acct-reddit-1',
+    destination: 'reddit',
+    connected: true,
+    displayName: 'u/jeremy',
+    username: 'jeremy',
+    mode: 'api',
+    channels: ['SideProject', 'webdev'],
+  }
+  stubCatalog({
+    requests: [],
+    accounts: () => [redditAccount],
+  })
+  const confirmPublishing = vi.fn(async (request: { channels?: string[] }) => {
+    if (request.channels) redditAccount = { ...redditAccount, channels: request.channels }
+    return {}
+  })
+  vi.stubGlobal('agentCenterDesktop', { confirmPublishing })
+  const screen = await mountSettings()
+  await expect.element(screen.getByText('r/SideProject')).toBeVisible()
+  await expect.element(screen.getByText('r/webdev')).toBeVisible()
+  await screen.getByRole('button', { name: 'Channels' }).click()
+  await screen
+    .getByRole('textbox', { name: 'Reddit channels' })
+    .fill('r/SideProject, programming')
+  await screen.getByRole('button', { name: 'Save' }).click()
+  await expect.poll(() => confirmPublishing.mock.calls.length).toBe(1)
+  expect(confirmPublishing).toHaveBeenCalledWith({
+    operation: 'update-account-channels',
+    accountId: 'acct-reddit-1',
+    channels: ['SideProject', 'programming'],
+  })
+  await expect.element(screen.getByText('r/programming')).toBeVisible()
 })

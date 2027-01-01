@@ -7,6 +7,12 @@ export type SocialPlatformApi = {
   targetPlaceholder?: string
 }
 
+export type SocialPlatformOAuth = {
+  clientIdLabel: string
+  clientIdPlaceholder: string
+  clientIdHint: string
+}
+
 export type SocialPlatform = {
   id: string
   label: string
@@ -15,6 +21,13 @@ export type SocialPlatform = {
   urlPlaceholder: string
   /** When set, the platform supports direct API publishing with a pasted key/app password. */
   api?: SocialPlatformApi
+  /** When set, the platform supports direct API publishing via browser OAuth. */
+  oauth?: SocialPlatformOAuth
+  /** When true, the user can configure target channels/subreddits on each account. */
+  supportsChannels?: boolean
+  channelsLabel?: string
+  channelsPlaceholder?: string
+  channelPrefix?: string
 }
 
 /**
@@ -79,5 +92,22 @@ export const SOCIAL_PLATFORMS: SocialPlatform[] = [
       secretHint:
         'Generate a key at dev.to/settings/extensions under DEV Community API Keys. Saved in macOS Keychain.',
     },
+  },
+  {
+    id: 'reddit',
+    label: 'Reddit',
+    destination: 'reddit',
+    handlePlaceholder: 'u/username',
+    urlPlaceholder: 'https://www.reddit.com/user/username',
+    oauth: {
+      clientIdLabel: 'Reddit OAuth client ID',
+      clientIdPlaceholder: 'Paste your Reddit app client ID',
+      clientIdHint:
+        'Create an "installed app" at reddit.com/prefs/apps with redirect URI http://127.0.0.1:39178/agent-center-publishing.',
+    },
+    supportsChannels: true,
+    channelsLabel: 'Subreddits (channels)',
+    channelsPlaceholder: 'r/SideProject, r/webdev',
+    channelPrefix: 'r/',
   },
 ]
