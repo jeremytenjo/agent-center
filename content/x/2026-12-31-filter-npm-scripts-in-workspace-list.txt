@@ -1,0 +1,3 @@
+Scrolling through a long list of NPM scripts breaks your flow when you already know the one you want.
+
+The workspace scripts list now has a filter input at the top. Type to match by name or command, press Enter to run the top match, or Escape to clear.

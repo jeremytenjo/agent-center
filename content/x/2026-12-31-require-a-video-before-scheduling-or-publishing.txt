@@ -1,0 +1,3 @@
+It's too easy for an automated run to push out a text-only post when a demo clip hasn't been recorded yet.
+
+Planned sends, publishing previews, and scheduled publishes now refuse any post without a video, so nothing goes out half-finished.

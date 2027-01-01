@@ -1,0 +1,3 @@
+Having an agent click through the macOS file picker used to take six turns and break whenever the window was in the background.
+
+Agents can now attach files directly in the Browser panel in one call, including hidden upload inputs behind a button.

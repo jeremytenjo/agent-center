@@ -1,0 +1,3 @@
+Background content runs and scheduled publish chats used to pile up in All agents beside your active conversations.
+
+They now stay under the Scheduled button in the sidebar, which is always visible with an empty state and leaves settled runs out of the unread badge.

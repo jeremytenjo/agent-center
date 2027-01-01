@@ -1,0 +1,3 @@
+On a phone, you shouldn't have to tap into Email just to see if anything unread is waiting.
+
+The Email tab now shows an unread badge across your connected accounts and updates as soon as you read or archive a thread.

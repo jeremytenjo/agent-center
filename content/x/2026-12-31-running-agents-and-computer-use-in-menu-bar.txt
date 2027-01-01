@@ -1,0 +1,3 @@
+When an agent is running in the background or using computer use, you shouldn't have to switch windows to check on it.
+
+The macOS menu bar now lists every running agent across projects and badges a computer icon while any agent is using computer use.

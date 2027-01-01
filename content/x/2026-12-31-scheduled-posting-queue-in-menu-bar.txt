@@ -1,0 +1,3 @@
+When scheduled posts are going out in the background, it's hard to tell how many are left or which one is publishing right now.
+
+The macOS menu bar badge now shows an outbox icon with the queued count, and the menu names the active post while it publishes.
