@@ -32,6 +32,8 @@ export type PublishingAccount = {
   path?: string
   /** A local website's collections from its `publishing.json`. */
   collections?: { id: string; route: string; types: string[] }[]
+  /** True when a linked portfolio repository supports direct batched publishing. */
+  directPublish?: boolean
   projectId?: string
   permissions: string[]
   capabilities: PublishingCapability[]

@@ -11,12 +11,20 @@ export function buildPublishMessage(props: {
   accounts: PublishingAccount[]
   /** Set for a publish the person scheduled: the agent runs without them watching. */
   scheduledAt?: string
+  /** Known media file paths inside the post folder, to skip file discovery turns. */
+  mediaPaths?: string[]
 }): { message: string } {
   const connected = [
     ...new Map(props.accounts.map((item) => [item.id, item])).values(),
   ].filter((item) => item.connected)
   const social = connected.filter((item) => item.mode !== 'local')
   const portfolio = connected.find((item) => item.mode === 'local' && item.path)
+  const hasX = social.some((item) => item.destination === 'x')
+  const postFolder =
+    props.path
+      .replace(/[\\/]+$/, '')
+      .split(/[\\/]/)
+      .pop() ?? ''
   const accountLines = social.map((item) => {
     const handle = item.username ? '@' + item.username : item.displayName
     const url = item.profileUrl ? ` (${item.profileUrl})` : ''
@@ -24,6 +32,10 @@ export function buildPublishMessage(props: {
   })
   const lines = [
     `Publish the post "${props.title}" (${props.path})${social.length || !portfolio ? ' using computer use' : ''}.`,
+    ...(hasX && postFolder
+      ? [`X text file (if present): content/x/${postFolder}.txt`]
+      : []),
+    ...(props.mediaPaths?.length ? [`Media files: ${props.mediaPaths.join(', ')}`] : []),
     '',
     ...(accountLines.length
       ? [

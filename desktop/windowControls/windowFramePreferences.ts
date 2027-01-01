@@ -8,7 +8,7 @@ import {
   type SavedMacSpace,
   type SavedWindowBounds,
 } from '../windowPreferences/windowPreferences'
-import { isChatViewWindow } from './chatViewWindow'
+import { isChatViewWindow, markChatViewReopenMaximized } from './chatViewWindow'
 import {
   moveWindowToMacSpace,
   readWindowMacSpace,
@@ -22,6 +22,17 @@ import {
 } from './windowFrameMath'
 
 const SAVE_DEBOUNCE_MS = 250
+
+/** Each window's save-now function, for exits that skip the window's `close`. */
+const frameSavers = new WeakMap<BrowserWindow, () => void>()
+
+/**
+ * Saves the windows' frames now. A host restart exits with `app.exit`, which
+ * never runs a window's `close` handler, so the restart saves them first.
+ */
+export function saveWindowFrames(props: { windows: BrowserWindow[] }): void {
+  for (const window of props.windows) frameSavers.get(window)?.()
+}
 
 /** Initial BrowserWindow geometry for a project window or the Projects homepage window. */
 export function initialProjectWindowBounds(props: {
@@ -93,8 +104,11 @@ export function attachWindowFramePersistence(props: {
     userDataDirectory: props.userDataDirectory,
   })
 
-  if (props.initialMaximized && !props.initialChatView) {
-    window.maximize()
+  if (props.initialMaximized) {
+    // Chat View narrows the window, so it reopens unmaximized and maximizes
+    // again when Chat View is turned off.
+    if (props.initialChatView) markChatViewReopenMaximized({ window })
+    else window.maximize()
   }
 
   let restoringSpace = Boolean(props.initialMacSpace && process.platform === 'darwin')
@@ -201,6 +215,14 @@ export function attachWindowFramePersistence(props: {
     saveMacSpaceNow()
   }
 
+  frameSavers.set(window, () => {
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = undefined
+    }
+    saveBoundsNow()
+    saveMacSpaceNow()
+  })
   window.on('move', scheduleSave)
   window.on('resize', scheduleSave)
   window.on('maximize', () => {
@@ -213,14 +235,7 @@ export function attachWindowFramePersistence(props: {
   })
   window.on('focus', saveMacSpaceNow)
   window.on('blur', saveMacSpaceNow)
-  window.on('close', () => {
-    if (saveTimer) {
-      clearTimeout(saveTimer)
-      saveTimer = undefined
-    }
-    saveBoundsNow()
-    saveMacSpaceNow()
-  })
+  window.on('close', () => frameSavers.get(window)?.())
 }
 
 /**

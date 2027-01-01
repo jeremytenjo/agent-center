@@ -188,9 +188,13 @@ export function claimDuePortfolioPublishes(props: {
   repositoryRoot: string
   now?: Date
   hold?: boolean
+  /** When set, skips items matching these destinations (e.g. already handled by direct batch). */
+  excludeDestinations?: string[]
 }) {
   const now = (props.now ?? new Date()).getTime()
   const stamp = new Date(now).toISOString()
+  const excluded = new Set(props.excludeDestinations ?? [])
+  const destinationOf = (item: PortfolioScheduleItem) => item.destination ?? 'portfolio'
   return mutatePortfolioSchedule({
     repositoryRoot: props.repositoryRoot,
     change: (items) => {
@@ -198,6 +202,7 @@ export function claimDuePortfolioPublishes(props: {
       const due = items.filter(
         (item) =>
           item.status === 'scheduled' &&
+          !excluded.has(destinationOf(item)) &&
           Date.parse(item.scheduledAt) <= now &&
           !late(item),
       )
@@ -211,7 +216,8 @@ export function claimDuePortfolioPublishes(props: {
       const claimed: PortfolioScheduleItem[] = []
       const next = items.map((item): PortfolioScheduleItem => {
         const at = Date.parse(item.scheduledAt)
-        if (item.status !== 'scheduled' || at > now) return item
+        if (item.status !== 'scheduled' || at > now || excluded.has(destinationOf(item)))
+          return item
         if (late(item))
           return {
             ...item,
@@ -226,6 +232,45 @@ export function claimDuePortfolioPublishes(props: {
           return started
         }
         return item.waitingSince ? item : { ...item, waitingSince: stamp }
+      })
+      return { items: next, result: { claimed } }
+    },
+  })
+}
+
+/**
+ * Claims ALL due portfolio items at once so a direct-publishing portfolio repo
+ * can write, validate, commit, and push every due post in a single batch.
+ */
+export function claimDueDirectPortfolioPublishes(props: {
+  repositoryRoot: string
+  now?: Date
+  hold?: boolean
+}) {
+  const now = (props.now ?? new Date()).getTime()
+  const stamp = new Date(now).toISOString()
+  return mutatePortfolioSchedule({
+    repositoryRoot: props.repositoryRoot,
+    change: (items) => {
+      const late = (item: PortfolioScheduleItem) => isLatePortfolioPublish({ item, now })
+      const claimed: PortfolioScheduleItem[] = []
+      const next = items.map((item): PortfolioScheduleItem => {
+        const destination = item.destination ?? 'portfolio'
+        if (destination !== 'portfolio') return item
+        const at = Date.parse(item.scheduledAt)
+        if (item.status !== 'scheduled' || at > now) return item
+        if (late(item))
+          return {
+            ...item,
+            status: 'failed',
+            error: item.waitingSince
+              ? 'It waited too long for other publishes to finish. Schedule it again.'
+              : 'Agent Center was not running at the scheduled time. Schedule it again.',
+          }
+        if (props.hold) return item.waitingSince ? item : { ...item, waitingSince: stamp }
+        const started = { ...item, status: 'started' as const, startedAt: stamp }
+        claimed.push(started)
+        return started
       })
       return { items: next, result: { claimed } }
     },

@@ -78,15 +78,26 @@ export function plannedSends<A extends Account>(props: {
       (account) => account.connected && account.destination === item.destination,
     )
     // A committed account name means exactly that account; it never falls back to another.
-    const named = item.account
-      ? accounts.find((account) => matchesAccountKey({ key: item.account!, account }))?.id
-      : undefined
+    // When both API and computer-use accounts exist for a destination, prefer API first.
+    const apiAccounts = accounts.filter(
+      (entry) => entry.mode !== 'browser' && entry.mode !== 'local',
+    )
+    const namedMatches = item.account
+      ? accounts.filter((account) => matchesAccountKey({ key: item.account!, account }))
+      : []
+    const named = (
+      namedMatches.find((entry) => entry.mode !== 'browser' && entry.mode !== 'local') ??
+      namedMatches[0]
+    )?.id
+    const autoAccountId =
+      apiAccounts.length === 1
+        ? apiAccounts[0]!.id
+        : accounts.length === 1
+          ? accounts[0]!.id
+          : undefined
     const accountId =
       item.accountId ??
-      (item.account
-        ? named
-        : (props.chosen[item.destination] ??
-          (accounts.length === 1 ? accounts[0]!.id : undefined)))
+      (item.account ? named : (props.chosen[item.destination] ?? autoAccountId))
     const account = accounts.find((entry) => entry.id === accountId)
     const browser =
       !portfolio &&

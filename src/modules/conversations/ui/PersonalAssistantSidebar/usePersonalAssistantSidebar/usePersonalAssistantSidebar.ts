@@ -20,7 +20,10 @@ import {
   subscribeApiEvents,
 } from '../../../../../utils/api/apiEvents/subscribeApiEvents/subscribeApiEvents'
 import type { ListedAgentConversation } from '../../../../../pages/AgentCenterPage/agentCenterTypes'
-import { PERSONAL_ASSISTANT_TYPE_ID } from '../../../../../schemas/agentType.schema'
+import {
+  PERSONAL_ASSISTANT_TYPE_ID,
+  SETUP_ASSISTANT_AGENT_TYPE_ID,
+} from '../../../../../schemas/agentType.schema'
 import { apiDelete, apiGet, apiPost } from '../../../../../utils/api/api/api'
 
 type SidebarResponse = {
@@ -59,7 +62,11 @@ export function usePersonalAssistantConversations() {
     const groups = data?.agentConversations?.groups ?? []
     const base = groups
       .flatMap((group) => group.conversations)
-      .filter((conversation) => conversation.typeId === PERSONAL_ASSISTANT_TYPE_ID)
+      .filter(
+        (conversation) =>
+          conversation.typeId === PERSONAL_ASSISTANT_TYPE_ID ||
+          conversation.typeId === SETUP_ASSISTANT_AGENT_TYPE_ID,
+      )
     return applyOptimisticArchivedAt({
       items: base,
       pending: settling,

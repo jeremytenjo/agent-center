@@ -1,15 +1,26 @@
+export type SocialPlatformApi = {
+  secretLabel: string
+  secretPlaceholder: string
+  secretHint: string
+  needsTarget?: boolean
+  targetLabel?: string
+  targetPlaceholder?: string
+}
+
 export type SocialPlatform = {
   id: string
   label: string
   destination: string
   handlePlaceholder: string
   urlPlaceholder: string
+  /** When set, the platform supports direct API publishing with a pasted key/app password. */
+  api?: SocialPlatformApi
 }
 
 /**
- * Social platforms Content Studio can post to. Every platform supports adding
- * a browser / computer-use account by username so an agent can verify the
- * signed-in browser session before posting.
+ * Social platforms Content Studio can post to. Platforms with `api` default to
+ * fast direct API publishing (credentials stored in macOS Keychain) and still
+ * allow computer-use accounts as a fallback.
  */
 export const SOCIAL_PLATFORMS: SocialPlatform[] = [
   {
@@ -25,6 +36,15 @@ export const SOCIAL_PLATFORMS: SocialPlatform[] = [
     destination: 'bluesky',
     handlePlaceholder: '@handle.bsky.social',
     urlPlaceholder: 'https://bsky.app/profile/handle.bsky.social',
+    api: {
+      secretLabel: 'App password',
+      secretPlaceholder: 'xxxx-xxxx-xxxx-xxxx',
+      secretHint:
+        'Create an app password in Bluesky Settings › Privacy and security › App passwords. Saved in macOS Keychain.',
+      needsTarget: true,
+      targetLabel: 'Bluesky handle',
+      targetPlaceholder: 'you.bsky.social',
+    },
   },
   {
     id: 'youtube',
@@ -53,5 +73,11 @@ export const SOCIAL_PLATFORMS: SocialPlatform[] = [
     destination: 'dev-to',
     handlePlaceholder: '@username',
     urlPlaceholder: 'https://dev.to/username',
+    api: {
+      secretLabel: 'DEV API key',
+      secretPlaceholder: 'Paste your DEV API key',
+      secretHint:
+        'Generate a key at dev.to/settings/extensions under DEV Community API Keys. Saved in macOS Keychain.',
+    },
   },
 ]

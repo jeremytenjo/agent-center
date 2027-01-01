@@ -6,17 +6,27 @@ import { PublishingFailure } from '../publishingAdapters/publishingAdapters'
 /** The publishing destination id of a linked portfolio website repository. */
 export const PORTFOLIO_DESTINATION = 'portfolio'
 
-/** The part of a website's `publishing.json` Agent Center reads to link it. */
+/** The part of a website's `publishing.json` Agent Center reads to link and publish to it. */
 const portfolioManifestSchema = z.object({
   siteUrl: z.url({ protocol: /^https?$/ }),
   branch: z.string().min(1).max(200).optional(),
   contentRoot: z.string().min(1).max(200).optional(),
+  author: z.string().min(1).max(120).optional(),
   collections: z
     .record(
       z.string(),
       z.object({ route: z.string().max(200), types: z.array(z.string()).max(40) }),
     )
     .optional(),
+  media: z
+    .object({
+      directory: z.string().min(1).max(200).optional(),
+      publicPath: z.string().min(1).max(200).optional(),
+      r2Bucket: z.string().min(1).max(200).optional(),
+      videoBaseUrl: z.url({ protocol: /^https?$/ }).optional(),
+    })
+    .optional(),
+  validateCommand: z.string().min(1).max(500).optional(),
 })
 
 export type PortfolioSite = {
@@ -25,7 +35,17 @@ export type PortfolioSite = {
   siteUrl: string
   branch?: string
   contentRoot?: string
+  author?: string
   collections: { id: string; route: string; types: string[] }[]
+  media?: {
+    directory?: string
+    publicPath?: string
+    r2Bucket?: string
+    videoBaseUrl?: string
+  }
+  validateCommand?: string
+  /** True when the manifest has enough metadata for direct batched publishing. */
+  directPublish?: boolean
 }
 
 /**
@@ -66,17 +86,25 @@ export async function readPortfolioSite(props: {
       'The portfolio publishing.json needs a siteUrl, and collections with a route and types.',
     )
   const manifest = parsed.data
+  const collections = Object.entries(manifest.collections ?? {}).map(([id, value]) => ({
+    id,
+    route: value.route,
+    types: value.types,
+  }))
+  const directPublish = Boolean(
+    manifest.branch && manifest.contentRoot && collections.length > 0,
+  )
   return {
     site: {
       path,
-      siteUrl: manifest.siteUrl,
+      siteUrl: manifest.siteUrl.replace(/\/+$/, ''),
       ...(manifest.branch ? { branch: manifest.branch } : {}),
       ...(manifest.contentRoot ? { contentRoot: manifest.contentRoot } : {}),
-      collections: Object.entries(manifest.collections ?? {}).map(([id, value]) => ({
-        id,
-        route: value.route,
-        types: value.types,
-      })),
+      ...(manifest.author ? { author: manifest.author } : {}),
+      collections,
+      ...(manifest.media ? { media: manifest.media } : {}),
+      ...(manifest.validateCommand ? { validateCommand: manifest.validateCommand } : {}),
+      directPublish,
     },
   }
 }

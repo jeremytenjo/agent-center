@@ -99,8 +99,28 @@ export async function autoSchedulePublishingPlan(props: {
       root: props.root,
       request: { operation: 'preview', selection: send.selection },
     })) as { preview: Preview }
-    if (preview.errors.length) skip(preview.errors.join(' '))
-    else ready.push({ selection: send.selection, fingerprint: preview.fingerprint })
+    if (preview.errors.length) {
+      const browserFallback = send.accounts.find(
+        (entry) => entry.connected && entry.mode === 'browser',
+      )
+      if (browserFallback) {
+        ready.push({
+          selection: {
+            projectId: catalog.currentProjectId,
+            contentId: send.contentId,
+            destination: send.destination,
+            accountId: browserFallback.id,
+            media: [],
+            options: {},
+            scheduledAt: send.scheduledAt,
+            ...(send.timeZone ? { timeZone: send.timeZone } : {}),
+          },
+          agent: true,
+        })
+      } else {
+        skip(preview.errors.join(' '))
+      }
+    } else ready.push({ selection: send.selection, fingerprint: preview.fingerprint })
   }
   if (ready.length)
     await publishingRequest({

@@ -1,7 +1,7 @@
 import { AgentConversationPane } from '../../AgentConversationPane/AgentConversationPane'
 import { ConversationSearchInput } from '../../ConversationSearchInput/ConversationSearchInput'
 import type { ComponentProps, Dispatch, ReactNode, SetStateAction } from 'react'
-import { PlusIcon } from 'lucide-react'
+import { ArrowLeftIcon, PlusIcon } from 'lucide-react'
 import { ConversationRow } from '../../ConversationRow/ConversationRow'
 import { usePhoneShareImport } from '../../../../phoneAccess/ui/phoneShareImport/phoneShareImport'
 import { agentConversationTimestamp } from '../../../lib/sidebarConversations/sidebarConversations'
@@ -15,7 +15,6 @@ import {
   type ConversationStatusFilter,
 } from '../../../../../pages/AgentCenterPage/AgentSidebar/AgentTypeFilter/AgentTypeFilter'
 import { ConversationActionsMenu } from '../../../../../pages/AgentCenterPage/AgentSidebar/ConversationActionsMenu/ConversationActionsMenu'
-import { BackTitleButton } from '../../../../../components/ui/BackTitleButton/BackTitleButton'
 import { Button } from '../../../../../components/ui/button'
 import { cn } from 'cn'
 import type { ListedAgentConversation } from '../../../../../pages/AgentCenterPage/agentCenterTypes'
@@ -75,13 +74,27 @@ export function SelectedConversationHeader(props: {
   const selectedConversation = props.conversation
   return (
     <div className='flex shrink-0 items-center justify-between gap-2'>
-      <BackTitleButton
-        backLabel='Back to agents'
+      <Button
+        type='button'
+        variant='ghost'
+        size='sm'
+        className='-ml-2 h-auto min-w-0 max-w-full flex-1 shrink items-start justify-start gap-1.5 px-2 py-1 text-left'
+        onClick={props.onBack}
         title={selectedConversation?.title ?? 'Personal Assistant'}
-        titleClassName='text-sm font-medium'
-        className='flex-1 shrink'
-        onBack={props.onBack}
-      />
+      >
+        <ArrowLeftIcon aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
+        <span className='sr-only'>Back to agents: </span>
+        <span className='flex min-w-0 flex-col items-start gap-0.5'>
+          <span className='max-w-full truncate text-sm font-medium'>
+            {selectedConversation?.title ?? 'Personal Assistant'}
+          </span>
+          {selectedConversation?.typeName && (
+            <span className='max-w-full truncate text-xs font-normal text-muted-foreground'>
+              {selectedConversation.typeName}
+            </span>
+          )}
+        </span>
+      </Button>
       <div className='flex shrink-0 items-center gap-1'>
         {typeof window !== 'undefined' ? (
           <NativeShareButton

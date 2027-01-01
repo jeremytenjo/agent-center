@@ -9,6 +9,7 @@ import { checkApprovedPayload } from './utils/checkApprovedPayload/checkApproved
 import { preparePublishingMedia } from './utils/preparePublishingMedia/preparePublishingMedia'
 import { publishPart } from './utils/publishPart/publishPart'
 import { failPublishingJob } from './utils/failPublishingJob/failPublishingJob'
+import { schedulePortfolioPublishes } from '../../portfolioSchedule/portfolioSchedule'
 
 export async function processPublishingJob(queue: PublishingQueueContext) {
   const { claim, record, database, find, adapters, accounts, now, project } = queue
@@ -95,13 +96,43 @@ export async function processPublishingJob(queue: PublishingQueueContext) {
         .run(row.id, row.claim)
     }
   } catch (error) {
-    failPublishingJob({
+    const { status, diagnostic } = failPublishingJob({
       queue,
       row,
       error,
       sending: state.sending,
       published: receipts.length,
     })
+    // When an API send fails before publishing anything and a computer-use
+    // account is also connected for this destination, fall back automatically.
+    if (status === 'failed') {
+      const fallback = accounts
+        .list()
+        .accounts.find(
+          (entry) =>
+            entry.connected &&
+            entry.destination === row.destination &&
+            entry.mode === 'browser',
+        )
+      if (fallback) {
+        await schedulePortfolioPublishes({
+          repositoryRoot: project.repositoryRoot,
+          items: [
+            {
+              contentId: row.content_id,
+              destination: row.destination,
+              accountId: fallback.id,
+              scheduledAt: new Date(now()).toISOString(),
+            },
+          ],
+          now: new Date(now()),
+        }).catch(() => undefined)
+        const handle = fallback.username ? '@' + fallback.username : fallback.displayName
+        database
+          .prepare('UPDATE publishing_jobs SET diagnostic = ? WHERE id = ?')
+          .run(`${diagnostic} Queued computer-use fallback (${handle}).`, row.id)
+      }
+    }
   }
   return { processed: true, ...jobView({ row: find({ id: row.id }).row }) }
 }

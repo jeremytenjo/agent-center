@@ -3,47 +3,58 @@ import { apiPost } from '../../../../../../utils/api/api/api'
 import { openConversation } from '../../../../../conversations/lib/openConversation/openConversation'
 import type { PlannedSend } from '../../../../core/publishing/plannedSends/plannedSends'
 
-/** Builds the first prompt for a new agent conversation that fixes a blocked planned send. */
-export function fixPlannedSendPrompt(props: {
-  send: PlannedSend
-  problem: string
-}): string {
+/** A planned send that could not be scheduled, and why. */
+export type BlockedPlannedSend = { send: PlannedSend; problem: string }
+
+function describeBlockedSend(props: BlockedPlannedSend): string {
   const { send, problem } = props
   const target = send.account
     ? `${send.destinationLabel} (${send.destination}, ${send.account.displayName})`
     : `${send.destinationLabel} (${send.destination})`
   return [
-    `Fix the blocked planned send for the post "${send.title}" (id: ${send.contentId}).`,
+    `- Post "${send.title}" (id: ${send.contentId})`,
+    `  - Destination: ${target}`,
+    `  - Planned time: ${send.scheduledAt}${send.timeZone ? ` (${send.timeZone})` : ''}`,
+    `  - Problem: ${problem}`,
+  ].join('\n')
+}
+
+/** Builds the first prompt for one agent conversation that fixes every blocked planned send. */
+export function fixPlannedSendsPrompt(props: { blocked: BlockedPlannedSend[] }): string {
+  const count = props.blocked.length
+  return [
+    `Fix ${count === 1 ? 'the blocked planned send' : `all ${count} blocked planned sends`} in this project's posts.`,
     '',
-    `- Destination: ${target}`,
-    `- Planned time: ${send.scheduledAt}${send.timeZone ? ` (${send.timeZone})` : ''}`,
-    `- Problem: ${problem}`,
+    ...props.blocked.map((item) => describeBlockedSend(item)),
     '',
-    "Inspect the post's index.md and current publication status, diagnose why this planned send could not be scheduled, and fix it (for example by publishing now, rescheduling to a valid future time, or cleaning up stale schedule entries).",
+    "For each one, inspect the post's index.md and current publication status, diagnose why the planned send could not be scheduled, and fix it (for example by publishing now, rescheduling to a valid future time, or cleaning up stale schedule entries).",
   ].join('\n')
 }
 
 /**
- * Starts a new Content Agent conversation pre-prompted with the blocked send's
- * details, sends the kickoff message, and opens the conversation in the rail.
+ * Starts one Content Agent conversation pre-prompted with every blocked send,
+ * sends the kickoff message, and opens the conversation in the rail.
  */
-export async function startFixPlannedSendAgent(props: {
-  send: PlannedSend
-  problem: string
+export async function startFixPlannedSendsAgent(props: {
+  blocked: BlockedPlannedSend[]
 }): Promise<{ conversationId: string }> {
-  const rawTitle = `Fix schedule: ${props.send.title}`
-  const title = rawTitle.length > 120 ? rawTitle.slice(0, 119).trimEnd() + '…' : rawTitle
+  const count = props.blocked.length
+  const title =
+    count === 1
+      ? truncateTitle(`Fix schedule: ${props.blocked[0]!.send.title}`)
+      : `Fix ${count} blocked scheduled sends`
   const { conversation } = await apiPost<{ conversation: { id: string } }>({
     path: '/api/agent-conversations',
-    body: {
-      typeId: CONTENT_AGENT_TYPE_ID,
-      title,
-    },
+    body: { typeId: CONTENT_AGENT_TYPE_ID, title },
   })
   await apiPost({
     path: `/api/agent-conversations/${encodeURIComponent(conversation.id)}/messages`,
-    body: { message: fixPlannedSendPrompt(props) },
+    body: { message: fixPlannedSendsPrompt(props) },
   })
   openConversation({ conversationId: conversation.id })
   return { conversationId: conversation.id }
+}
+
+function truncateTitle(title: string): string {
+  return title.length > 120 ? title.slice(0, 119).trimEnd() + '…' : title
 }

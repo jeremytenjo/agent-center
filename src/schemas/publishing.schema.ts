@@ -186,6 +186,7 @@ export const publishingRequestSchema = z.discriminatedUnion('operation', [
       .min(8)
       .max(8192)
       .regex(/^[!-~]+$/, 'Paste the key without spaces.'),
+    target: z.string().trim().min(1).max(200).optional(),
     ownership: z.enum(['personal', 'project']),
   }),
   z.strictObject({

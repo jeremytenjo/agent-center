@@ -1,4 +1,5 @@
 import { PlusIcon } from 'lucide-react'
+import { Badge } from '../../../../../components/ui/badge'
 import { Button } from '../../../../../components/ui/button'
 import type { PublishingCatalog } from '../../ContentStudio/Publishing/publishingApi'
 
@@ -26,7 +27,12 @@ export function GlobalAccountOptions(props: {
               key={item.id}
               className='flex flex-wrap items-center justify-between gap-2'
             >
-              <span className='text-muted-foreground'>{handle}</span>
+              <span className='flex items-center gap-2 text-muted-foreground'>
+                <span>{handle}</span>
+                <Badge variant='outline'>
+                  {item.mode === 'browser' ? 'Computer use' : 'API'}
+                </Badge>
+              </span>
               <Button
                 type='button'
                 variant='outline'

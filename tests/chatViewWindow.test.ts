@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { BrowserWindow, Rectangle } from 'electron'
-import { setChatViewWindow } from '../desktop/windowControls/chatViewWindow'
+import {
+  markChatViewReopenMaximized,
+  setChatViewWindow,
+} from '../desktop/windowControls/chatViewWindow'
 
 function fakeWindow(start: Rectangle, maximized = false) {
   const calls: string[] = []
@@ -73,4 +76,24 @@ test('Chat View reopens at the size the person last gave it', () => {
   assert.deepEqual(fake.current(), { x: 40, y: 60, width: 520, height: 700 })
   setChatViewWindow(fake.window, { enabled: false })
   assert.deepEqual(fake.current(), start)
+})
+
+test('A window reopened in Chat View from a maximized frame maximizes again when it leaves', () => {
+  const start = { x: 0, y: 0, width: 1440, height: 900 }
+  const fake = fakeWindow(start)
+  markChatViewReopenMaximized({ window: fake.window })
+  setChatViewWindow(fake.window, { enabled: true, width: 384 })
+  setChatViewWindow(fake.window, { enabled: false })
+  assert.deepEqual(fake.current(), start)
+  assert.equal(fake.window.isMaximized(), true)
+})
+
+test('Leaving Chat View before it narrowed still maximizes a reopened window', () => {
+  const fake = fakeWindow({ x: 0, y: 0, width: 1440, height: 900 })
+  markChatViewReopenMaximized({ window: fake.window })
+  setChatViewWindow(fake.window, { enabled: false })
+  assert.deepEqual(fake.calls, ['maximize'])
+  fake.calls.length = 0
+  setChatViewWindow(fake.window, { enabled: false })
+  assert.deepEqual(fake.calls, [])
 })

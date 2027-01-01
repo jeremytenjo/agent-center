@@ -1,11 +1,11 @@
 ---
 title: Clickable option checklists in agent chat
 type: development-update
-status: scheduled
+status: published
 id: 3edd4104-5091-4ae4-b3ff-b5781e380f8e
 schemaVersion: 1
 createdAt: 2026-12-28T23:45:00.000Z
-updatedAt: 2026-12-29T16:39:15.344Z
+updatedAt: 2027-01-01T16:15:25.039Z
 description: Numbered options and agent questions now render as interactive
   checklist cards you can click or toggle with number keys across every model
   provider.
@@ -19,21 +19,24 @@ media:
       persistence conversation. Selecting the recommended option in the
       interactive checklist card, checking Other to add a custom note, and
       clicking Continue sends a formatted reply back to the agent.
-schedule:
+publications:
   - destination: portfolio
-    scheduledAt: 2027-01-01T14:00:00.000Z
-    timeZone: America/Toronto
-  - destination: dev-to
-    scheduledAt: 2027-01-01T14:00:00.000Z
-    timeZone: America/Toronto
-  - destination: x
-    account: x:@jeremy_tenjo
-    scheduledAt: 2027-01-01T14:00:00.000Z
-    timeZone: America/Toronto
+    status: published
+    publishedAt: 2027-01-01T14:14:25.000Z
+    url: https://www.jeremytenjo.com/build-log/interactive-option-checklists-in-chat
+    verification: verified
   - destination: bluesky
-    account: bluesky:@jeremytenjo
-    scheduledAt: 2027-01-01T14:00:00.000Z
-    timeZone: America/Toronto
+    status: published
+    publishedAt: 2027-01-01T14:17:56.909Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n62fbbitz223
+    externalId: 3n62fbbitz223
+    verification: verified
+  - destination: x
+    status: published
+    publishedAt: 2027-01-01T14:24:00.000Z
+    url: https://x.com/jeremy_tenjo/status/2139004625860641125
+    externalId: "2139004625860641125"
+    verification: verified
 ---
 When an agent lists a few choices in chat, typing back "do 1 and 3" gets old fast.
 

@@ -8,6 +8,18 @@ type SavedFrame = { bounds: Rectangle; maximized: boolean }
 /** The frame each window had before Chat View narrowed it. */
 const savedFrames = new WeakMap<BrowserWindow, SavedFrame>()
 
+/**
+ * Windows that reopened in Chat View while their saved frame was maximized.
+ * They open unmaximized so Chat View can narrow them; leaving Chat View
+ * maximizes them again.
+ */
+const reopenMaximized = new WeakSet<BrowserWindow>()
+
+/** Records that `window` reopened in Chat View from a maximized frame. */
+export function markChatViewReopenMaximized(props: { window: BrowserWindow }): void {
+  reopenMaximized.add(props.window)
+}
+
 export type ChatViewRequest = { enabled: false } | { enabled: true; width: number }
 
 /** Whether Chat View is currently narrowing `window`. */
@@ -30,7 +42,10 @@ export function setChatViewWindow(
 ): void {
   if (!request.enabled) {
     const saved = savedFrames.get(window)
-    if (!saved) return
+    if (!saved) {
+      if (reopenMaximized.delete(window)) window.maximize()
+      return
+    }
     savedFrames.delete(window)
     if (window.isMaximized()) window.unmaximize()
     window.setBounds(saved.bounds)
@@ -41,9 +56,10 @@ export function setChatViewWindow(
   if (!savedFrames.has(window)) {
     savedFrames.set(window, {
       bounds: window.getBounds(),
-      maximized: window.isMaximized(),
+      maximized: window.isMaximized() || reopenMaximized.has(window),
     })
   }
+  reopenMaximized.delete(window)
   if (window.isMaximized()) window.unmaximize()
   const bounds = window.getBounds()
   const saved = options.savedSize

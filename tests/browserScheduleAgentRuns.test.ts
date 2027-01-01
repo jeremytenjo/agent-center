@@ -67,7 +67,10 @@ test('due browser-mode X schedule wakes up the Content Agent with computer-use i
   const postDir = join(root, 'content', 'posts', '2026-12-28-demo')
   await mkdir(postDir, { recursive: true })
   const contentId = '33333333-3333-4333-8333-333333333333'
-  const scheduledAt = '2027-01-01T14:00:00.000Z'
+  // A whole minute a day ahead, so auto-scheduling never sees a passed time.
+  const scheduledAt = new Date(
+    Math.ceil((Date.now() + 86_400_000) / 60_000) * 60_000,
+  ).toISOString()
   await writeFile(
     join(postDir, 'index.md'),
     [
@@ -126,6 +129,14 @@ test('due browser-mode X schedule wakes up the Content Agent with computer-use i
   assert.equal(queued.items[0]!.accountId, account.id)
   assert.equal(queued.items[0]!.status, 'scheduled')
 
+  // Linked in the project's settings after the post was scheduled: the run
+  // still reads it when it starts.
+  publishingAccounts({ project }).connectBrowser({
+    destination: 'dev-to',
+    username: '@writer',
+    ownership: 'project',
+  })
+
   const sent: { conversationId: string; message: string }[] = []
   const { started } = await runDuePortfolioPublishes({
     root,
@@ -136,7 +147,7 @@ test('due browser-mode X schedule wakes up the Content Agent with computer-use i
         return { jobId: 'job-1' } as never
       },
     },
-    now: new Date('2027-01-01T14:01:00.000Z'),
+    now: new Date(Date.parse(scheduledAt) + 60_000),
   })
 
   assert.equal(started.length, 1)
@@ -144,6 +155,7 @@ test('due browser-mode X schedule wakes up the Content Agent with computer-use i
   assert.equal(sent.length, 1)
   assert.match(sent[0]!.message, /using computer use/)
   assert.match(sent[0]!.message, /- x: @jeremy_tenjo/)
+  assert.match(sent[0]!.message, /- dev-to: @writer/)
   assert.match(sent[0]!.message, /scheduled this publish/)
 
   const after = await readPortfolioSchedule({ repositoryRoot: root })

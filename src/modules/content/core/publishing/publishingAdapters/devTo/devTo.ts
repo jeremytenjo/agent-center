@@ -45,11 +45,17 @@ function articleBody(props: { payload: PublishingPayload }) {
     typeof options[key] === 'string' && options[key]
       ? (options[key] as string)
       : undefined
+  const rawBody = (props.payload.text[0] ?? '').replace(/^---/, '\n---')
+  const videoUrl = text('videoUrl')
+  const bodyMarkdown =
+    videoUrl && !rawBody.includes(videoUrl)
+      ? `${rawBody}\n\n[Watch the video](${videoUrl})`
+      : rawBody
   return {
     article: {
       title: props.payload.title.trim(),
       // A leading thematic break would be read as front matter.
-      body_markdown: (props.payload.text[0] ?? '').replace(/^---/, '\n---'),
+      body_markdown: bodyMarkdown,
       published: options.draft !== true,
       tags: devToTags({ value: options.tags }).tags,
       ...(props.payload.description ? { description: props.payload.description } : {}),
@@ -77,6 +83,7 @@ export function devToAdapter(props: { fetch?: typeof fetch } = {}): {
         { id: 'canonicalUrl', label: 'Canonical URL', type: 'text' },
         { id: 'series', label: 'Series name', type: 'text' },
         { id: 'coverImageUrl', label: 'Cover image URL', type: 'text' },
+        { id: 'videoUrl', label: 'Hosted video URL', type: 'text' },
         { id: 'draft', label: 'Save as a draft on DEV', type: 'boolean' },
       ],
       // DEV renders Markdown, including task lists, but cannot reach repository images.
@@ -107,6 +114,7 @@ export function devToAdapter(props: { fetch?: typeof fetch } = {}): {
             externalId: String(data.id),
             displayName: data.name || data.username,
             username: data.username,
+            profileUrl: `https://dev.to/${data.username}`,
             permissions: [],
             capabilities: [...capabilities],
           },
@@ -199,11 +207,17 @@ const validateDevTo: NonNullable<PublishingAdapter['validate']> = async (
   if (!validateProps.payload.text[0]?.trim()) errors.push('The article needs a body.')
   if (!devToTags({ value: validateProps.payload.options.tags }).valid)
     errors.push('Use at most four DEV tags made of lowercase letters and numbers.')
-  ;(['canonicalUrl', 'coverImageUrl'] as const).forEach((key) => {
+  ;(['canonicalUrl', 'coverImageUrl', 'videoUrl'] as const).forEach((key) => {
     const value = validateProps.payload.options[key]
     if (typeof value === 'string' && value && !/^https:\/\/\S+$/.test(value))
       errors.push(
-        `The ${key === 'canonicalUrl' ? 'canonical' : 'cover image'} URL must start with https://.`,
+        `The ${
+          key === 'canonicalUrl'
+            ? 'canonical'
+            : key === 'coverImageUrl'
+              ? 'cover image'
+              : 'video'
+        } URL must start with https://.`,
       )
   })
   if (validateProps.payload.media.length)

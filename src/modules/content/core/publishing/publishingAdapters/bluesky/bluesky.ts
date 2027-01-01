@@ -7,12 +7,14 @@ import {
 } from '../publishingAdapters'
 import { publishingTransport } from '../publishingTransport/publishingTransport'
 import { formatPlainTextThread } from '../../formatPlainTextThread/formatPlainTextThread'
+import { uploadBlueskyVideo } from './utils/uploadBlueskyVideo/uploadBlueskyVideo'
 
 /** The bsky.social entryway signs in accounts hosted by Bluesky and routes them to their server. */
 const entryway = 'https://bsky.social'
 const capabilities = [
   'text',
   'images',
+  'video',
   'multiple-media',
   'threads',
   'immediate',
@@ -24,11 +26,13 @@ const capabilities = [
 ] as const
 export const BLUESKY_MAX_LENGTH = 300
 const IMAGE_MAX_BYTES = 1_000_000
+const VIDEO_MAX_BYTES = 100_000_000
 const collection = 'app.bsky.feed.post'
 const did = /^did:(plc:[a-z2-7]{24}|web:[a-z0-9.-]{1,253})$/
 const postUri =
   /^at:\/\/(did:[a-z]+:[a-zA-Z0-9.:-]+)\/app\.bsky\.feed\.post\/([a-zA-Z0-9._~:-]{1,512})$/
 const imageType = /\.(jpe?g|png|webp|gif)$/i
+const videoType = /\.(mp4|mov|webm|m4v)$/i
 const session = z.object({
   did: z.string().regex(did),
   handle: z.string().min(3).max(253),
@@ -81,7 +85,7 @@ export function blueskyFacets(props: { text: string }): { facets: Facet[] } {
   return { facets }
 }
 
-export function blueskyAdapter(props: { fetch?: typeof fetch } = {}): {
+export function blueskyAdapter(props: { fetch?: typeof fetch; pollMs?: number } = {}): {
   adapter: PublishingAdapter
 } {
   const transport = publishingTransport(props)
@@ -115,12 +119,18 @@ export function blueskyAdapter(props: { fetch?: typeof fetch } = {}): {
             externalId: signedIn.did,
             displayName: '@' + signedIn.handle,
             username: signedIn.handle,
+            profileUrl: `https://bsky.app/profile/${signedIn.handle}`,
             permissions: [],
             capabilities: [...capabilities],
           },
         }
       },
-      publish: createBlueskyPublish({ transport, getPost, accountSession }),
+      publish: createBlueskyPublish({
+        transport,
+        getPost,
+        accountSession,
+        pollMs: props.pollMs,
+      }),
       async verify(verifyProps) {
         const match = postUri.exec(verifyProps.receipt.id ?? '')
         if (!match || match[1] !== verifyProps.account.externalId)
@@ -242,17 +252,34 @@ const validateBluesky: NonNullable<PublishingAdapter['validate']> = async (
       : []
   })
   const media = validateProps.payload.media
-  if (media.length > 4) errors.push('Bluesky accepts at most four images per post.')
-  media.forEach((item) => {
-    if (!imageType.test(item.name))
-      errors.push(item.name + ' must be a JPEG, PNG, WebP or GIF image for Bluesky.')
-    else if (item.size > IMAGE_MAX_BYTES)
+  const videos = media.filter((item) => videoType.test(item.name))
+  const images = media.filter((item) => imageType.test(item.name))
+  const unsupported = media.filter(
+    (item) => !videoType.test(item.name) && !imageType.test(item.name),
+  )
+  unsupported.forEach((item) =>
+    errors.push(
+      item.name +
+        ' must be a JPEG, PNG, WebP, GIF image or MP4, MOV, WebM video for Bluesky.',
+    ),
+  )
+  if (videos.length && images.length)
+    errors.push('Bluesky posts can attach either one video or images, not both.')
+  if (videos.length > 1) errors.push('Bluesky accepts at most one video per post.')
+  videos.forEach((item) => {
+    if (item.size > VIDEO_MAX_BYTES)
+      errors.push(item.name + ' must be at most 100 MB for Bluesky.')
+  })
+  if (images.length > 4) errors.push('Bluesky accepts at most four images per post.')
+  images.forEach((item) => {
+    if (item.size > IMAGE_MAX_BYTES)
       errors.push(item.name + ' must be at most 1 MB for Bluesky.')
   })
   const warnings = [
     'Bluesky posts cannot be edited after publishing. Review the text carefully.',
   ]
-  if (media.length) warnings.push('Selected images attach to the first post.')
+  if (videos.length) warnings.push('The selected video attaches to the first post.')
+  else if (images.length) warnings.push('Selected images attach to the first post.')
   if (media.some((item) => !item.alt))
     warnings.push('Add alt text to every image; Bluesky shows it to screen reader users.')
   return { errors, warnings }
@@ -262,10 +289,12 @@ function createBlueskyPublish({
   transport,
   getPost,
   accountSession,
+  pollMs,
 }: {
   transport: ReturnType<typeof publishingTransport>
   getPost: ReturnType<typeof createBlueskySession>['getPost']
   accountSession: ReturnType<typeof createBlueskySession>['accountSession']
+  pollMs?: number
 }): NonNullable<PublishingAdapter['publish']> {
   return async (publishProps) => {
     const signedIn = await accountSession(publishProps)
@@ -296,30 +325,48 @@ function createBlueskyPublish({
         )
       reply = { root, parent }
     }
-    const images = publishProps.part
-      ? []
-      : await publishProps.media.reduce<Promise<{ alt: string; image: unknown }[]>>(
-          async (uploaded, media) => {
-            const { response } = await transport.request({
-              url: signedIn.server + '/xrpc/com.atproto.repo.uploadBlob',
-              token: signedIn.accessJwt,
-              mutation: true,
-              raw: {
-                bytes: media.bytes,
-                contentType:
-                  'image/' +
-                  media.info.name.split('.').pop()!.toLowerCase().replace('jpg', 'jpeg'),
-              },
-            })
-            const { data } = await transport.parse({
-              response,
-              schema: z.object({ blob: z.record(z.string(), z.unknown()) }),
-              mutation: true,
-            })
-            return [...(await uploaded), { alt: media.info.alt ?? '', image: data.blob }]
+    const videoMedia = publishProps.part
+      ? undefined
+      : publishProps.media.find((item) => videoType.test(item.info.name))
+    let embed: Record<string, unknown> | undefined
+    if (videoMedia) {
+      const { blob } = await uploadBlueskyVideo({
+        transport,
+        server: signedIn.server,
+        accessJwt: signedIn.accessJwt,
+        did: signedIn.did,
+        media: videoMedia,
+        pollMs,
+      })
+      embed = {
+        $type: 'app.bsky.embed.video',
+        video: blob,
+        ...(videoMedia.info.alt ? { alt: videoMedia.info.alt } : {}),
+      }
+    } else if (!publishProps.part && publishProps.media.length) {
+      const images = await publishProps.media.reduce<
+        Promise<{ alt: string; image: unknown }[]>
+      >(async (uploaded, media) => {
+        const { response } = await transport.request({
+          url: signedIn.server + '/xrpc/com.atproto.repo.uploadBlob',
+          token: signedIn.accessJwt,
+          mutation: true,
+          raw: {
+            bytes: media.bytes,
+            contentType:
+              'image/' +
+              media.info.name.split('.').pop()!.toLowerCase().replace('jpg', 'jpeg'),
           },
-          Promise.resolve([]),
-        )
+        })
+        const { data } = await transport.parse({
+          response,
+          schema: z.object({ blob: z.record(z.string(), z.unknown()) }),
+          mutation: true,
+        })
+        return [...(await uploaded), { alt: media.info.alt ?? '', image: data.blob }]
+      }, Promise.resolve([]))
+      embed = { $type: 'app.bsky.embed.images', images }
+    }
     const { facets } = blueskyFacets({ text })
     const { response } = await transport.request({
       url: signedIn.server + '/xrpc/com.atproto.repo.createRecord',
@@ -334,7 +381,7 @@ function createBlueskyPublish({
           createdAt: new Date().toISOString(),
           ...(facets.length ? { facets } : {}),
           ...(reply ? { reply } : {}),
-          ...(images.length ? { embed: { $type: 'app.bsky.embed.images', images } } : {}),
+          ...(embed ? { embed } : {}),
         },
       },
     })

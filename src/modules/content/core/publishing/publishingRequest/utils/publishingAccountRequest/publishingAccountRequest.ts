@@ -67,11 +67,14 @@ export async function publishingAccountRequest(
           title: 'Connect ' + adapter.label + '?',
           detail: [
             adapter.label,
+            request.target,
             request.ownership === 'personal'
               ? 'Global: each project chooses whether to use it'
               : 'Restricted to this project',
             'The key is saved in macOS Keychain.',
-          ].join('\n'),
+          ]
+            .filter(Boolean)
+            .join('\n'),
         },
       }
     const reference = 'key-' + randomBytes(16).toString('hex')
@@ -81,7 +84,13 @@ export async function publishingAccountRequest(
       credential: { accessToken: request.secret },
     })
     return accounts
-      .connect({ adapter, project, reference, ownership: request.ownership })
+      .connect({
+        adapter,
+        project,
+        reference,
+        target: request.target,
+        ownership: request.ownership,
+      })
       .catch(async (error: unknown) => {
         await deletePublishingCredential({ destination: adapter.id, reference })
         throw error
@@ -150,7 +159,7 @@ async function existingAccountRequest(
     id: request.accountId,
     active: true,
     // Account management also reaches global accounts this project did not select.
-    anyPersonal: request.operation !== 'check-account',
+    anyPersonal: true,
   })
   const name =
     account.displayName +
@@ -196,6 +205,7 @@ async function existingAccountRequest(
         id: account.id,
         adapter: adapterFor(account.destination),
         project,
+        anyPersonal: true,
       })
     ).account,
   }

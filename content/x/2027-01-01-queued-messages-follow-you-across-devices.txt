@@ -1,0 +1,3 @@
+When an agent is busy, you keep typing. Those queued messages used to live in the browser that wrote them.
+
+Now the queue lives on your Mac: queue from your phone or desktop, see it everywhere, and it sends in order as soon as the agent is free, even with every screen closed.

@@ -15,6 +15,7 @@ import {
   type ParsedArgs,
 } from '../../../../cli/parseArgs/parseArgs'
 import type { CommandResult } from '../../../../cli/commands/types'
+import { runConnectKeyCommand } from '../connectKeyCommand/connectKeyCommand'
 
 export async function runContentCommand(props: {
   root: string
@@ -24,6 +25,8 @@ export async function runContentCommand(props: {
   const flag = (name: string) => getStringFlag({ args: props.args, name })
   const toggle = (name: string) => getBooleanFlag({ args: props.args, name })
   const [_, action, id] = props.args.positionals
+  if (action === 'connect-key')
+    return runConnectKeyCommand({ root: props.root, args: props.args })
   const projectId = flag('project')
   const featureId = flag('feature')
   let request: unknown

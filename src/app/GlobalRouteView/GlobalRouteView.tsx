@@ -4,6 +4,11 @@ import { lazy } from 'react'
 import { GlobalShell } from '../shells/GlobalShell/GlobalShell'
 import { useHashRoute } from '../routing/useHashRoute/useHashRoute'
 import { emailPageHash } from '../../pages/EmailPage/emailPageHash/emailPageHash'
+import {
+  closeAgentConversation,
+  readAgentConversationParam,
+  writeAgentConversationParam,
+} from '../../utils/navigation/agentFeatureUrl/agentFeatureUrl'
 const ProjectsPage = lazy(() =>
   import('../../pages/ProjectsPage/ProjectsPage').then((module) => ({
     default: module.ProjectsPage,
@@ -40,6 +45,10 @@ export function GlobalRouteView({
   children: React.ReactNode
 }) {
   const globalPage = route.name === 'app-settings' ? ('settings' as const) : route.name
+  const settingsConversationId =
+    route.name === 'app-settings'
+      ? (readAgentConversationParam() ?? undefined)
+      : undefined
   return (
     <GlobalShell
       page={globalPage}
@@ -47,7 +56,7 @@ export function GlobalRouteView({
       conversationId={
         route.name === 'personal-assistant' || route.name === 'email'
           ? route.conversationId
-          : undefined
+          : settingsConversationId
       }
       onSelectConversation={
         route.name === 'personal-assistant'
@@ -64,7 +73,9 @@ export function GlobalRouteView({
                     conversationId,
                   }),
                 })
-            : undefined
+            : route.name === 'app-settings'
+              ? (conversationId) => writeAgentConversationParam({ conversationId })
+              : undefined
       }
       onClearConversation={
         route.name === 'personal-assistant' && route.conversationId
@@ -77,7 +88,9 @@ export function GlobalRouteView({
                     ...(route.threadId ? { threadId: route.threadId } : {}),
                   }),
                 })
-            : undefined
+            : route.name === 'app-settings' && settingsConversationId
+              ? () => closeAgentConversation()
+              : undefined
       }
     >
       <SectionErrorBoundary

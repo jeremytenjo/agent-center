@@ -1,9 +1,9 @@
 import { stubApi, expectEveryRequestMocked } from './utils/stubApi'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { render } from 'vitest-browser-react'
-import { page } from 'vitest/browser'
 import { SWRConfig } from 'swr'
 import { SocialAccountsSettings } from '../../src/modules/content/ui/SocialAccounts/SocialAccountsSettings'
+import { SelectedConversationHeader } from '../../src/modules/conversations/ui/PersonalAssistantSidebar/PersonalAssistantSidebarParts/PersonalAssistantSidebarParts'
 
 type Account = {
   id: string
@@ -146,12 +146,12 @@ test('adding an account confirms it on the desktop and reloads the list', async 
   await expect.element(addDevTo).toBeVisible()
   const devTo = addDevTo.element().closest('[data-slot="card"]')
   expect(devTo?.textContent).toContain('Dev.to')
-  const card = page.elementLocator(devTo as HTMLElement)
   await addDevTo.click()
-  const save = card.getByRole('button', { name: 'Add account' })
+  await screen.getByRole('button', { name: 'Computer use' }).click()
+  const save = screen.getByRole('button', { name: 'Add account' }).last()
   await expect.element(save).toBeDisabled()
-  await card.getByRole('textbox', { name: 'Username / handle' }).fill('  grace  ')
-  await card
+  await screen.getByRole('textbox', { name: 'Username / handle' }).fill('  grace  ')
+  await screen
     .getByRole('textbox', { name: 'Profile URL (optional)' })
     .fill(' https://dev.to/grace ')
   await save.click()
@@ -165,7 +165,7 @@ test('adding an account confirms it on the desktop and reloads the list', async 
   })
   await expect.element(screen.getByText('@grace')).toBeVisible()
   await expect
-    .element(card.getByRole('textbox', { name: 'Username / handle' }))
+    .element(screen.getByRole('textbox', { name: 'Username / handle' }))
     .not.toBeInTheDocument()
   expect(requests).toHaveLength(2)
 })
@@ -364,12 +364,11 @@ describe('inside a project', () => {
     vi.stubGlobal('agentCenterDesktop', { confirmPublishing })
     const screen = await mountProject()
     const addDevTo = screen.getByRole('button', { name: 'Add account' }).nth(5)
+    await expect.element(addDevTo).toBeVisible()
     await addDevTo.click()
-    const card = page.elementLocator(
-      addDevTo.element().closest('[data-slot="card"]') as HTMLElement,
-    )
-    await card.getByRole('textbox', { name: 'Username / handle' }).fill('proj')
-    await card.getByRole('button', { name: 'Add account' }).click()
+    await screen.getByRole('button', { name: 'Computer use' }).click()
+    await screen.getByRole('textbox', { name: 'Username / handle' }).fill('proj')
+    await screen.getByRole('button', { name: 'Add account' }).last().click()
     await expect.poll(() => confirmPublishing.mock.calls.length).toBe(1)
     expect(confirmPublishing).toHaveBeenLastCalledWith({
       operation: 'connect-browser',
@@ -386,4 +385,237 @@ describe('inside a project', () => {
       projectId: 'project-one',
     })
   })
+
+  test('Bluesky defaults to API connection with handle and app password', async () => {
+    let accounts: Account[] = []
+    stubProjectCatalog({ requests: [], accounts: () => accounts })
+    const confirmPublishing = vi.fn(async () => {
+      accounts = [
+        {
+          id: 'acct-bsky-api',
+          destination: 'bluesky',
+          connected: true,
+          displayName: '@ada.bsky.social',
+          username: 'ada.bsky.social',
+          mode: 'api',
+          projectId: 'project-one',
+        },
+      ]
+      return {}
+    })
+    vi.stubGlobal('agentCenterDesktop', { confirmPublishing })
+    const screen = await mountProject()
+    const addBluesky = screen.getByRole('button', { name: 'Add account' }).nth(1)
+    await expect.element(addBluesky).toBeVisible()
+    await addBluesky.click()
+    await screen.getByRole('textbox', { name: 'Bluesky handle' }).fill('ada.bsky.social')
+    await screen.getByLabelText('App password').fill('abcd-efgh-ijkl-mnop')
+    await screen.getByRole('button', { name: 'Connect API account' }).click()
+    await expect.poll(() => confirmPublishing.mock.calls.length).toBe(1)
+    expect(confirmPublishing).toHaveBeenLastCalledWith({
+      operation: 'connect-key',
+      destination: 'bluesky',
+      target: 'ada.bsky.social',
+      secret: 'abcd-efgh-ijkl-mnop',
+      projectId: 'project-one',
+      ownership: 'project',
+    })
+  })
+
+  test('Set up with Agent creates a setup-assistant conversation for API setup', async () => {
+    const calls: { url: string; body: unknown }[] = []
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL, init?: RequestInit) => {
+        const url = String(input)
+        const body = init?.body ? JSON.parse(String(init.body)) : undefined
+        calls.push({ url, body })
+        if (url === '/api/agent-conversations')
+          return new Response(JSON.stringify({ conversation: { id: 'conv-setup-1' } }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        if (url === '/api/agent-conversations/conv-setup-1/messages')
+          return new Response(JSON.stringify({ ok: true }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        return new Response(
+          JSON.stringify({
+            projects: [],
+            currentProjectId: 'project-one',
+            accounts: [],
+            selectableAccounts: [],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }),
+    )
+    const screen = await mountProject()
+    const addDevTo = screen.getByRole('button', { name: 'Add account' }).nth(5)
+    await expect.element(addDevTo).toBeVisible()
+    await addDevTo.click()
+    await screen.getByRole('button', { name: 'Set up with Agent' }).click()
+    await expect
+      .poll(() =>
+        calls.some(
+          (call) => call.url === '/api/agent-conversations/conv-setup-1/messages',
+        ),
+      )
+      .toBe(true)
+    const created = calls.find((call) => call.url === '/api/agent-conversations')
+    expect(created?.body).toEqual({
+      typeId: 'setup-assistant',
+      title: 'Set up Dev.to API',
+    })
+    const sent = calls.find(
+      (call) => call.url === '/api/agent-conversations/conv-setup-1/messages',
+    )
+    expect((sent?.body as { message?: string } | undefined)?.message).toContain(
+      'https://dev.to/settings/extensions',
+    )
+  })
+})
+
+test('Set up with Agent in global settings uses scope=global and stays on the Settings page', async () => {
+  window.location.hash = '#/settings/content-studio/social-accounts'
+  const calls: { url: string; body: unknown }[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string | URL, init?: RequestInit) => {
+      const url = String(input)
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined
+      calls.push({ url, body })
+      if (url === '/api/agent-conversations?scope=global')
+        return new Response(JSON.stringify({ conversation: { id: 'conv-global-1' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      if (url === '/api/agent-conversations/conv-global-1/messages?scope=global')
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      return new Response(
+        JSON.stringify({ projects: [], accounts: [], selectableAccounts: [] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
+    }),
+  )
+  const screen = await mountSettings()
+  const addBluesky = screen.getByRole('button', { name: 'Add account' }).nth(1)
+  await expect.element(addBluesky).toBeVisible()
+  await addBluesky.click()
+  await screen.getByRole('button', { name: 'Set up with Agent' }).click()
+  await expect
+    .poll(() =>
+      calls.some(
+        (call) =>
+          call.url === '/api/agent-conversations/conv-global-1/messages?scope=global',
+      ),
+    )
+    .toBe(true)
+  await expect
+    .poll(() => window.location.hash)
+    .toBe('#/settings/content-studio/social-accounts?conversation=conv-global-1')
+})
+
+test('Set up with Agent in embedded Settings drawer inside a project window uses project scope', async () => {
+  window.location.hash = '#/content-studio'
+  const calls: { url: string; body: unknown }[] = []
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string | URL, init?: RequestInit) => {
+      const url = String(input)
+      const body = init?.body ? JSON.parse(String(init.body)) : undefined
+      calls.push({ url, body })
+      if (url === '/api/agent-conversations')
+        return new Response(JSON.stringify({ conversation: { id: 'conv-embedded-1' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      if (url === '/api/agent-conversations/conv-embedded-1/messages')
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      return new Response(
+        JSON.stringify({ projects: [], accounts: [], selectableAccounts: [] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      )
+    }),
+  )
+  const screen = await mountSettings()
+  const addBluesky = screen.getByRole('button', { name: 'Add account' }).nth(1)
+  await expect.element(addBluesky).toBeVisible()
+  await addBluesky.click()
+  await screen.getByRole('button', { name: 'Set up with Agent' }).click()
+  await expect
+    .poll(() =>
+      calls.some(
+        (call) => call.url === '/api/agent-conversations/conv-embedded-1/messages',
+      ),
+    )
+    .toBe(true)
+  await expect
+    .poll(() => window.location.hash)
+    .toBe('#/content-studio?conversation=conv-embedded-1')
+})
+
+test('SelectedConversationHeader shows the agent type name beneath the title', async () => {
+  const screen = await render(
+    <SelectedConversationHeader
+      conversation={{
+        id: 'conv-1',
+        typeId: 'setup-assistant',
+        typeName: 'Agent Center Assistant',
+        title: 'Set up Bluesky API',
+        modelId: 'default',
+        effort: 'medium',
+        createdAt: '2027-01-01T12:00:00.000Z',
+        updatedAt: '2027-01-01T12:00:00.000Z',
+        messageCount: 1,
+      }}
+      settling={false}
+      canDelete={true}
+      onBack={() => undefined}
+      onDelete={() => undefined}
+      onTogglePin={() => undefined}
+      onToggleSettled={() => undefined}
+    />,
+  )
+  await expect.element(screen.getByText('Set up Bluesky API')).toBeVisible()
+  await expect.element(screen.getByText('Agent Center Assistant')).toBeVisible()
+})
+
+test('places API accounts before Computer use and hides Upgrade to API when API is connected', async () => {
+  stubCatalog({
+    requests: [],
+    accounts: () => [
+      {
+        id: 'acct-bsky-browser',
+        destination: 'bluesky',
+        connected: true,
+        displayName: '@jeremytenjo',
+        username: 'jeremytenjo',
+        mode: 'browser',
+      },
+      {
+        id: 'acct-bsky-api',
+        destination: 'bluesky',
+        connected: true,
+        displayName: '@jeremytenjo.bsky.social',
+        username: 'jeremytenjo.bsky.social',
+        mode: 'api',
+      },
+    ],
+  })
+  const screen = await mountSettings()
+  await expect.element(screen.getByText('@jeremytenjo.bsky.social')).toBeVisible()
+  const rows = [...document.querySelectorAll('li')].map((item) => item.textContent ?? '')
+  expect(rows[0]).toContain('@jeremytenjo.bsky.social')
+  expect(rows[1]).toContain('@jeremytenjo')
+  await expect
+    .element(screen.getByRole('button', { name: 'Upgrade to API' }))
+    .not.toBeInTheDocument()
 })

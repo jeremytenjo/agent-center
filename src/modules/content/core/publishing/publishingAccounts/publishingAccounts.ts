@@ -218,11 +218,15 @@ function adapterConnections({
     })
     const metadata = {
       ...identity,
+      mode: 'api' as const,
       permissions: [...new Set([...identity.permissions, ...(credential.scopes ?? [])])],
       expiresAt: credential.expiresAt ?? identity.expiresAt,
       checkedAt: Date.now(),
     }
     const owner = props.ownership === 'project' ? projectId : null
+    const browserExternalId = identity.username
+      ? 'browser:' + identity.username.trim().replace(/^@+/, '').toLowerCase()
+      : undefined
     const { result } = runTransaction({
       database,
       run: () => {
@@ -239,6 +243,25 @@ function adapterConnections({
               'UPDATE publishing_accounts SET reference = ?, metadata = ? WHERE id = ?',
             )
             .run(props.reference, JSON.stringify(metadata), id)
+          return find({ id, anyPersonal: true })
+        }
+        // Upgrade an existing computer-use account for the same handle in place
+        // so projects that selected it automatically switch to the fast API path.
+        const browserMatch = browserExternalId
+          ? database
+              .prepare(`
+              SELECT id FROM publishing_accounts
+              WHERE destination = ? AND external_id = ? AND project_id IS ? AND connected = 1
+            `)
+              .get(props.adapter.id, browserExternalId, owner)
+          : undefined
+        if (browserMatch) {
+          const id = String(browserMatch.id)
+          database
+            .prepare(
+              'UPDATE publishing_accounts SET external_id = ?, reference = ?, metadata = ? WHERE id = ?',
+            )
+            .run(identity.externalId, props.reference, JSON.stringify(metadata), id)
           return find({ id, anyPersonal: true })
         }
         const id = randomUUID()
@@ -264,8 +287,13 @@ function adapterConnections({
     id: string
     adapter: PublishingAdapter
     project: ActivityProject
+    anyPersonal?: boolean
   }) {
-    const { row, account } = find({ id: props.id, active: true })
+    const { row, account } = find({
+      id: props.id,
+      active: true,
+      anyPersonal: props.anyPersonal,
+    })
     if (account.destination !== props.adapter.id || !props.adapter.connect)
       throw new PublishingFailure('auth', 'The account does not support this adapter.')
     const { credential } = await usableCredential({
@@ -299,7 +327,10 @@ function adapterConnections({
         'auth',
         'The publishing account disconnected or its credential changed.',
       )
-    return { account: find({ id: props.id }).account, token: credential.accessToken }
+    return {
+      account: find({ id: props.id, anyPersonal: props.anyPersonal }).account,
+      token: credential.accessToken,
+    }
   }
   return { connect, credentials }
 }
@@ -391,6 +422,7 @@ function localConnections({ database, projectId, find }: AccountStore) {
       profileUrl: site.siteUrl,
       path: site.path,
       collections: site.collections,
+      directPublish: site.directPublish,
       mode: 'local' as const,
       permissions: ['local'],
       capabilities: ['text', 'images', 'video', 'multiple-media', 'immediate', 'url'],

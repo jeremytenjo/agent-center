@@ -77,44 +77,141 @@ function SocialPlatformSkeleton() {
   )
 }
 
+function SocialPlatformCard(props: {
+  platform: (typeof SOCIAL_PLATFORMS)[number]
+  connected: ConnectedAccount[]
+  projectId?: string
+  state: ReturnType<typeof useSocialAccounts>
+}) {
+  const { platform, connected, projectId, state } = props
+  const isAdding = state.addingFor === platform.destination
+  const hasApi = connected.some((item) => item.mode !== 'browser')
+  const hasBrowser = connected.some((item) => item.mode === 'browser')
+  const orderedConnected = [...connected].sort(
+    (left, right) => Number(left.mode === 'browser') - Number(right.mode === 'browser'),
+  )
+  const modeLabel = platform.api
+    ? hasBrowser && !hasApi
+      ? 'Computer use'
+      : 'API'
+    : 'Computer use'
+  return (
+    <Card size='sm'>
+      <CardHeader>
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <CardTitle className='flex items-center gap-2'>
+            {platform.label}
+            <Badge variant='secondary'>{modeLabel}</Badge>
+            {connected.length > 0 && <ConnectedCheck />}
+          </CardTitle>
+          {!isAdding && (
+            <Button
+              type='button'
+              variant='outline'
+              size='xs'
+              disabled={state.busy}
+              onClick={() => state.openAdd(platform.destination)}
+            >
+              <PlusIcon data-icon='inline-start' />
+              Add account
+            </Button>
+          )}
+        </div>
+        <CardDescription className='text-pretty'>
+          {platform.api
+            ? 'Connect via direct API for fast publishing, or add a username for computer use.'
+            : 'Add your username so agents can verify the signed-in browser account before posting.'}
+          {projectId &&
+            ' Add an account for this project, or use one of your global accounts here. Removing a global account only stops this project using it.'}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className='flex flex-col gap-3 text-sm'>
+        {orderedConnected.length > 0 ? (
+          <ul className='flex flex-col divide-y'>
+            {orderedConnected.map((item) => (
+              <SocialAccountRow
+                key={item.id}
+                account={item}
+                platformLabel={platform.label}
+                busy={state.busy}
+                scopeLabel={projectId && !item.projectId ? 'Global' : undefined}
+                onUpgrade={
+                  platform.api &&
+                  !hasApi &&
+                  item.mode === 'browser' &&
+                  (!projectId || Boolean(item.projectId))
+                    ? () =>
+                        state.openAdd(platform.destination, {
+                          mode: 'api',
+                          username: item.username ?? '',
+                        })
+                    : undefined
+                }
+                onCheck={
+                  item.mode !== 'browser'
+                    ? (accountId, accountProjectId) =>
+                        void state.checkAccount(accountId, accountProjectId)
+                    : undefined
+                }
+                onRemove={(accountId) => void state.removeAccount(accountId)}
+              />
+            ))}
+          </ul>
+        ) : (
+          !isAdding && <p className='text-muted-foreground'>No accounts added.</p>
+        )}
+        <GlobalAccountOptions
+          accounts={state.selectable.filter(
+            (item) => item.destination === platform.destination,
+          )}
+          platformLabel={platform.label}
+          busy={state.busy}
+          onSelect={(accountId) => void state.selectAccount(accountId)}
+        />
+        {isAdding && (
+          <SocialAccountForm
+            platform={platform}
+            mode={state.mode}
+            username={state.username}
+            profileUrl={state.profileUrl}
+            secret={state.secret}
+            busy={state.busy}
+            onMode={state.setMode}
+            onUsername={state.setUsername}
+            onProfileUrl={state.setProfileUrl}
+            onSecret={state.setSecret}
+            onSave={() => void state.saveAccount(platform.destination)}
+            onAutoSetup={() => void state.autoSetupAccount(platform)}
+            onCancel={() => {
+              state.setAddingFor(null)
+              state.setActionError(undefined)
+            }}
+          />
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
 /**
  * Social accounts Content Studio can publish through. Supports adding accounts
- * by username for computer-use posting, alongside any API-connected accounts.
- * Without `projectId` (app settings) it manages the global accounts. A global
- * account is never used by a project until that project selects it: with
- * `projectId` each platform offers the global accounts to select, and the
- * project can add its own. Removing a selected global account there only
- * deselects it; the global account stays as it is. Discord connects per
- * project: `projectId` limits it to one project, and app settings pick the
- * project when connecting.
+ * via direct API or by username for computer-use posting. Without `projectId`
+ * (app settings) it manages the global accounts. A global account is never used
+ * by a project until that project selects it: with `projectId` each platform
+ * offers the global accounts to select, and the project can add its own.
+ * Removing a selected global account there only deselects it; the global
+ * account stays as it is. Discord connects per project: `projectId` limits it
+ * to one project, and app settings pick the project when connecting.
  */
 export function SocialAccountsSettings(props: { projectId?: string } = {}) {
   const projectId = props.projectId
-  const {
-    catalog,
-    accounts,
-    addingFor,
-    setAddingFor,
-    username,
-    setUsername,
-    profileUrl,
-    setProfileUrl,
-    busy,
-    actionError,
-    setActionError,
-    openAdd,
-    saveAccount,
-    removeAccount,
-    selectAccount,
-    selectable,
-  } = useSocialAccounts({ projectId })
-
-  const orderedEntries = orderPlatformEntries({ accounts, projectId })
+  const state = useSocialAccounts({ projectId })
+  const orderedEntries = orderPlatformEntries({ accounts: state.accounts, projectId })
 
   return (
     <div className='flex flex-col gap-4'>
-      <StudioError error={actionError ?? catalog.error} />
-      {!catalog.data && !catalog.error ? (
+      <StudioError error={state.actionError ?? state.catalog.error} />
+      {!state.catalog.data && !state.catalog.error ? (
         <>
           {SOCIAL_PLATFORMS.map((platform) => (
             <SocialPlatformSkeleton key={platform.id} />
@@ -122,85 +219,19 @@ export function SocialAccountsSettings(props: { projectId?: string } = {}) {
           <DiscordSettings projectId={projectId} />
         </>
       ) : (
-        orderedEntries.map((entry) => {
-          if (entry.kind === 'discord') {
-            return <DiscordSettings key='discord' projectId={projectId} />
-          }
-          const { platform, connected } = entry
-          const isAdding = addingFor === platform.destination
-          return (
-            <Card key={platform.id} size='sm'>
-              <CardHeader>
-                <div className='flex flex-wrap items-center justify-between gap-2'>
-                  <CardTitle className='flex items-center gap-2'>
-                    {platform.label}
-                    <Badge variant='secondary'>Computer use</Badge>
-                    {connected.length > 0 && <ConnectedCheck />}
-                  </CardTitle>
-                  {!isAdding && (
-                    <Button
-                      type='button'
-                      variant='outline'
-                      size='xs'
-                      disabled={busy}
-                      onClick={() => openAdd(platform.destination)}
-                    >
-                      <PlusIcon data-icon='inline-start' />
-                      Add account
-                    </Button>
-                  )}
-                </div>
-                <CardDescription className='text-pretty'>
-                  Add your username so agents can verify the signed-in browser account
-                  before posting.
-                  {projectId &&
-                    ' Add an account for this project, or use one of your global accounts here. Removing a global account only stops this project using it.'}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className='flex flex-col gap-3 text-sm'>
-                {connected.length > 0 ? (
-                  <ul className='flex flex-col divide-y'>
-                    {connected.map((item) => (
-                      <SocialAccountRow
-                        key={item.id}
-                        account={item}
-                        platformLabel={platform.label}
-                        busy={busy}
-                        scopeLabel={projectId && !item.projectId ? 'Global' : undefined}
-                        onRemove={(accountId) => void removeAccount(accountId)}
-                      />
-                    ))}
-                  </ul>
-                ) : (
-                  !isAdding && <p className='text-muted-foreground'>No accounts added.</p>
-                )}
-                <GlobalAccountOptions
-                  accounts={selectable.filter(
-                    (item) => item.destination === platform.destination,
-                  )}
-                  platformLabel={platform.label}
-                  busy={busy}
-                  onSelect={(accountId) => void selectAccount(accountId)}
-                />
-                {isAdding && (
-                  <SocialAccountForm
-                    platform={platform}
-                    username={username}
-                    profileUrl={profileUrl}
-                    busy={busy}
-                    onUsername={setUsername}
-                    onProfileUrl={setProfileUrl}
-                    onSave={() => void saveAccount(platform.destination)}
-                    onCancel={() => {
-                      setAddingFor(null)
-                      setActionError(undefined)
-                    }}
-                  />
-                )}
-              </CardContent>
-            </Card>
-          )
-        })
+        orderedEntries.map((entry) =>
+          entry.kind === 'discord' ? (
+            <DiscordSettings key='discord' projectId={projectId} />
+          ) : (
+            <SocialPlatformCard
+              key={entry.platform.id}
+              platform={entry.platform}
+              connected={entry.connected}
+              projectId={projectId}
+              state={state}
+            />
+          ),
+        )
       )}
     </div>
   )

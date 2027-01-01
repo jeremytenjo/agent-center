@@ -1,11 +1,11 @@
 ---
 title: Preview chat file links in a modal on phones
 type: development-update
-status: scheduled
+status: published
 id: 30b410e1-7988-43c8-a385-cf0d0e5913b4
 schemaVersion: 1
 createdAt: 2026-12-28T23:45:00.000Z
-updatedAt: 2026-12-29T16:39:15.325Z
+updatedAt: 2027-01-01T16:00:25.709Z
 description: Tapping a file link in chat on your phone now opens images, video,
   audio, and PDFs in a preview modal and other files in an inline editor.
 tags:
@@ -18,21 +18,24 @@ media:
       conversation. Tapping a linked wireframe image opens a preview modal over
       the chat, and tapping a linked markdown note opens it in an inline editor
       modal.
-schedule:
+publications:
   - destination: portfolio
-    scheduledAt: 2027-01-01T14:00:00.000Z
-    timeZone: America/Toronto
-  - destination: dev-to
-    scheduledAt: 2027-01-01T14:00:00.000Z
-    timeZone: America/Toronto
+    status: published
+    publishedAt: 2027-01-01T14:02:00.000Z
+    url: https://www.jeremytenjo.com/build-log/preview-chat-file-links-in-a-modal-on-phones
+    verification: verified
   - destination: x
-    account: x:@jeremy_tenjo
-    scheduledAt: 2027-01-01T14:00:00.000Z
-    timeZone: America/Toronto
+    status: published
+    publishedAt: 2027-01-01T14:08:00.000Z
+    url: https://x.com/jeremy_tenjo/status/2139000692140368329
+    externalId: "2139000692140368329"
+    verification: verified
   - destination: bluesky
-    account: bluesky:@jeremytenjo
-    scheduledAt: 2027-01-01T14:00:00.000Z
-    timeZone: America/Toronto
+    status: published
+    publishedAt: 2027-01-01T14:12:19.991Z
+    url: https://bsky.app/profile/jeremytenjo.bsky.social/post/3n62exa6yi223
+    externalId: 3n62exa6yi223
+    verification: verified
 ---
 Tapping a file link in an agent message on your phone used to pull you out of the thread.
 

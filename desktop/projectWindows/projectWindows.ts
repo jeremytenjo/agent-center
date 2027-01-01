@@ -182,7 +182,7 @@ function createProjectLoader(props: Parameters<typeof createProjectWindows>[0]) 
     target.project = directory
     target.projectsScreen = isHome
     restoreWindowPin({ target, userDataDirectory: app.getPath('userData') })
-    const browserControlToken = isHome ? undefined : randomBytes(24).toString('hex')
+    const browserControlToken = randomBytes(24).toString('hex')
     target.browserControlToken = browserControlToken
     const browserControlUrl = props.browserControlUrl()
     const started = await startProjectServer({

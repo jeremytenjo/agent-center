@@ -246,13 +246,16 @@ export function PortfolioSettings(props: { projectId?: string } = {}) {
           <CardHeader>
             <CardTitle className='flex items-center gap-2'>
               Portfolio website
-              <Badge variant='secondary'>Local repository</Badge>
+              <Badge variant='secondary'>
+                {portfolio.directPublish ? 'Direct publishing' : 'Local repository'}
+              </Badge>
               {isGlobalInProject && <Badge variant='secondary'>Global</Badge>}
               <ConnectedCheck />
             </CardTitle>
             <CardDescription className='text-pretty'>
-              When you publish a post, its Content Agent also writes it into this
-              repository, following the site’s publishing.json.
+              {portfolio.directPublish
+                ? 'Due scheduled posts are written into this repository, validated, committed, and pushed together in one batch.'
+                : 'When you publish a post, its Content Agent also writes it into this repository, following the site’s publishing.json.'}
               {projectId &&
                 (isGlobalInProject
                   ? ' Changing the folder sets a portfolio for this project only, and unlinking hides the global one here without unlinking it elsewhere.'

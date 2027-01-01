@@ -8,6 +8,9 @@ import { publishingQueue } from '../publishingQueue/publishingQueue'
 import { syncEditorialStatus } from '../syncEditorialStatus/syncEditorialStatus'
 import { readBoundFeature } from '../../../../../core/runtime/boundFeature/boundFeature'
 
+const MAX_JOBS_PER_TICK = 32
+const WORKER_CONCURRENCY = 4
+
 export async function runPublishingWorker(props: { project?: ActivityProject } = {}) {
   if (readBoundFeature().featureId) return { processed: 0, unavailable: 0 }
   const { userDataDirectory } = resolveUserDataDirectory({})
@@ -34,12 +37,17 @@ export async function runPublishingWorker(props: { project?: ActivityProject } =
       const queue = publishingQueue({ project, adapters: defaultPublishingRegistry })
       let processed = 0
       const touched = new Set<string>()
-      while (processed < 8) {
-        const result = await queue.process()
-        if (!result.processed) break
-        if ('job' in result && result.job) touched.add(result.job.contentId)
-        processed += 1
+      // Claim and process due API jobs concurrently across lanes; SQLite
+      // claiming is atomic so lanes never double-claim the same job.
+      const runLane = async (): Promise<void> => {
+        while (processed < MAX_JOBS_PER_TICK) {
+          const result = await queue.process()
+          if (!result.processed) break
+          if ('job' in result && result.job) touched.add(result.job.contentId)
+          processed += 1
+        }
       }
+      await Promise.all(Array.from({ length: WORKER_CONCURRENCY }, () => runLane()))
       // A sent or recorded job can change the post's publishing status.
       await Promise.all(
         [...touched].map((contentId) =>

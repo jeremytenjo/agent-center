@@ -18,6 +18,7 @@ import { readProjects } from '../projects/projects'
 import type { ProjectFiles } from '../projectWindows/projectWindows'
 import { saveReloadWindows } from '../reloadWindows/reloadWindows'
 import { unloadPagesAndFlush } from '../appWindows/unloadPages'
+import { saveWindowFrames } from '../windowControls/windowFramePreferences'
 
 /** Whether Agent Center is quitting, and whether its sessions are already flushing. */
 export type QuitState = { quitting: boolean; sessionFlushStarted: boolean }
@@ -65,6 +66,8 @@ export function createHostLifecycle(props: {
     setTimeout(() => {
       quit.quitting = true
       quit.sessionFlushStarted = true
+      // `app.exit` skips the windows' `close` handlers, which save their frames.
+      saveWindowFrames({ windows: windows.live().map((item) => item.window) })
       void unloadPagesAndFlush({
         targets: windows.live(),
         sessions: [session.defaultSession, ...props.previewSessions],

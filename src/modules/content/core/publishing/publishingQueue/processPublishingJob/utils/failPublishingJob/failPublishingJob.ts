@@ -55,4 +55,5 @@ export function failPublishingJob(props: {
         .run(now(), status, row.id, row.attempts)
     },
   })
+  return { status, diagnostic }
 }
