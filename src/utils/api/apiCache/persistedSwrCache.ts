@@ -5,9 +5,13 @@ const LEGACY_CACHE_STORAGE_KEY = 'ac_phone_swr_cache_v1'
 const MAX_PERSISTED_ENTRIES = 80
 const MAX_PERSISTED_BYTES = 1_500_000
 const PERSIST_DEBOUNCE_MS = 1_000
+/** Older saved answers are not shown: a week-old inbox misleads more than a skeleton. */
+const MAX_PERSISTED_AGE_MS = 24 * 60 * 60 * 1000
 let cacheGeneration = 0
 
-type PersistedEntry = [string, unknown]
+/** A saved answer: its SWR key, its data and when it was received (ms). */
+type PersistedEntry = [string, unknown, number]
+type SavedAt = Map<string, number>
 
 function canUseStorage(): boolean {
   try {
@@ -24,7 +28,10 @@ function isPersistableKey(key: string): boolean {
   return !key.includes('/gateway/')
 }
 
-function readPersistedCache(storageKey: string): Map<string, State<unknown, unknown>> {
+function readPersistedCache(
+  storageKey: string,
+  savedAt: SavedAt,
+): Map<string, State<unknown, unknown>> {
   const map = new Map<string, State<unknown, unknown>>()
   if (!canUseStorage()) return map
   try {
@@ -32,10 +39,15 @@ function readPersistedCache(storageKey: string): Map<string, State<unknown, unkn
     if (!raw) return map
     const parsed = JSON.parse(raw) as unknown
     if (!Array.isArray(parsed)) return map
+    const now = Date.now()
     for (const item of parsed) {
       if (!Array.isArray(item) || typeof item[0] !== 'string') continue
       if (!isPersistableKey(item[0])) continue
+      // Entries without a time predate the age limit; treat them as stale.
+      const at = item[2]
+      if (typeof at !== 'number' || now - at > MAX_PERSISTED_AGE_MS) continue
       map.set(item[0], { data: item[1] })
+      savedAt.set(item[0], at)
     }
   } catch {
     // Ignore corrupt or inaccessible storage.
@@ -43,34 +55,66 @@ function readPersistedCache(storageKey: string): Map<string, State<unknown, unkn
   return map
 }
 
+/** The newest entries that fit in `maxBytes`, as the stored JSON array. */
+function serializeNewest(
+  map: Map<string, State<unknown, unknown>>,
+  savedAt: SavedAt,
+  maxBytes: number,
+): string {
+  const keys = [...map.keys()].filter(
+    (key) => isPersistableKey(key) && map.get(key)?.data !== undefined,
+  )
+  // Keep the newest entries that fit, serializing each one at most once and
+  // none past the limit (re-serializing the whole cache per dropped entry
+  // took tens of milliseconds once it outgrew the limit).
+  const kept: string[] = []
+  let bytes = 2
+  const now = Date.now()
+  for (let index = keys.length - 1; index >= 0; index -= 1) {
+    if (kept.length >= MAX_PERSISTED_ENTRIES) break
+    const key = keys[index]!
+    const at = savedAt.get(key) ?? now
+    const entry = JSON.stringify([key, map.get(key)?.data, at] satisfies PersistedEntry)
+    if (bytes + entry.length + 1 > maxBytes) {
+      if (kept.length === 0) continue
+      break
+    }
+    kept.push(entry)
+    bytes += entry.length + 1
+  }
+  return `[${kept.reverse().join(',')}]`
+}
+
 function writePersistedCache(
   storageKey: string,
   map: Map<string, State<unknown, unknown>>,
+  savedAt: SavedAt,
 ): void {
   if (!canUseStorage()) return
   try {
-    const keys = [...map.keys()].filter(
-      (key) => isPersistableKey(key) && map.get(key)?.data !== undefined,
+    window.localStorage.setItem(
+      storageKey,
+      serializeNewest(map, savedAt, MAX_PERSISTED_BYTES),
     )
-    // Keep the newest entries that fit, serializing each one at most once and
-    // none past the limit (re-serializing the whole cache per dropped entry
-    // took tens of milliseconds once it outgrew the limit).
-    const kept: string[] = []
-    let bytes = 2
-    for (let index = keys.length - 1; index >= 0; index -= 1) {
-      if (kept.length >= MAX_PERSISTED_ENTRIES) break
-      const key = keys[index]!
-      const entry = JSON.stringify([key, map.get(key)?.data] satisfies PersistedEntry)
-      if (bytes + entry.length + 1 > MAX_PERSISTED_BYTES) {
-        if (kept.length === 0) continue
-        break
-      }
-      kept.push(entry)
-      bytes += entry.length + 1
-    }
-    window.localStorage.setItem(storageKey, `[${kept.reverse().join(',')}]`)
+    return
   } catch {
-    // Quota exceeded or private browsing — skip silently.
+    // Usually the origin's quota, which every gateway scope shares. A failed
+    // write keeps the previous copy, which then shows on every launch, so drop
+    // it and retry once with less.
+  }
+  try {
+    window.localStorage.removeItem(storageKey)
+    window.localStorage.setItem(
+      storageKey,
+      serializeNewest(map, savedAt, MAX_PERSISTED_BYTES / 4),
+    )
+  } catch {
+    // Still full or private browsing: nothing stored beats a stale copy.
+    try {
+      window.localStorage.removeItem(storageKey)
+    } catch {
+      // Ignore storage errors.
+    }
   }
 }
 
@@ -98,7 +142,8 @@ export function clearPersistedSwrCache(): void {
 function createPersistedSwrCache(props: { scope: string }): Cache<unknown> {
   const generation = cacheGeneration
   const storageKey = `${CACHE_STORAGE_PREFIX}${props.scope}`
-  const map = readPersistedCache(storageKey)
+  const savedAt: SavedAt = new Map()
+  const map = readPersistedCache(storageKey, savedAt)
   let timer: number | null = null
 
   // SWR sets an entry for every loading and validating change; only a changed
@@ -111,7 +156,7 @@ function createPersistedSwrCache(props: { scope: string }): Cache<unknown> {
     }
     if (!dirty || generation !== cacheGeneration) return
     dirty = false
-    writePersistedCache(storageKey, map)
+    writePersistedCache(storageKey, map, savedAt)
   }
 
   const scheduleFlush = (): void => {
@@ -133,11 +178,17 @@ function createPersistedSwrCache(props: { scope: string }): Cache<unknown> {
     set: (key, value) => {
       const previous = map.get(key)?.data
       map.set(key, value as State<unknown, unknown>)
-      if (isPersistableKey(key) && (value as State<unknown, unknown>)?.data !== previous)
+      if (
+        isPersistableKey(key) &&
+        (value as State<unknown, unknown>)?.data !== previous
+      ) {
+        savedAt.set(key, Date.now())
         scheduleFlush()
+      }
     },
     delete: (key) => {
       map.delete(key)
+      savedAt.delete(key)
       if (isPersistableKey(key)) scheduleFlush()
     },
   }

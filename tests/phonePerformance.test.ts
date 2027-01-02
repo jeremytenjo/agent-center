@@ -279,6 +279,78 @@ test('the persisted cache writes only changed answers and keeps the newest that 
   }
 })
 
+const withFakeStorage = (
+  setItem: (store: Map<string, string>, key: string, value: string) => void,
+  run: (props: { store: Map<string, string>; flush: () => void }) => void,
+): void => {
+  const store = new Map<string, string>()
+  const timers: (() => void)[] = []
+  const globals = globalThis as Record<string, unknown>
+  const previous = { window: globals.window, document: globals.document }
+  globals.window = {
+    localStorage: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => setItem(store, key, value),
+      removeItem: (key: string) => store.delete(key),
+    },
+    setTimeout: (fire: () => void) => timers.push(fire),
+    clearTimeout: () => undefined,
+    addEventListener: () => undefined,
+  }
+  globals.document = { addEventListener: () => undefined, visibilityState: 'visible' }
+  try {
+    run({ store, flush: () => timers.splice(0).forEach((fire) => fire()) })
+  } finally {
+    globals.window = previous.window
+    globals.document = previous.document
+  }
+}
+
+test('the persisted cache skips saved answers older than a day', () => {
+  withFakeStorage(
+    (store, key, value) => store.set(key, value),
+    ({ store }) => {
+      const now = Date.now()
+      store.set(
+        'ac_swr_cache_v2:test',
+        JSON.stringify([
+          ['/api/fresh', { ok: 1 }, now - 60_000],
+          ['/api/stale', { ok: 2 }, now - 2 * 24 * 60 * 60 * 1000],
+          ['/api/untimed', { ok: 3 }],
+        ]),
+      )
+      const cache = persistedSwrConfig({ scope: 'test' }).provider!(new Map() as never)
+      assert.deepEqual(cache.get('/api/fresh')?.data, { ok: 1 })
+      assert.equal(cache.get('/api/stale'), undefined)
+      assert.equal(cache.get('/api/untimed'), undefined)
+    },
+  )
+})
+
+test('a write the quota refuses drops the stored copy instead of keeping it', () => {
+  let limit = Infinity
+  withFakeStorage(
+    (store, key, value) => {
+      if (value.length > limit) throw new Error('QuotaExceededError')
+      store.set(key, value)
+    },
+    ({ store, flush }) => {
+      const cache = persistedSwrConfig({ scope: 'test' }).provider!(new Map() as never)
+      cache.set('/api/inbox', { data: { threads: ['old'] } })
+      flush()
+      assert.match(store.get('ac_swr_cache_v2:test') ?? '', /old/)
+      limit = 10
+      cache.set('/api/inbox', { data: { threads: ['new'] } })
+      flush()
+      assert.equal(store.has('ac_swr_cache_v2:test'), false, 'the old inbox is gone')
+      limit = Infinity
+      cache.set('/api/inbox', { data: { threads: ['newer'] } })
+      flush()
+      assert.match(store.get('ac_swr_cache_v2:test') ?? '', /newer/)
+    },
+  )
+})
+
 function rawGet(
   url: string,
   headers: Record<string, string>,
